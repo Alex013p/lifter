@@ -83,13 +83,13 @@ function startGame(mode, { seed = null, duel = null, save = null, careerSlot = '
   if (nick) { playerNickname = nick; lsSet(LS_NICK, nick); }
   else if (!playerNickname) playerNickname = 'Диспетчер';
 
-  const isOwnRandomCode = !seed && !save;
+  const isOwnGame = !seed; // код друга завжди приходить у seed, власна кар'єра продовжується без нього
   const seedToUse = save ? save.seed : (seed || generateSeedCode());
   setIncomingChallenge(null);
 
   const hashBase = `#${mode}=${seedToUse}`;
   try { window.location.hash = duel ? `${hashBase}&beat=${encodeURIComponent(duel.nick)}:${duel.score}` : hashBase; } catch {}
-  if (isOwnRandomCode) lsSet(LS_OWN_HASH, hashBase);
+  if (isOwnGame) lsSet(LS_OWN_HASH, hashBase);
 
   state = createState(mode, { seed: seedToUse, duel, day: save ? save.day : 1, careerSlot });
 
@@ -236,6 +236,28 @@ function endGame() {
   refreshStartCareerCard();
 }
 
+// «Почати спочатку» в кар'єрі стирає прогрес, тому просить другого натискання.
+// Випадковий подвійний дотик не рахується.
+const RESTART_LABEL = '↺ Почати спочатку';
+let restartAskedAt = 0;
+
+function resetRestartConfirm() {
+  const btn = document.getElementById('btnRestartFromPause');
+  restartAskedAt = 0;
+  btn.textContent = RESTART_LABEL;
+  btn.classList.replace('btn-coral', 'btn-slate');
+}
+
+function confirmRestart() {
+  if (!state || state.mode !== 'career') return true;
+  if (restartAskedAt) return performance.now() - restartAskedAt > 500;
+  const btn = document.getElementById('btnRestartFromPause');
+  restartAskedAt = performance.now();
+  btn.textContent = 'Стерти прогрес і почати з дня 1?';
+  btn.classList.replace('btn-slate', 'btn-coral');
+  return false;
+}
+
 function togglePause() {
   if (!document.getElementById('leaderboardModal').classList.contains('hidden')) {
     closeLeaderboard();
@@ -248,6 +270,7 @@ function togglePause() {
   }
   const overlay = document.getElementById('pauseOverlay');
   const willPause = overlay.classList.contains('hidden');
+  resetRestartConfirm();
   state.paused = willPause;
   overlay.classList.toggle('hidden', !willPause);
   sfx.click();
