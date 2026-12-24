@@ -25,7 +25,6 @@ function unlockShaft3(fromShop = false) {
   sfx.fanfare();
   sfx.vibrate(25);
   showToast('3-тю шахту відкрито! Встановлено СовЛіфт-79.');
-  saveCareerProgress();
   updateHUD();
 }
 
@@ -337,6 +336,7 @@ function updateGame(dt) {
         state.hearts = Math.min(state.maxHearts, state.hearts + 1);
         state.score += 250;
         checkDuelBeaten();
+        commitCareerCheckpoint();
         saveCareerProgress();
         sfx.fanfare();
         showToast(`День ${state.day - 1} пройдено! +250 балів та +1 серце ОСББ`);
