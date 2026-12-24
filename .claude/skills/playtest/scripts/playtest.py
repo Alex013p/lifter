@@ -173,6 +173,22 @@ def main():
         page.click('#btnPlayNewSeed')
         t.check('«Нова зміна» після виклику повертає до власної кар’єри', page.evaluate('state.day === 6 && state.careerSlot === "main"'))
 
+        # --- Почати спочатку й завершена власна кар'єра
+        page = new_page(); open_game(page); page.click('#btnStartCareer')
+        page.evaluate('() => { state.day = 6; state.timeElapsed = 5 * CAREER_DAY_DURATION; saveCareerProgress(); }')
+        saved_day = 'JSON.parse(localStorage.getItem(LS_CAREER_SAVE)).day'
+        page.click('#btnPause'); page.dblclick('#btnRestartFromPause')
+        t.check('«Почати спочатку» в кар’єрі перепитує, подвійний дотик не стирає прогрес', page.evaluate(f'{saved_day} === 6 && state.day === 6'))
+        page.click('#btnResume'); page.click('#btnPause')
+        t.check('Після повернення в гру запитання скидається', page.inner_text('#btnRestartFromPause') == '↺ Почати спочатку')
+        page.click('#btnRestartFromPause'); page.wait_for_timeout(600); page.click('#btnRestartFromPause')
+        t.check('Друге натискання починає кар’єру з дня 1', page.evaluate(f'{saved_day} === 1 && state.day === 1 && !state.paused'))
+        page.click('#btnPause'); page.click('#btnMenuFromPause')
+        page.click('#btnStartShift'); page.click('#btnPause'); page.click('#btnMenuFromPause')  # між іграми був спринт
+        page.click('#btnStartCareer'); page.evaluate('() => { state.hearts = 1; handleLostPassenger(0, 0); }')
+        page.reload(wait_until='load')
+        t.check('Завершена власна кар’єра після перезавантаження не вважається викликом', not page.is_visible('#seedChallengeBanner'))
+
         # --- Чесність дуелей
         for mode, seconds in (('shift', 179), ('career', 300)):
             runs = []
@@ -231,6 +247,21 @@ def main():
             page.screenshot(path=str(shots / '3-shop.png')); page.click('#btnCloseShop')
             page.evaluate('() => { state.score = 3600; state.timeElapsed = SHIFT_DURATION; }'); page.wait_for_timeout(1500)
             page.screenshot(path=str(shots / '4-report.png'))
+        # Дотик туди, де поверх видно на екрані: canvas може бути розтягнутий, якщо його розмір застарів.
+        # Без is_mobile: емуляція телефона сама надсилає resize після завантаження й часом ховає цю помилку
+        for vp in (SMALL, PHONE, {'width': 412, 'height': 915}):
+            page = new_page(ctx=browser.new_context(viewport=vp, device_scale_factor=2, has_touch=True, locale='uk-UA'))
+            open_game(page); page.click('#btnStartShift'); page.wait_for_timeout(200)
+            missed = []
+            for floor in range(1, 9):
+                x, y = page.evaluate("""f => { const s = state.shafts[1]; s.y = f === 8 ? 1 : 8; s.state = 'idle'; s.queue = [];
+                  const r = canvas.getBoundingClientRect(), c = getCabCenter(1, f);
+                  return [r.left + c.x * r.width / layout.w, r.top + c.y * r.height / layout.h]; }""", floor)
+                page.touchscreen.tap(x, y)
+                got = page.evaluate('state.shafts[1].queue[0] ?? null')
+                if got != floor: missed.append(f'{floor} -> {got}')
+            t.check(f'Дотик потрапляє на той поверх, який видно ({vp["width"]}×{vp["height"]})', not missed, ', '.join(missed))
+            page.context.close()
         for vp in (SMALL, PHONE, {'width': 412, 'height': 915}, {'width': 1280, 'height': 720}):
             covered = []
             for mode in ('Shift', 'Career'):
