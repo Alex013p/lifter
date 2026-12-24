@@ -164,7 +164,7 @@ function updateInfoStrip() {
   iconEl.innerHTML = '';
   titleEl.textContent = ph.name;
   titleEl.style.color = '#e2e8f0';
-  subEl.textContent = state.mode === 'career' ? `День ${state.day} • #${state.seed}` : `Зміна #${state.seed}`;
+  subEl.textContent = state.mode === 'career' ? `День ${state.day} • #${state.seed}` : state.dailyDay ? 'Зміна дня' : `Зміна #${state.seed}`;
   rightEl.innerHTML = '';
 }
 

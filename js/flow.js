@@ -34,6 +34,7 @@ function isPageReload() {
 // це його власна зміна, а не виклик друга.
 function isOwnHash({ mode, seed, duel }, isBoot) {
   if (duel) return false;
+  if (mode === 'shift' && seed === getDailyCode()) return true; // зміна дня має власну картку в меню
   if (mode === 'career') {
     const save = loadCareerSave('main');
     if (save && save.seed === seed) return true;
@@ -69,6 +70,7 @@ function setIncomingChallenge(challenge) {
     }
   }
   refreshStartCareerCard();
+  refreshDailyCard();
 }
 
 let scoreAnimRaf = null;
@@ -87,11 +89,17 @@ function startGame(mode, { seed = null, duel = null, save = null, careerSlot = '
   const seedToUse = save ? save.seed : (seed || generateSeedCode());
   setIncomingChallenge(null);
 
+  // Зміною дня її робить сам код, тому працюють і картка в меню, і посилання друга, і повторна гра.
+  // День запам'ятовуємо на старті: зміна може закінчитися вже після півночі
+  const today = getDailyDay();
+  const dailyDay = mode === 'shift' && seedToUse === getDailyCode(today) ? today : null;
+
   const hashBase = `#${mode}=${seedToUse}`;
   try { window.location.hash = duel ? `${hashBase}&beat=${encodeURIComponent(duel.nick)}:${duel.score}` : hashBase; } catch {}
-  if (isOwnGame) lsSet(LS_OWN_HASH, hashBase);
+  if (isOwnGame || (dailyDay && !duel)) lsSet(LS_OWN_HASH, hashBase);
 
   state = createState(mode, { seed: seedToUse, duel, day: save ? save.day : 1, careerSlot });
+  state.dailyDay = dailyDay;
 
   if (save) {
     state.hearts = save.hearts;
@@ -159,7 +167,7 @@ function endGame() {
   const mvpLabel = `${getBrandShort(mvpBrand)} (${mvpShaft.totalCarried || 0})`;
 
   const multStr = getScoreMult(state.maxCombo).toFixed(2).replace(/\.00$/, '.0').replace(/(\.\d)0$/, '$1');
-  document.getElementById('endModeBadge').textContent = `#${state.mode}=${state.seed}`;
+  document.getElementById('endModeBadge').textContent = state.dailyDay ? `Зміна дня, ${getDailyDate(state.dailyDay)}` : `#${state.mode}=${state.seed}`;
   document.getElementById('endSubtitle').textContent = state.mode === 'career'
     ? `Кар'єра завершена • Пройдено днів: ${state.day}`
     : (state.duel
@@ -182,6 +190,13 @@ function endGame() {
   document.getElementById('endNewRecord').classList.add('hidden');
   document.getElementById('endScoreAnim').textContent = '0';
 
+  const daily = state.dailyDay ? recordDaily(state.dailyDay, state.score) : null;
+  const dailyEl = document.getElementById('endDaily');
+  dailyEl.classList.toggle('hidden', !daily);
+  if (daily) {
+    dailyEl.textContent = `Рекорд дня: ${daily.best}${streakSuffix(daily.streak)}`;
+  }
+
   lastEndSummary = {
     mode: state.mode,
     seed: state.seed,
@@ -189,7 +204,9 @@ function endGame() {
     grade,
     delivered: state.delivered,
     bestLift: getBrandName(bestTierBrand),
-    day: state.day
+    day: state.day,
+    dailyDay: state.dailyDay,
+    streak: daily ? daily.streak : 0
   };
 
   const endScoreSnapshot = state.score;
@@ -234,6 +251,7 @@ function endGame() {
   }
   scoreAnimRaf = requestAnimationFrame(stepScore);
   refreshStartCareerCard();
+  refreshDailyCard();
 }
 
 // «Почати спочатку» в кар'єрі стирає прогрес, тому просить другого натискання.
@@ -327,12 +345,13 @@ function shareChallenge() {
   const nick = (playerNickname || 'Диспетчер').trim();
   const hash = `#${s.mode}=${s.seed}&beat=${encodeURIComponent(nick)}:${s.score}`;
   const url = getShareUrl(hash);
-  const modeName = s.mode === 'career' ? `Кар'єра (День ${s.day})` : 'Спринт 3:00';
+  const modeName = s.dailyDay ? `Зміна дня, ${getDailyDate(s.dailyDay)}` : s.mode === 'career' ? `Кар'єра (День ${s.day})` : 'Спринт 3:00';
   const text = [
     `ГОДИНА ПІК: ЛІФТЕР - ${modeName}`,
     `Ранг: ${s.grade} | Рахунок: ${s.score} | Пасажирів: ${s.delivered}`,
     `Найкращий ліфт: ${s.bestLift}`,
-    `Побий мій результат у тій самій зміні #${s.seed}:`,
+    ...(s.streak > 1 ? [`Граю ${formatDays(s.streak)} поспіль`] : []),
+    s.dailyDay ? 'Ця зміна однакова для всіх. Побий мій результат:' : `Побий мій результат у тій самій зміні #${s.seed}:`,
     url
   ].join('\n');
   copyTextToClipboard(text, 'Виклик скопійовано! Надішліть у Telegram.');

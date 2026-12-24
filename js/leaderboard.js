@@ -85,14 +85,21 @@ function escapeHtml(s) {
   return String(s).replace(/[&<>"']/g, m => ({ '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;' }[m]));
 }
 
+// Чия таблиця «Ця зміна»: поточної гри, виклику друга, а в меню - зміни дня
+function getLbSeed() {
+  if (state && !state.isDemo) return state.seed;
+  if (incomingChallenge) return incomingChallenge.seed;
+  return currentLbTab === 'shift' ? getDailyCode() : null;
+}
+
 async function renderLeaderboardModal() {
   const listEl = document.getElementById('leaderboardList');
   const badgeEl = document.getElementById('lbStorageBadge');
   badgeEl.textContent = LeaderboardService.isCloud ? 'Хмара' : 'Локально';
 
-  const activeSeed = (state && !state.isDemo) ? state.seed : (incomingChallenge ? incomingChallenge.seed : null);
+  const activeSeed = getLbSeed();
   const seedBtn = document.getElementById('lbScopeSeed');
-  seedBtn.textContent = activeSeed ? `Зміна #${activeSeed}` : 'Ця зміна';
+  seedBtn.textContent = activeSeed === getDailyCode() ? 'Зміна дня' : activeSeed ? `Зміна #${activeSeed}` : 'Ця зміна';
 
   listEl.innerHTML = '<div class="p-6 text-center text-xs text-slate-400">Завантаження рейтингу...</div>';
   const filtered = await LeaderboardService.fetchRecords(currentLbTab, currentLbScope === 'seed' ? activeSeed : null);
