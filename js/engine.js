@@ -330,11 +330,28 @@ function updateDemoAI() {
   }
 }
 
+// Зсув шахт, іскри й написи. На правила гри не впливають, тому рухаються і тоді, коли урок тримає час
+function updateEffects(dt) {
+  updateShaftSlide(dt);
+  for (let i = state.particles.length - 1; i >= 0; i--) {
+    const pt = state.particles[i];
+    pt.x += pt.vx * dt; pt.y += pt.vy * dt;
+    if (!pt.smoke) pt.vy += 260 * dt;
+    pt.life -= dt;
+    if (pt.life <= 0) state.particles.splice(i, 1);
+  }
+  for (let i = state.popups.length - 1; i >= 0; i--) {
+    const pop = state.popups[i];
+    pop.y -= 28 * dt; pop.life -= dt;
+    if (pop.life <= 0) state.popups.splice(i, 1);
+  }
+}
+
 function updateGame(dt) {
   if (!state || !state.running || state.paused || state.gameOver) return;
 
   state.timeElapsed += dt;
-  updateShaftSlide(dt);
+  updateEffects(dt);
   if (cameraShake > 0) cameraShake = Math.max(0, cameraShake - dt);
   if (shaftHintTimer > 0) shaftHintTimer = Math.max(0, shaftHintTimer - dt);
 
@@ -515,19 +532,6 @@ function updateGame(dt) {
         shaft.y += dir * step;
       }
     }
-  }
-
-  for (let i = state.particles.length - 1; i >= 0; i--) {
-    const pt = state.particles[i];
-    pt.x += pt.vx * dt; pt.y += pt.vy * dt;
-    if (!pt.smoke) pt.vy += 260 * dt;
-    pt.life -= dt;
-    if (pt.life <= 0) state.particles.splice(i, 1);
-  }
-  for (let i = state.popups.length - 1; i >= 0; i--) {
-    const pop = state.popups[i];
-    pop.y -= 28 * dt; pop.life -= dt;
-    if (pop.life <= 0) state.popups.splice(i, 1);
   }
 
   if (!state.isDemo) updateHUD();

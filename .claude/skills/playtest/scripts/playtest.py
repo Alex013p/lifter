@@ -189,7 +189,7 @@ def main():
             page.evaluate("() => { const r = render; window.__widths = []; render = () => { r(); window.__widths.push(Math.round(getShaftW(0))); }; state.coins = 1000; }")
             tap_shaft(1, 4); page.wait_for_timeout(150); tap_shaft(2, 4); page.wait_for_timeout(850)
             seen = page.evaluate('new Set(window.__widths).size')
-            t.check(f'Екран зсувається плавно, подвійний дотик купує одну шахту ({vp["width"]}×{vp["height"]})', seen > 6 and page.evaluate('state.coins >= 920 && state.shafts[2].locked && !shaftSlide'), f'різних положень: {seen}')
+            t.check(f'Екран зсувається плавно, подвійний дотик купує одну шахту ({vp["width"]}×{vp["height"]})', seen > 6 and page.evaluate('state.coins >= 920 && state.shafts[2].locked && !shaftSlide && state.shafts[1].state === "idle"'), f'різних положень: {seen}')
             page.context.close()
         page = new_page(); open_game(page); page.click('#btnStartCareer')
         page.evaluate('() => { state.coins = 100; }'); page.click('#btnShop'); page.click('#btnBannerUnlock'); page.click('#btnCloseShop'); page.evaluate(settle)
@@ -313,6 +313,10 @@ def main():
         t.check('Дотик до кабіни, що стоїть, відчиняє двері', page.evaluate('state.shafts[0].passengers.some(p => p.id === 9999)'))
         page.click('#btnHelp'); page.click('#btnHelpLesson')
         t.check('Урок можна пройти ще раз зі шпаргалки', page.evaluate('Boolean(coach.lesson) && !state.paused'))
+        page.evaluate("() => { state.shafts[0].state = 'idle'; state.shafts[0].queue = []; state.shafts[0].passengers = []; state.coins = 1000; for (let i = 0; i < 60; i++) window.__frame(window.__ts += 1000 / 60); }")
+        held = page.evaluate('lessonHoldsTime()'); tap(1, 4)
+        page.evaluate('() => { for (let i = 0; i < 60; i++) window.__frame(window.__ts += 1000 / 60); }')
+        t.check('Шахта, куплена під час уроку, розсувається одразу', held and page.evaluate('lessonHoldsTime() && !shaftSlide && !state.shafts[1].locked && getShaftW(1) === getShaftW(0)'), str(page.evaluate('[lessonHoldsTime(), layout.shaftWidths]')))
 
         # --- Збереження кар'єри
         page = new_page(); open_game(page)
