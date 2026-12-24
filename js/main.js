@@ -111,6 +111,7 @@ function loop(ts) {
   lastTime = ts;
 
   if (!lessonHoldsTime()) updateGame(dt);
+  else if (!state.paused) updateEffects(dt);
   updateCoach(dt);
   render();
   drawCoachTarget(ctx);

@@ -36,6 +36,9 @@ canvas.addEventListener('pointerdown', (e) => {
 
   const shaft = state.shafts[shaftIdx];
   if (shaft.locked) { unlockShaft(shaftIdx); return; }
+  // Зайвий дотик після купівлі не має відправляти щойно встановлений ліфт
+  const next = state.shafts[shaftIdx + 1];
+  if ((!next || next.locked) && performance.now() - shaftUnlockedAt < SHAFT_UNLOCK_PAUSE_MS) return;
   // Лагодити можна й під час блекауту, тому поломка йде першою
   if (shaft.state === 'broken') { lastRepairTapAt = performance.now(); repairShaftClick(shaftIdx); return; }
   if (shaft.blackoutPaused) { showToast('Блекаут! Працює лише ліфт на генераторі.'); return; }
