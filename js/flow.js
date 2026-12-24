@@ -1,0 +1,369 @@
+// =========================================================================
+// 11. URL HASH PARSING (SEED + DUEL), GAME FLOW, END REPORT & EVENTS
+// =========================================================================
+function safeDecode(s) { try { return decodeURIComponent(s); } catch { return s; } }
+
+function parseUrlHash() {
+  const raw = (window.location.hash || '').replace('#', '').trim();
+  if (!raw) return { mode: null, seed: null, duel: null };
+  const parts = raw.split('&');
+  const [modePart, seedPart] = parts[0].split('=');
+  const mode = modePart === 'career' ? 'career' : modePart === 'shift' ? 'shift' : null;
+  const seed = seedPart ? seedPart.toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 6) : null;
+  let duel = null;
+  for (let i = 1; i < parts.length; i++) {
+    if (parts[i].startsWith('beat=')) {
+      const val = parts[i].slice(5);
+      const sep = val.lastIndexOf(':');
+      if (sep > 0) {
+        const nick = safeDecode(val.slice(0, sep)).slice(0, 16);
+        const score = parseInt(val.slice(sep + 1), 10);
+        if (nick && Number.isFinite(score) && score > 0) duel = { nick, score };
+      }
+    }
+  }
+  return { mode, seed, duel };
+}
+
+function isPageReload() {
+  const nav = performance.getEntriesByType ? performance.getEntriesByType('navigation')[0] : null;
+  return Boolean(nav && (nav.type === 'reload' || nav.type === 'back_forward'));
+}
+
+// Після старту зміни її код лишається в адресі сторінки. Коли гравець перезавантажує сторінку,
+// це його власна зміна, а не виклик друга.
+function isOwnHash({ mode, seed, duel }, isBoot) {
+  if (duel) return false;
+  if (mode === 'career') {
+    const save = loadCareerSave('main');
+    if (save && save.seed === seed) return true;
+  }
+  return isBoot && isPageReload() && lsGet(LS_OWN_HASH, '') === window.location.hash;
+}
+
+function clearUrlHash() {
+  try { history.replaceState(null, '', window.location.pathname + window.location.search); } catch {}
+}
+
+function applyIncomingHash(isBoot = false) {
+  const parsed = parseUrlHash();
+  const challenge = parsed.seed ? { mode: parsed.mode || 'shift', seed: parsed.seed, duel: parsed.duel } : null;
+  if (challenge && isOwnHash(challenge, isBoot)) {
+    clearUrlHash();
+    setIncomingChallenge(null);
+  } else {
+    setIncomingChallenge(challenge);
+  }
+}
+
+function setIncomingChallenge(challenge) {
+  incomingChallenge = challenge;
+  document.getElementById('seedChallengeBanner').classList.toggle('hidden', !challenge);
+  if (challenge) {
+    const { mode, seed, duel } = challenge;
+    const txtEl = document.getElementById('seedChallengeText');
+    if (duel) {
+      txtEl.innerHTML = `Дуель проти <b>${escapeHtml(duel.nick)}</b>: побий <span class="font-mono-led text-amber-300 font-extrabold">${duel.score}</span> у <span class="font-mono-led text-amber-300">#${mode}=${seed}</span>`;
+    } else {
+      txtEl.innerHTML = `Виклик друга: код зміни <span class="font-mono-led font-extrabold text-amber-300">#${mode}=${seed}</span>`;
+    }
+  }
+  refreshStartCareerCard();
+}
+
+let scoreAnimRaf = null;
+let toastTimer = null;
+
+function startGame(mode, { seed = null, duel = null, save = null, careerSlot = 'main' } = {}) {
+  if (scoreAnimRaf) { cancelAnimationFrame(scoreAnimRaf); scoreAnimRaf = null; }
+  flyingCoins = [];
+  cameraShake = 0;
+  sfx.init();
+  const nick = document.getElementById('nicknameInput').value.trim();
+  if (nick) { playerNickname = nick; lsSet(LS_NICK, nick); }
+  else if (!playerNickname) playerNickname = 'Диспетчер';
+
+  const isOwnGame = !seed; // код друга завжди приходить у seed, власна кар'єра продовжується без нього
+  const seedToUse = save ? save.seed : (seed || generateSeedCode());
+  setIncomingChallenge(null);
+
+  const hashBase = `#${mode}=${seedToUse}`;
+  try { window.location.hash = duel ? `${hashBase}&beat=${encodeURIComponent(duel.nick)}:${duel.score}` : hashBase; } catch {}
+  if (isOwnGame) lsSet(LS_OWN_HASH, hashBase);
+
+  state = createState(mode, { seed: seedToUse, duel, day: save ? save.day : 1, careerSlot });
+
+  if (save) {
+    state.hearts = save.hearts;
+    state.coins = save.coins;
+    state.totalEarned = save.totalEarned;
+    state.score = save.score;
+    state.maxCombo = save.maxCombo;
+    state.delivered = save.delivered;
+    state.cleanTrips = save.cleanTrips;
+    state.upgrades = { ...state.upgrades, ...save.upgrades }; // новий апгрейд у старому збереженні має рівень 0
+    save.shafts.forEach((sv, idx) => {
+      if (state.shafts[idx]) {
+        state.shafts[idx].brandId = sv.brandId;
+        state.shafts[idx].locked = sv.locked;
+        state.shafts[idx].totalCarried = sv.totalCarried || 0;
+      }
+    });
+  }
+
+  selectedShaftIdx = 0;
+  pendingInstallFx = [];
+
+  document.getElementById('startModal').classList.add('hidden');
+  document.getElementById('gameOverModal').classList.add('hidden');
+  document.getElementById('pauseOverlay').classList.add('hidden');
+  document.getElementById('shopModal').classList.add('hidden');
+  document.getElementById('pauseSeedInfo').textContent = `Код зміни: ${hashBase}`;
+  shopPreviews = [];
+  updateInfoStrip();
+
+  spawnOpeningPassengers(3);
+  updateHUD(true);
+  renderDock();
+
+  if (mode === 'career') saveCareerProgress();
+  if (!lsGet(LS_TUT, '')) startTutorial();
+}
+
+function endGame() {
+  state.gameOver = true;
+  state.running = false;
+  clearActiveEvent();
+  if (state.mode === 'career') clearCareerSave(state.careerSlot);
+
+  let grade = 'C';
+  if (state.mode === 'shift') {
+    if (state.score >= 5500) grade = 'S';
+    else if (state.score >= 3500) grade = 'A';
+    else if (state.score >= 1800) grade = 'B';
+  } else {
+    if (state.score >= 12000) grade = 'S';
+    else if (state.score >= 7500) grade = 'A';
+    else if (state.score >= 3500) grade = 'B';
+  }
+
+  const activeShafts = state.shafts.filter(s => !s.locked && s.brandId);
+  let mvpShaft = activeShafts[0] || state.shafts[0];
+  let bestTierBrand = BRAND_MAP[mvpShaft.brandId] || ELEVATOR_BRANDS[0];
+  for (const s of activeShafts) {
+    if ((s.totalCarried || 0) > (mvpShaft.totalCarried || 0)) mvpShaft = s;
+    const b = BRAND_MAP[s.brandId];
+    if (b && b.tier > bestTierBrand.tier) bestTierBrand = b;
+  }
+  const mvpBrand = BRAND_MAP[mvpShaft.brandId] || ELEVATOR_BRANDS[0];
+  const mvpLabel = `${getBrandShort(mvpBrand)} (${mvpShaft.totalCarried || 0})`;
+
+  const multStr = getScoreMult(state.maxCombo).toFixed(2).replace(/\.00$/, '.0').replace(/(\.\d)0$/, '$1');
+  document.getElementById('endModeBadge').textContent = `#${state.mode}=${state.seed}`;
+  document.getElementById('endSubtitle').textContent = state.mode === 'career'
+    ? `Кар'єра завершена • Пройдено днів: ${state.day}`
+    : (state.duel
+        ? (state.duel.beaten ? `Дуель виграно! Побито рекорд ${state.duel.nick}` : `Дуель проти ${state.duel.nick} (${state.duel.score})`)
+        : 'Офіційний протокол диспетчерської');
+
+  const stampEl = document.getElementById('endGradeStamp');
+  stampEl.textContent = grade;
+  stampEl.className = 'stamp-anim w-16 h-16 rounded-2xl border-4 flex items-center justify-center font-display text-3xl font-extrabold shadow-lg shrink-0 ' + (
+    grade === 'S' ? 'border-amber-300 bg-gradient-to-br from-amber-400/30 to-orange-500/20 text-amber-300 shadow-amber-500/25'
+    : grade === 'A' ? 'border-emerald-400 bg-gradient-to-br from-emerald-400/25 to-teal-500/20 text-emerald-300 shadow-emerald-500/25'
+    : grade === 'B' ? 'border-sky-400 bg-gradient-to-br from-sky-400/25 to-blue-500/20 text-sky-300 shadow-sky-500/25'
+    : 'border-slate-400 bg-slate-800/60 text-slate-300 shadow-slate-900/40'
+  );
+
+  document.getElementById('endDelivered').textContent = state.delivered;
+  document.getElementById('endEarned').textContent = `${state.totalEarned} ₴`;
+  document.getElementById('endComboClean').textContent = `×${multStr} • ${state.cleanTrips}`;
+  document.getElementById('endMvpLift').textContent = mvpLabel;
+  document.getElementById('endNewRecord').classList.add('hidden');
+  document.getElementById('endScoreAnim').textContent = '0';
+
+  lastEndSummary = {
+    mode: state.mode,
+    seed: state.seed,
+    score: state.score,
+    grade,
+    delivered: state.delivered,
+    bestLift: getBrandName(bestTierBrand),
+    day: state.day
+  };
+
+  const endScoreSnapshot = state.score;
+  LeaderboardService.submit({
+    nickname: playerNickname || 'Диспетчер',
+    mode: state.mode,
+    seed: state.seed,
+    score: endScoreSnapshot,
+    bestLift: getBrandName(bestTierBrand),
+    delivered: state.delivered,
+    cleanTrips: state.cleanTrips,
+    day: state.day
+  }).then((isNew) => {
+    if (isNew && endScoreSnapshot > 0) {
+      document.getElementById('endNewRecord').classList.remove('hidden');
+    }
+  });
+
+  document.getElementById('shopModal').classList.add('hidden');
+  document.getElementById('pauseOverlay').classList.add('hidden');
+  document.getElementById('gameOverModal').classList.remove('hidden');
+
+  if (scoreAnimRaf) cancelAnimationFrame(scoreAnimRaf);
+  const animStart = performance.now();
+  const animDur = 900;
+  let lastTickAt = 0;
+  function stepScore(now) {
+    const p = Math.min(1, (now - animStart) / animDur);
+    const eased = 1 - Math.pow(1 - p, 3);
+    document.getElementById('endScoreAnim').textContent = Math.round(endScoreSnapshot * eased);
+    if (p < 1) {
+      if (now - lastTickAt > 65 && endScoreSnapshot > 0) {
+        sfx.tick();
+        lastTickAt = now;
+      }
+      scoreAnimRaf = requestAnimationFrame(stepScore);
+    } else {
+      document.getElementById('endScoreAnim').textContent = endScoreSnapshot;
+      scoreAnimRaf = null;
+      sfx.stamp();
+    }
+  }
+  scoreAnimRaf = requestAnimationFrame(stepScore);
+  refreshStartCareerCard();
+}
+
+// «Почати спочатку» в кар'єрі стирає прогрес, тому просить другого натискання.
+// Випадковий подвійний дотик не рахується.
+const RESTART_LABEL = '↺ Почати спочатку';
+let restartAskedAt = 0;
+
+function resetRestartConfirm() {
+  const btn = document.getElementById('btnRestartFromPause');
+  restartAskedAt = 0;
+  btn.textContent = RESTART_LABEL;
+  btn.classList.replace('btn-coral', 'btn-slate');
+}
+
+function confirmRestart() {
+  if (!state || state.mode !== 'career') return true;
+  if (restartAskedAt) return performance.now() - restartAskedAt > 500;
+  const btn = document.getElementById('btnRestartFromPause');
+  restartAskedAt = performance.now();
+  btn.textContent = 'Стерти прогрес і почати з дня 1?';
+  btn.classList.replace('btn-slate', 'btn-coral');
+  return false;
+}
+
+function togglePause() {
+  if (!document.getElementById('leaderboardModal').classList.contains('hidden')) {
+    closeLeaderboard();
+    return;
+  }
+  if (!state || state.isDemo || state.gameOver || tutActive) return;
+  if (!document.getElementById('shopModal').classList.contains('hidden')) {
+    closeShop();
+    return;
+  }
+  const overlay = document.getElementById('pauseOverlay');
+  const willPause = overlay.classList.contains('hidden');
+  resetRestartConfirm();
+  state.paused = willPause;
+  overlay.classList.toggle('hidden', !willPause);
+  sfx.click();
+}
+
+function showToast(msg) {
+  const container = document.getElementById('toastContainer');
+  if (!container) return;
+  container.innerHTML = `<div class="gloss-panel px-4 py-2 rounded-2xl border border-amber-400/45 text-xs sm:text-sm font-bold text-white shadow-2xl text-center">${escapeHtml(msg)}</div>`;
+  if (toastTimer) clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => { container.innerHTML = ''; }, 2600);
+}
+
+function updateMuteUI() {
+  document.getElementById('iconSoundOn').classList.toggle('hidden', sfx.muted);
+  document.getElementById('iconSoundOff').classList.toggle('hidden', !sfx.muted);
+}
+
+function openLeaderboard(tab = null, scope = 'global') {
+  const typedNick = document.getElementById('nicknameInput').value.trim();
+  if (typedNick) {
+    playerNickname = typedNick;
+    lsSet(LS_NICK, typedNick);
+  }
+  currentLbTab = tab || (state && !state.isDemo ? state.mode : 'shift');
+  currentLbScope = scope;
+  updateLbTabStyles();
+  document.getElementById('leaderboardModal').classList.remove('hidden');
+  renderLeaderboardModal();
+}
+
+function closeLeaderboard() {
+  document.getElementById('leaderboardModal').classList.add('hidden');
+}
+
+function updateLbTabStyles() {
+  document.getElementById('lbTabShift').className = currentLbTab === 'shift'
+    ? 'btn-3d btn-gold py-2 rounded-xl font-display font-extrabold text-xs'
+    : 'btn-3d btn-slate py-2 rounded-xl font-display font-bold text-xs';
+  document.getElementById('lbTabCareer').className = currentLbTab === 'career'
+    ? 'btn-3d btn-gold py-2 rounded-xl font-display font-extrabold text-xs'
+    : 'btn-3d btn-slate py-2 rounded-xl font-display font-bold text-xs';
+  document.getElementById('lbScopeGlobal').className = currentLbScope === 'global'
+    ? 'btn-3d btn-cyan py-1.5 rounded-xl font-bold text-[11px]'
+    : 'btn-3d btn-slate py-1.5 rounded-xl font-bold text-[11px]';
+  document.getElementById('lbScopeSeed').className = currentLbScope === 'seed'
+    ? 'btn-3d btn-cyan py-1.5 rounded-xl font-bold text-[11px]'
+    : 'btn-3d btn-slate py-1.5 rounded-xl font-bold text-[11px]';
+}
+
+function shareChallenge() {
+  if (!lastEndSummary) return;
+  const s = lastEndSummary;
+  const nick = (playerNickname || 'Диспетчер').trim();
+  const hash = `#${s.mode}=${s.seed}&beat=${encodeURIComponent(nick)}:${s.score}`;
+  const url = getShareUrl(hash);
+  const modeName = s.mode === 'career' ? `Кар'єра (День ${s.day})` : 'Спринт 3:00';
+  const text = [
+    `ГОДИНА ПІК: ЛІФТЕР - ${modeName}`,
+    `Ранг: ${s.grade} | Рахунок: ${s.score} | Пасажирів: ${s.delivered}`,
+    `Найкращий ліфт: ${s.bestLift}`,
+    `Побий мій результат у тій самій зміні #${s.seed}:`,
+    url
+  ].join('\n');
+  copyTextToClipboard(text, 'Виклик скопійовано! Надішліть у Telegram.');
+}
+
+function returnToMenu() {
+  if (scoreAnimRaf) {
+    cancelAnimationFrame(scoreAnimRaf);
+    scoreAnimRaf = null;
+  }
+  let unfinishedChallenge = null;
+  if (state && !state.isDemo && state.mode === 'career' && !state.gameOver && state.hearts > 0) {
+    saveCareerProgress();
+    if (state.careerSlot === 'challenge') unfinishedChallenge = { mode: 'career', seed: state.seed, duel: state.duel };
+  }
+  document.getElementById('pauseOverlay').classList.add('hidden');
+  document.getElementById('gameOverModal').classList.add('hidden');
+  document.getElementById('shopModal').classList.add('hidden');
+  document.getElementById('tutorialOverlay').classList.add('hidden');
+  document.getElementById('leaderboardModal').classList.add('hidden');
+  document.getElementById('btnShop').classList.remove('tut-highlight');
+  tutActive = false;
+  shopPreviews = [];
+  flyingCoins = [];
+  cameraShake = 0;
+  dragState = { active: false, dragging: false, shaftIdx: -1, startX: 0, startY: 0, targetFloor: null };
+
+  state = createState('shift', { isDemo: true });
+  spawnOpeningPassengers(2);
+  updateInfoStrip();
+  renderDock();
+  setIncomingChallenge(unfinishedChallenge);
+  document.getElementById('startModal').classList.remove('hidden');
+}
