@@ -63,15 +63,16 @@ RUN = """({seconds, fps, active}) => {
   const log = [], events = [], seen = new Set();
   let ev = null, frame = 0;
   for (let t = 0; t < seconds && !state.gameOver; t += 1 / fps, frame++) {
+    // Черга на поверсі обмежена шістьма: звільняємо її, щоб бачити весь потік.
+    // Записуємо до команд ліфтам: кабіна на тому самому поверсі забирає людину одразу
+    for (const q of state.waitingByFloor) for (const p of q) {
+      if (!seen.has(p.id)) { seen.add(p.id); log.push(`${p.arch}:${p.fromFloor}>${p.toFloor}`); }
+    }
     if (active && frame % Math.round(fps * 1.1) === 0) {
       for (const s of state.shafts) {
         while (s.state === 'broken') repairShaftClick(s.index);
         if (!s.locked && !s.blackoutPaused) dispatchShaftToFloor(s.index, 1 + ((frame * 7 + s.index * 3) % NUM_FLOORS));
       }
-    }
-    // Черга на поверсі обмежена шістьма: звільняємо її, щоб бачити весь потік
-    for (const q of state.waitingByFloor) for (const p of q) {
-      if (!seen.has(p.id)) { seen.add(p.id); log.push(`${p.arch}:${p.fromFloor}>${p.toFloor}`); }
     }
     for (const q of state.waitingByFloor) if (q.length > 3) q.splice(0, 2);
     updateGame(1 / fps);
@@ -125,6 +126,7 @@ def main():
         def new_page(viewport=PHONE, manual=True, ctx=None):
             ctx = ctx or browser.new_context(viewport=viewport, device_scale_factor=2, is_mobile=True, has_touch=True, locale='uk-UA')
             page = ctx.new_page()
+            page.set_default_timeout(8000)  # зламана кнопка має впасти швидко, а не за пів хвилини
             page.errors = []
             page.on('pageerror', lambda e: page.errors.append(str(e)))
             page.route('https://cdn.tailwindcss.com/**', lambda r: r.fulfill(
@@ -137,6 +139,7 @@ def main():
             page.goto('about:blank')
             page.goto(url + hash_, wait_until='load')
             page.evaluate("lsSet(LS_TUT, '1')")
+            if not page.input_value('#nicknameInput'): page.fill('#nicknameInput', 'Гравець')
 
         # --- Запуск
         page = new_page()
@@ -145,9 +148,9 @@ def main():
         version = page.evaluate('GAME_VERSION')
         tags = re.findall(r'(?:src|href)="(?:js|css)/[^"]+\?v=([^"]+)"', (ROOT / 'index.html').read_text())
         t.check('Версія файлів збігається з GAME_VERSION', tags and set(tags) == {version}, f'{version} / {set(tags)}')
-        page.click('#btnStartShift')
-        for _ in range(4): page.click('#btnTutNext')
-        t.check('Навчання проходиться і гра стартує', page.evaluate('!tutActive && !state.paused && !state.isDemo'))
+        page.fill('#nicknameInput', 'Гравець'); page.click('#btnStartShift')
+        t.check('Урок починається без вікон, гра не на паузі', page.evaluate('Boolean(coach.lesson) && !tutActive && !state.paused && !state.isDemo'))
+        page.click('#btnCoachClose')  # «Пропустити»
 
         # --- Дотики: шахта 1, поверх 5
         box = page.evaluate("""() => { const r = canvas.getBoundingClientRect(), c = getCabCenter(0, 5); return [r.left + c.x, r.top + c.y]; }""")
@@ -155,6 +158,107 @@ def main():
         page.touchscreen.tap(*box)
         page.evaluate('() => { for (let i = 0; i < 300; i++) updateGame(1 / 60); }')
         t.check('Дотик до шахти відправляє саме цей ліфт', page.evaluate('state.shafts[0].y === 5 && state.shafts[1].y === 1'))
+
+        # --- Під шахтами фундамент: усе, що вміли нижні блоки, робиться дотиком до самої шахти
+        tap_shaft = """([s, f]) => { const r = canvas.getBoundingClientRect(), c = getCabCenter(s, f); return [r.left + c.x, r.top + c.y]; }"""
+        def tap(s, f): page.touchscreen.tap(*page.evaluate(tap_shaft, [s, f]))
+        gap = page.evaluate('() => innerHeight - canvas.getBoundingClientRect().bottom')
+        t.check('Під будинком немає блоків, поле гри сягає низу екрана', gap < 16, str(gap))
+        page.evaluate("() => { const s = state.shafts[1]; s.y = 1; s.state = 'moving'; s.targetFloor = 8; s.queue = []; }")
+        tap(1, 4); tap(1, 6); queued = page.evaluate('state.shafts[1].queue.join()'); tap(1, 4)
+        t.check('Повторний дотик до поверху прибирає зупинку з черги', queued == '4,6' and page.evaluate('state.shafts[1].queue.join()') == '6', queued)
+        page.evaluate("() => { const s = state.shafts[1]; s.y = 8; s.state = 'idle'; s.targetFloor = null; s.queue = []; }")
+        base = page.evaluate('() => { const r = canvas.getBoundingClientRect(); return [r.left + getCabCenter(1, 1).x, r.bottom - 8]; }')
+        page.touchscreen.tap(*base)
+        t.check('Дотик до фундаменту не відправляє ліфт', page.evaluate("state.shafts[1].state === 'idle' && !state.shafts[1].queue.length"))
+        page.evaluate('() => triggerBreakdown(state.shafts[1])')
+        for _ in range(4): tap(1, 8)
+        t.check('Зламаний ліфт лагодиться дотиками до кабіни', page.evaluate("state.shafts[1].state === 'idle'"))
+        page.evaluate('() => { triggerBreakdown(state.shafts[1]); state.shafts[1].blackoutPaused = true; }')
+        for _ in range(4): tap(1, 8)
+        t.check('Ремонт працює і під час блекауту', page.evaluate("state.shafts[1].state === 'idle'"))
+        page.evaluate("() => { const s = state.shafts[1]; s.blackoutPaused = false; s.y = 4.1; s.state = 'moving'; s.targetFloor = 8; s.queue = [4, 2]; }")
+        tap(1, 4)
+        t.check('Зупинку прибирає дотик, навіть коли кабіна поруч', page.evaluate('state.shafts[1].queue.join()') == '2')
+        page.evaluate('() => { state.coins = 200; }'); tap(2, 4)
+        t.check('Третя шахта відкривається дотиком до неї', page.evaluate('!state.shafts[2].locked && state.coins === 0'))
+
+        # --- Нікнейм: без нього не пускає, збережений удруге не питає
+        refused = 'state.isDemo && document.getElementById("nicknameInput") === document.activeElement'
+        let_in = []
+        for hash_, btn in (('', 'Shift'), ('', 'Career'), ('#shift=ABCD&beat=Олег:900', 'Shift'), ('#career=ABCD', 'Career')):
+            page = new_page(); page.goto(url + hash_, wait_until='load')
+            for nick in ('', '   ', '\u200b\u2060', '\u3164\u2800'):
+                page.fill('#nicknameInput', nick); page.click(f'#btnStart{btn}')
+                if not (page.evaluate(refused) and page.is_visible('#nicknameError')): let_in.append(f'{hash_ or "меню"} {btn} {nick!r}'); break
+        t.check('Без нікнейма гра не починається, навіть за посиланням друга', not let_in, ', '.join(let_in))
+        page = new_page(); page.goto(url + '#career=ABCD', wait_until='load'); page.click('#btnStartCareer')
+        t.check('Невдала спроба не губить виклик друга', page.is_visible('#seedChallengeBanner'))
+        page.evaluate("() => { const i = document.getElementById('nicknameInput'); i.value = ' Оля '; i.dispatchEvent(new Event('input')); }")
+        t.check('Підказка про нікнейм зникає, щойно його введено', not page.is_visible('#nicknameError'))
+        page.evaluate("document.getElementById('btnStartCareer').click()")
+        t.check('З нікнеймом гра починається за кодом друга', page.evaluate('!state.isDemo && state.seed === "ABCD" && playerNickname === "Оля"'))
+        page.goto('about:blank'); page.goto(url, wait_until='load'); page.click('#btnStartShift')
+        t.check('Збережений нікнейм удруге не питають', page.evaluate('!state.isDemo && playerNickname === "Оля"'))
+
+        # --- Технічні підписи: коди режимів, позначки розробника, зайва англійська
+        page = new_page(); open_game(page, '#shift=ABCD')
+        seen = [page.inner_text('body')]
+        for mode in ('Shift', 'Career'):
+            page.click(f'#btnStart{mode}'); seen.append(page.inner_text('body'))
+            page.click('#btnPause'); seen.append(page.inner_text('#pauseOverlay')); page.click('#btnResume')
+            page.evaluate('() => { state.coins = 99999; installLift(0, "otis"); }')
+            page.click('#btnShop'); seen.append(page.inner_text('#shopModal'))
+            page.click('#shopTabUpgrades'); seen.append(page.inner_text('#shopModal')); page.click('#btnCloseShop')
+            page.evaluate('() => { state.score = 900; endGame(); }'); seen.append(page.inner_text('#gameOverModal'))
+            page.click('#btnEndLb'); page.wait_for_selector('#leaderboardList .truncate'); seen.append(page.inner_text('#leaderboardModal'))
+            page.evaluate('() => { closeLeaderboard(); returnToMenu(); }')
+        tech = sorted(set(re.findall(r'#(?:shift|career|[A-Z0-9]{4})\S*|2\.5D|Trade\S*|\bLED\b|\bMVP\b|\bMAX\b|eView|Локально|Хмара|Демо\S*|undefined|NaN|\bnull\b', '\n'.join(seen))))
+        t.check('На екранах немає технічних підписів', not tech, ', '.join(tech))
+
+        # --- Урок і підказки: __frame - один кадр справжнього циклу, час рухає тест
+        page = new_page(); page.goto(url + '#shift=ABCD', wait_until='load')
+        page.fill('#nicknameInput', 'Новачок')
+        page.click('#btnStartShift')
+        page.evaluate("""() => {
+          window.play = sec => { for (let i = 0; i < sec * 60; i++) window.__frame((window.__ts = (window.__ts || performance.now()) + 1000 / 60)); };
+          window.spot = () => { const g = coach.target, r = canvas.getBoundingClientRect(), c = getCabCenter(g.shaftIdx, g.floor); return [r.left + c.x, r.top + c.y]; };
+          state.breakdownRngs = state.breakdownRngs.map(() => () => 1); play(5); }""")
+        t.check('Урок: час стоїть, доки гравець не зробив хід', page.evaluate('state.timeElapsed < 0.1 && Boolean(coach.target)'), str(page.evaluate('state.timeElapsed')))
+        for _ in range(8):  # перший пасажир: забрати й відвезти, завжди торкаючись підсвіченого місця
+            if page.evaluate('!coach.lesson'): break
+            if page.evaluate('Boolean(coach.target)'): page.touchscreen.tap(*page.evaluate('spot()'))
+            page.evaluate('play(3)')
+        t.check('Урок: дотики до підсвіченого привозять першого пасажира', page.evaluate('!coach.lesson && state.delivered > 0 && lsGet(LS_TUT, "") === "1"'))
+        page.evaluate('() => { state.coins = 0; coach.gap = 0; coach.note = null; coach.hint = null; state.waitingByFloor.forEach(q => q.splice(0)); state.coins = 5000; play(0.1); }')
+        t.check('Підказка: вистачає на нову шахту', page.inner_text('#coachTitle') == 'Вистачає на нову шахту', page.inner_text('#coachTitle'))
+        opened = page.evaluate('state.shafts.filter(s => !s.locked).length')
+        page.click('#btnCoachAction')
+        t.check('Кнопка підказки відкриває шахту', page.evaluate('state.shafts.filter(s => !s.locked).length') == opened + 1)
+        page.evaluate('() => { state.shafts.forEach(s => { if (s.locked) { s.locked = false; s.brandId = "sovlift"; } }); state.waitingByFloor.forEach(q => q.splice(0)); coach.gap = 0; play(0.1); }')
+        t.check('Підказка: вистачає на кращий ліфт', page.inner_text('#coachTitle') == 'Вистачає на кращий ліфт', page.inner_text('#coachTitle'))
+        page.click('#btnCoachAction')
+        t.check('Кнопка підказки відкриває магазин', page.is_visible('#shopModal'))
+        page.click('[data-buy-lift="huinyan"]'); page.click('#btnCloseShop')
+        page.evaluate('() => { coach.gap = 0; state.waitingByFloor.forEach(q => q.splice(0)); play(0.1); }')
+        t.check('Після покупки підказка про ліфт більше не з’являється', page.evaluate('coach.hints.lift === HINT_MAX_SHOWS && !(coach.hint && coach.hint.id === "lift")'))
+        page.evaluate('() => { coach.hints = {}; coach.shownNow.clear(); coach.hint = null; coach.gap = 0; state.shafts[0].y = 4.5; triggerBreakdown(state.shafts[0]); play(0.1); }')
+        t.check('Підказка: ліфт зламався', page.inner_text('#coachTitle') == 'Ліфт зламався', page.inner_text('#coachTitle'))
+        cab = page.evaluate('() => { const r = canvas.getBoundingClientRect(), c = getCabCenter(0, 4.4); return [r.left + c.x, r.top + c.y]; }')
+        for _ in range(page.evaluate('state.shafts[0].brokenClicksNeeded') + 2): page.touchscreen.tap(*cab)
+        t.check('Зайві дотики одразу після ремонту не відправляють ліфт', page.evaluate('state.shafts[0].state === "idle" && !state.shafts[0].queue.length'))
+        page.wait_for_timeout(700); page.touchscreen.tap(*cab)
+        t.check('Дотик до кабіни, що застрягла між поверхами, рушає її', page.evaluate('state.shafts[0].queue[0] === 4'), str(page.evaluate('[state.shafts[0].state, state.shafts[0].queue]')))
+        page.click('#btnPause'); page.click('#btnRestartFromPause')
+        t.check('Нова зміна починається без старої підказки', not page.is_visible('#coachCard'))
+        page = new_page(); open_game(page); page.click('#btnStartShift')
+        page.evaluate('() => { for (let i = 0; i < 1200; i++) window.__frame((window.__ts = (window.__ts || performance.now()) + 1000 / 60)); }')
+        t.check('Хто вже вчився раніше, не бачить ні уроку, ні підказок', page.evaluate('state.timeElapsed > 10') and not page.is_visible('#coachCard'))
+        page.evaluate("""() => { const s = state.shafts[0]; s.state = 'idle'; s.queue = []; s.y = 3; state.waitingByFloor[3] = [{ id: 9999, arch: 'manager', fromFloor: 3, toFloor: 5, patience: 20, maxPatience: 27, bobPhase: 0 }]; }""")
+        page.touchscreen.tap(*page.evaluate('() => { const r = canvas.getBoundingClientRect(), c = getCabCenter(0, 3); return [r.left + c.x, r.top + c.y]; }'))
+        t.check('Дотик до кабіни, що стоїть, відчиняє двері', page.evaluate('state.shafts[0].passengers.some(p => p.id === 9999)'))
+        page.click('#btnHelp'); page.click('#btnHelpLesson')
+        t.check('Урок можна пройти ще раз зі шпаргалки', page.evaluate('Boolean(coach.lesson) && !state.paused'))
 
         # --- Збереження кар'єри
         page = new_page(); open_game(page)
@@ -233,6 +337,89 @@ def main():
             t.check(f'Однаковий код - однакові пасажири й події ({mode}, {len(runs[0]["log"])} пасажирів)', same,
                     str([(len(r['log']), r['events']) for r in runs]))
 
+        # --- Зміна дня. Дату підміняємо самі: page.clock ховає від гри, що сторінку перезавантажено
+        def set_date(page, iso):
+            page.add_init_script(f"{{ const D = window.__RealDate = window.__RealDate || Date; window.Date = class extends D {{ constructor(...a) {{ super(...(a.length ? a : ['{iso}'])); }} }}; }}")
+
+        def at(page, iso):
+            set_date(page, iso)
+            page.reload(wait_until='load')
+
+        def finish(page, score):
+            page.evaluate(f'() => {{ state.score = {score}; state.timeElapsed = SHIFT_DURATION - 0.01; updateGame(0.05); }}')
+
+        page = new_page(); set_date(page, '2026-12-24T10:00:00Z'); open_game(page)
+        t.check('Зміна дня: код дня змінюється опівночі за Києвом', page.evaluate("""() =>
+          [['2026-12-24T21:59:00Z', '241226'], ['2026-12-24T22:01:00Z', '251226'], ['2026-07-01T20:59:00Z', '010726'], ['2026-07-01T21:01:00Z', '020726'], ['2026-12-31T22:30:00Z', '010127']]
+            .every(([iso, code]) => getDailyCode(getDailyDay(new Date(iso))) === code)"""))
+        t.check('Зміна дня: дні пишуться правильно', page.evaluate('[1, 2, 5, 11, 12, 21, 22, 111].map(formatDays).join()') == '1 день,2 дні,5 днів,11 днів,12 днів,21 день,22 дні,111 днів')
+        page.click('#btnStartDaily')
+        page.click('#btnPause'); page.click('#btnMenuFromPause')
+        t.check('Зміна дня: недограна зміна не зараховується', page.evaluate('loadDaily() === null'))
+        page.click('#btnStartDaily'); finish(page, 2000)
+        page.click('#btnReplaySameSeed'); finish(page, 1500)
+        t.check('Зміна дня: повторна гра лишає кращий рахунок і не додає день', page.evaluate('(d => d.best === 2000 && d.streak === 1)(loadDaily())'))
+        page.evaluate('() => { copyTextToClipboard = text => { window.__copied = text; }; }'); page.click('#btnShareChallenge')
+        text = page.evaluate('window.__copied')
+        t.check('Зміна дня: у тексті для друга є дата й посилання', 'Зміна дня, 24 грудня' in text and '#shift=241226&beat=' in text and '—' not in text, text)
+        at(page, '2026-12-25T10:00:00Z')
+        t.check('Зміна дня: вчорашній код після перезавантаження не вважається викликом', not page.is_visible('#seedChallengeBanner'))
+        page.click('#btnStartDaily'); finish(page, 1000)
+        t.check('Зміна дня: наступний день додається до лічильника', page.evaluate('(d => d.best === 1000 && d.streak === 2)(loadDaily())') and '2 дні поспіль' in page.inner_text('#endDaily'), page.inner_text('#endDaily'))
+        page.click('#btnPlayNewSeed'); finish(page, 9000)
+        t.check('Зміна дня: звичайний спринт її не зачіпає', page.evaluate('loadDaily().best === 1000') and not page.is_visible('#endDaily'))
+        at(page, '2026-12-27T10:00:00Z')
+        t.check('Зміна дня: після пропуску лічильник починається заново', 'поспіль' not in page.inner_text('#dailyCardDesc'))
+        page.click('#btnStartDaily'); finish(page, 1000)
+        t.check('Зміна дня: після пропуску це знову перший день', page.evaluate('loadDaily().streak === 1'))
+        open_game(page, '#shift=271226&beat=Олег:900'); page.click('#btnStartDaily')
+        t.check('Зміна дня: виклик друга на сьогодні стає дуеллю', page.evaluate('state.dailyDay > 0 && state.duel && state.duel.score === 900'))
+        open_game(page, '#shift=261226&beat=Олег:900'); page.click('#btnStartShift')
+        t.check('Зміна дня: вчорашній виклик - звичайна дуель', page.evaluate('state.dailyDay === null && state.duel.score === 900 && state.seed === "261226"'))
+        open_game(page, '#shift=271226')
+        t.check('Зміна дня: посилання без рахунку пояснює, що це зміна дня', 'зміна дня' in page.inner_text('#seedChallengeText'), page.inner_text('#seedChallengeText'))
+        page.set_viewport_size(SMALL)
+        t.check('Зміна дня: напис про виклик вміщується на 360 пікселях', page.evaluate('seedChallengeText.scrollWidth <= seedChallengeText.clientWidth'))
+        page.set_viewport_size(PHONE)
+        page.click('#btnStartShift')
+        t.check('Зміна дня: спринт за таким посиланням - теж зміна дня', page.evaluate('state.dailyDay > 0'))
+        page.evaluate("() => { const d = getDailyDay(); lsSet(LS_DAILY, JSON.stringify({ day: d + 1, best: 3000, streak: 9 })); }"); finish(page, 1000)
+        t.check('Зміна дня: дограна після півночі не затирає новіший запис', page.evaluate('(d => d.best === 3000 && d.streak === 9)(loadDaily())'))
+        page.click('#btnEndLb'); page.wait_for_timeout(100)
+        t.check('Таблиця лідерів зі звіту відкривається поверх звіту', page.evaluate("() => { const r = leaderboardList.getBoundingClientRect(); return leaderboardModal.contains(document.elementFromPoint(r.left + r.width / 2, r.top + 10)); }"))
+        t.check('Зі звіту зміни дня відкривається таблиця зміни дня', page.inner_text('#lbScopeSeed') == 'Зміна дня' and page.evaluate("currentLbScope === 'seed'"))
+        page.click('#btnCloseLeaderboard')
+        t.check('Зміна дня: без помилок у консолі', not page.errors, '; '.join(page.errors))
+
+        # --- Пізня кар'єра: після дня 8 складність росте далі, а перші дні лишаються як були
+        page = new_page(); open_game(page)
+        late = page.evaluate("""() => {
+          const D = CAREER_DAY_DURATION, days = [8, 9, 15, 25, 40];
+          const ev = createEventTimeline('career', 'career-LATE'), starts = new Set();
+          for (let t = 0; t < 40 * D; t += 0.5) { const e = ev.at(t); if (e) starts.add(e.startsAt); }
+          const perDay = (a, b) => [...starts].filter(s => s >= (a - 1) * D && s < b * D).length / (b - a + 1);
+          state = createState('career', { seed: 'LATE' });
+          return {
+            interval: days.map(d => getPhaseAt('career', (d - 1) * D + 1).interval),
+            wear: days.map(d => { state.day = d; return getBreakdownRate(BRAND_MAP.kone); }),
+            early: perDay(1, 8), late: perDay(10, 40)
+          };
+        }""")
+        t.check('Перші 8 днів кар’єри без додаткового зносу', late['interval'][0] == 1.15 and late['wear'][0] == 0.0005, str(late))
+        t.check('Після дня 8 поломок щодня більше', late['wear'] == sorted(set(late['wear'])), str(late['wear']))
+        t.check('Після дня 8 пасажири йдуть частіше, але не частіше за межу',
+                late['interval'][1] < 1.15 and late['interval'] == sorted(late['interval'], reverse=True) and late['interval'][-1] == 0.7, str(late['interval']))
+        t.check('Після дня 8 близько двох подій за день', 1.8 <= late['late'] <= 2.2 and late['early'] < 1.5, f"{late['early']:.2f} / {late['late']:.2f}")
+        runs = []
+        for fps, active in ((60, False), (30, True)):
+            page = new_page(); open_game(page, '#career=DUEL'); page.click('#btnStartCareer')
+            page.evaluate('() => { state.day = 10; state.timeElapsed = 9 * CAREER_DAY_DURATION; commitCareerCheckpoint(); saveCareerProgress(); }')
+            page.reload(wait_until='load'); page.click('#btnStartCareer')
+            page.evaluate('() => { state.hearts = state.maxHearts = 9999; }')
+            runs.append(page.evaluate(RUN, {'seconds': 150, 'fps': fps, 'active': active}))
+            page.context.close()
+        t.check('У пізній кар’єрі однаковий код теж дає однакових пасажирів', runs[0] == runs[1] and len(runs[0]['log']) > 100, str([len(r['log']) for r in runs]))
+
         # --- Посилання
         page = new_page(); open_game(page, '#shift=ABCD&beat=100%:500')
         t.check('Пошкоджене посилання не ламає запуск', not page.errors and page.is_visible('#seedChallengeBanner'), '; '.join(page.errors))
@@ -304,7 +491,6 @@ def main():
         page.click('#btnEndLb')
         on_top = """id => { const m = document.getElementById(id), r = m.firstElementChild.getBoundingClientRect();
           return m.contains(document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2)); }"""
-        t.check('Таблиця лідерів зі звіту відкривається поверх нього', page.evaluate(on_top, 'leaderboardModal'))
         page.evaluate('closeLeaderboard()')
         t.check('Після таблиці лідерів знову видно звіт', page.evaluate(on_top, 'gameOverModal'))
         page.evaluate('() => { startGame("shift"); lsSet(LS_LB, "[null]"); LeaderboardService.submit = async () => false; endGame(); }')
@@ -333,8 +519,54 @@ def main():
               return bad;
             }""")
             t.check(f'Звіт уміщується на екрані ({vp["width"]}×{vp["height"]})', not cut, ', '.join(cut))
-            if shots: page.wait_for_timeout(1200); page.screenshot(path=str(shots / f'5-report-{vp["width"]}.png'))
+            if shots: page.wait_for_timeout(1200); page.screenshot(path=str(shots / f'7-report-{vp["width"]}.png'))
             page.context.close()
+
+        page = new_page(viewport=SMALL); open_game(page)
+        own = page.evaluate('''async () => { const isNew = await LeaderboardService.submit({ nickname: 'Олександр', mode: 'shift', seed: 'AB23',
+          score: 1000, bestLift: 'KONE DX', delivered: 40, cleanTrips: 10, day: 1 });
+          return isNew && (await LeaderboardService.fetchRecords('shift')).some(r => r.score === 1000); }''')
+        t.check('Тезка вигаданого гравця бачить свій результат і рекорд', own)
+
+        # --- Спільний рейтинг: замість Firebase відповідає тест
+        cloud, asked, cors = {'shift': {}, 'career': {}}, [], {'Access-Control-Allow-Origin': '*'}
+        def fake_firebase(route):
+            req = route.request
+            mode = req.url.split('/scores/')[1].split('.json')[0]
+            if req.method == 'POST':
+                cloud[mode][f'id{len(cloud[mode])}'] = json.loads(req.post_data)
+                return route.fulfill(json={'name': 'id'}, headers=cors)
+            asked.append(req.url)
+            route.fulfill(content_type='application/json', body=json.dumps(cloud[mode] or None), headers=cors)
+        config = re.sub(r"FIREBASE_DB_URL = '[^']*'", "FIREBASE_DB_URL = 'https://lifter.test'", (ROOT / 'js/config.js').read_text())
+        def cloud_page(handler):
+            page = new_page(viewport=SMALL)
+            page.route('**/js/config.js*', lambda r: r.fulfill(content_type='text/javascript', body=config))
+            page.route('https://lifter.test/**', handler)
+            open_game(page)
+            return page
+        def board(page):
+            page.evaluate("openLeaderboard('shift')")
+            page.wait_for_function("!document.getElementById('leaderboardList').textContent.includes('Завантаження')", timeout=10000, polling=100)
+            return page.inner_text('#leaderboardList')
+        first, second = cloud_page(fake_firebase), cloud_page(fake_firebase)
+        text = board(first)
+        t.check('Спільний рейтинг: порожня база не показує вигаданих гравців', text == 'Записів ще немає. Перше місце вільне!', text)
+        first.evaluate('''async () => { for (const score of [900, 1500, 1200]) await LeaderboardService.submit({ nickname: 'Аня', mode: 'shift', seed: 'AB23',
+          score, bestLift: 'KONE DX', delivered: 40, cleanTrips: 10, day: 1 }); await LeaderboardService.pendingSubmit; }''')
+        text = board(second)
+        t.check('Спільний рейтинг: другий телефон бачить найкращий результат одним рядком', text.count('Аня') == 1 and '1500' in text, text)
+        t.check('Спільний рейтинг: завантажуються лише найкращі записи', all('orderBy=' in u and 'limitToLast=' in u for u in asked), str(asked))
+        t.check('Спільний рейтинг: час запису ставить сервер', all(r['ts'] == {'.sv': 'timestamp'} for r in cloud['shift'].values()))
+        if shots: second.screenshot(path=str(shots / '5-leaderboard.png'))
+        offline = cloud_page(lambda r: r.abort())
+        text = board(offline)
+        offline.evaluate('''async () => { await LeaderboardService.submit({ nickname: 'Аня', mode: 'shift', seed: 'AB23',
+          score: 900, bestLift: 'KONE DX', delivered: 40, cleanTrips: 10, day: 1 }); }''')
+        own = board(offline)
+        t.check("Спільний рейтинг: без зв'язку гра це каже й показує власні результати", 'зараз недоступний' in text and 'зараз недоступний' in own
+                and 'Аня' in own and 'Олександр' not in own and not offline.errors, own)
+        if shots: offline.screenshot(path=str(shots / '6-leaderboard-offline.png'))
 
         # --- Вигляд і швидкодія зі справжнім циклом анімації
         page = new_page(manual=False); open_game(page, '#shift=ABCD')

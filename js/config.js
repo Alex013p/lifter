@@ -1,7 +1,7 @@
 // =========================================================================
 // 0. CLOUD LEADERBOARD CONFIG (Optional Firebase Realtime DB REST URL)
 // =========================================================================
-const GAME_VERSION = '6.4.0';
+const GAME_VERSION = '6.6.0';
 const PUBLIC_URL = 'https://alex013p.github.io/lifter/';
 const FIREBASE_DB_URL = ''; // Вставте URL Firebase Realtime DB (напр. https://your-app-default-rtdb.europe-west1.firebasedatabase.app)
 
@@ -15,11 +15,13 @@ const CAREER_DAY_DURATION = 75;
 const COMBO_DURATION = 6.0;
 
 const LS_TUT = 'liftrush_tut_v6';
+const LS_HINTS = 'liftrush_hints_v6'; // які підказки вже показано. Немає ключа - гравець навчився ще до них
 const LS_NICK = 'liftrush_nick_v6';
 const LS_LB = 'liftrush_lb_v6_s2';
 const LS_CAREER_SAVE = 'liftrush_career_save_v6';
 const LS_CAREER_CHALLENGE_SAVE = 'liftrush_career_challenge_v6'; // кар'єра з виклику друга, окремо від власної
 const LS_OWN_HASH = 'liftrush_own_hash_v6'; // код останньої власної зміни, щоб не плутати його з викликом
+const LS_DAILY = 'liftrush_daily_v6'; // зміна дня: останній день, рекорд за нього, дні поспіль
 const LS_MUTE = 'liftrush_mute_v6';
 const LS_SAFE = 'liftrush_safe_v6';
 
@@ -90,7 +92,7 @@ const ELEVATOR_BRANDS = [
     doorTime: 0.78, breakdownRate: 0.028, relPct: 48,
     repairClicks: 4, repairFee: 20, tipMult: 1.15, tipPct: 45,
     accent: '#94a3b8', lightRgb: '224, 242, 254', lightAlpha: 0.20,
-    desc: 'Матова оцинкована кабіна, холодна лампа, 7-сегментний LED. Чайові ×1.15.'
+    desc: 'Матова оцинкована кабіна, холодна лампа й червоні цифри на табло. Чайові ×1.15.'
   },
   {
     id: 'otis', tier: 2, name: 'Otis Gen3', safeName: 'OT1S Gen3', short: 'Otis Gen3', safeShort: 'OT1S', origin: 'Сучасний',
@@ -99,7 +101,7 @@ const ELEVATOR_BRANDS = [
     doorTime: 0.60, breakdownRate: 0.010, relPct: 74,
     repairClicks: 4, repairFee: 10, tipMult: 1.35, tipPct: 65,
     accent: '#38bdf8', lightRgb: '56, 189, 248', lightAlpha: 0.26,
-    desc: 'Шліфована нержавійка, LED-стеля та синій eView. Чайові ×1.35.'
+    desc: 'Шліфована нержавійка, світла стеля та синє табло. Чайові ×1.35.'
   },
   {
     id: 'schindler', tier: 3, name: 'Schindler 5500', safeName: 'Schindl3r 5500', short: 'Schindler', safeShort: 'Schindl3r', origin: 'Бізнес',
@@ -108,7 +110,7 @@ const ELEVATOR_BRANDS = [
     doorTime: 0.46, breakdownRate: 0.003, relPct: 90,
     repairClicks: 5, repairFee: 0, tipMult: 1.70, tipPct: 82,
     accent: '#f43f5e', lightRgb: '244, 63, 94', lightAlpha: 0.30,
-    desc: 'Титан, димчасте скло, червоно-янтарні LED-колони. Безкоштовний ремонт, ×1.7.'
+    desc: 'Титан, димчасте скло, червоно-бурштинове світло. Безкоштовний ремонт, чайові ×1.7.'
   },
   {
     id: 'kone', tier: 4, name: 'KONE DX', safeName: 'K0NE DX', short: 'KONE DX', safeShort: 'K0NE DX', origin: 'Преміум',
@@ -117,7 +119,7 @@ const ELEVATOR_BRANDS = [
     doorTime: 0.34, breakdownRate: 0.0005, relPct: 100,
     repairClicks: 5, repairFee: 0, tipMult: 2.20, tipPct: 100,
     accent: '#22d3ee', lightRgb: '34, 211, 238', lightAlpha: 0.36,
-    desc: 'Панорамне сапфірове скло, північне сяйво Aurora та неоновий шлейф. Чайові ×2.2!'
+    desc: 'Панорамне сапфірове скло, північне сяйво та неоновий шлейф. Чайові ×2.2!'
   }
 ];
 const BRAND_MAP = Object.fromEntries(ELEVATOR_BRANDS.map(b => [b.id, b]));
@@ -186,25 +188,44 @@ const OSBB_EVENTS = [
   { id: 'delivery', iconKey: 'box',   title: 'ГОДИНА ДОСТАВОК', sub: 'Хвиля кур’єрів на 1-му • Чайові ×1.5', color: '#fb923c', dur: 15 }
 ];
 
-const TUTORIAL_STEPS = [
-  {
-    iconKey: 'tutTouch', title: 'Ручне керування шахтами',
-    desc: 'Тисни на будь-який поверх усередині Шахти 1, 2 або 3, щоб послати саме ЦЕЙ ліфт (до 3 зупинок у черзі). Або потягни кабіну пальцем вгору-вниз по її шахті!',
-    btn: 'ОК, далі →', highlightShop: false
-  },
-  {
-    iconKey: 'tutUsers', title: 'Пасажири та пріоритети',
-    desc: 'VIP і «червоні» пасажири сідають першими! Кур’єр (⚡₴) поспішає, але платить ×1.5. Будівельник (2×) займає 2 слоти ваги.',
-    btn: 'ОК, далі →', highlightShop: false
-  },
-  {
-    iconKey: 'tutWrench', title: 'Поломки та події ОСББ',
-    desc: 'Старі ліфти іноді іскрять - тапай по кабіні або кнопці Ремонт знизу. Також стеж за подіями: міні-блекаут, VIP-делегація та година доставок!',
-    btn: 'ОК, далі →', highlightShop: false
-  },
-  {
-    iconKey: 'tutShop', title: 'Магазин і прокачка',
-    desc: 'Заробляй чайові ₴, відкривай 3-тю шахту та апгрейдь ліфти аж до KONE DX! А в нижньому доці можна в один тап очистити чергу зупинок.',
-    btn: 'Поїхали!', highlightShop: true
-  }
+// Пізня кар'єра: після дня afterDay будинок щодня трохи важчий, і так без межі.
+// Дні до afterDay включно ці числа не змінюють.
+const CAREER_LATE = {
+  afterDay: 8,
+  intervalStep: 0.03,   // на стільки секунд щодня частіше з'являються пасажири
+  intervalMin: 0.70,    // частіше вже не буде: на поверхах просто не лишиться місця
+  wearPerDay: 0.004,    // на стільки щодня росте шанс поломки на поверх, однаково для всіх ліфтів
+  eventGapMin: 18,      // пауза між подіями: разом із тривалістю виходить дві події за день
+  eventGapSpread: 9
+};
+
+// Перший урок: гравець сам забирає і відвозить одного пасажира. Логіка в js/tutorial.js
+const LESSON_TEXTS = {
+  pickup:   f => ({ title: `На ${f}-му поверсі чекають`, desc: 'Дотик туди, де світиться, і ліфт поїде.' }),
+  openHere: () => ({ title: 'Пасажир уже поруч', desc: 'Дотик до кабіни, і двері відчиняться.' }),
+  coming:   () => ({ title: 'Ліфт уже їде', desc: 'Двері відчиняться самі, і пасажир зайде.' }),
+  deliver:  f => ({ title: `Пасажиру на ${f}-й поверх`, desc: 'Номер видно над ним. Дотик туди!' }),
+  riding:   () => ({ title: 'Їдемо', desc: 'Що швидше, то більші чайові.' }),
+  broken:   () => ({ title: 'Ліфт зламався', desc: 'Кілька дотиків до кабіни його полагодять.' }),
+  done:     () => ({ title: 'Перші чайові!', desc: 'На них купують кращі ліфти. Гарної зміни!' })
+};
+
+// Підказки перших змін. Кожна з'являється вчасно, найбільше двічі, і зникає назавжди, щойно гравець зробив це сам
+const HINT_MAX_SHOWS = 2;
+const HINT_GAP = 6; // секунд тиші між підказками
+const HINT_TEXTS = {
+  broken: { title: 'Ліфт зламався', desc: 'Кілька дотиків до кабіни, і знову обрати поверх.', ttl: 10 },
+  red:    { title: 'Комусь уривається терпець', desc: 'Хто почервонів, той скоро піде. Спершу по нього.', ttl: 7 },
+  shaft:  { title: 'Вистачає на нову шахту', desc: 'Ще один ліфт, і черги коротші.', ttl: 14, btn: 'Відкрити' },
+  lift:   { title: 'Вистачає на кращий ліфт', desc: 'Він швидший, і чайові більші.', ttl: 14, btn: 'Обрати' },
+  queue:  { title: 'Можна наперед', desc: 'Поки ліфт їде, можна додати ще до трьох зупинок.', ttl: 8 }
+};
+
+// Шпаргалка за кнопкою «?»
+const HELP_ROWS = [
+  { iconKey: 'tutTouch',  text: 'Дотик до поверху в шахті - ліфт їде туди. Можна додати до трьох зупинок, а повторний дотик зупинку прибирає. Кабіну можна й потягнути пальцем.' },
+  { iconKey: 'tutUsers',  text: 'Над пасажиром - номер його поверху. Кільце навколо показує, скільки ще чекатиме.' },
+  { iconKey: 'crown',     text: 'VIP і червоні сідають першими. Кур’єр поспішає, але платить більше. Будівельник займає два місця.' },
+  { iconKey: 'tutWrench', text: 'Ліфт іскрить - кілька дотиків до кабіни його полагодять. Після ремонту треба знову обрати поверх.' },
+  { iconKey: 'tutShop',   text: 'На чайові в магазині купують шахти, ліфти й апгрейди будинку.' }
 ];

@@ -7,6 +7,16 @@ document.getElementById('btnStartShift').addEventListener('click', () => {
   startGame('shift', challenge ? { seed: challenge.seed, duel: challenge.duel } : {});
 });
 
+document.getElementById('btnStartDaily').addEventListener('click', () => {
+  sfx.init(); sfx.click();
+  const seed = getDailyCode();
+  const challenge = incomingChallenge && incomingChallenge.mode === 'shift' && incomingChallenge.seed === seed ? incomingChallenge : null;
+  startGame('shift', { seed, duel: challenge ? challenge.duel : null });
+});
+// Гру могли лишити відкритою до наступного дня
+document.addEventListener('visibilitychange', () => { if (!document.hidden) refreshDailyCard(); });
+setInterval(refreshDailyCard, 60000);
+
 document.getElementById('btnStartCareer').addEventListener('click', () => {
   sfx.init(); sfx.click();
   const { careerSlot, challenge, save } = getCareerStartPlan();
@@ -33,7 +43,6 @@ document.getElementById('btnClearSeed').addEventListener('click', () => {
 document.getElementById('chkSafeNames').addEventListener('change', (e) => {
   safeNamesMode = Boolean(e.target.checked);
   lsSet(LS_SAFE, safeNamesMode ? '1' : '0');
-  renderDock();
   if (!document.getElementById('shopModal').classList.contains('hidden')) renderShop();
 });
 
@@ -63,7 +72,7 @@ document.getElementById('btnRestartFromPause').addEventListener('click', () => {
 document.getElementById('btnMenuFromPause').addEventListener('click', () => { sfx.click(); returnToMenu(); });
 
 document.getElementById('btnStartLb').addEventListener('click', () => { sfx.init(); sfx.click(); openLeaderboard('shift', 'global'); });
-document.getElementById('btnEndLb').addEventListener('click', () => { sfx.click(); openLeaderboard(state ? state.mode : 'shift', 'global'); });
+document.getElementById('btnEndLb').addEventListener('click', () => { sfx.click(); openLeaderboard(state ? state.mode : 'shift', state && state.dailyDay ? 'seed' : 'global'); });
 document.getElementById('btnCloseLeaderboard').addEventListener('click', () => { sfx.click(); closeLeaderboard(); });
 document.getElementById('lbTabShift').addEventListener('click', () => { sfx.click(); currentLbTab = 'shift'; updateLbTabStyles(); renderLeaderboardModal(); });
 document.getElementById('lbTabCareer').addEventListener('click', () => { sfx.click(); currentLbTab = 'career'; updateLbTabStyles(); renderLeaderboardModal(); });
@@ -71,9 +80,9 @@ document.getElementById('lbScopeGlobal').addEventListener('click', () => { sfx.c
 document.getElementById('lbScopeSeed').addEventListener('click', () => { sfx.click(); currentLbScope = 'seed'; updateLbTabStyles(); renderLeaderboardModal(); });
 document.getElementById('btnCopyShareLb').addEventListener('click', () => {
   sfx.click();
-  const seed = (state && !state.isDemo) ? state.seed : (incomingChallenge ? incomingChallenge.seed : generateSeedCode());
+  const seed = getLbSeed() || generateSeedCode();
   const hash = `#${currentLbTab}=${seed}`;
-  copyTextToClipboard(getShareUrl(hash), `Посилання ${hash} скопійовано!`);
+  copyTextToClipboard(getShareUrl(hash), 'Посилання скопійовано!');
 });
 
 document.getElementById('btnShareChallenge').addEventListener('click', () => { sfx.click(); shareChallenge(); });
@@ -89,7 +98,7 @@ document.getElementById('btnPlayNewSeed').addEventListener('click', () => {
 document.getElementById('btnEndMenu').addEventListener('click', () => { sfx.click(); returnToMenu(); });
 
 window.addEventListener('resize', () => { placeHudStats(); resizeCanvas(); });
-// Поле змінює висоту й без події resize, наприклад коли з'являється нижній док. Без нового розрахунку
+// Поле змінює висоту й без події resize, наприклад коли змінюється висота панелей над ним. Без нового розрахунку
 // дотик потрапляє на сусідній поверх. Зміна розміру стирає canvas, тому одразу малюємо його знову.
 new ResizeObserver(() => { resizeCanvas(); if (state) render(); }).observe(wrapper);
 window.addEventListener('hashchange', () => {
@@ -101,13 +110,17 @@ function loop(ts) {
   const dt = Math.min(0.05, Math.max(0, (ts - lastTime) / 1000));
   lastTime = ts;
 
-  updateGame(dt);
+  if (!lessonHoldsTime()) updateGame(dt);
+  updateCoach(dt);
   render();
+  drawCoachTarget(ctx);
   updateAndRenderFlyingCoins(dt);
   renderShopPreviews(ts / 1000);
 
   requestAnimationFrame(loop);
 }
+
+document.getElementById('nicknameInput').addEventListener('input', () => { if (readNickname()) showNicknameError(false); });
 
 // Boot
 document.getElementById('nicknameInput').value = playerNickname;
@@ -116,11 +129,10 @@ updateMuteUI();
 initTextures();
 placeHudStats();
 resizeCanvas();
-document.getElementById('gameVersion').textContent = `v${GAME_VERSION.replace(/\.0$/, '')}`;
+document.getElementById('gameVersion').textContent = `Версія ${GAME_VERSION.replace(/\.0$/, '')}`;
 applyIncomingHash(true);
 
 state = createState('shift', { isDemo: true });
 spawnOpeningPassengers(2);
 updateInfoStrip();
-renderDock();
 requestAnimationFrame(loop);

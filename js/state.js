@@ -15,8 +15,7 @@ let shopPreviews = [];
 let pendingInstallFx = [];
 let flyingCoins = [];
 let dragState = { active: false, dragging: false, shaftIdx: -1, startX: 0, startY: 0, targetFloor: null };
-let tutStep = 0;
-let tutActive = false;
+let tutActive = false; // відкрито шпаргалку
 let cameraShake = 0;
 let lastTime = 0;
 let incomingChallenge = null; // виклик з адреси сторінки: { mode, seed, duel }
@@ -25,7 +24,7 @@ let shownManualHint = false;
 let lastEndSummary = null;
 let hudCache = {};
 
-let layout = { w: 800, h: 600, roofH: 48, lobbyW: 250, shaftW: 160, floorH: 64 };
+let layout = { w: 800, h: 600, roofH: 48, lobbyW: 250, shaftW: 160, floorH: 64, baseH: 42 };
 
 const SKYLINE = Array.from({ length: 18 }, (_, i) => ({
   xFrac: i / 18,
@@ -65,7 +64,7 @@ function createShaft(index, brandId, locked = false) {
 function createState(mode, { isDemo = false, seed = generateSeedCode(), duel = null, day = 1, careerSlot = 'main' } = {}) {
   const seedKey = `${mode}-${seed}`;
   const startsAt = (day - 1) * CAREER_DAY_DURATION;
-  const eventTimeline = createEventTimeline(seedKey);
+  const eventTimeline = createEventTimeline(mode, seedKey);
   const passengerTimeline = createPassengerTimeline(isDemo ? 'demo' : mode, seedKey, t => isDemo ? null : eventTimeline.at(t));
   passengerTimeline.takeUntil(startsAt); // продовження кар'єри: попередні дні вже минули
   return {
@@ -118,7 +117,7 @@ function updateInfoStrip() {
   if (!state || state.isDemo) {
     inner.style.borderColor = 'rgba(255,255,255,0.10)';
     iconEl.innerHTML = '';
-    titleEl.textContent = 'Демо-режим ОСББ';
+    titleEl.textContent = 'Година пік';
     titleEl.style.color = '#94a3b8';
     subEl.textContent = 'Тисніть у потрібну шахту або тягніть кабіну';
     rightEl.innerHTML = '';
@@ -165,7 +164,8 @@ function updateInfoStrip() {
   iconEl.innerHTML = '';
   titleEl.textContent = ph.name;
   titleEl.style.color = '#e2e8f0';
-  subEl.textContent = state.mode === 'career' ? `День ${state.day} • #${state.seed}` : `Зміна #${state.seed}`;
+  subEl.textContent = state.mode !== 'career' ? (state.dailyDay ? 'Зміна дня' : '')
+    : getLateDays(state.day) > 0 ? 'Знос росте' : `День ${state.day}`;
   rightEl.innerHTML = '';
 }
 
@@ -199,7 +199,6 @@ function startOsbbEvent(ev) {
   state.activeEvent = { ...ev, timeLeft: ev.endsAt - state.timeElapsed, genShaftIdx };
   sfx.eventChime();
   updateInfoStrip();
-  renderDock();
 }
 
 function clearActiveEvent() {
@@ -207,7 +206,6 @@ function clearActiveEvent() {
   for (const s of state.shafts) s.blackoutPaused = false;
   state.activeEvent = null;
   updateInfoStrip();
-  renderDock();
 }
 
 // Події йдуть за розкладом зміни, а не за таймером, тому однакові для всіх гравців
