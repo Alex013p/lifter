@@ -112,6 +112,7 @@ function loop(ts) {
 document.getElementById('nicknameInput').value = playerNickname;
 document.getElementById('chkSafeNames').checked = safeNamesMode;
 updateMuteUI();
+loadLook();
 resizeCanvas();
 document.getElementById('gameVersion').textContent = `v${GAME_VERSION.replace(/\.0$/, '')}`;
 applyIncomingHash(true);

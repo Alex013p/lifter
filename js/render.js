@@ -64,12 +64,11 @@ function render() {
   const blend = getSkyBlend(), light = getSkyLight(blend);
   syncSkyUi(blend, light.theme, blackoutLevel);
   // У темряві блекауту кабіна на генераторі світить найяскравіше
-  light.dark = Math.max(light.dark, blackoutLevel * 0.5);
   light.spill = Math.max(light.spill, blackoutLevel * 0.95);
   light.glow = Math.max(light.glow, blackoutLevel * 1.1);
 
   ctx.save();
-  if (cameraShake > 0 && !reducedMotion.matches) ctx.translate((Math.random() - 0.5) * 24 * cameraShake, (Math.random() - 0.5) * 24 * cameraShake);
+  if (cameraShake > 0 && !state.paused && !reducedMotion.matches) ctx.translate((Math.random() - 0.5) * 24 * cameraShake, (Math.random() - 0.5) * 24 * cameraShake);
 
   ctx.drawImage(getBackdrop(blend.from, now * 1000), 0, 0, w, h);
   if (blend.t > 0.01) { ctx.globalAlpha = blend.t; ctx.drawImage(getBackdrop(blend.to, now * 1000), 0, 0, w, h); ctx.globalAlpha = 1; }
@@ -91,19 +90,10 @@ function render() {
 
 function drawCorridorLight(f, light, live, now) {
   const top = layout.roofH + (NUM_FLOORS - f) * layout.floorH, h = layout.floorH - SLAB_H, w = getShaftX(0);
-  const lamp = lampLevel[f] * (1 - blackoutLevel), shade = light.dark * (1 - lamp);
-  if (shade > 0.02) { ctx.fillStyle = `rgba(5,8,28,${shade})`; ctx.fillRect(0, top, w, h); }
+  const lamp = lampLevel[f] * (1 - blackoutLevel);
 
-  ctx.globalCompositeOperation = 'lighter';
-  if (lamp > 0.02) {
-    const coneW = Math.min(w * 1.25, 230);
-    ctx.save();
-    ctx.beginPath(); ctx.rect(0, top, w, h + SLAB_H); ctx.clip();
-    ctx.globalAlpha = light.lamp * lamp; ctx.drawImage(lampConeSprite(), w / 2 - coneW / 2, top + 2, coneW, h);
-    ctx.globalAlpha = Math.min(1, light.lamp * lamp * 1.3); ctx.drawImage(floorShineSprite(LAMP_LIGHT), w / 2 - coneW * 0.4, top + h, coneW * 0.8, 4);
-    ctx.restore();
-    ctx.globalAlpha = lamp; fillRound(ctx, w / 2 - 9, top + 1.4, 18, 2.6, 1.3, '#fff3d0');
-  }
+  ctx.globalCompositeOperation = 'screen'; // додає світло, але не засвічує світле до білих плям
+  if (lamp > 0.02) { ctx.globalAlpha = light.lamp * lamp; drawCorridorPic(ctx, lookPics.get(`floor${f}-lamp`), top, w, h); }
   if (state.waitingByFloor[f].some(p => getMood(p) === 2)) { // комусь уривається терпець
     ctx.globalAlpha = (reducedMotion.matches ? 0.3 : 0.22 + 0.13 * Math.sin(now * 7)) * (light.theme.light ? 0.7 : 1);
     ctx.drawImage(sideLightSprite('#ff4d5e'), 0, top, w, h);
@@ -111,8 +101,7 @@ function drawCorridorLight(f, light, live, now) {
   for (const shaft of live) {
     const k = getCabLight(shaft, f) * light.spill * (1 - shaft.index * 0.16), color = CAB_LOOKS[shaft.brandId].light;
     if (k < 0.02) continue;
-    ctx.globalAlpha = Math.min(1, k * 0.8); ctx.drawImage(sideLightSprite(color), 0, top, w, h);
-    ctx.globalAlpha = Math.min(1, k); ctx.drawImage(floorShineSprite(color), w * 0.2, top + h - 0.5, w * 0.8, 3.6);
+    ctx.globalAlpha = Math.min(1, k * 1.1); drawCorridorPic(ctx, tintedLight(`floor${f}-side`, color), top, w, h);
   }
   ctx.globalAlpha = 1; ctx.globalCompositeOperation = 'source-over';
 
@@ -129,10 +118,12 @@ function drawShaftLight(shaft, light, now) {
   const cabY = getCabCenter(s, shaft.y).y, color = CAB_LOOKS[shaft.brandId].light, power = cabPower[s];
 
   ctx.save();
-  ctx.beginPath(); ctx.rect(x + 3, roofH, w - 6, shaftH + layout.baseH * 0.5); ctx.clip();
-  ctx.globalCompositeOperation = 'lighter';
-  ctx.globalAlpha = Math.min(1, 0.62 * light.glow * power);
+  ctx.beginPath(); ctx.rect(x + 3.5, roofH, w - 7, shaftH + layout.baseH); ctx.clip();
+  ctx.globalCompositeOperation = 'color-dodge'; // проявляє цеглу, а не затягує її туманом
+  ctx.globalAlpha = Math.min(1, 0.78 * light.glow * power);
   ctx.drawImage(glowSprite(color), x - w * 0.35, cabY - floorH * 2.4, w * 1.7, floorH * 4.8);
+  ctx.globalCompositeOperation = 'lighter'; ctx.globalAlpha = Math.min(1, 0.16 * light.glow * power);
+  ctx.drawImage(glowSprite(color), x - w * 0.35, cabY - floorH * 1.8, w * 1.7, floorH * 3.6);
   for (const tr of shaft.trail) { // шлейф швидкого ліфта
     ctx.globalAlpha = tr.alpha * 0.7;
     ctx.drawImage(glowSprite(color), x, getCabCenter(s, tr.y).y - floorH * 0.7, w, floorH * 1.4);
@@ -188,16 +179,18 @@ function getNearestLight(f, live) {
   return best;
 }
 function getShadowPower(f, light, lit) {
-  return Math.max((lit ? lit.power : 0) * 0.55 * light.spill, light.theme.light ? 0.1 : 0.16 * lampLevel[f]);
+  return Math.max((lit ? lit.power : 0) * 0.55 * light.spill, light.theme.light ? 0.14 : 0.2 * lampLevel[f]);
 }
+// Людина темніша там, де темно: уночі без лампи й у блекаут
+function getPersonTone(f, light) { return Math.round(Math.max(blackoutLevel * 3.4, light.theme.light ? 0 : 2 * (1 - lampLevel[f]))); }
 
 function drawWaiting(f, light, live, now) {
   const waiting = state.waitingByFloor[f];
   if (!waiting.length) return;
-  const { lobbyW } = layout, spacing = Math.min(26, (lobbyW - 44) / waiting.length), lit = getNearestLight(f, live), shadow = getShadowPower(f, light, lit);
+  const { lobbyW } = layout, spacing = Math.min(26, (lobbyW - 44) / waiting.length), lit = getNearestLight(f, live), shadow = getShadowPower(f, light, lit), tone = getPersonTone(f, light);
   for (let i = waiting.length - 1; i >= 0; i--) {
     if (state.walkingIds.has(waiting[i].id)) continue;
-    drawPassenger(ctx, lobbyW - 14 - i * spacing, f, waiting[i], now, { badgeShift: spacing < 20 && i % 2 ? -7 : 0, lit, shadow });
+    drawPassenger(ctx, lobbyW - 14 - i * spacing, f, waiting[i], now, { badgeShift: spacing < 20 && i % 2 ? -7 : 0, tone, lit, shadow });
   }
 }
 
@@ -211,19 +204,19 @@ function drawWalkers(light, live, now) {
     // Хто проходить за чужою шахтою, той напівпрозорий, наче за склом
     const behind = live.some(sh => { const x = getShaftX(sh.index); return wk.x > x + 8 && wk.x < x + getShaftW(sh.index) - 8 && Math.abs(sh.y - wk.floor) > 0.4; });
     const lit = getNearestLight(wk.floor, live);
-    drawPassenger(ctx, wk.x, wk.floor, wk.passenger, now, { isWalking: true, walkPhase: wk.walkPhase, jumpH, alpha: behind ? 0.4 : 1, lit, shadow: getShadowPower(wk.floor, light, lit) });
+    drawPassenger(ctx, wk.x, wk.floor, wk.passenger, now, { isWalking: true, walkPhase: wk.walkPhase, jumpH, alpha: behind ? 0.45 : 1, flip: wk.targetX < wk.startX, tone: getPersonTone(wk.floor, light), lit, shadow: getShadowPower(wk.floor, light, lit) });
   }
 }
 
 function drawShaftCab(shaft, now) {
   const s = shaft.index, w = getShaftW(s), center = getCabCenter(s, shaft.y), brand = BRAND_MAP[shaft.brandId];
-  const cabW = Math.min(w - 16, layout.cabMax), cabH = layout.floorH - 13, y = center.y - 3 + shaft.springOffset * 10;
+  const cabW = Math.min(w - 16, layout.cabMax), cabH = layout.floorH - 11, y = center.y - 2 + shaft.springOffset * 10;
   const still = reducedMotion.matches;
   let x = center.x;
   if (shaft.brandId === 'sovlift' && shaft.state === 'moving' && !still) x += Math.sin(now * 48) * 0.8;
   if (shaft.shakeTimer > 0 && !still) x += (Math.random() - 0.5) * 6;
 
-  ctx.fillStyle = 'rgba(178,194,230,0.55)'; // троси
+  ctx.fillStyle = 'rgba(196,202,214,0.6)'; // троси
   ctx.fillRect(center.x - 5, layout.roofH, 1.6, y - cabH / 2 - layout.roofH); ctx.fillRect(center.x + 3.4, layout.roofH, 1.6, y - cabH / 2 - layout.roofH);
 
   const gap = shaft.state === 'moving' && shaft.targetFloor ? shaft.targetFloor - shaft.y : 0;
@@ -273,7 +266,7 @@ function drawEmergencyLight() {
 function drawCatEyes(now) {
   if (Math.sin(now * 0.7) < -0.9) return; // кліпає
   const cat = getCatPos();
-  fillDot(ctx, cat.x - 10, cat.y - 12.4, 1.25, '#ffe45c'); fillDot(ctx, cat.x - 6, cat.y - 12.4, 1.25, '#ffe45c');
+  fillDot(ctx, cat.x - cat.gap / 2, cat.y, cat.size, '#e8f06a'); fillDot(ctx, cat.x + cat.gap / 2, cat.y, cat.size, '#e8f06a');
 }
 
 // Кабіну тягнуть пальцем: підсвічуємо поверх і показуємо його номер збоку, щоб палець не закривав

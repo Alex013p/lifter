@@ -206,7 +206,7 @@ body.sky-light {
 .hud-time { flex: 1; }
 .hud-value { display: flex; align-items: center; justify-content: center; gap: 5px; font-weight: 800; font-size: 17px; white-space: nowrap; }
 #hudCombo { font-size: 13px; color: var(--cell-sub); }
-#hudSkyIcon { display: flex; width: 17px; height: 17px; }
+#hudSkyIcon { display: flex; flex: none; width: 17px; height: 17px; }
 #hudSkyIcon svg { width: 100%; height: 100%; }
 .sky-light #hudSkyIcon { filter: brightness(0.72) saturate(1.5); }
 .hud-bar { display: block; height: 4px; border-radius: 2px; overflow: hidden; background: var(--cell-track); }
@@ -231,13 +231,16 @@ body.sky-light {
 .hud-shop .hud-shop-goal { position: absolute; left: 0; right: 0; bottom: 0; height: 4px; background: rgba(110, 55, 0, 0.28); }
 .hud-shop-goal > span { display: block; height: 100%; background: #0f9d6b; }
 .hud-shop #shopBadge {
-  position: absolute; top: 4px; right: 4px; width: 16px; height: 16px; border-radius: 50%;
+  position: absolute; top: 3px; left: 25px; width: 16px; height: 16px; border-radius: 50%;
   background: #e11d48; color: #ffffff; font-size: 11px; font-weight: 800; line-height: 16px; text-align: center;
 }
 @media (max-width: 379px) {
   .hud-row { gap: 6px; }
   .hud-cell { padding: 0 9px; }
-  .hud-pause { width: 44px; padding: 0; }
+    .hud-pause { width: 44px; padding: 0; }
+  .hud-value, #hudCashPill { font-size: 15px; }
+  #hudCombo { font-size: 11px; }
+  .hud-shop { gap: 5px; padding-right: 9px; }
 }
 
 /* Смуга статусу лежить над тінню верхньої панелі, інакше події виглядають тьмяними */
@@ -246,7 +249,16 @@ body.sky-light {
   display: flex; align-items: center; justify-content: space-between; gap: 8px; height: 26px; padding: 0 10px;
   border-radius: 13px; border: 1px solid transparent; font-size: 12px; font-weight: 700; overflow: hidden;
 }
-#infoStripTitle { font-weight: 800; }
-#infoStripSub { color: var(--cell-sub); }
+#infoStripTitle { font-weight: 800; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; flex: 0 1 auto; }
+#infoStripSub { color: var(--cell-sub); flex: 0 1000 auto; }
+/* Телефон боком: пауза має вміститися вся */
+@media (max-height: 460px) {
+  #pauseOverlay .gloss-panel { padding: 12px 20px; }
+  #pauseOverlay .gloss-panel > :first-child, #pauseOverlay .gloss-panel > h2 + p { display: none; }
+  #pauseSeedInfo { margin-bottom: 8px; }
+  #pauseOverlay .flex-col { gap: 6px; }
+}
+/* На вузькому екрані в кар'єрі слово «День» важливіше за значок сонця: пору видно й у будинку */
+@media (max-width: 400px) { .hud-time.is-career #hudSkyIcon { display: none; } }
 #infoStripInner.strip-loud { --cell-sub: #c3cdea; color: #ffffff; background: linear-gradient(180deg, #26345e, #111a36); }
 #infoStripIcon:empty { display: none; }

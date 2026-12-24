@@ -5,40 +5,53 @@
 // змішує дві сусідні картинки. Світло від кабін і ламп - теж готові картинки, які додаються зверху.
 // Тому в кадрі немає розмиття, а гра лишається плавною на звичайному телефоні.
 const SLAB_H = 7;
-const LAMP_LIGHT = '#ffd98c';
 
-// Фарба панелей у під'їзді, своя на кожному поверсі
-const FLOOR_PAINT = ['#4f9d8f', '#4d86b8', '#c98a4b', '#6f9a5b', '#8a78b8', '#3f8fa8', '#c0708a', '#5b8fd0'];
-const DOOR_WOOD = ['#a8623a', '#7a4a86', '#3f6f8f', '#8a4438', '#4d7a55', '#a37a35', '#5a5a8c'];
-
-// light: денна тема, дерево й метал світлі, а панелі гри білі.
-// dark, lamp, spill, glow: наскільки темний порожній поверх і яке сильне світло ламп, кабін у коридорі та кабін у шахті
+// sky - небо, grade - відтінок усього будинку, sun - сонце крізь вікна сходів: картинка, колір і сила.
+// light: денна тема, панелі гри білі. lamp, spill, glow: сила ламп, світла кабін у коридорі та в шахті
 const SKY_THEMES = [
   { // ранок
-    light: true, sky: ['#6fa9e8', '#f6c9b4', '#ffe3b8'], city: '#9db0d4', cityLights: 0.1, stars: 0,
-    wall: '#f4e4d3', tint: '#e7b59a', tintK: 0.22, slab: '#c9b8ae', slabHi: '#fff4e6', shaft: ['#43506f', '#5f6f94'],
-    beam: '#ffd9a0', beamA: 0.62, beamSlope: 1.5, soil: ['#8d7468', '#5b4740'],
-    dark: 0.16, lamp: 0.22, spill: 0.30, glow: 0.45
+    light: true, sky: ['#7ba4d2', '#e9c7b4', '#f7dfbd'], city: '#a9b3c6', cityLights: 0.08, stars: 0, clouds: 0.5,
+    grade: '#d9cdc4', shaft: '#8f8b92', slab: '#a39a93', slabHi: '#e0d6cb', sun: ['low', '#ffbf7a', 0.75],
+    lamp: 0.42, spill: 0.40, glow: 0.42
   },
   { // день
-    light: true, sky: ['#3f97f0', '#8fcbfb', '#dff3ff'], city: '#a9c8e8', cityLights: 0, stars: 0,
-    wall: '#f7f8f6', tint: '#9fc4e6', tintK: 0.12, slab: '#c3ccd8', slabHi: '#ffffff', shaft: ['#40557c', '#6480ab'],
-    beam: '#fffbe8', beamA: 0.70, beamSlope: 0.8, soil: ['#8a7a6b', '#5d4d42'],
-    dark: 0.10, lamp: 0.16, spill: 0.26, glow: 0.40
+    light: true, sky: ['#4a87cb', '#9cc4e6', '#dbeaf4'], city: '#b3c3d3', cityLights: 0, stars: 0, clouds: 0.85,
+    grade: '#f3f4f6', shaft: '#a2a8b2', slab: '#a9adb2', slabHi: '#eceef0', sun: ['high', '#fff3d6', 0.95],
+    lamp: 0.20, spill: 0.34, glow: 0.36
   },
   { // вечір
-    light: false, sky: ['#4a3b8f', '#e0668a', '#ffb066'], city: '#5a3f77', cityLights: 0.75, stars: 0.15,
-    wall: '#e2a58c', tint: '#7a3f63', tintK: 0.46, slab: '#8a5f6d', slabHi: '#ffd0a6', shaft: ['#2a1f42', '#4a3560'],
-    beam: '#ff9a4d', beamA: 0.60, beamSlope: 2.0, soil: ['#5b3e48', '#33222f'],
-    dark: 0.34, lamp: 0.50, spill: 0.55, glow: 0.75
+    light: false, sky: ['#3b3a68', '#b8637a', '#f0a468'], city: '#4b3f5e', cityLights: 0.6, stars: 0.15, clouds: 0.25,
+    grade: '#80688a', shaft: '#5b4b66', slab: '#6b5a66', slabHi: '#c79a86', sun: ['low', '#ff8a3c', 0.85],
+    lamp: 0.85, spill: 0.75, glow: 0.62
   },
   { // ніч
-    light: false, sky: ['#060a20', '#142254', '#33427c'], city: '#111a3c', cityLights: 1, stars: 1,
-    wall: '#49587f', tint: '#18234a', tintK: 0.64, slab: '#3a4770', slabHi: '#8fa6dc', shaft: ['#070b1a', '#141d3a'],
-    beam: '#8fb4ff', beamA: 0.16, beamSlope: 1.1, soil: ['#2a2b42', '#14152a'],
-    dark: 0.52, lamp: 0.72, spill: 0.80, glow: 1.0
+    light: false, sky: ['#070b1c', '#141f42', '#2b3860'], city: '#121830', cityLights: 0.9, stars: 1, clouds: 0,
+    grade: '#2c385e', shaft: '#262f4e', slab: '#333c55', slabHi: '#7484a8', sun: ['low', '#6f93e0', 0.22],
+    lamp: 1, spill: 0.95, glow: 0.8
   }
 ];
+
+// ---------- Прораховані картинки ----------
+// Під'їзд, кабіни й пасажирів змодельовано в 3D, а світло прораховано наперед (див. docs/style.md).
+// Шари floorN-lamp, -side, -low, -high - це лише світло: від лампи, з боку ліфта, низьке й високе сонце.
+const LOOK_BRANDS = ['sovlift', 'huinyan', 'otis', 'schindler', 'kone'];
+const LOOK_NAMES = [
+  ...[1, 2, 3, 4, 5, 6, 7, 8].flatMap(f => ['amb', 'lamp', 'side', 'low', 'high'].map(l => `floor${f}-${l}`)),
+  ...LOOK_BRANDS.flatMap(b => ['in0', 'in1', 'in2', 'frame0', 'frame1', 'frame2', 'door'].map(p => `${b}-${p}`)),
+  ...Object.keys(ARCHETYPES).flatMap(a => [`${a}-body`, `${a}-rim`]),
+  'shaft0', 'shaft1', 'shaft2', 'basement', 'pit'
+];
+const lookPics = new Map();
+let lookWaiting = LOOK_NAMES.length;
+
+function loadLook() {
+  for (const name of LOOK_NAMES) {
+    const img = new Image();
+    img.onload = () => { lookPics.set(name, img); if (--lookWaiting === 0) resetBackdrop(); };
+    img.onerror = () => { if (--lookWaiting === 0) resetBackdrop(); }; // без картинки гра йде далі, лише простіша
+    img.src = `img/look/${name}.webp?v=${GAME_VERSION}`;
+  }
+}
 
 const reducedMotion = window.matchMedia ? window.matchMedia('(prefers-reduced-motion: reduce)') : { matches: false };
 
@@ -102,22 +115,19 @@ function sideLightSprite(color) {
     c.fillRect(0, 0, 128, 64);
   });
 }
-// Конус світла від лампи під стелею
-function lampConeSprite() {
-  return getSprite('cone', 128, 64, 1, c => {
-    const g = c.createRadialGradient(64, 2, 0, 64, 6, 74);
-    g.addColorStop(0, hexAlpha('#fff2cf', 1)); g.addColorStop(0.25, hexAlpha(LAMP_LIGHT, 0.62));
-    g.addColorStop(0.7, hexAlpha(LAMP_LIGHT, 0.2)); g.addColorStop(1, hexAlpha(LAMP_LIGHT, 0));
-    c.fillStyle = g;
-    c.beginPath(); c.moveTo(50, 0); c.lineTo(78, 0); c.lineTo(128, 64); c.lineTo(0, 64); c.fill();
+// Шар світла, пофарбований у колір джерела
+function tintedLight(name, color) {
+  const img = lookPics.get(name);
+  return img && getSprite(`${name}${color}`, img.width, img.height, 1, c => {
+    c.drawImage(img, 0, 0);
+    c.globalCompositeOperation = 'multiply'; c.fillStyle = color; c.fillRect(0, 0, img.width, img.height);
   });
 }
-// Відблиск на глянцевій підлозі
-function floorShineSprite(color) {
-  return getSprite(`shine${color}`, 128, 8, 1, c => {
-    c.fillStyle = linGrad(c, 0, 0, 128, 0, hexAlpha(color, 0), hexAlpha(color, 1), hexAlpha(color, 0));
-    c.fillRect(0, 0, 128, 8);
-  });
+// Коридор видно справа, від ліфта: що ширший екран, то більше квартир ліворуч
+function drawCorridorPic(c, pic, y, w, h) {
+  if (!pic) return;
+  const srcW = Math.min(pic.width, w * pic.height / h);
+  c.drawImage(pic, pic.width - srcW, 0, srcW, pic.height, 0, y, w, h);
 }
 
 // ---------- Пора дня ----------
@@ -140,7 +150,7 @@ function getSkyBlend() {
 function getSkyLight({ from, to, t }) {
   const a = SKY_THEMES[from], b = SKY_THEMES[to];
   const light = { theme: t < 0.5 ? a : b };
-  for (const k of ['dark', 'lamp', 'spill', 'glow']) light[k] = lerpNum(a[k], b[k], t);
+  for (const k of ['lamp', 'spill', 'glow']) light[k] = lerpNum(a[k], b[k], t);
   return light;
 }
 // Панелі над будинком стоять на тлі того самого неба
@@ -178,186 +188,132 @@ function getBackdrop(themeIdx, nowMs) {
 function resetBackdrop() { backdrop.key = ''; backdrop.pics.clear(); }
 
 function paintBuilding(c, T) {
-  paintSkyAndRoof(c, T);
+  const { w, roofH, floorH } = layout, bottom = roofH + NUM_FLOORS * floorH;
+  paintSky(c, T);
   for (let f = 1; f <= NUM_FLOORS; f++) paintCorridor(c, T, f);
-  c.fillStyle = linGrad(c, layout.w - 8, 0, layout.w, 0, T.slabHi, darken(T.slab, 0.3));
-  c.fillRect(layout.w - 8, layout.roofH, 8, NUM_FLOORS * layout.floorH);
-  for (let s = 0; s < state.shafts.length; s++) if (getShaftW(s) > 1) paintShaft(c, T, getShaftX(s), getShaftW(s), state.shafts[s].locked);
-  c.fillStyle = linGrad(c, 0, layout.roofH - 7, 0, layout.roofH, T.slabHi, darken(T.slab, 0.25));
-  c.fillRect(0, layout.roofH - 7, layout.w, 7);
+  for (let s = 0; s < state.shafts.length; s++) if (getShaftW(s) > 1) paintShaft(c, T, s);
+  paintPillar(c, T, w - 5, roofH, 10, bottom - roofH);
+  paintRoof(c, T);
   paintBasement(c, T);
 }
 
-function paintSkyAndRoof(c, T) {
-  const { w, roofH } = layout;
-  c.fillStyle = linGrad(c, 0, 0, 0, roofH + 12, ...T.sky);
-  c.fillRect(0, 0, w, layout.h);
-  if (T.stars) for (let i = 0; i < w / 9; i++) fillDot(c, (i * 83.7) % w, (i * 37.3) % (roofH - 12), i % 5 ? 0.7 : 1.2, `rgba(255,255,255,${T.stars * (0.35 + (i % 4) * 0.18)})`);
-  if (T.light) for (let i = 0; i < w / 150; i++) {
-    const x = 60 + i * 158, y = 12 + (i % 2) * 7;
-    for (const [dx, dy, r] of [[-13, 3, 7], [0, -1, 10], [14, 3, 7]]) fillDot(c, x + dx, y + dy, r, 'rgba(255,255,255,0.8)');
+// Залити ділянку так, щоб картинка під нею набула відтінку пори дня
+function gradeArea(c, color, x, y, w, h) { c.globalCompositeOperation = 'multiply'; c.fillStyle = color; c.fillRect(x, y, w, h); c.globalCompositeOperation = 'source-over'; }
+function paintPillar(c, T, x, y, w, h) {
+  c.fillStyle = linGrad(c, x, 0, x + w, 0, darken(T.slab, 0.45), T.slab, T.slabHi, T.slab, darken(T.slab, 0.5)); c.fillRect(x, y, w, h);
+}
+
+function paintSky(c, T) {
+  const { w, roofH } = layout, h = roofH + 6;
+  c.fillStyle = linGrad(c, 0, 0, 0, h, ...T.sky); c.fillRect(0, 0, w, layout.h);
+  if (T.stars) for (let i = 0; i < w / 9; i++) fillDot(c, (i * 83.7) % w, (i * 37.3) % (roofH - 12), i % 5 ? 0.45 : 0.8, `rgba(255,255,255,${T.stars * (0.3 + (i % 4) * 0.16)})`);
+  if (T.clouds) for (let i = 0; i < w / 26; i++) { // хмари з багатьох м'яких плям
+    const x = (i * 97.3) % (w + 80) - 40, y = 7 + (i * 13.7) % (roofH * 0.45), r = 16 + (i * 29) % 26;
+    c.globalAlpha = T.clouds * (0.16 + (i % 3) * 0.08); c.drawImage(glowSprite('#ffffff'), x - r * 1.7, y - r * 0.38, r * 3.4, r * 0.76);
   }
-  const blockW = 35, blocks = Math.ceil(w / (blockW * 0.92)) + 1;
-  for (let i = 0; i < blocks; i++) {
-    const x = i * blockW * 0.92 - 8, h = Math.min(roofH - 8, 16 + ((i * 47) % 26)), y = roofH - h;
-    c.fillStyle = linGrad(c, 0, y, 0, roofH, T.city, mixHex(T.city, T.sky[2], 0.35));
-    c.fillRect(x, y, blockW - 2, h);
-    if (!T.cityLights) continue;
-    c.fillStyle = `rgba(255,214,128,${0.75 * T.cityLights})`;
-    for (let r = 0; r < 4; r++) for (let q = 0; q < 4; q++) if ((i * 7 + r * 5 + q * 3) % 5 < 2) c.fillRect(x + 4 + q * 7, y + 5 + r * 8, 3, 4);
-  }
-  // Антена й бак з водою
-  c.strokeStyle = mixHex(T.slab, T.sky[0], 0.3); c.lineWidth = 2;
-  c.beginPath();
-  c.moveTo(20, roofH - 8); c.lineTo(20, roofH - 36); c.moveTo(12, roofH - 31); c.lineTo(28, roofH - 31); c.moveTo(14, roofH - 25); c.lineTo(26, roofH - 25);
-  c.stroke();
-  const tankX = Math.min(getShaftX(0) - 32, 76);
-  if (tankX > 50) {
-    fillRound(c, tankX - 17, roofH - 27, 34, 20, 6, linGrad(c, tankX + 17, 0, tankX - 17, 0, lighten(T.slab, 0.4), darken(T.slab, 0.2)));
-    c.fillStyle = hexAlpha('#ffffff', T.light ? 0.5 : 0.16); c.fillRect(tankX + 9, roofH - 25, 3, 15);
+  c.globalAlpha = 1;
+  for (let layer = 0; layer < 2; layer++) { // дальні будинки в серпанку
+    const step = layer ? 47 : 31, color = mixHex(T.city, T.sky[2], layer ? 0.12 : 0.5);
+    for (let i = 0; i * step < w + step; i++) {
+      const bw = step * (0.62 + ((i * 7 + layer) % 4) * 0.09), bh = (layer ? 13 : 19) + ((i * 47 + layer * 11) % 17), x = i * step - 10 + layer * 9, y = roofH - bh;
+      c.fillStyle = linGrad(c, x, 0, x + bw, 0, color, lighten(color, T.light ? 0.12 : 0.03), darken(color, 0.12)); c.fillRect(x, y, bw, bh + 4);
+      for (let r = 0; r * 4 < bh - 4; r++) for (let q = 0; q * 4 < bw - 5; q++) {
+        const lit = (i * 7 + r * 5 + q * 3 + layer) % 7 < 2;
+        c.fillStyle = lit && T.cityLights ? `rgba(255,206,130,${T.cityLights * (layer ? 0.85 : 0.5)})` : `rgba(20,30,55,${layer ? 0.2 : 0.1})`;
+        c.fillRect(x + 3 + q * 4, y + 3 + r * 4, 1.7, 2);
+      }
+    }
   }
 }
 
 function paintCorridor(c, T, f) {
-  const w = getShaftX(0), y = layout.roofH + (NUM_FLOORS - f) * layout.floorH, h = layout.floorH - SLAB_H;
-  const bottom = y + h, mid = y + h * 0.5, paint = mixHex(FLOOR_PAINT[f - 1], T.tint, T.tintK);
-
-  // Побілка зверху, глянцева фарба знизу, як у справжньому під'їзді
-  c.fillStyle = linGrad(c, 0, y, 0, mid, mixHex(T.wall, T.shaft[0], 0.16), T.wall); c.fillRect(0, y, w, h);
-  c.fillStyle = linGrad(c, 0, mid, 0, bottom, lighten(paint, T.light ? 0.16 : 0.1), paint, mixHex(paint, '#0a0c20', 0.16)); c.fillRect(0, mid, w, h * 0.5);
-  c.fillStyle = hexAlpha('#ffffff', T.light ? 0.75 : 0.22); c.fillRect(0, mid, w, 1.4);
-  c.fillStyle = linGrad(c, 0, mid, 0, mid + h * 0.16, hexAlpha('#ffffff', T.light ? 0.4 : 0.13), hexAlpha('#ffffff', 0)); c.fillRect(0, mid + 1, w, h * 0.16);
-
+  const w = getShaftX(0), y = layout.roofH + (NUM_FLOORS - f) * layout.floorH, h = layout.floorH - SLAB_H, bottom = y + h;
+  c.fillStyle = f % 2 ? '#8b8f90' : '#8f8a86'; c.fillRect(0, y, w, h); // доки картинка вантажиться
   c.save();
   c.beginPath(); c.rect(0, y, w, h); c.clip();
-  if (f === 1) paintEntrance(c, T, y, h, w); else paintLanding(c, T, f, y, h, w);
-
-  // Сонце або місяць крізь вікно ліворуч
-  const winY = y + h * 0.16, winH = h * 0.36, len = Math.min(w * 1.1, 260), drop = len / T.beamSlope * 0.5;
-  c.globalCompositeOperation = T.light ? 'soft-light' : 'lighter';
-  c.fillStyle = linGrad(c, 0, 0, len, 0, hexAlpha(T.beam, T.beamA), hexAlpha(T.beam, 0));
-  c.beginPath(); c.moveTo(4, winY); c.lineTo(4, winY + winH); c.lineTo(len, winY + winH + drop); c.lineTo(len, winY + drop - 4);
-  c.fill(); if (T.light) c.fill();
-  c.globalCompositeOperation = 'source-over';
-  fillRound(c, -3, winY - 2, 9, winH + 4, 2, lighten(T.slab, 0.5));
-  fillRound(c, -2, winY, 6, winH, 1, linGrad(c, 0, winY, 0, winY + winH, T.sky[1], T.sky[2]));
+  drawCorridorPic(c, lookPics.get(`floor${f}-amb`), y, w, h);
+  gradeArea(c, T.grade, 0, y, w, h);
+  const [layer, color, power] = T.sun;
+  c.globalCompositeOperation = 'screen'; c.globalAlpha = power; drawCorridorPic(c, tintedLight(`floor${f}-${layer}`, color), y, w, h);
   c.restore();
-
-  fillRound(c, w * 0.5 - 11, y, 22, 3.6, [0, 0, 3, 3], lighten(T.slab, 0.35)); // світильник
-  c.fillStyle = linGrad(c, 0, bottom, 0, bottom + SLAB_H, T.slabHi, T.slab, darken(T.slab, 0.38)); c.fillRect(0, bottom, w, SLAB_H);
-  c.fillStyle = linGrad(c, 0, y, 0, y + 7, 'rgba(5,8,25,0.34)', 'rgba(5,8,25,0)'); c.fillRect(0, y, w, 7);
+  // Край перекриття
+  c.fillStyle = linGrad(c, 0, bottom, 0, bottom + SLAB_H, T.slabHi, T.slab, darken(T.slab, 0.45)); c.fillRect(0, bottom, w, SLAB_H);
+  c.fillStyle = linGrad(c, 0, y, 0, y + 5, 'rgba(4,6,16,0.4)', 'rgba(4,6,16,0)'); c.fillRect(0, y, w, 5);
 }
 
-function paintEntrance(c, T, y, h, w) {
-  const bottom = y + h, dw = clampNum(w * 0.2, 24, 38), x = 34, dh = h * 0.72, arch = [dw / 2, dw / 2, 0, 0];
-  const shade = hex => mixHex(hex, T.tint, T.light ? 0 : 0.3);
-  fillRound(c, x, bottom - dh, dw, dh, arch, lighten(T.slab, 0.4));
-  fillRound(c, x + 3, bottom - dh + 3, dw - 6, dh - 3, arch, linGrad(c, 0, y, 0, bottom, T.sky[1], T.sky[2]));
-  c.fillStyle = 'rgba(255,255,255,0.4)';
-  c.beginPath(); c.moveTo(x + 7, bottom - 4); c.lineTo(x + dw - 8, bottom - h * 0.55); c.lineTo(x + dw - 5, bottom - h * 0.5); c.lineTo(x + 13, bottom - 4); c.fill();
-  if (w < 130) return;
-  const boxesY = y + h * 0.3; // поштові скриньки
-  for (let i = 0; i < 6; i++) fillRound(c, x + dw + 10 + (i % 3) * 13, boxesY + Math.floor(i / 3) * 9, 11.5, 7.6, 1.6, linGrad(c, 0, boxesY, 0, boxesY + 18, shade('#7fa6d9'), shade('#4a72ad')));
-}
-
-function paintLanding(c, T, f, y, h, w) {
-  const bottom = y + h, dw = clampNum(h * 0.42, 20, 32), dh = h * 0.74, wood = DOOR_WOOD[f - 2];
-  const shade = hex => mixHex(hex, T.tint, T.light ? 0 : 0.3);
-  const paintDoor = x => {
-    fillRound(c, x - 2, bottom - dh - 2, dw + 4, dh + 2, 3, shade(lighten(wood, 0.45)));
-    fillRound(c, x, bottom - dh, dw, dh, 2, linGrad(c, x + dw, 0, x, 0, shade(lighten(wood, 0.22)), shade(wood), shade(darken(wood, 0.22))));
-    c.strokeStyle = 'rgba(0,0,0,0.2)'; c.lineWidth = 1;
-    for (const [at, len] of [[0.12, 0.34], [0.56, 0.32]]) { c.beginPath(); c.roundRect(x + 4, bottom - dh + dh * at, dw - 8, dh * len, 2); c.stroke(); }
-    fillDot(c, x + dw - 4, bottom - dh * 0.47, 1.7, '#ffd67a');
-    fillDot(c, x + dw / 2, bottom - dh * 0.82, 1.3, '#ffe9b0');
-    fillRound(c, x - 1, bottom - 2.4, dw + 2, 2.4, 1, shade('#6b4b3a'));
-  };
-  paintDoor(34);
-  if (w < 165) return;
-  const x2 = w * 0.5 + 14, x = (34 + dw + x2) / 2;
-  paintDoor(x2);
-  if (f % 3 === 0) { // вазон
-    fillRound(c, x - 6, bottom - 11, 12, 11, [2, 2, 4, 4], shade('#e08a5a'));
-    c.fillStyle = shade('#4fae62');
-    for (const [dx, dy] of [[-6, -18], [0, -24], [6, -18], [-3, -15], [4, -14]]) { c.beginPath(); c.ellipse(x + dx, bottom + dy, 4, 7, dx * 0.09, 0, Math.PI * 2); c.fill(); }
-  } else if (f % 3 === 1) { // лічильник
-    fillRound(c, x - 8, y + h * 0.24, 16, 20, 2, shade('#dfe5ee'));
-    fillRound(c, x - 6, y + h * 0.24 + 3, 12, 6, 1, shade('#5e738f'));
-  } else { // велосипед
-    c.strokeStyle = shade('#e0525f'); c.lineWidth = 2;
-    c.beginPath(); c.arc(x - 8, bottom - 8, 7, 0, Math.PI * 2); c.moveTo(x + 15, bottom - 8); c.arc(x + 8, bottom - 8, 7, 0, Math.PI * 2); c.stroke();
-    c.beginPath(); c.moveTo(x - 8, bottom - 8); c.lineTo(x - 2, bottom - 18); c.lineTo(x + 6, bottom - 18); c.lineTo(x + 8, bottom - 8); c.moveTo(x + 6, bottom - 18); c.lineTo(x + 4, bottom - 23); c.stroke();
-  }
-}
-
-function paintShaft(c, T, x, w, locked) {
-  const { roofH, floorH } = layout, bottom = roofH + NUM_FLOORS * floorH, [edge, deep] = T.shaft, side = mixHex(edge, deep, 0.7);
-  c.fillStyle = linGrad(c, x, 0, x + w, 0, [0, edge], [0.18, side], [0.5, deep], [0.82, side], [1, edge]);
-  c.fillRect(x, roofH, w, bottom - roofH);
-  c.fillStyle = hexAlpha('#000000', T.light ? 0.05 : 0.13); // цегла
-  for (let y = roofH + 9, row = 0; y < bottom; y += 11, row++) {
-    c.fillRect(x, y, w, 1);
-    for (let q = (row % 2) * 11; q < w; q += 22) c.fillRect(x + q, y - 10, 1, 10);
-  }
+function paintShaft(c, T, s) {
+  const { roofH, floorH } = layout, x = getShaftX(s), w = getShaftW(s), bottom = roofH + NUM_FLOORS * floorH, locked = state.shafts[s].locked;
+  c.fillStyle = '#6b6560'; c.fillRect(x, roofH, w, bottom - roofH);
   for (let f = 1; f <= NUM_FLOORS; f++) {
-    const top = roofH + (NUM_FLOORS - f) * floorH, slabY = top + floorH - SLAB_H;
-    c.fillStyle = hexAlpha('#000000', T.light ? 0.13 : 0.3); c.fillRect(x, slabY + 3, w, 4);
-    c.fillStyle = hexAlpha('#ffffff', T.light ? 0.42 : 0.13); c.fillRect(x, slabY + 2, w, 1.2);
-    if (locked || w < 60) continue;
-    c.font = '800 12px Manrope, sans-serif'; c.textAlign = 'right'; c.textBaseline = 'top';
-    c.fillStyle = 'rgba(255,255,255,0.55)'; c.fillText(String(f), x + w - 12, top + 5);
+    const y = roofH + (NUM_FLOORS - f) * floorH, pic = lookPics.get(`shaft${(f + s) % 3}`);
+    if (pic) { const srcW = Math.min(pic.width, w * pic.height / floorH); c.drawImage(pic, (pic.width - srcW) * 0.5, 0, srcW, pic.height, x, y, w, floorH); }
   }
-  for (const railX of [x + 5, x + w - 8]) {
-    c.fillStyle = linGrad(c, railX, 0, railX + 3, 0, hexAlpha('#ffffff', T.light ? 0.6 : 0.34), hexAlpha('#ffffff', 0.06));
-    c.fillRect(railX, roofH, 3, bottom - roofH);
+  gradeArea(c, T.shaft, x, roofH, w, bottom - roofH);
+  // Глибина: стіни шахти темнішають до країв
+  c.fillStyle = linGrad(c, x, 0, x + w, 0, [0, 'rgba(3,5,14,0.72)'], [Math.min(0.4, 16 / w), 'rgba(3,5,14,0.16)'], [0.5, 'rgba(3,5,14,0)'], [Math.max(0.6, 1 - 16 / w), 'rgba(3,5,14,0.16)'], [1, 'rgba(3,5,14,0.72)']);
+  c.fillRect(x, roofH, w, bottom - roofH);
+  for (const railX of [x + 6, x + w - 10]) { // напрямні
+    c.fillStyle = 'rgba(2,4,12,0.5)'; c.fillRect(railX + 3, roofH, 2.5, bottom - roofH);
+    c.fillStyle = linGrad(c, railX, 0, railX + 3.6, 0, darken(T.slab, 0.3), T.slabHi, darken(T.slab, 0.5)); c.fillRect(railX, roofH, 3.6, bottom - roofH);
   }
-  c.fillStyle = linGrad(c, x - 3, 0, x + 3, 0, darken(T.slab, 0.3), T.slabHi, darken(T.slab, 0.2));
-  c.fillRect(x - 3, roofH, 6, bottom - roofH);
-  // Машинне відділення на даху
-  const roomH = roofH - 9;
-  fillRound(c, x + 6, 9, Math.max(4, w - 12), roomH, [10, 10, 0, 0], linGrad(c, 0, 9, 0, roofH, lighten(T.slab, T.light ? 0.5 : 0.16), darken(T.slab, 0.16)));
-  if (w > 50) {
-    fillRound(c, x + w / 2 - 17, roofH / 2 - 11, 34, 25, 8, linGrad(c, 0, roofH / 2 - 11, 0, roofH / 2 + 14, darken(edge, 0.2), deep));
-    c.fillStyle = hexAlpha('#ffffff', T.light ? 0.8 : 0.3); c.fillRect(x + 14, 9.6, w - 28, 1.4);
+  if (!locked && w >= 60) for (let f = 1; f <= NUM_FLOORS; f++) { // номер поверху трафаретом на стіні
+    c.font = '800 13px Manrope, sans-serif'; c.textAlign = 'right'; c.textBaseline = 'top';
+    c.fillStyle = 'rgba(255,255,255,0.5)'; c.fillText(String(f), x + w - 16, roofH + (NUM_FLOORS - f) * floorH + 9);
   }
+  paintPillar(c, T, x - 3.5, roofH, 7, bottom - roofH);
 }
 
-// Фундамент: комора з трубою, консервацією й котом, а під шахтами приямки з пружинами
-function paintBasement(c, T) {
-  const top = layout.roofH + NUM_FLOORS * layout.floorH, depth = layout.h - top, w = layout.w;
-  c.fillStyle = linGrad(c, 0, top, 0, layout.h, ...T.soil); c.fillRect(0, top, w, depth);
-  for (let i = 0; i < w / 9; i++) fillDot(c, (i * 61.3) % w, top + 12 + (i * 23.7) % Math.max(8, depth - 12), 1 + i % 3, hexAlpha(i % 2 ? '#000000' : '#ffffff', 0.1));
-  c.fillStyle = linGrad(c, 0, top, 0, top + 9, T.slabHi, darken(T.slab, 0.16)); c.fillRect(0, top, w, 9);
-
-  const y = top + 9, h = depth - 14, roomW = getShaftX(0) - 14, shade = hex => mixHex(hex, T.soil[1], T.light ? 0.12 : 0.5);
-  fillRound(c, 6, y + 2, roomW, h, 7, linGrad(c, 0, y, 0, y + h, darken(T.soil[1], 0.34), darken(T.soil[1], 0.12)));
-  c.fillStyle = linGrad(c, 0, y + 4, 0, y + 9, shade('#dfe6f2'), shade('#7f8da8')); c.fillRect(6, y + 4, roomW, 4);
-  fillRound(c, roomW * 0.55, y + 2.4, 6, 7, 2, shade('#c7d0e0'));
-  const jarH = Math.min(15, h - 9), jars = Math.min(7, Math.max(2, Math.floor((roomW - 46) / 14)));
-  for (let i = 0; i < jars; i++) {
-    const x = 13 + i * 14, color = ['#6fae4a', '#e0503f', '#f2a33a', '#9c3f77'][i % 4], jarY = y + h - jarH + 1;
-    fillRound(c, x, jarY, 11, jarH, 3, linGrad(c, x + 11, 0, x, 0, shade(lighten(color, 0.3)), shade(color)));
-    fillRound(c, x + 1, jarY - 2.4, 9, 3, 1, shade('#f3e3b0'));
-    c.fillStyle = 'rgba(255,255,255,0.45)'; c.fillRect(x + 7.6, jarY + 3, 1.4, Math.max(2, jarH - 6));
+// Дах: бетон машинних відділень, парапет, антена й бак
+function paintConcrete(c, T, x, y, w, h, k = 0.25) {
+  const pic = lookPics.get('pit');
+  if (pic) c.drawImage(pic, 0, 0, pic.width * 0.3, pic.height * 0.7, x, y, w, h); else { c.fillStyle = '#707276'; c.fillRect(x, y, w, h); }
+  gradeArea(c, lighten(T.slabHi, k), x, y, w, h);
+  c.fillStyle = linGrad(c, x, 0, x + w, 0, 'rgba(255,255,255,0.22)', 'rgba(255,255,255,0)', 'rgba(3,5,14,0.4)'); c.fillRect(x, y, w, h);
+}
+function paintRoof(c, T) {
+  const { w, roofH } = layout, dark = mixHex(darken(T.slab, 0.55), T.sky[0], 0.15);
+  c.strokeStyle = dark; c.lineWidth = 1.3;
+  c.beginPath(); c.moveTo(20, roofH - 6); c.lineTo(20, roofH - 37);
+  for (let i = 0; i < 4; i++) { c.moveTo(12 + i, roofH - 34 + i * 4); c.lineTo(28 - i, roofH - 34 + i * 4); }
+  c.stroke();
+  const tankX = Math.min(getShaftX(0) - 34, 74);
+  if (tankX > 50) {
+    c.fillStyle = dark; c.fillRect(tankX - 11, roofH - 12, 2, 8); c.fillRect(tankX + 9, roofH - 12, 2, 8);
+    fillRound(c, tankX - 14, roofH - 28, 28, 18, 3, linGrad(c, tankX - 14, 0, tankX + 14, 0, darken(T.slab, 0.3), T.slabHi, darken(T.slab, 0.5)));
+    c.fillStyle = 'rgba(3,5,14,0.25)'; for (const y of [22, 16]) c.fillRect(tankX - 14, roofH - y, 28, 1);
   }
-  const cat = getCatPos();
-  c.fillStyle = '#1a1626';
-  c.beginPath(); c.ellipse(cat.x, cat.y - 6, 10, 6.5, 0, 0, Math.PI * 2); c.fill();
-  fillDot(c, cat.x - 8, cat.y - 12, 5.4, '#1a1626');
-  c.beginPath();
-  c.moveTo(cat.x - 13, cat.y - 14); c.lineTo(cat.x - 12, cat.y - 20); c.lineTo(cat.x - 8, cat.y - 16.5); c.lineTo(cat.x - 4.4, cat.y - 20); c.lineTo(cat.x - 3, cat.y - 13);
-  c.fill();
+  for (let s = 0; s < state.shafts.length; s++) {
+    const sw = getShaftW(s), x = getShaftX(s) + 5, bw = sw - 10;
+    if (bw < 6) continue;
+    paintConcrete(c, T, x, 11, bw, roofH - 11);
+    c.fillStyle = linGrad(c, 0, 8, 0, 12, T.slabHi, darken(T.slab, 0.3)); c.fillRect(x - 2, 8, bw + 4, 4);
+    if (sw > 50) { // отвір, у якому крутиться шків
+      fillRound(c, x + bw / 2 - 17, roofH / 2 - 11, 34, 25, 3, '#0b0e18');
+      c.strokeStyle = darken(T.slab, 0.4); c.lineWidth = 1.5; c.beginPath(); c.roundRect(x + bw / 2 - 17, roofH / 2 - 11, 34, 25, 3); c.stroke();
+    }
+  }
+  c.fillStyle = linGrad(c, 0, roofH - 7, 0, roofH, T.slabHi, T.slab, darken(T.slab, 0.5)); c.fillRect(0, roofH - 7, w, 7);
+}
 
+// Фундамент: комора з консервацією й котом, а під шахтами приямки з буферами
+function paintBasement(c, T) {
+  const top = layout.roofH + NUM_FLOORS * layout.floorH, depth = layout.h - top, w = layout.w, y = top + 7, h = depth - 7;
+  c.fillStyle = '#4c4a4a'; c.fillRect(0, top, w, depth);
+  const pic = lookPics.get('basement'), roomW = getShaftX(0), warm = mixHex('#ffffff', T.grade, T.light ? 0.2 : 0.45);
+  if (pic) { const srcW = Math.min(pic.width, roomW * pic.height / h); c.drawImage(pic, pic.width - srcW, 0, srcW, pic.height, 0, y, roomW, h); gradeArea(c, warm, 0, y, roomW, h); }
+  const pit = lookPics.get('pit');
   state.shafts.forEach((shaft, s) => {
     const sx = getShaftX(s), sw = getShaftW(s);
-    if (shaft.locked || sw < 40) return;
-    fillRound(c, sx + 6, top, sw - 12, h * 0.8 + 9, [0, 0, 8, 8], linGrad(c, 0, top, 0, y + h, T.shaft[1], T.shaft[0]));
-    for (const side of [-0.2, 0.2]) {
-      const x = sx + sw / 2 + sw * side;
-      c.strokeStyle = lighten(T.slab, 0.5); c.lineWidth = 2;
-      c.beginPath(); for (let q = 0; q < 6; q++) c.lineTo(x + (q % 2 ? 5 : -5), y + h * 0.74 - q * h * 0.11); c.stroke();
-      fillRound(c, x - 7, y + h * 0.12 - 3, 14, 4, 2, '#ff8a5a');
-    }
+    if (sw < 1) return;
+    if (pit) { const srcW = Math.min(pit.width, sw * pit.height / h); c.drawImage(pit, shaft.locked ? 0 : (pit.width - srcW) / 2, 0, srcW, pit.height, sx, top, sw, depth); }
+    gradeArea(c, mixHex(T.shaft, '#ffffff', 0.15), sx, top, sw, depth);
+    paintPillar(c, T, sx - 3.5, top, 7, depth);
   });
+  paintPillar(c, T, w - 5, top, 10, depth);
+  c.fillStyle = linGrad(c, 0, top, 0, top + 7, T.slabHi, T.slab, darken(T.slab, 0.45)); c.fillRect(0, top, roomW, 7);
 }
-function getCatPos() { return { x: getShaftX(0) - 24, y: layout.h - 4 }; }
+// Де кіт на картинці комори: його очі блимають у грі
+function getCatPos() {
+  const h = layout.baseH - 7, k = h / 1.25;
+  return { x: getShaftX(0) - 0.775 * k, y: layout.h - 0.425 * k, size: Math.max(0.8, 0.02 * k), gap: 0.055 * k };
+}
