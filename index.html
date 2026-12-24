@@ -18,7 +18,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@600;700;800&family=Manrope:wght@500;600;700;800&family=Unbounded:wght@600;700;800&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="css/style.css?v=6.2.0">
+  <link rel="stylesheet" href="css/style.css?v=6.2.1">
 </head>
 <body class="flex flex-col h-[100dvh] w-screen overflow-hidden select-none">
 
@@ -132,7 +132,7 @@
           </div>
           <h2 class="font-display text-lg font-extrabold text-white mb-1">ПАУЗА</h2>
           <p class="text-xs text-slate-300 mb-1">Ліфти на гальмах. Пасажири терпляче чекають.</p>
-          <p id="pauseSeedInfo" class="font-mono-led text-[11px] text-amber-300 font-bold mb-4"></p>
+          <p id="pauseSeedInfo" class="text-[11px] text-slate-500 font-semibold mb-4"></p>
           <div class="flex flex-col gap-2.5">
             <button id="btnResume" class="btn-3d btn-emerald w-full py-2.5 rounded-xl font-display font-extrabold text-xs">▶ ПРОДОВЖИТИ</button>
             <button id="btnRestartFromPause" class="btn-3d btn-slate w-full py-2.5 rounded-xl font-bold text-xs">↺ Почати спочатку</button>
@@ -187,25 +187,26 @@
           </div>
         </div>
         <div>
-          <h1 class="font-display text-lg sm:text-2xl font-extrabold tracking-tight text-white leading-tight">ГОДИНА ПІК: ЛІФТЕР <span id="gameVersion" class="text-amber-300 text-sm">v6</span></h1>
-          <p class="text-xs text-sky-300 font-semibold mt-0.5">2.5D Діорама • Ручні шахти • Дуелі та ОСББ</p>
+          <h1 class="font-display text-lg sm:text-2xl font-extrabold tracking-tight text-white leading-tight">ГОДИНА ПІК: ЛІФТЕР</h1>
+          <p class="text-xs text-sky-300 font-semibold mt-0.5">Старі ліфти й нетерплячі сусіди</p>
         </div>
       </div>
 
       <!-- Incoming Seed / Duel Challenge Banner -->
       <div id="seedChallengeBanner" class="hidden mb-3.5 px-3.5 py-2.5 rounded-2xl bg-amber-500/18 border border-amber-400/50 flex items-center justify-between gap-2">
-        <div class="text-xs font-bold text-amber-200 flex items-center gap-1.5 min-w-0">
+        <div class="text-xs font-bold text-amber-200 flex items-center gap-2 min-w-0">
           <svg class="w-4 h-4 text-amber-300 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="4"/><circle cx="12" cy="12" r="1" fill="currentColor"/></svg>
-          <span id="seedChallengeText" class="truncate">Виклик друга: код зміни <span id="seedChallengeCode" class="font-mono-led font-extrabold text-amber-300"></span></span>
+          <span id="seedChallengeText" class="min-w-0 break-words leading-snug"></span>
         </div>
         <button id="btnClearSeed" class="text-[11px] font-bold text-slate-300 hover:text-white underline shrink-0">Скинути</button>
       </div>
 
       <!-- Nickname Pill -->
       <div class="mb-4">
-        <label for="nicknameInput" class="block text-[11px] font-bold uppercase tracking-wider text-slate-300 mb-1.5">Ваш нікнейм для рейтингу</label>
-        <input id="nicknameInput" type="text" maxlength="16" placeholder="Наприклад: Олександр або Ілля"
+        <label for="nicknameInput" class="block text-[11px] font-bold uppercase tracking-wider text-slate-300 mb-1.5">Ваш нікнейм</label>
+        <input id="nicknameInput" type="text" maxlength="16" autocomplete="nickname" aria-describedby="nicknameError" placeholder="Наприклад: Олександр або Ілля"
           class="w-full px-4 py-2.5 rounded-2xl bg-slate-950/85 border border-white/15 focus:border-amber-400 focus:outline-none text-white font-bold text-sm shadow-inner" />
+        <p id="nicknameError" role="alert" class="hidden mt-1.5 text-xs font-bold text-rose-300">Щоб почати гру, потрібен нікнейм</p>
       </div>
 
       <!-- 2 Glossy Mode Cards -->
@@ -216,9 +217,8 @@
               <svg class="w-4 h-4 shrink-0" viewBox="0 0 24 24" fill="currentColor"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></svg>
               <span>СПРИНТ 3:00</span>
             </span>
-            <span class="font-mono-led text-[10px] font-extrabold px-2 py-0.5 rounded-lg bg-slate-950/20">#shift</span>
           </div>
-          <p class="text-xs font-bold text-slate-900/90 leading-snug">Швидка економіка: відкривай 3-тю шахту й встигни покерувати KONE DX!</p>
+          <p class="text-xs font-bold text-slate-900/90 leading-snug">Три хвилини на все: відкривай 3-тю шахту й встигни покерувати KONE DX!</p>
         </button>
 
         <div class="flex flex-col gap-1.5">
@@ -228,7 +228,6 @@
                 <svg class="w-4 h-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="2" width="16" height="20" rx="2"/><line x1="9" y1="6" x2="9" y2="6.01"/><line x1="15" y1="6" x2="15" y2="6.01"/><line x1="9" y1="10" x2="9" y2="10.01"/><line x1="15" y1="10" x2="15" y2="10.01"/><line x1="9" y1="14" x2="9" y2="14.01"/><line x1="15" y1="14" x2="15" y2="14.01"/><path d="M9 22v-4h6v4"/></svg>
                 <span id="careerCardTitle">КАР'ЄРА</span>
               </span>
-              <span class="font-mono-led text-[10px] font-extrabold px-2 py-0.5 rounded-lg bg-slate-950/25">#career</span>
             </div>
             <p id="careerCardDesc" class="text-xs font-semibold text-sky-50/95 leading-snug">Нескінченні дні, 5 сердець ОСББ. Поступово збери елітний парк KONE DX!</p>
           </button>
@@ -250,6 +249,7 @@
           <span class="text-[11px] font-bold text-slate-200 whitespace-nowrap">Цензура назв</span>
         </label>
       </div>
+      <p id="gameVersion" class="mt-3 text-center text-[10px] font-semibold text-slate-500"></p>
     </div>
   </div>
 
@@ -262,7 +262,7 @@
             <svg class="w-5 h-5 text-amber-300 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="9" cy="21" r="1"/><circle cx="20" cy="21" r="1"/><path d="M1 1h4l2.68 13.39a2 2 0 0 0 2 1.61h9.72a2 2 0 0 0 2-1.61L23 6H6"/></svg>
             <span>МАГАЗИН ЛІФТІВ ТА АПГРЕЙДІВ</span>
           </h2>
-          <p class="text-xs text-slate-300">Trade-In 25% при заміні • Гра на паузі</p>
+          <p class="text-xs text-slate-300">Повертаємо 25% ціни старого ліфта</p>
         </div>
         <div class="flex items-center gap-2">
           <div class="gloss-pill px-3 py-1.5 rounded-xl border-amber-400/40 font-mono-led font-extrabold text-amber-300 text-sm">
@@ -293,7 +293,6 @@
               <svg class="w-5 h-5 text-amber-300" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9H4.5a2.5 2.5 0 0 1 0-5H6"/><path d="M18 9h1.5a2.5 2.5 0 0 0 0-5H18"/><path d="M4 22h16"/><path d="M10 14.66V17c0 .55-.47.98-.97 1.21C7.85 18.75 7 20.24 7 22"/><path d="M14 14.66V17c0 .55.47.98.97 1.21C16.15 18.75 17 20.24 17 22"/><path d="M18 2H6v7a6 6 0 0 0 12 0V2Z"/></svg>
               <span>ТАБЛИЦЯ ЛІДЕРІВ</span>
             </h2>
-            <span id="lbStorageBadge" class="text-[10px] font-bold px-2 py-0.5 rounded-lg bg-slate-800 text-slate-300 border border-white/10">Локально</span>
           </div>
           <p class="text-xs text-slate-300">Найкращі диспетчери ОСББ</p>
         </div>
@@ -313,7 +312,7 @@
       <div id="leaderboardList" class="overflow-y-auto flex-1 space-y-1.5 pr-1 min-h-[210px]"></div>
 
       <div class="mt-3 pt-2.5 border-t border-white/10 flex items-center justify-between text-xs text-slate-300 shrink-0">
-        <span id="lbPlayerSummary">Ваш нік: Диспетчер</span>
+        <span id="lbPlayerSummary"></span>
         <button id="btnCopyShareLb" class="btn-3d btn-slate px-3 py-1.5 rounded-xl text-sky-300 font-bold text-xs">Скопіювати лінк</button>
       </div>
     </div>
@@ -324,7 +323,7 @@
     <div class="gloss-panel rounded-3xl max-w-lg w-full p-5 sm:p-6 my-auto relative overflow-hidden">
       <div class="flex items-start justify-between gap-3 mb-4">
         <div>
-          <span id="endModeBadge" class="font-mono-led text-[11px] font-extrabold px-2.5 py-0.5 rounded-lg bg-amber-500/20 text-amber-300 border border-amber-400/35">#shift</span>
+          <span id="endModeBadge" class="font-mono-led text-[11px] font-extrabold px-2.5 py-0.5 rounded-lg bg-amber-500/20 text-amber-300 border border-amber-400/35">Спринт</span>
           <h2 class="font-display text-lg sm:text-xl font-extrabold text-white mt-1.5">ЗВІТ ЗМІНИ ОСББ</h2>
           <p id="endSubtitle" class="text-xs text-slate-300">Офіційний протокол диспетчерської</p>
         </div>
@@ -347,15 +346,15 @@
           <div id="endDelivered" class="font-mono-led text-lg font-extrabold text-white">0</div>
         </div>
         <div class="p-2.5 rounded-xl bg-slate-950/75 border border-white/10">
-          <div class="text-[10px] text-slate-400 uppercase font-bold">Зароблено ₴</div>
+          <div class="text-[10px] text-slate-400 uppercase font-bold">Зароблено</div>
           <div id="endEarned" class="font-mono-led text-lg font-extrabold text-amber-300">0</div>
         </div>
         <div class="p-2.5 rounded-xl bg-slate-950/75 border border-white/10">
-          <div class="text-[10px] text-slate-400 uppercase font-bold">Макс. множник / Чисті</div>
+          <div class="text-[10px] text-slate-400 uppercase font-bold">Комбо • Чисті рейси</div>
           <div id="endComboClean" class="font-mono-led text-base font-extrabold text-sky-300">×1.0 • 0</div>
         </div>
         <div class="p-2.5 rounded-xl bg-slate-950/75 border border-white/10">
-          <div class="text-[10px] text-slate-400 uppercase font-bold">MVP Ліфт</div>
+          <div class="text-[10px] text-slate-400 uppercase font-bold">Найбільше перевіз</div>
           <div id="endMvpLift" class="text-xs font-extrabold text-amber-300 truncate mt-1">-</div>
         </div>
       </div>
@@ -382,20 +381,20 @@
   <!-- TOAST -->
   <div id="toastContainer" class="fixed bottom-24 left-1/2 -translate-x-1/2 z-50 pointer-events-none"></div>
 
-  <script src="js/config.js?v=6.2.0"></script>
-  <script src="js/timeline.js?v=6.2.0"></script>
-  <script src="js/textures.js?v=6.2.0"></script>
-  <script src="js/audio.js?v=6.2.0"></script>
-  <script src="js/leaderboard.js?v=6.2.0"></script>
-  <script src="js/save.js?v=6.2.0"></script>
-  <script src="js/state.js?v=6.2.0"></script>
-  <script src="js/engine.js?v=6.2.0"></script>
-  <script src="js/render.js?v=6.2.0"></script>
-  <script src="js/input.js?v=6.2.0"></script>
-  <script src="js/hud.js?v=6.2.0"></script>
-  <script src="js/shop.js?v=6.2.0"></script>
-  <script src="js/tutorial.js?v=6.2.0"></script>
-  <script src="js/flow.js?v=6.2.0"></script>
-  <script src="js/main.js?v=6.2.0"></script>
+  <script src="js/config.js?v=6.2.1"></script>
+  <script src="js/timeline.js?v=6.2.1"></script>
+  <script src="js/textures.js?v=6.2.1"></script>
+  <script src="js/audio.js?v=6.2.1"></script>
+  <script src="js/leaderboard.js?v=6.2.1"></script>
+  <script src="js/save.js?v=6.2.1"></script>
+  <script src="js/state.js?v=6.2.1"></script>
+  <script src="js/engine.js?v=6.2.1"></script>
+  <script src="js/render.js?v=6.2.1"></script>
+  <script src="js/input.js?v=6.2.1"></script>
+  <script src="js/hud.js?v=6.2.1"></script>
+  <script src="js/shop.js?v=6.2.1"></script>
+  <script src="js/tutorial.js?v=6.2.1"></script>
+  <script src="js/flow.js?v=6.2.1"></script>
+  <script src="js/main.js?v=6.2.1"></script>
 </body>
 </html>

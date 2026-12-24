@@ -138,6 +138,7 @@ def main():
             page.goto('about:blank')
             page.goto(url + hash_, wait_until='load')
             page.evaluate("lsSet(LS_TUT, '1')")
+            if not page.input_value('#nicknameInput'): page.fill('#nicknameInput', 'Гравець')
 
         # --- Запуск
         page = new_page()
@@ -146,7 +147,7 @@ def main():
         version = page.evaluate('GAME_VERSION')
         tags = re.findall(r'(?:src|href)="(?:js|css)/[^"]+\?v=([^"]+)"', (ROOT / 'index.html').read_text())
         t.check('Версія файлів збігається з GAME_VERSION', tags and set(tags) == {version}, f'{version} / {set(tags)}')
-        page.click('#btnStartShift')
+        page.fill('#nicknameInput', 'Гравець'); page.click('#btnStartShift')
         for _ in range(4): page.click('#btnTutNext')
         t.check('Навчання проходиться і гра стартує', page.evaluate('!tutActive && !state.paused && !state.isDemo'))
 
@@ -156,6 +157,39 @@ def main():
         page.touchscreen.tap(*box)
         page.evaluate('() => { for (let i = 0; i < 300; i++) updateGame(1 / 60); }')
         t.check('Дотик до шахти відправляє саме цей ліфт', page.evaluate('state.shafts[0].y === 5 && state.shafts[1].y === 1'))
+
+        # --- Нікнейм: без нього не пускає, збережений удруге не питає
+        refused = 'state.isDemo && document.getElementById("nicknameInput") === document.activeElement'
+        let_in = []
+        for hash_, btn in (('', 'Shift'), ('', 'Career'), ('#shift=ABCD&beat=Олег:900', 'Shift'), ('#career=ABCD', 'Career')):
+            page = new_page(); page.goto(url + hash_, wait_until='load')
+            for nick in ('', '   ', '\u200b\u2060', '\u3164\u2800'):
+                page.fill('#nicknameInput', nick); page.click(f'#btnStart{btn}')
+                if not (page.evaluate(refused) and page.is_visible('#nicknameError')): let_in.append(f'{hash_ or "меню"} {btn} {nick!r}'); break
+        t.check('Без нікнейма гра не починається, навіть за посиланням друга', not let_in, ', '.join(let_in))
+        page = new_page(); page.goto(url + '#career=ABCD', wait_until='load'); page.click('#btnStartCareer')
+        t.check('Невдала спроба не губить виклик друга', page.is_visible('#seedChallengeBanner'))
+        page.evaluate("() => { const i = document.getElementById('nicknameInput'); i.value = ' Оля '; i.dispatchEvent(new Event('input')); }")
+        t.check('Підказка про нікнейм зникає, щойно його введено', not page.is_visible('#nicknameError'))
+        page.evaluate("document.getElementById('btnStartCareer').click()")
+        t.check('З нікнеймом гра починається за кодом друга', page.evaluate('!state.isDemo && state.seed === "ABCD" && playerNickname === "Оля"'))
+        page.goto('about:blank'); page.goto(url, wait_until='load'); page.click('#btnStartShift')
+        t.check('Збережений нікнейм удруге не питають', page.evaluate('!state.isDemo && playerNickname === "Оля"'))
+
+        # --- Технічні підписи: коди режимів, позначки розробника, зайва англійська
+        page = new_page(); open_game(page, '#shift=ABCD')
+        seen = [page.inner_text('body')]
+        for mode in ('Shift', 'Career'):
+            page.click(f'#btnStart{mode}'); seen.append(page.inner_text('body'))
+            page.click('#btnPause'); seen.append(page.inner_text('#pauseOverlay')); page.click('#btnResume')
+            page.evaluate('() => { state.coins = 99999; installLift(0, "otis"); }')
+            page.click('#btnShop'); seen.append(page.inner_text('#shopModal'))
+            page.click('#shopTabUpgrades'); seen.append(page.inner_text('#shopModal')); page.click('#btnCloseShop')
+            page.evaluate('() => { state.score = 900; endGame(); }'); seen.append(page.inner_text('#gameOverModal'))
+            page.click('#btnEndLb'); page.wait_for_selector('#leaderboardList .truncate'); seen.append(page.inner_text('#leaderboardModal'))
+            page.evaluate('() => { closeLeaderboard(); returnToMenu(); }')
+        tech = sorted(set(re.findall(r'#(?:shift|career|[A-Z0-9]{4})\S*|2\.5D|Trade\S*|\bLED\b|\bMVP\b|\bMAX\b|eView|Локально|Хмара|Демо\S*|undefined|NaN|\bnull\b', '\n'.join(seen))))
+        t.check('На екранах немає технічних підписів', not tech, ', '.join(tech))
 
         # --- Збереження кар'єри
         page = new_page(); open_game(page)

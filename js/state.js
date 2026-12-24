@@ -117,7 +117,7 @@ function updateInfoStrip() {
   if (!state || state.isDemo) {
     inner.style.borderColor = 'rgba(255,255,255,0.10)';
     iconEl.innerHTML = '';
-    titleEl.textContent = 'Демо-режим ОСББ';
+    titleEl.textContent = 'Година пік';
     titleEl.style.color = '#94a3b8';
     subEl.textContent = 'Тисніть у потрібну шахту або тягніть кабіну';
     rightEl.innerHTML = '';
@@ -164,8 +164,8 @@ function updateInfoStrip() {
   iconEl.innerHTML = '';
   titleEl.textContent = ph.name;
   titleEl.style.color = '#e2e8f0';
-  subEl.textContent = state.mode !== 'career' ? `Зміна #${state.seed}`
-    : getLateDays(state.day) > 0 ? 'Знос росте' : `День ${state.day} • #${state.seed}`;
+  subEl.textContent = state.mode !== 'career' ? ''
+    : getLateDays(state.day) > 0 ? 'Знос росте' : `День ${state.day}`;
   rightEl.innerHTML = '';
 }
 

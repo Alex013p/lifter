@@ -154,6 +154,14 @@ html, body {
 }
 .stamp-anim { animation: stampDrop 0.45s cubic-bezier(0.22, 1, 0.36, 1) forwards; }
 
+/* Поле нікнейма, коли без нього намагаються почати гру */
+@keyframes nickShake {
+  0%, 100% { transform: translateX(0); }
+  25% { transform: translateX(-5px); }
+  75% { transform: translateX(5px); }
+}
+#nicknameInput.nick-missing { border-color: #fb7185; animation: nickShake 0.16s ease-in-out 2; }
+
 .led-dot { width: 9px; height: 9px; border-radius: 999px; display: inline-block; flex-shrink: 0; }
 .led-ok { background: #34d399; box-shadow: 0 0 10px #10b981; }
 .led-busy { background: #fbbf24; box-shadow: 0 0 10px #f59e0b; }
