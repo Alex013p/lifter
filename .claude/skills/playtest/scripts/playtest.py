@@ -261,14 +261,23 @@ def main():
           const out = [];
           copyTextToClipboard = () => out.push('копія');
           const fail = name => () => { out.push('вікно'); return Promise.reject(new DOMException('', name)); };
-          for (const share of [data => { out.push(data.text.includes('beat=') ? 'вікно' : 'без посилання'); return Promise.resolve(); }, fail('AbortError'), fail('NotAllowedError'), undefined]) {
+          for (const share of [data => { out.push(data.text.includes('beat=') ? 'вікно' : 'без посилання'); return Promise.resolve(); }, fail('AbortError'), fail('NotAllowedError'), () => { throw new Error(); }, undefined]) {
             Object.defineProperty(navigator, 'share', { value: share, configurable: true });
             document.getElementById('btnShareChallenge').click();
             await new Promise(r => setTimeout(r)); out.push('/');
           }
           return out.join(' ');
         }""")
-        t.check('Виклик відкриває «Поділитися», а копіює лише без нього', shared == 'вікно / вікно / вікно копія / копія /', shared)
+        t.check('Виклик відкриває «Поділитися», а копіює лише без нього', shared == 'вікно / вікно / вікно копія / копія / копія /', shared)
+
+        page.click('#btnEndLb')
+        on_top = """id => { const m = document.getElementById(id), r = m.firstElementChild.getBoundingClientRect();
+          return m.contains(document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2)); }"""
+        t.check('Таблиця лідерів зі звіту відкривається поверх нього', page.evaluate(on_top, 'leaderboardModal'))
+        page.evaluate('closeLeaderboard()')
+        t.check('Після таблиці лідерів знову видно звіт', page.evaluate(on_top, 'gameOverModal'))
+        page.evaluate('() => { startGame("shift"); lsSet(LS_LB, "[null]"); LeaderboardService.submit = async () => false; endGame(); }')
+        t.check('Пошкоджена таблиця в пам’яті не ховає звіт', page.is_visible('#gameOverModal'))
 
         page = new_page(); open_game(page); page.click('#btnStartCareer')
         page.evaluate('() => { handleLostPassenger(0, 0); handleLostPassenger(0, 0); saveCareerProgress(); }')

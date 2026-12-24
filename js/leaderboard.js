@@ -83,11 +83,13 @@ const LeaderboardService = {
 
 // Власний рекорд гравця в режимі або null. Вигадані гравці не мають ts, тому тезка не отримає чужий рекорд
 function getOwnBest(mode, nickname) {
-  const nick = nickname.trim().slice(0, 16).toLowerCase();
-  const scores = LeaderboardService.getLocal()
-    .filter(r => r.ts && r.score > 0 && r.mode === mode && r.nickname.toLowerCase() === nick)
-    .map(r => r.score);
-  return scores.length ? Math.max(...scores) : null;
+  try {
+    const nick = nickname.trim().slice(0, 16).toLowerCase();
+    const scores = LeaderboardService.getLocal()
+      .filter(r => r.ts && r.score > 0 && r.mode === mode && r.nickname.toLowerCase() === nick)
+      .map(r => r.score);
+    return scores.length ? Math.max(...scores) : null;
+  } catch { return null; } // пошкоджена таблиця в пам'яті не має ховати звіт
 }
 
 function escapeHtml(s) {
@@ -144,16 +146,17 @@ function getShareUrl(hash) {
 
 // Відкриває системне вікно «Поділитися». Де його немає або воно не відкрилося, копіює текст.
 // Посилання лишається в самому тексті: якщо передати його окремо, частина застосунків губить решту.
-function shareText(text, copiedMsg) {
-  if (!navigator.share) {
-    copyTextToClipboard(text, copiedMsg);
-    return;
+async function shareText(text, copiedMsg) {
+  if (navigator.share) {
+    try {
+      await navigator.share({ text });
+      return;
+    } catch (err) {
+      // Гравець сам закрив вікно або воно вже відкрите
+      if (err && (err.name === 'AbortError' || err.name === 'InvalidStateError')) return;
+    }
   }
-  navigator.share({ text }).catch(err => {
-    // Гравець сам закрив вікно або воно вже відкрите
-    if (err && (err.name === 'AbortError' || err.name === 'InvalidStateError')) return;
-    copyTextToClipboard(text, copiedMsg);
-  });
+  copyTextToClipboard(text, copiedMsg);
 }
 
 function copyTextToClipboard(text, toastMsg) {
