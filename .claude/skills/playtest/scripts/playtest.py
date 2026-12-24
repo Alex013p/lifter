@@ -256,20 +256,24 @@ def main():
         def board(page):
             page.evaluate("openLeaderboard('shift')")
             page.wait_for_function("!document.getElementById('leaderboardList').textContent.includes('Завантаження')", timeout=10000, polling=100)
-            return page.inner_text('#leaderboardList'), page.inner_text('#lbStorageBadge')
+            return page.inner_text('#leaderboardList')
         first, second = cloud_page(fake_firebase), cloud_page(fake_firebase)
-        text, badge = board(first)
-        t.check('Спільний рейтинг: порожня база не показує вигаданих гравців', 'Олександр' not in text and badge == 'Хмара', text)
+        text = board(first)
+        t.check('Спільний рейтинг: порожня база не показує вигаданих гравців', text == 'Записів ще немає. Перше місце вільне!', text)
         first.evaluate('''async () => { for (const score of [900, 1500, 1200]) await LeaderboardService.submit({ nickname: 'Аня', mode: 'shift', seed: 'AB23',
           score, bestLift: 'KONE DX', delivered: 40, cleanTrips: 10, day: 1 }); await LeaderboardService.pendingSubmit; }''')
-        text, _ = board(second)
+        text = board(second)
         t.check('Спільний рейтинг: другий телефон бачить найкращий результат одним рядком', text.count('Аня') == 1 and '1500' in text, text)
         t.check('Спільний рейтинг: завантажуються лише найкращі записи', all('orderBy=' in u and 'limitToLast=' in u for u in asked), str(asked))
         t.check('Спільний рейтинг: час запису ставить сервер', all(r['ts'] == {'.sv': 'timestamp'} for r in cloud['shift'].values()))
         if shots: second.screenshot(path=str(shots / '5-leaderboard.png'))
         offline = cloud_page(lambda r: r.abort())
-        text, badge = board(offline)
-        t.check("Спільний рейтинг: без зв'язку гра це каже й працює далі", badge == 'Офлайн' and 'Олександр' not in text and not offline.errors, text)
+        text = board(offline)
+        offline.evaluate('''async () => { await LeaderboardService.submit({ nickname: 'Аня', mode: 'shift', seed: 'AB23',
+          score: 900, bestLift: 'KONE DX', delivered: 40, cleanTrips: 10, day: 1 }); }''')
+        own = board(offline)
+        t.check("Спільний рейтинг: без зв'язку гра це каже й показує власні результати", 'зараз недоступний' in text and 'зараз недоступний' in own
+                and 'Аня' in own and 'Олександр' not in own and not offline.errors, own)
         if shots: offline.screenshot(path=str(shots / '6-leaderboard-offline.png'))
 
         # --- Вигляд і швидкодія зі справжнім циклом анімації

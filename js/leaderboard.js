@@ -152,8 +152,6 @@ function escapeHtml(s) {
 async function renderLeaderboardModal() {
   const renderId = ++lbRenderId;
   const listEl = document.getElementById('leaderboardList');
-  const badgeEl = document.getElementById('lbStorageBadge');
-  badgeEl.textContent = LeaderboardService.isCloud ? 'Хмара' : 'Локально';
 
   const activeSeed = (state && !state.isDemo) ? state.seed : (incomingChallenge ? incomingChallenge.seed : null);
   const seedBtn = document.getElementById('lbScopeSeed');
@@ -162,20 +160,21 @@ async function renderLeaderboardModal() {
   listEl.innerHTML = '<div class="p-6 text-center text-xs text-slate-400">Завантаження рейтингу...</div>';
   const filtered = await LeaderboardService.fetchRecords(currentLbTab, currentLbScope === 'seed' ? activeSeed : null);
   if (renderId !== lbRenderId) return;
-  badgeEl.textContent = LeaderboardService.lastSource === 'cloud' ? 'Хмара'
-    : LeaderboardService.lastSource === 'offline' ? 'Офлайн' : 'Локально';
+  const isOffline = LeaderboardService.lastSource === 'offline';
   const myNick = (playerNickname || '').trim().toLowerCase();
   document.getElementById('lbPlayerSummary').textContent = `Ваш нік: ${playerNickname || 'Диспетчер'}`;
 
   if (filtered.length === 0) {
-    const emptyText = LeaderboardService.lastSource === 'offline' ? 'Спільний рейтинг зараз недоступний.'
+    const emptyText = isOffline ? 'Спільний рейтинг зараз недоступний.'
       : currentLbScope === 'seed' ? 'У цій зміні ще немає записів. Зіграйте першими!'
       : 'Записів ще немає. Перше місце вільне!';
     listEl.innerHTML = `<div class="p-6 text-center text-xs text-slate-400">${emptyText}</div>`;
     return;
   }
 
-  listEl.innerHTML = filtered.map((r, i) => {
+  // Без зв'язку показуємо результати з цього телефона, але прямо про це кажемо.
+  const offlineNote = isOffline ? '<div class="px-3 py-2 text-center text-xs text-slate-400">Спільний рейтинг зараз недоступний. Це результати з цього телефона.</div>' : '';
+  listEl.innerHTML = offlineNote + filtered.map((r, i) => {
     const isMe = myNick && r.nickname.toLowerCase() === myNick;
     const rankColor = i === 0 ? 'text-amber-300' : i === 1 ? 'text-slate-200' : i === 2 ? 'text-orange-300' : 'text-slate-400';
     const rowCls = isMe ? 'bg-amber-500/18 border-amber-400/55' : 'bg-slate-950/70 border-white/10';
