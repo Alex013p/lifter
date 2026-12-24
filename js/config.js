@@ -1,7 +1,7 @@
 // =========================================================================
 // 0. CLOUD LEADERBOARD CONFIG (Optional Firebase Realtime DB REST URL)
 // =========================================================================
-const GAME_VERSION = '6.1.0';
+const GAME_VERSION = '6.2.0';
 const PUBLIC_URL = 'https://alex013p.github.io/lifter/';
 const FIREBASE_DB_URL = ''; // Вставте URL Firebase Realtime DB (напр. https://your-app-default-rtdb.europe-west1.firebasedatabase.app)
 
@@ -177,6 +177,17 @@ const OSBB_EVENTS = [
   { id: 'vip_wave', iconKey: 'crown', title: 'VIP-ДЕЛЕГАЦІЯ',   sub: 'Наплив VIP-гостей на верхні поверхи!', color: '#facc15', dur: 15 },
   { id: 'delivery', iconKey: 'box',   title: 'ГОДИНА ДОСТАВОК', sub: 'Хвиля кур’єрів на 1-му • Чайові ×1.5', color: '#fb923c', dur: 15 }
 ];
+
+// Пізня кар'єра: після дня afterDay будинок щодня трохи важчий, і так без межі.
+// Дні до afterDay включно ці числа не змінюють.
+const CAREER_LATE = {
+  afterDay: 8,
+  intervalStep: 0.03,   // на стільки секунд щодня частіше з'являються пасажири
+  intervalMin: 0.70,    // частіше вже не буде: на поверхах просто не лишиться місця
+  wearPerDay: 0.004,    // на стільки щодня росте шанс поломки на поверх, однаково для всіх ліфтів
+  eventGapMin: 18,      // пауза між подіями: разом із тривалістю виходить дві події за день
+  eventGapSpread: 9
+};
 
 const TUTORIAL_STEPS = [
   {
