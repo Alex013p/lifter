@@ -25,7 +25,6 @@ function unlockShaft3(fromShop = false) {
   sfx.fanfare();
   sfx.vibrate(25);
   showToast('3-тю шахту відкрито! Встановлено СовЛіфт-79.');
-  saveCareerProgress();
   updateHUD();
   renderDock();
 }
@@ -121,6 +120,12 @@ function repairShaftClick(shaftIdx) {
     updateHUD();
     renderDock();
   }
+}
+
+// Шанс поломки на поверх. У пізній кар'єрі зношуються всі ліфти, навіть найкращі
+function getBreakdownRate(brand) {
+  const wear = state.mode === 'career' ? getLateDays(state.day) * CAREER_LATE.wearPerDay : 0;
+  return brand.breakdownRate + wear;
 }
 
 function triggerBreakdown(shaft) {
@@ -342,9 +347,13 @@ function updateGame(dt) {
         state.hearts = Math.min(state.maxHearts, state.hearts + 1);
         state.score += 250;
         checkDuelBeaten();
+        commitCareerCheckpoint();
         saveCareerProgress();
         sfx.fanfare();
-        showToast(`День ${state.day - 1} пройдено! +250 балів та +1 серце ОСББ`);
+        showToast(getLateDays(state.day) === 1
+          ? `День ${state.day - 1} пройдено! Далі будинок старіє: ліфти ламаються частіше, а подій удвічі більше`
+          : `День ${state.day - 1} пройдено! +250 балів та +1 серце ОСББ`);
+        updateInfoStrip();
       }
     }
   }
@@ -475,7 +484,7 @@ function updateGame(dt) {
       // Кожна шахта має власний потік поломок: він не впливає на пасажирів
       if (!state.isDemo && shaft.travelAccum >= 1.0) {
         shaft.travelAccum -= 1.0;
-        if (state.breakdownRngs[shaft.index]() < brand.breakdownRate) {
+        if (state.breakdownRngs[shaft.index]() < getBreakdownRate(brand)) {
           triggerBreakdown(shaft);
           continue;
         }

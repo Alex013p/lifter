@@ -99,7 +99,7 @@ function renderShop() {
         actionHtml = '<span class="px-3 py-1.5 rounded-xl bg-slate-800/80 text-slate-400 font-display font-bold text-[10px] border border-white/10">Нижчий клас</span>';
       } else {
         const btnCls = can ? 'btn-gold' : 'btn-slate opacity-50 cursor-not-allowed';
-        const tradeHtml = tradeIn > 0 ? `<span class="text-[10px] text-emerald-400 font-bold">Trade-In -${tradeIn} ₴</span>` : '';
+        const tradeHtml = tradeIn > 0 ? `<span class="text-[10px] text-emerald-400 font-bold">Старий ліфт -${tradeIn} ₴</span>` : '';
         actionHtml = `<button data-buy-lift="${b.id}" ${can ? '' : 'disabled'} class="btn-3d ${btnCls} px-4 py-2 rounded-xl font-display font-extrabold text-xs">${finalCost} ₴</button>${tradeHtml}`;
       }
 
@@ -153,7 +153,6 @@ function renderShop() {
         pendingInstallFx.push({ shaftIdx: shopSelectedShaft, color: b.accent, label: `${getBrandShort(b)}!` });
         sfx.fanfare();
         showToast(`Встановлено ${getBrandName(b)} у Шахту ${shopSelectedShaft + 1}!`);
-        saveCareerProgress();
         updateHUD(); renderDock(); renderShop();
       });
     });
@@ -169,7 +168,7 @@ function renderShop() {
       const cost = isMax ? 0 : getUpgradeCost(up, lvl, state.mode);
       const can = !isMax && state.coins >= cost;
       const rightHtml = isMax
-        ? '<span class="px-3 py-1.5 rounded-xl bg-emerald-500/20 text-emerald-300 font-display font-bold text-[10px]">MAX</span>'
+        ? '<span class="px-3 py-1.5 rounded-xl bg-emerald-500/20 text-emerald-300 font-display font-bold text-[10px]">Макс.</span>'
         : `<button data-buy-upg="${up.id}" ${can ? '' : 'disabled'} class="btn-3d ${can ? 'btn-gold' : 'btn-slate opacity-50 cursor-not-allowed'} px-4 py-2 rounded-xl font-display font-extrabold text-xs">${cost} ₴</button>`;
 
       return `
@@ -196,7 +195,6 @@ function renderShop() {
         if (!buyUpgrade(id)) return;
         sfx.fanfare();
         showToast(`${up.name} покращено до рівня ${state.upgrades[id]}!`);
-        saveCareerProgress();
         updateHUD(); renderShop();
       });
     });

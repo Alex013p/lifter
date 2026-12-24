@@ -154,15 +154,13 @@ async function renderLeaderboardModal() {
   const listEl = document.getElementById('leaderboardList');
 
   const activeSeed = (state && !state.isDemo) ? state.seed : (incomingChallenge ? incomingChallenge.seed : null);
-  const seedBtn = document.getElementById('lbScopeSeed');
-  seedBtn.textContent = activeSeed ? `Зміна #${activeSeed}` : 'Ця зміна';
 
   listEl.innerHTML = '<div class="p-6 text-center text-xs text-slate-400">Завантаження рейтингу...</div>';
   const filtered = await LeaderboardService.fetchRecords(currentLbTab, currentLbScope === 'seed' ? activeSeed : null);
   if (renderId !== lbRenderId) return;
   const isOffline = LeaderboardService.lastSource === 'offline';
   const myNick = (playerNickname || '').trim().toLowerCase();
-  document.getElementById('lbPlayerSummary').textContent = `Ваш нік: ${playerNickname || 'Диспетчер'}`;
+  document.getElementById('lbPlayerSummary').textContent = playerNickname ? `Ваш нік: ${playerNickname}` : 'Нікнейм ще не вказано';
 
   if (filtered.length === 0) {
     const emptyText = isOffline ? 'Спільний рейтинг зараз недоступний.'
@@ -180,14 +178,13 @@ async function renderLeaderboardModal() {
     const rowCls = isMe ? 'bg-amber-500/18 border-amber-400/55' : 'bg-slate-950/70 border-white/10';
     const meTag = isMe ? '<span class="text-[10px] text-amber-300 font-extrabold">(Ви)</span>' : '';
     const dayPart = r.mode === 'career' ? ` • День ${r.day}` : '';
-    const seedPart = r.seed ? ` • #${escapeHtml(r.seed)}` : '';
     return `
       <div class="flex items-center justify-between px-3.5 py-2.5 rounded-2xl border ${rowCls}">
         <div class="flex items-center gap-2.5 min-w-0">
           <span class="w-7 text-center font-mono-led font-extrabold text-sm ${rankColor}">#${i + 1}</span>
           <div class="min-w-0">
             <div class="font-bold text-sm text-white truncate">${escapeHtml(r.nickname)} ${meTag}</div>
-            <div class="text-[11px] text-slate-400">${escapeHtml(r.bestLift)} • Пасажирів: ${r.delivered}${dayPart}${seedPart}</div>
+            <div class="text-[11px] text-slate-400">${escapeHtml(r.bestLift)} • Пасажирів: ${r.delivered}${dayPart}</div>
           </div>
         </div>
         <div class="font-mono-led font-extrabold text-base text-emerald-400">${r.score}</div>
