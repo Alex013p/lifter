@@ -6,6 +6,10 @@ function getCanvasCoords(e) {
   return { x: e.clientX - rect.left, y: e.clientY - rect.top };
 }
 
+// Ремонт - це серія швидких дотиків. Зайві після останнього удару не мають відправляти ліфт
+const REPAIR_TAP_GUARD_MS = 600;
+let lastRepairTapAt = -Infinity;
+
 canvas.addEventListener('pointerdown', (e) => {
   if (!state || state.isDemo || !state.running || state.paused || state.gameOver) return;
   e.preventDefault();
@@ -32,7 +36,7 @@ canvas.addEventListener('pointerdown', (e) => {
   const shaft = state.shafts[shaftIdx];
   if (shaft.locked) { unlockShaft3(false); return; }
   if (shaft.blackoutPaused) { showToast('Блекаут! Працює лише ліфт на генераторі.'); return; }
-  if (shaft.state === 'broken') { repairShaftClick(shaftIdx); return; }
+  if (shaft.state === 'broken') { lastRepairTapAt = performance.now(); repairShaftClick(shaftIdx); return; }
 
   selectedShaftIdx = shaftIdx;
   renderDock();
@@ -65,10 +69,10 @@ function finishDrag(commit) {
   dragState = { active: false, dragging: false, shaftIdx: -1, startX: 0, startY: 0, targetFloor: null };
   if (commit && dragging && targetFloor !== null) {
     dispatchShaftToFloor(shaftIdx, targetFloor, true);
-  } else if (commit && shaft && shaft.state === 'idle' && Math.abs(shaft.y - targetFloor) < 0.06) {
-    // Простий дотик до кабіни, що стоїть на поверсі: відчинити двері тим, хто там чекає.
-    // Між поверхами - ні, інакше зайвий дотик після ремонту відправив би ліфт не туди
-    dispatchShaftToFloor(shaftIdx, targetFloor, false);
+  } else if (commit && shaft && shaft.state === 'idle') {
+    // Простий дотик до кабіни, що стоїть: відчинити двері тим, хто чекає на цьому поверсі,
+    // а якщо вона застрягла між поверхами - доїхати до того, якого торкнулися
+    if (performance.now() - lastRepairTapAt > REPAIR_TAP_GUARD_MS) dispatchShaftToFloor(shaftIdx, targetFloor, false);
   }
 }
 
