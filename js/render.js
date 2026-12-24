@@ -14,9 +14,10 @@ function resizeCanvas() {
 
   layout.w = rect.width;
   layout.h = rect.height;
-  layout.roofH = rect.width < 520 ? 46 : 54;
+  const short = rect.height < 340; // телефон боком: висоту віддаємо поверхам
+  layout.roofH = rect.width < 520 ? 46 : short ? 42 : 54;
   // Поверхи цілі в пікселях, щоб не було щілин. Залишок іде у фундамент
-  const minBase = clampNum(rect.height * 0.062, 34, 56);
+  const minBase = short ? 14 : clampNum(rect.height * 0.062, 34, 56);
   layout.floorH = Math.max(20, Math.floor((rect.height - layout.roofH - minBase) / NUM_FLOORS));
   layout.baseH = rect.height - layout.roofH - NUM_FLOORS * layout.floorH;
   resetBackdrop();
@@ -191,7 +192,11 @@ function drawWaiting(f, light, live, now) {
   const { lobbyW } = layout, spacing = Math.min(26, (lobbyW - 44) / waiting.length), lit = getNearestLight(f, live), shadow = getShadowPower(f, light, lit), tone = getPersonTone(f, light);
   for (let i = waiting.length - 1; i >= 0; i--) {
     if (state.walkingIds.has(waiting[i].id)) continue;
-    drawPassenger(ctx, lobbyW - 14 - i * spacing, f, waiting[i], now, { badgeShift: spacing < 20 && i % 2 ? -7 : 0, tone, lit, shadow });
+    drawPassenger(ctx, lobbyW - 14 - i * spacing, f, waiting[i], now, { tone, lit, shadow });
+  }
+  // Кружечки поверх усіх людей. У тісній черзі стоять у два ряди, щоб було видно кожен номер
+  for (let i = waiting.length - 1; i >= 0; i--) {
+    if (!state.walkingIds.has(waiting[i].id)) drawPassengerBadge(ctx, lobbyW - 14 - i * spacing, getBadgeY(f) + (spacing < 21 && i % 2 ? 14 : 0), waiting[i]);
   }
 }
 
@@ -211,7 +216,7 @@ function drawWalkers(light, live, now) {
 
 function drawShaftCab(shaft, now) {
   const s = shaft.index, w = getShaftW(s), center = getCabCenter(s, shaft.y), brand = BRAND_MAP[shaft.brandId];
-  const cabW = Math.max(20, Math.min(w - 16, layout.cabMax)), cabH = layout.floorH - 11, y = center.y - 2 + shaft.springOffset * 10;
+  const cabW = Math.max(20, Math.min(w - 16, layout.cabMax)), cabH = layout.floorH - (layout.floorH < 40 ? 9 : 11), y = center.y - 2 + shaft.springOffset * 10;
   const still = reducedMotion.matches;
   let x = center.x;
   if (shaft.brandId === 'sovlift' && shaft.state === 'moving' && !still) x += Math.sin(now * 48) * 0.8;
@@ -233,7 +238,7 @@ function drawShaftCab(shaft, now) {
 // Край наступної шахти з ціною. Коли грошей вистачає, табличка світиться золотом
 function drawShaftPeek(c, s, now, theme) {
   const { cost } = getNextShaftOffer(), can = state.coins >= cost, { roofH, floorH } = layout, wallH = NUM_FLOORS * floorH;
-  const x = getShaftX(s), width = getShaftW(s), plateW = Math.min(width - 4, 112), plateH = Math.min(156, wallH * 0.36);
+  const x = getShaftX(s), width = getShaftW(s), plateW = Math.min(width - 4, 112), plateH = Math.min(156, Math.max(124, wallH * 0.36), wallH - 12);
   const cx = x + width / 2 + 1, cy = roofH + wallH / 2, left = cx - plateW / 2, top = cy - plateH / 2;
   c.save();
   c.fillStyle = theme.light ? 'rgba(20,34,70,0.34)' : 'rgba(3,6,18,0.5)'; c.fillRect(x + 3, roofH, width - 3, wallH);
@@ -250,7 +255,8 @@ function drawShaftPeek(c, s, now, theme) {
   c.strokeStyle = ink; c.lineWidth = 3; c.lineCap = 'round';
   c.beginPath(); c.moveTo(cx - 6, top + 17); c.lineTo(cx + 6, top + 17); c.moveTo(cx, top + 11); c.lineTo(cx, top + 23); c.stroke();
   c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillStyle = can ? ink : '#ffffff'; c.font = '800 13px Manrope, sans-serif';
-  if (width < 90) { c.save(); c.translate(cx, cy + 1); c.rotate(-Math.PI / 2); c.fillText(`Шахта ${s + 1}`, 0, 0); c.restore(); }
+  if (plateH < 120) { /* назва не вміщується, досить плюса й ціни */ }
+  else if (width < 90) { c.save(); c.translate(cx, cy + (plateH < 140 ? -5 : 1)); c.rotate(-Math.PI / 2); c.fillText(`Шахта ${s + 1}`, 0, 0); c.restore(); }
   else c.fillText(`Шахта ${s + 1}`, cx, cy);
   c.fillStyle = ink; c.font = '800 13px Manrope, sans-serif';
   c.fillText(String(cost), cx, top + plateH - 27); c.fillText('₴', cx, top + plateH - 12);

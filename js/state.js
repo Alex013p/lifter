@@ -243,7 +243,7 @@ function updateInfoStrip() {
       subEl.textContent = `${d.nick}: ${d.score}`;
       rightEl.innerHTML = '<span class="font-mono-led font-extrabold text-[10px] text-emerald-300">100%</span>';
     } else {
-      titleEl.textContent = `Ціль ${d.nick}: ${d.score}`;
+      titleEl.textContent = `Ціль ${d.score}: ${d.nick}`;
       titleEl.style.color = '#fbbf24';
       subEl.textContent = getCurrentPhase().name;
       rightEl.innerHTML = `

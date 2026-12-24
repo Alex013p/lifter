@@ -35,20 +35,26 @@ const SKY_THEMES = [
 // Під'їзд, кабіни й пасажирів змодельовано в 3D, а світло прораховано наперед (див. docs/style.md).
 // Шари floorN-lamp, -side, -low, -high - це лише світло: від лампи, з боку ліфта, низьке й високе сонце.
 const LOOK_BRANDS = ['sovlift', 'huinyan', 'otis', 'schindler', 'kone'];
+// Порядок - це черга завантаження: спершу те, без чого будинок порожній, світло наприкінці
+const LOOK_FLOORS = [1, 2, 3, 4, 5, 6, 7, 8];
 const LOOK_NAMES = [
-  ...[1, 2, 3, 4, 5, 6, 7, 8].flatMap(f => ['amb', 'lamp', 'side', 'low', 'high'].map(l => `floor${f}-${l}`)),
+  ...Object.keys(ARCHETYPES).map(a => `${a}-body`),
+  ...LOOK_FLOORS.map(f => `floor${f}-amb`),
+  'shaft0', 'shaft1', 'shaft2',
   ...LOOK_BRANDS.flatMap(b => ['in0', 'in1', 'in2', 'frame0', 'frame1', 'frame2', 'door'].map(p => `${b}-${p}`)),
-  ...Object.keys(ARCHETYPES).flatMap(a => [`${a}-body`, `${a}-rim`]),
-  'shaft0', 'shaft1', 'shaft2', 'basement', 'pit'
+  'basement', 'pit',
+  ...['lamp', 'low', 'high', 'side'].flatMap(l => LOOK_FLOORS.map(f => `floor${f}-${l}`)),
+  ...Object.keys(ARCHETYPES).map(a => `${a}-rim`)
 ];
+const LOOK_REPAINT_MS = 700; // на повільній мережі тло оновлюється так часто, доки не довантажиться все
 const lookPics = new Map();
 let lookWaiting = LOOK_NAMES.length;
 
 function loadLook() {
   for (const name of LOOK_NAMES) {
     const img = new Image();
-    img.onload = () => { lookPics.set(name, img); if (--lookWaiting === 0) resetBackdrop(); };
-    img.onerror = () => { if (--lookWaiting === 0) resetBackdrop(); }; // без картинки гра йде далі, лише простіша
+    img.onload = () => { lookPics.set(name, img); lookWaiting--; backdrop.stale = true; };
+    img.onerror = () => { lookWaiting--; }; // без картинки гра йде далі, лише простіша
     img.src = `img/look/${name}.webp?v=${GAME_VERSION}`;
   }
 }
@@ -165,7 +171,7 @@ function syncSkyUi({ from, to, t }, theme, blackout) {
 }
 
 // ---------- Нерухоме тло ----------
-const backdrop = { key: '', changedAt: -1e9, sharp: true, pics: new Map(), next: null };
+const backdrop = { key: '', changedAt: -1e9, sharp: true, pics: new Map(), next: null, stale: false, paintedAt: -1e9 };
 
 // Поки шахти зсуваються, тло малюється щокадру, тому беремо вчетверо менше пікселів, а потім знову чітко
 function getBackdrop(themeIdx, nowMs) {
@@ -176,19 +182,19 @@ function getBackdrop(themeIdx, nowMs) {
     backdrop.key = key; backdrop.changedAt = nowMs;
   } else if (!backdrop.sharp && nowMs - backdrop.changedAt > 200) {
     backdrop.sharp = true; clearBackdrops();
-  }
+  } else if (backdrop.stale && (lookWaiting === 0 || nowMs - backdrop.paintedAt > LOOK_REPAINT_MS)) clearBackdrops();
   let pic = backdrop.pics.get(themeIdx);
   if (!pic) {
     const job = backdrop.next && backdrop.next.themeIdx === themeIdx ? backdrop.next : startBackdrop(themeIdx);
     while (job.steps.length) job.steps.shift()();
     pic = job.pic;
-    backdrop.next = null;
+    backdrop.next = null; backdrop.paintedAt = nowMs;
     if (backdrop.pics.size > 1) backdrop.pics.delete(backdrop.pics.keys().next().value);
     backdrop.pics.set(themeIdx, pic);
   }
   return pic;
 }
-function clearBackdrops() { backdrop.pics.clear(); backdrop.next = null; }
+function clearBackdrops() { backdrop.pics.clear(); backdrop.next = null; backdrop.stale = false; }
 function resetBackdrop() { backdrop.key = ''; clearBackdrops(); }
 
 // Тло для наступної пори дня готуємо заздалегідь, по шматочку за кадр, щоб гра не смикалася

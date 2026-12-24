@@ -33,8 +33,8 @@ function personRimSprite(arch, frame, color) {
 }
 function getMood(p) { const r = p.patience / p.maxPatience; return r > 0.5 ? 0 : r > 0.25 ? 1 : 2; }
 
-// opts: isWalking, walkPhase, jumpH, badgeShift, alpha, flip - іде ліворуч, tone і lit - найяскравіша кабіна поруч { power, color, dy }
-function drawPassenger(c, x, floor, p, now, { isWalking = false, walkPhase = 0, jumpH = 0, badgeShift = 0, alpha = 1, flip = false, tone = 0, lit = null, shadow = 0 } = {}) {
+// opts: isWalking, walkPhase, jumpH, alpha, flip - іде ліворуч, tone і lit - найяскравіша кабіна поруч { power, color, dy }
+function drawPassenger(c, x, floor, p, now, { isWalking = false, walkPhase = 0, jumpH = 0, alpha = 1, flip = false, tone = 0, lit = null, shadow = 0 } = {}) {
   const topY = layout.roofH + (NUM_FLOORS - floor) * layout.floorH, corridorH = layout.floorH - SLAB_H, bottomY = topY + corridorH;
   const meter = corridorH / 2.55 * 1.05, w = 1.32 * meter, h = 2 * meter, mood = getMood(p), still = reducedMotion.matches;
   const frame = isWalking ? 3 + Math.floor(((walkPhase / (Math.PI * 2)) % 1 + 1) % 1 * 6) : mood === 0 ? 0 : mood === 1 ? 1 : 2;
@@ -58,17 +58,21 @@ function drawPassenger(c, x, floor, p, now, { isWalking = false, walkPhase = 0, 
   if (rim) { c.globalCompositeOperation = 'screen'; c.globalAlpha = Math.min(1, power * 1.15) * alpha; c.drawImage(rim, -w / 2, -h, w, h); }
   c.restore();
   c.globalAlpha = 1;
-  if (!isWalking) drawPassengerBadge(c, x, Math.max(topY + 11.5, footY - PERSON_TALL * meter - 11 + badgeShift), p, mood);
+}
+
+function getBadgeY(floor) {
+  const topY = layout.roofH + (NUM_FLOORS - floor) * layout.floorH, corridorH = layout.floorH - SLAB_H, meter = corridorH / 2.55 * 1.05;
+  return Math.max(topY + 11.5, topY + corridorH + 0.03 * meter - 12 - PERSON_TALL * meter);
 }
 
 // Куди їде й скільки ще чекатиме. Настрій видно і з кільця, і з пози
-function drawPassengerBadge(c, x, y, p, mood) {
-  const r = 9.5, left = clampNum(p.patience / p.maxPatience, 0, 1);
-  fillDot(c, x, y, r + 1.6, 'rgba(8,12,32,0.3)'); fillDot(c, x, y, r, '#ffffff');
+function drawPassengerBadge(c, x, y, p) {
+  const r = 9.5, left = clampNum(p.patience / p.maxPatience, 0, 1), mood = getMood(p), angry = mood === 2; // хто скоро піде, той увесь червоний
+  fillDot(c, x, y, r + 1.6, 'rgba(8,12,32,0.3)'); fillDot(c, x, y, r, angry ? '#e0243f' : '#ffffff');
   c.lineWidth = 2.6; c.lineCap = 'butt';
-  c.strokeStyle = '#d5dbe8'; c.beginPath(); c.arc(x, y, r - 0.8, 0, Math.PI * 2); c.stroke();
-  c.strokeStyle = MOOD_COLORS[mood]; c.beginPath(); c.arc(x, y, r - 0.8, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * left); c.stroke();
-  c.fillStyle = '#141c36'; c.font = '800 12px Manrope, sans-serif'; c.textAlign = 'center'; c.textBaseline = 'middle';
+  c.strokeStyle = angry ? '#8f1029' : '#d5dbe8'; c.beginPath(); c.arc(x, y, r - 0.8, 0, Math.PI * 2); c.stroke();
+  c.strokeStyle = angry ? '#ffffff' : MOOD_COLORS[mood]; c.beginPath(); c.arc(x, y, r - 0.8, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * left); c.stroke();
+  c.fillStyle = angry ? '#ffffff' : '#141c36'; c.font = '800 12px Manrope, sans-serif'; c.textAlign = 'center'; c.textBaseline = 'middle';
   c.fillText(String(p.toFloor), x, y + 0.7);
   if (p.isVip) { // корона
     c.fillStyle = '#ffcf4a'; c.strokeStyle = '#5a3a00'; c.lineWidth = 0.8;
@@ -145,31 +149,34 @@ function drawElevatorCab(c, brandId, cx, cy, w, h, opts) {
   if (isSelected) { c.strokeStyle = '#ffffff'; c.lineWidth = 2; c.beginPath(); c.roundRect(x - 3.5, y - 3.5, w + 7, h + 7, 5); c.stroke(); }
 
   // Табло: поверх і напрямок
+  // На телефоні боком кабіна низька: табло ліворуч, пасажири праворуч, місця під кабіною
+  const low = h < 36, signX = low ? x + 19 : cx, signY = low ? cy - 7.5 : y - 1, dotsY = low ? y + h - 0.6 : y + 14.8;
   c.textAlign = 'center'; c.textBaseline = 'middle'; c.font = '800 12px Manrope, sans-serif';
-  fillRound(c, cx - 17, y - 1, 34, 15, 5, '#0a1024');
+  fillRound(c, signX - 17, signY, 34, 15, 5, '#0a1024');
   c.fillStyle = power > 0.5 ? lighten(look.light, 0.35) : '#7d88a6';
-  c.fillText(String(floorNum), cx + (dir ? 5 : 0), y + 7.2);
-  if (dir) { const ax = cx - 7, ay = y + 6.6; c.beginPath(); c.moveTo(ax, ay - 3.6 * dir); c.lineTo(ax - 4, ay + 2.8 * dir); c.lineTo(ax + 4, ay + 2.8 * dir); c.fill(); }
+  c.fillText(String(floorNum), signX + (dir ? 5 : 0), signY + 8.2);
+  if (dir) { const ax = signX - 7, ay = signY + 7.6; c.beginPath(); c.moveTo(ax, ay - 3.6 * dir); c.lineTo(ax - 4, ay + 2.8 * dir); c.lineTo(ax + 4, ay + 2.8 * dir); c.fill(); }
 
   if (isBroken) { drawBrokenCab(c, x, y, w, h, brokenProg, now); c.restore(); return; }
 
   // Зайняті місця. Коли всі зайнято, крапки жовті
   const gap = Math.min(7, (w - 14) / Math.max(1, capacity));
-  fillRound(c, cx - gap * capacity / 2 - 2, y + 14.8, gap * capacity + 4, 7.6, 3.8, 'rgba(6,9,22,0.62)');
-  for (let i = 0; i < capacity; i++) fillDot(c, cx + (i - (capacity - 1) / 2) * gap, y + 18.6, 2.1, i >= load ? 'rgba(255,255,255,0.28)' : load >= capacity ? '#ffcf4a' : '#ffffff');
+  fillRound(c, cx - gap * capacity / 2 - 2, dotsY, gap * capacity + 4, 7.6, 3.8, 'rgba(6,9,22,0.62)');
+  for (let i = 0; i < capacity; i++) fillDot(c, cx + (i - (capacity - 1) / 2) * gap, dotsY + 3.8, 2.1, i >= load ? 'rgba(255,255,255,0.28)' : load >= capacity ? '#ffcf4a' : '#ffffff');
 
   if (blackoutPaused) {
-    fillRound(c, cx - 25, cy - 7, 50, 17, 7, '#ffcf4a');
-    c.fillStyle = '#3d2300'; c.font = '800 11px Manrope, sans-serif'; c.fillText('ПАУЗА', cx, cy + 2);
+    const pauseX = low ? x + 25 : cx, pauseY = low ? cy - 1.5 : cy; // боком пауза закриває табло: стоячий ліфт і так видно де
+    fillRound(c, pauseX - 25, pauseY - 7, 50, 17, 7, '#ffcf4a');
+    c.fillStyle = '#3d2300'; c.font = '800 11px Manrope, sans-serif'; c.fillText('ПАУЗА', pauseX, pauseY + 2);
   }
 
   // Куди їдуть пасажири
   const dests = [...new Set(passengers.map(p => p.toFloor))].sort((a, b) => a - b), chipW = 17;
-  const fit = Math.max(1, Math.floor((w - 2) / (chipW + 2)));
+  const fit = Math.max(1, Math.floor((w - (low ? blackoutPaused ? 54 : 40 : 2)) / (chipW + 2)));
   const chips = dests.length > fit ? [...dests.slice(0, fit - 1), `+${dests.length - fit + 1}`] : dests;
   c.font = '800 12px Manrope, sans-serif';
   chips.forEach((label, i) => {
-    const chipX = cx + (i - (chips.length - 1) / 2) * (chipW + 2) - chipW / 2, chipY = y + h - 9;
+    const chipX = low ? x + w - 2 - (chips.length - i) * (chipW + 2) : cx + (i - (chips.length - 1) / 2) * (chipW + 2) - chipW / 2, chipY = low ? cy - 7.5 : y + h - 9;
     fillRound(c, chipX, chipY, chipW, 15, 5, '#ffffff');
     c.fillStyle = '#141c36'; c.fillText(String(label), chipX + chipW / 2, chipY + 8.2);
   });
@@ -177,8 +184,8 @@ function drawElevatorCab(c, brandId, cx, cy, w, h, opts) {
 }
 
 function drawBrokenCab(c, x, y, w, h, progress, now) {
-  const pulse = reducedMotion.matches ? 0.6 : 0.56 + Math.sin(now * 9) * 0.14, cx = x + w / 2, cy = y + h / 2 + 5, r = Math.min(14, h * 0.27);
-  fillRound(c, x + 1, y + 14, w - 2, h - 15, 2, `rgba(214,30,62,${pulse})`);
+  const pulse = reducedMotion.matches ? 0.6 : 0.56 + Math.sin(now * 9) * 0.14, low = h < 36, cx = x + w / 2, cy = y + h / 2 + (low ? 0 : 5), r = low ? h * 0.42 : Math.min(14, h * 0.27);
+  fillRound(c, low ? x + 37 : x + 1, low ? y + 1 : y + 14, low ? w - 38 : w - 2, low ? h - 2 : h - 15, 2, `rgba(214,30,62,${pulse})`);
   fillDot(c, cx, cy, r, '#ffffff');
   c.lineWidth = 3; c.strokeStyle = '#ffd4db'; c.beginPath(); c.arc(cx, cy, r, 0, Math.PI * 2); c.stroke();
   c.strokeStyle = '#1fb978'; c.beginPath(); c.arc(cx, cy, r, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * clampNum(progress, 0, 1)); c.stroke();
