@@ -165,7 +165,7 @@ function updateInfoStrip() {
   titleEl.textContent = ph.name;
   titleEl.style.color = '#e2e8f0';
   subEl.textContent = state.mode !== 'career' ? `Зміна #${state.seed}`
-    : getLateDays(state.day) > 0 ? 'Будинок старіє' : `День ${state.day} • #${state.seed}`;
+    : getLateDays(state.day) > 0 ? 'Знос росте' : `День ${state.day} • #${state.seed}`;
   rightEl.innerHTML = '';
 }
 
