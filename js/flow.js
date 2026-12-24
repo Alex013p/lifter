@@ -65,7 +65,7 @@ function setIncomingChallenge(challenge) {
     if (duel) {
       txtEl.innerHTML = `Дуель проти <b>${escapeHtml(duel.nick)}</b>: побий <span class="font-mono-led text-amber-300 font-extrabold">${duel.score}</span> у <span class="font-mono-led text-amber-300">#${mode}=${seed}</span>`;
     } else if (mode === 'shift' && seed === getDailyCode()) {
-      txtEl.textContent = 'Виклик друга: сьогоднішня зміна дня';
+      txtEl.textContent = 'Виклик друга: зміна дня';
     } else {
       txtEl.innerHTML = `Виклик друга: код зміни <span class="font-mono-led font-extrabold text-amber-300">#${mode}=${seed}</span>`;
     }
