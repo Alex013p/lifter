@@ -5,6 +5,7 @@
 //   node .claude/skills/balance-sim/scripts/passable.mjs --mode career --days 8            кар'єра з нуля, дні 1-8 поспіль
 //   node .claude/skills/balance-sim/scripts/passable.mjs --mode career --from 20 --days 1 --park kone,kone,kone --upgrades 3
 //   параметри: --games 200  --tries 60  --plans steady,cheap,otis (none - без покупок)  --park a,b,c («-» - зачинена шахта)
+// Втратою вважаємо і пасажира, який не дочекався, і того, хто не прийшов, бо на поверсі вже шестеро.
 // Знайдена гра доводить, що зміна прохідна. Не знайдена - ще не доказ неможливості: збільште --tries.
 import fs from 'node:fs';
 import os from 'node:os';
@@ -39,7 +40,7 @@ if (isMainThread) {
   const context = vm.createContext({
     console, Math, performance, setTimeout: () => 0, clearTimeout: () => 0, requestAnimationFrame: () => 0,
     document: noop, window: noop, navigator: noop, history: noop,
-    localStorage: { getItem: () => null, setItem() {}, removeItem() {} }, sfx: noop, botHooks: { lost() {} }
+    localStorage: { getItem: () => null, setItem() {}, removeItem() {} }, sfx: noop, botHooks: { lost() {}, turnedAway() {} }
   });
   const load = file => vm.runInContext(fs.readFileSync(file, 'utf8'), context, { filename: file });
   for (const f of ['config', 'timeline', 'save', 'state', 'engine']) load(path.join(root, 'js', `${f}.js`));
@@ -47,6 +48,7 @@ if (isMainThread) {
     getCabCenter = () => ({ x: 0, y: 0 }); floorToY = () => 0;
     renderDock = updateHUD = showToast = updateInfoStrip = launchFlyingCoins = spawnSparks = spawnSmoke = addPopup = saveCareerProgress = () => {};
     { const lost = handleLostPassenger; handleLostPassenger = (x, y) => { botHooks.lost(); lost(x, y); }; }
+    { const spawn = spawnPassenger; spawnPassenger = spec => { if (state.waitingByFloor[spec.fromFloor].length >= 6) botHooks.turnedAway(); spawn(spec); }; }
   `, context);
   load(path.join(here, 'bot.js')); load(path.join(here, 'search.js'));
   const { job, games, first, threads } = workerData;

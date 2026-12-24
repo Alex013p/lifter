@@ -19,7 +19,7 @@ const BOT_PLANS = {
 
 function shaftGoal() {
   if (!state.shafts[2].locked) return null;
-  return { id: 'shaft3', cost: getShaft3Cost(state.mode), buy() { state.coins -= this.cost; const s = state.shafts[2]; s.locked = false; s.brandId = 'sovlift'; s.state = 'idle'; } };
+  return { id: 'shaft3', cost: getShaft3Cost(state.mode), buy() { state.coins -= this.cost; const s = state.shafts[2]; s.locked = false; s.brandId = 'sovlift'; s.state = 'idle'; s.blackoutPaused = Boolean(state.activeEvent && state.activeEvent.id === 'blackout'); } };
 }
 function liftGoal(idx, brandId) {
   const s = state.shafts[idx];

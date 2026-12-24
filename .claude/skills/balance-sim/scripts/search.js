@@ -44,7 +44,8 @@ function searchStyle(rnd, plans) {
   };
 }
 
-// Одна спроба. gap - пауза між командами в секундах, 0 - команди миттєві. Повертає моменти втрат
+// Одна спроба. gap - пауза між командами в секундах, 0 - команди миттєві. Повертає моменти втрат.
+// Втрата - це і той, хто не дочекався, і той, хто не прийшов, бо на поверсі вже шестеро: у грі за нього не карають, але це теж перевантаження
 function searchTry({ mode, seed, fromDay, days, park, upgrades, gap }, style, rnd, limit) {
   const start = mode === 'career' ? (fromDay - 1) * CAREER_DAY_DURATION : 0;
   const end = mode === 'career' ? start + days * CAREER_DAY_DURATION : SHIFT_DURATION;
@@ -57,10 +58,9 @@ function searchTry({ mode, seed, fromDay, days, park, upgrades, gap }, style, rn
   const key = `${mode}-${seed}`, timeline = createPassengerTimeline(mode, key, t => state.eventTimeline.at(t));
   timeline.takeUntil(start);
   const coming = timeline.takeUntil(end + 10);
-  spawnOpeningPassengers(3);
-
   const lostAt = [], strategy = style.plan && BOT_PLANS[style.plan], dt = 1 / 30;
-  botHooks.lost = () => lostAt.push(Math.round(state.timeElapsed - start));
+  botHooks.lost = botHooks.turnedAway = () => lostAt.push(Math.round(state.timeElapsed - start));
+  spawnOpeningPassengers(3);
   let pause = 0;
   while (!state.gameOver && state.timeElapsed < end - 2 * dt && lostAt.length < limit) {
     updateGame(dt);
