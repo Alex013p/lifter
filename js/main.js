@@ -57,6 +57,7 @@ document.getElementById('btnPause').addEventListener('click', () => togglePause(
 document.getElementById('btnResume').addEventListener('click', () => togglePause());
 document.getElementById('btnRestartFromPause').addEventListener('click', () => {
   sfx.click();
+  if (!confirmRestart()) return;
   if (state) startGame(state.mode, { seed: state.seed, duel: state.duel, careerSlot: state.careerSlot });
 });
 document.getElementById('btnMenuFromPause').addEventListener('click', () => { sfx.click(); returnToMenu(); });
@@ -88,6 +89,9 @@ document.getElementById('btnPlayNewSeed').addEventListener('click', () => {
 document.getElementById('btnEndMenu').addEventListener('click', () => { sfx.click(); returnToMenu(); });
 
 window.addEventListener('resize', () => { placeHudStats(); resizeCanvas(); });
+// Поле змінює висоту й без події resize, наприклад коли з'являється нижній док. Без нового розрахунку
+// дотик потрапляє на сусідній поверх. Зміна розміру стирає canvas, тому одразу малюємо його знову.
+new ResizeObserver(() => { resizeCanvas(); if (state) render(); }).observe(wrapper);
 window.addEventListener('hashchange', () => {
   if (!state || state.isDemo) applyIncomingHash();
 });
