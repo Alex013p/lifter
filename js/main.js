@@ -33,7 +33,6 @@ document.getElementById('btnClearSeed').addEventListener('click', () => {
 document.getElementById('chkSafeNames').addEventListener('change', (e) => {
   safeNamesMode = Boolean(e.target.checked);
   lsSet(LS_SAFE, safeNamesMode ? '1' : '0');
-  renderDock();
   if (!document.getElementById('shopModal').classList.contains('hidden')) renderShop();
 });
 
@@ -89,7 +88,7 @@ document.getElementById('btnPlayNewSeed').addEventListener('click', () => {
 document.getElementById('btnEndMenu').addEventListener('click', () => { sfx.click(); returnToMenu(); });
 
 window.addEventListener('resize', () => { placeHudStats(); resizeCanvas(); });
-// Поле змінює висоту й без події resize, наприклад коли з'являється нижній док. Без нового розрахунку
+// Поле змінює висоту й без події resize, наприклад коли змінюється висота панелей над ним. Без нового розрахунку
 // дотик потрапляє на сусідній поверх. Зміна розміру стирає canvas, тому одразу малюємо його знову.
 new ResizeObserver(() => { resizeCanvas(); if (state) render(); }).observe(wrapper);
 window.addEventListener('hashchange', () => {
@@ -101,8 +100,10 @@ function loop(ts) {
   const dt = Math.min(0.05, Math.max(0, (ts - lastTime) / 1000));
   lastTime = ts;
 
-  updateGame(dt);
+  if (!lessonHoldsTime()) updateGame(dt);
+  updateCoach(dt);
   render();
+  drawCoachTarget(ctx);
   updateAndRenderFlyingCoins(dt);
   renderShopPreviews(ts / 1000);
 
@@ -124,5 +125,4 @@ applyIncomingHash(true);
 state = createState('shift', { isDemo: true });
 spawnOpeningPassengers(2);
 updateInfoStrip();
-renderDock();
 requestAnimationFrame(loop);

@@ -14,13 +14,13 @@ function closeShop() {
     state.paused = false;
   }
   if (pendingInstallFx.length > 0 && state) {
-    for (const fx of pendingInstallFx) {
+    for (const [i, fx] of pendingInstallFx.entries()) {
       const sh = state.shafts[fx.shaftIdx];
       if (sh) {
         const pos = getCabCenter(fx.shaftIdx, sh.y);
         sh.arrivalPulse = 1.0;
         spawnSparks(pos.x, pos.y, 28, fx.color);
-        addPopup(pos.x, pos.y - 18, fx.label, fx.color, fx.shaftIdx);
+        addPopup(pos.x, pos.y - 18 - i * 18, fx.label, fx.color, fx.shaftIdx);
       }
     }
     pendingInstallFx = [];
@@ -44,7 +44,10 @@ function renderShop() {
     const offer = getNextShaftOffer();
     if (offer) {
       const { cost, shaftIdx } = offer;
-      const can = state.coins >= cost;
+      // Перші миті після купівлі кнопка неактивна: під пальцем уже інша шахта (див. unlockShaft)
+      const wait = shaftUnlockedAt + SHAFT_UNLOCK_PAUSE_MS - performance.now();
+      const can = state.coins >= cost && wait <= 0;
+      if (wait > 0) setTimeout(() => { if (!document.getElementById('shopModal').classList.contains('hidden')) renderShop(); }, wait + 20);
       banner.classList.remove('hidden');
       banner.innerHTML = `
         <div class="hazard-bg rounded-2xl p-3 border ${can ? 'border-emerald-400' : 'border-amber-400/40'} flex items-center justify-between gap-3">
@@ -156,7 +159,7 @@ function renderShop() {
         pendingInstallFx.push({ shaftIdx: shopSelectedShaft, color: b.accent, label: `${getBrandShort(b)}!` });
         sfx.fanfare();
         showToast(`Встановлено ${getBrandName(b)} у Шахту ${shopSelectedShaft + 1}!`);
-        updateHUD(); renderDock(); renderShop();
+        updateHUD(); renderShop();
       });
     });
   } else {
