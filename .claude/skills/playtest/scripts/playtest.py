@@ -63,6 +63,11 @@ RUN = """({seconds, fps, active}) => {
   const log = [], events = [], seen = new Set();
   let ev = null, frame = 0;
   for (let t = 0; t < seconds && !state.gameOver; t += 1 / fps, frame++) {
+    // Черга на поверсі обмежена шістьма: звільняємо її, щоб бачити весь потік.
+    // Записуємо до команд ліфтам: кабіна на тому самому поверсі забирає людину одразу
+    for (const q of state.waitingByFloor) for (const p of q) {
+      if (!seen.has(p.id)) { seen.add(p.id); log.push(`${p.arch}:${p.fromFloor}>${p.toFloor}`); }
+    }
     if (active && frame % Math.round(fps * 1.1) === 0) {
       const offer = getNextShaftOffer();
       if (offer) buyShaft(offer.shaftIdx); // купівлі не мають міняти пасажирів
@@ -70,10 +75,6 @@ RUN = """({seconds, fps, active}) => {
         while (s.state === 'broken') repairShaftClick(s.index);
         if (!s.locked && !s.blackoutPaused) dispatchShaftToFloor(s.index, 1 + ((frame * 7 + s.index * 3) % NUM_FLOORS));
       }
-    }
-    // Черга на поверсі обмежена шістьма: звільняємо її, щоб бачити весь потік
-    for (const q of state.waitingByFloor) for (const p of q) {
-      if (!seen.has(p.id)) { seen.add(p.id); log.push(`${p.arch}:${p.fromFloor}>${p.toFloor}`); }
     }
     for (const q of state.waitingByFloor) if (q.length > 3) q.splice(0, 2);
     updateGame(1 / fps);
@@ -99,6 +100,16 @@ COVERED = """(mode) => {
 }"""
 
 
+def launch(p):
+    """У хмарі браузер уже встановлено, але його версія може не збігатися з версією Playwright."""
+    try:
+        return p.chromium.launch()
+    except Exception:
+        ready = Path('/opt/pw-browsers/chromium')
+        if not ready.exists(): raise
+        return p.chromium.launch(executable_path=str(ready))
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument('--shots', help='тека для знімків екрана')
@@ -112,7 +123,7 @@ def main():
     if shots: shots.mkdir(parents=True, exist_ok=True)
 
     with sync_playwright() as p:
-        browser = p.chromium.launch()
+        browser = launch(p)
 
         def new_page(viewport=PHONE, manual=True, ctx=None):
             ctx = ctx or browser.new_context(viewport=viewport, device_scale_factor=2, is_mobile=True, has_touch=True, locale='uk-UA')
@@ -129,6 +140,7 @@ def main():
             page.goto('about:blank')
             page.goto(url + hash_, wait_until='load')
             page.evaluate("lsSet(LS_TUT, '1')")
+            if not page.input_value('#nicknameInput'): page.fill('#nicknameInput', 'Гравець')
 
         # --- Запуск
         page = new_page()
@@ -137,7 +149,7 @@ def main():
         version = page.evaluate('GAME_VERSION')
         tags = re.findall(r'(?:src|href)="(?:js|css)/[^"]+\?v=([^"]+)"', (ROOT / 'index.html').read_text())
         t.check('Версія файлів збігається з GAME_VERSION', tags and set(tags) == {version}, f'{version} / {set(tags)}')
-        page.click('#btnStartShift')
+        page.fill('#nicknameInput', 'Гравець'); page.click('#btnStartShift')
         for _ in range(4): page.click('#btnTutNext')
         t.check('Навчання проходиться і гра стартує', page.evaluate('!tutActive && !state.paused && !state.isDemo'))
 
@@ -181,17 +193,53 @@ def main():
         page = new_page(); open_game(page); page.click('#btnStartCareer')
         page.evaluate('() => { state.coins = 100; }'); page.click('#btnShop'); page.click('#btnBannerUnlock'); page.click('#btnCloseShop'); page.evaluate(settle)
         page.reload(wait_until='load'); page.click('#btnStartCareer')
-        t.check('Куплена шахта лишається після перезавантаження', page.evaluate(f'{opened} === 2 && Math.abs(getShaftW(0) - getShaftW(1)) < 0.5'))
+        t.check('Шахта, куплена в недограний день, скасовується разом із цим днем', page.evaluate(f'{opened} === 1 && state.coins === 0'))
+        page.evaluate('() => { state.coins = 100; unlockShaft(1); state.hearts = 5; state.timeElapsed = CAREER_DAY_DURATION - 0.01; updateGame(0.05); }')
+        page.reload(wait_until='load'); page.click('#btnStartCareer')
+        t.check('Куплена шахта лишається з наступного дня', page.evaluate(f'state.day === 2 && {opened} === 2 && Math.abs(getShaftW(0) - getShaftW(1)) < 0.5'))
         page.evaluate("""() => { const old = JSON.parse(localStorage.getItem(LS_CAREER_SAVE)); old.day = 4;
           old.shafts = [{ brandId: 'otis', locked: false }, { brandId: 'huinyan', locked: false }, { brandId: null, locked: true }];
           localStorage.setItem(LS_CAREER_SAVE, JSON.stringify(old)); }""")
         page.reload(wait_until='load'); page.click('#btnStartCareer')
         t.check('Старе збереження зберігає свої дві шахти', page.evaluate(f'{opened} === 2 && state.shafts[1].brandId === "huinyan" && getNextShaftOffer().shaftIdx === 2 && getNextShaftOffer().cost === 450'))
 
+        # --- Нікнейм: без нього не пускає, збережений удруге не питає
+        refused = 'state.isDemo && document.getElementById("nicknameInput") === document.activeElement'
+        let_in = []
+        for hash_, btn in (('', 'Shift'), ('', 'Career'), ('#shift=ABCD&beat=Олег:900', 'Shift'), ('#career=ABCD', 'Career')):
+            page = new_page(); page.goto(url + hash_, wait_until='load')
+            for nick in ('', '   ', '\u200b\u2060', '\u3164\u2800'):
+                page.fill('#nicknameInput', nick); page.click(f'#btnStart{btn}')
+                if not (page.evaluate(refused) and page.is_visible('#nicknameError')): let_in.append(f'{hash_ or "меню"} {btn} {nick!r}'); break
+        t.check('Без нікнейма гра не починається, навіть за посиланням друга', not let_in, ', '.join(let_in))
+        page = new_page(); page.goto(url + '#career=ABCD', wait_until='load'); page.click('#btnStartCareer')
+        t.check('Невдала спроба не губить виклик друга', page.is_visible('#seedChallengeBanner'))
+        page.evaluate("() => { const i = document.getElementById('nicknameInput'); i.value = ' Оля '; i.dispatchEvent(new Event('input')); }")
+        t.check('Підказка про нікнейм зникає, щойно його введено', not page.is_visible('#nicknameError'))
+        page.evaluate("document.getElementById('btnStartCareer').click()")
+        t.check('З нікнеймом гра починається за кодом друга', page.evaluate('!state.isDemo && state.seed === "ABCD" && playerNickname === "Оля"'))
+        page.goto('about:blank'); page.goto(url, wait_until='load'); page.click('#btnStartShift')
+        t.check('Збережений нікнейм удруге не питають', page.evaluate('!state.isDemo && playerNickname === "Оля"'))
+
+        # --- Технічні підписи: коди режимів, позначки розробника, зайва англійська
+        page = new_page(); open_game(page, '#shift=ABCD')
+        seen = [page.inner_text('body')]
+        for mode in ('Shift', 'Career'):
+            page.click(f'#btnStart{mode}'); seen.append(page.inner_text('body'))
+            page.click('#btnPause'); seen.append(page.inner_text('#pauseOverlay')); page.click('#btnResume')
+            page.evaluate('() => { state.coins = 99999; installLift(0, "otis"); }')
+            page.click('#btnShop'); seen.append(page.inner_text('#shopModal'))
+            page.click('#shopTabUpgrades'); seen.append(page.inner_text('#shopModal')); page.click('#btnCloseShop')
+            page.evaluate('() => { state.score = 900; endGame(); }'); seen.append(page.inner_text('#gameOverModal'))
+            page.click('#btnEndLb'); page.wait_for_selector('#leaderboardList .truncate'); seen.append(page.inner_text('#leaderboardModal'))
+            page.evaluate('() => { closeLeaderboard(); returnToMenu(); }')
+        tech = sorted(set(re.findall(r'#(?:shift|career|[A-Z0-9]{4})\S*|2\.5D|Trade\S*|\bLED\b|\bMVP\b|\bMAX\b|eView|Локально|Хмара|Демо\S*|undefined|NaN|\bnull\b', '\n'.join(seen))))
+        t.check('На екранах немає технічних підписів', not tech, ', '.join(tech))
+
         # --- Збереження кар'єри
         page = new_page(); open_game(page)
         page.click('#btnStartCareer')
-        page.evaluate('() => { state.day = 6; state.timeElapsed = 5 * CAREER_DAY_DURATION; state.coins = 2222; state.score = 5000; saveCareerProgress(); }')
+        page.evaluate('() => { state.day = 6; state.timeElapsed = 5 * CAREER_DAY_DURATION; state.coins = 2222; state.score = 5000; commitCareerCheckpoint(); saveCareerProgress(); }')
         page.reload(wait_until='load')
         t.check('Після перезавантаження власна кар’єра не вважається викликом', not page.is_visible('#seedChallengeBanner'))
         t.check('Кнопка показує продовження кар’єри', 'ДЕНЬ 6' in page.inner_text('#careerCardTitle'))
@@ -205,7 +253,7 @@ def main():
         open_game(page, '#career=WXYZ&beat=Олег:900')
         t.check('Картка попереджає, що виклик іде окремо', 'день 6' in page.inner_text('#careerCardDesc'), page.inner_text('#careerCardDesc'))
         page.click('#btnStartCareer')
-        page.evaluate('() => { state.day = 3; state.timeElapsed = 2 * CAREER_DAY_DURATION; saveCareerProgress(); }')
+        page.evaluate('() => { state.day = 3; state.timeElapsed = 2 * CAREER_DAY_DURATION; commitCareerCheckpoint(); saveCareerProgress(); }')
         t.check('Виклик друга не затирає власну кар’єру', page.evaluate('localStorage.getItem(LS_CAREER_SAVE)') == save_before)
         page.reload(wait_until='load')
         t.check('Виклик теж можна продовжити', 'ВИКЛИК (ДЕНЬ 3)' in page.inner_text('#careerCardTitle'), page.inner_text('#careerCardTitle'))
@@ -215,9 +263,30 @@ def main():
         page.click('#btnPlayNewSeed')
         t.check('«Нова зміна» після виклику повертає до власної кар’єри', page.evaluate('state.day === 6 && state.careerSlot === "main"'))
 
+        # --- Лазівка: вихід у меню посеред дня не зберігає заробіток цього дня
+        page = new_page(); open_game(page)
+        page.click('#btnStartCareer')
+        page.evaluate("""() => { state.day = 4; state.timeElapsed = 3 * CAREER_DAY_DURATION; state.coins = 300; state.score = 1000;
+          commitCareerCheckpoint(); saveCareerProgress(); }""")
+        page.evaluate("() => { state.coins += 500; state.score += 900; state.delivered += 7; state.hearts -= 1; buyUpgrade('coffee'); }")
+        page.evaluate('returnToMenu()')
+        page.click('#btnStartCareer')
+        t.check('Вихід у меню посеред дня не зберігає гроші й рахунок цього дня',
+                page.evaluate('state.day === 4 && state.coins === 300 && state.score === 1000 && state.upgrades.coffee === 0'),
+                page.evaluate('JSON.stringify([state.day, state.coins, state.score, state.upgrades.coffee])'))
+        page.evaluate("() => { state.coins += 500; state.score += 900; unlockShaft(1); }")
+        page.reload(wait_until='load')
+        page.click('#btnStartCareer')
+        t.check('Покупка й перезавантаження посеред дня теж не зберігають заробіток',
+                page.evaluate('state.coins === 300 && state.score === 1000 && state.shafts[1].locked'))
+        page.evaluate("() => { state.breakdownRngs = state.breakdownRngs.map(() => () => 1); state.coins = 2000; buyUpgrade('coffee'); window.__coins = state.coins; state.timeElapsed = state.day * CAREER_DAY_DURATION - 0.01; state.timeLeft = 0.01; updateGame(0.02); }")
+        t.check('Кінець дня зберігає прогрес: наступний день, гроші, бали й покупки',
+                page.evaluate('(() => { const s = loadCareerSave("main"); return s.day === 5 && s.coins === window.__coins && s.score === 1250 && s.upgrades.coffee === 1; })()'),
+                page.evaluate('JSON.stringify(loadCareerSave("main"))'))
+
         # --- Почати спочатку й завершена власна кар'єра
         page = new_page(); open_game(page); page.click('#btnStartCareer')
-        page.evaluate('() => { state.day = 6; state.timeElapsed = 5 * CAREER_DAY_DURATION; saveCareerProgress(); }')
+        page.evaluate('() => { state.day = 6; state.timeElapsed = 5 * CAREER_DAY_DURATION; commitCareerCheckpoint(); saveCareerProgress(); }')
         saved_day = 'JSON.parse(localStorage.getItem(LS_CAREER_SAVE)).day'
         page.click('#btnPause'); page.dblclick('#btnRestartFromPause')
         t.check('«Почати спочатку» в кар’єрі перепитує, подвійний дотик не стирає прогрес', page.evaluate(f'{saved_day} === 6 && state.day === 6'))
@@ -243,6 +312,35 @@ def main():
             same = all(r == runs[0] for r in runs)
             t.check(f'Однаковий код - однакові пасажири й події ({mode}, {len(runs[0]["log"])} пасажирів)', same,
                     str([(len(r['log']), r['events']) for r in runs]))
+
+        # --- Пізня кар'єра: після дня 8 складність росте далі, а перші дні лишаються як були
+        page = new_page(); open_game(page)
+        late = page.evaluate("""() => {
+          const D = CAREER_DAY_DURATION, days = [8, 9, 15, 25, 40];
+          const ev = createEventTimeline('career', 'career-LATE'), starts = new Set();
+          for (let t = 0; t < 40 * D; t += 0.5) { const e = ev.at(t); if (e) starts.add(e.startsAt); }
+          const perDay = (a, b) => [...starts].filter(s => s >= (a - 1) * D && s < b * D).length / (b - a + 1);
+          state = createState('career', { seed: 'LATE' });
+          return {
+            interval: days.map(d => getPhaseAt('career', (d - 1) * D + 1).interval),
+            wear: days.map(d => { state.day = d; return getBreakdownRate(BRAND_MAP.kone); }),
+            early: perDay(1, 8), late: perDay(10, 40)
+          };
+        }""")
+        t.check('Перші 8 днів кар’єри без додаткового зносу', late['interval'][0] == 1.15 and late['wear'][0] == 0.0005, str(late))
+        t.check('Після дня 8 поломок щодня більше', late['wear'] == sorted(set(late['wear'])), str(late['wear']))
+        t.check('Після дня 8 пасажири йдуть частіше, але не частіше за межу',
+                late['interval'][1] < 1.15 and late['interval'] == sorted(late['interval'], reverse=True) and late['interval'][-1] == 0.7, str(late['interval']))
+        t.check('Після дня 8 близько двох подій за день', 1.8 <= late['late'] <= 2.2 and late['early'] < 1.5, f"{late['early']:.2f} / {late['late']:.2f}")
+        runs = []
+        for fps, active in ((60, False), (30, True)):
+            page = new_page(); open_game(page, '#career=DUEL'); page.click('#btnStartCareer')
+            page.evaluate('() => { state.day = 10; state.timeElapsed = 9 * CAREER_DAY_DURATION; commitCareerCheckpoint(); saveCareerProgress(); }')
+            page.reload(wait_until='load'); page.click('#btnStartCareer')
+            page.evaluate('() => { state.hearts = state.maxHearts = 9999; }')
+            runs.append(page.evaluate(RUN, {'seconds': 150, 'fps': fps, 'active': active}))
+            page.context.close()
+        t.check('У пізній кар’єрі однаковий код теж дає однакових пасажирів', runs[0] == runs[1] and len(runs[0]['log']) > 100, str([len(r['log']) for r in runs]))
 
         # --- Посилання
         page = new_page(); open_game(page, '#shift=ABCD&beat=100%:500')
