@@ -81,6 +81,15 @@ const LeaderboardService = {
   }
 };
 
+// Власний рекорд гравця в режимі або null. Вигадані гравці не мають ts, тому тезка не отримає чужий рекорд
+function getOwnBest(mode, nickname) {
+  const nick = nickname.trim().slice(0, 16).toLowerCase();
+  const scores = LeaderboardService.getLocal()
+    .filter(r => r.ts && r.score > 0 && r.mode === mode && r.nickname.toLowerCase() === nick)
+    .map(r => r.score);
+  return scores.length ? Math.max(...scores) : null;
+}
+
 function escapeHtml(s) {
   return String(s).replace(/[&<>"']/g, m => ({ '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;' }[m]));
 }
@@ -131,6 +140,20 @@ function getShareUrl(hash) {
     return `${PUBLIC_URL}${hash}`;
   }
   return `${window.location.origin}${window.location.pathname}${hash}`;
+}
+
+// Відкриває системне вікно «Поділитися». Де його немає або воно не відкрилося, копіює текст.
+// Посилання лишається в самому тексті: якщо передати його окремо, частина застосунків губить решту.
+function shareText(text, copiedMsg) {
+  if (!navigator.share) {
+    copyTextToClipboard(text, copiedMsg);
+    return;
+  }
+  navigator.share({ text }).catch(err => {
+    // Гравець сам закрив вікно або воно вже відкрите
+    if (err && (err.name === 'AbortError' || err.name === 'InvalidStateError')) return;
+    copyTextToClipboard(text, copiedMsg);
+  });
 }
 
 function copyTextToClipboard(text, toastMsg) {

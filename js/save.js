@@ -23,6 +23,7 @@ function saveCareerProgress() {
     maxCombo: state.maxCombo,
     delivered: state.delivered,
     cleanTrips: state.cleanTrips,
+    lost: state.lost,
     upgrades: { ...state.upgrades },
     shafts: state.shafts.map(s => ({ brandId: s.brandId, locked: s.locked, totalCarried: s.totalCarried }))
   };
