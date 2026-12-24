@@ -33,7 +33,6 @@ document.getElementById('btnClearSeed').addEventListener('click', () => {
 document.getElementById('chkSafeNames').addEventListener('change', (e) => {
   safeNamesMode = Boolean(e.target.checked);
   lsSet(LS_SAFE, safeNamesMode ? '1' : '0');
-  renderDock();
   if (!document.getElementById('shopModal').classList.contains('hidden')) renderShop();
 });
 
@@ -89,7 +88,7 @@ document.getElementById('btnPlayNewSeed').addEventListener('click', () => {
 document.getElementById('btnEndMenu').addEventListener('click', () => { sfx.click(); returnToMenu(); });
 
 window.addEventListener('resize', () => { placeHudStats(); resizeCanvas(); });
-// Поле змінює висоту й без події resize, наприклад коли з'являється нижній док. Без нового розрахунку
+// Поле змінює висоту й без події resize, наприклад коли змінюється висота панелей над ним. Без нового розрахунку
 // дотик потрапляє на сусідній поверх. Зміна розміру стирає canvas, тому одразу малюємо його знову.
 new ResizeObserver(() => { resizeCanvas(); if (state) render(); }).observe(wrapper);
 window.addEventListener('hashchange', () => {
@@ -122,5 +121,4 @@ applyIncomingHash(true);
 state = createState('shift', { isDemo: true });
 spawnOpeningPassengers(2);
 updateInfoStrip();
-renderDock();
 requestAnimationFrame(loop);

@@ -124,7 +124,6 @@ function startGame(mode, { seed = null, duel = null, save = null, careerSlot = '
 
   spawnOpeningPassengers(3);
   updateHUD(true);
-  renderDock();
 
   if (mode === 'career') saveCareerProgress();
   if (!lsGet(LS_TUT, '')) startTutorial();
@@ -363,7 +362,6 @@ function returnToMenu() {
   state = createState('shift', { isDemo: true });
   spawnOpeningPassengers(2);
   updateInfoStrip();
-  renderDock();
   setIncomingChallenge(unfinishedChallenge);
   document.getElementById('startModal').classList.remove('hidden');
 }

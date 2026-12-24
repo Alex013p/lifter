@@ -154,7 +154,7 @@ function renderShop() {
         sfx.fanfare();
         showToast(`Встановлено ${getBrandName(b)} у Шахту ${shopSelectedShaft + 1}!`);
         saveCareerProgress();
-        updateHUD(); renderDock(); renderShop();
+        updateHUD(); renderShop();
       });
     });
   } else {

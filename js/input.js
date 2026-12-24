@@ -11,7 +11,8 @@ canvas.addEventListener('pointerdown', (e) => {
   e.preventDefault();
   sfx.init();
   const { x, y } = getCanvasCoords(e);
-  if (y <= layout.roofH) return;
+  // Фундамент - не поверх. Кілька пікселів запасу, бо палець часто лягає трохи нижче першого
+  if (y <= layout.roofH || y > layout.roofH + NUM_FLOORS * layout.floorH + 8) return;
 
   const row = Math.floor((y - layout.roofH) / layout.floorH);
   const floor = Math.max(1, Math.min(NUM_FLOORS, NUM_FLOORS - row));
@@ -35,7 +36,6 @@ canvas.addEventListener('pointerdown', (e) => {
   if (shaft.state === 'broken') { repairShaftClick(shaftIdx); return; }
 
   selectedShaftIdx = shaftIdx;
-  renderDock();
 
   const cabC = getCabCenter(shaftIdx, shaft.y);
   if (Math.abs(y - cabC.y) <= layout.floorH * 0.58) {
@@ -86,7 +86,6 @@ window.addEventListener('keydown', (e) => {
     const sh = state.shafts[idx];
     if (sh && !sh.locked && !sh.blackoutPaused) {
       selectedShaftIdx = idx;
-      renderDock();
     }
   } else if (k === ' ') {
     e.preventDefault();
