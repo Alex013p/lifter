@@ -49,6 +49,8 @@ function loadDaily() {
 // Зараховується лише дограна зміна. Повторна гра того самого дня поліпшує рахунок, а не лічильник
 function recordDaily(day, score) {
   const prev = loadDaily();
+  // Зміну почато до півночі, а в іншій вкладці вже дограно завтрашню: новіший запис не чіпаємо
+  if (prev && prev.day === day + 1) return { day, best: score, streak: prev.streak };
   let next;
   if (prev && prev.day === day) next = { ...prev, best: Math.max(prev.best, score) };
   else next = { day, best: score, streak: prev && prev.day === day - 1 ? prev.streak + 1 : 1 };

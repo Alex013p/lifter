@@ -34,7 +34,6 @@ function isPageReload() {
 // це його власна зміна, а не виклик друга.
 function isOwnHash({ mode, seed, duel }, isBoot) {
   if (duel) return false;
-  if (mode === 'shift' && seed === getDailyCode()) return true; // зміна дня має власну картку в меню
   if (mode === 'career') {
     const save = loadCareerSave('main');
     if (save && save.seed === seed) return true;
@@ -65,6 +64,8 @@ function setIncomingChallenge(challenge) {
     const txtEl = document.getElementById('seedChallengeText');
     if (duel) {
       txtEl.innerHTML = `Дуель проти <b>${escapeHtml(duel.nick)}</b>: побий <span class="font-mono-led text-amber-300 font-extrabold">${duel.score}</span> у <span class="font-mono-led text-amber-300">#${mode}=${seed}</span>`;
+    } else if (mode === 'shift' && seed === getDailyCode()) {
+      txtEl.textContent = 'Виклик друга: сьогоднішня зміна дня';
     } else {
       txtEl.innerHTML = `Виклик друга: код зміни <span class="font-mono-led font-extrabold text-amber-300">#${mode}=${seed}</span>`;
     }

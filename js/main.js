@@ -15,6 +15,7 @@ document.getElementById('btnStartDaily').addEventListener('click', () => {
 });
 // Гру могли лишити відкритою до наступного дня
 document.addEventListener('visibilitychange', () => { if (!document.hidden) refreshDailyCard(); });
+setInterval(refreshDailyCard, 60000);
 
 document.getElementById('btnStartCareer').addEventListener('click', () => {
   sfx.init(); sfx.click();

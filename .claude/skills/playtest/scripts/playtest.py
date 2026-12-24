@@ -241,6 +241,16 @@ def main():
         t.check('Зміна дня: виклик друга на сьогодні стає дуеллю', page.evaluate('state.dailyDay > 0 && state.duel && state.duel.score === 900'))
         open_game(page, '#shift=261226&beat=Олег:900'); page.click('#btnStartShift')
         t.check('Зміна дня: вчорашній виклик - звичайна дуель', page.evaluate('state.dailyDay === null && state.duel.score === 900 && state.seed === "261226"'))
+        open_game(page, '#shift=271226')
+        t.check('Зміна дня: посилання без рахунку пояснює, що це зміна дня', 'зміна дня' in page.inner_text('#seedChallengeText'), page.inner_text('#seedChallengeText'))
+        page.click('#btnStartShift')
+        t.check('Зміна дня: спринт за таким посиланням - теж зміна дня', page.evaluate('state.dailyDay > 0'))
+        page.evaluate("() => { const d = getDailyDay(); lsSet(LS_DAILY, JSON.stringify({ day: d + 1, best: 3000, streak: 9 })); }"); finish(page, 1000)
+        t.check('Зміна дня: дограна після півночі не затирає новіший запис', page.evaluate('(d => d.best === 3000 && d.streak === 9)(loadDaily())'))
+        page.click('#btnEndLb'); page.wait_for_timeout(100)
+        t.check('Таблиця лідерів зі звіту відкривається поверх звіту', page.evaluate("() => { const r = leaderboardList.getBoundingClientRect(); return leaderboardModal.contains(document.elementFromPoint(r.left + r.width / 2, r.top + 10)); }"))
+        t.check('Зі звіту зміни дня відкривається таблиця зміни дня', page.inner_text('#lbScopeSeed') == 'Зміна дня' and page.evaluate("currentLbScope === 'seed'"))
+        page.click('#btnCloseLeaderboard')
         t.check('Зміна дня: без помилок у консолі', not page.errors, '; '.join(page.errors))
 
         # --- Посилання
