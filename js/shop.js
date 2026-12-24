@@ -20,7 +20,7 @@ function closeShop() {
         const pos = getCabCenter(fx.shaftIdx, sh.y);
         sh.arrivalPulse = 1.0;
         spawnSparks(pos.x, pos.y, 28, fx.color);
-        addPopup(pos.x, pos.y - 18, fx.label, fx.color);
+        addPopup(pos.x, pos.y - 18, fx.label, fx.color, fx.shaftIdx);
       }
     }
     pendingInstallFx = [];

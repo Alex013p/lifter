@@ -16,7 +16,7 @@ function resizeCanvas() {
   layout.h = rect.height;
   layout.roofH = rect.width < 520 ? 40 : 50;
   layout.floorH = (rect.height - layout.roofH - 6) / NUM_FLOORS;
-  placeShafts();
+  refitShafts();
 }
 
 function floorToY(f) { return layout.roofH + (NUM_FLOORS - f) * layout.floorH + layout.floorH * 0.5; }
@@ -228,6 +228,7 @@ function render() {
 
   // 4. 2.5D Recessed Shafts, Volumetric Lights, Dust Motes & Elevator Cabins
   const shaftH = h - roofH;
+  let dragBadge = null; // малюємо після всіх шахт, щоб сусідня його не закрила
   for (let s = 0; s < NUM_SHAFTS; s++) {
     const shaft = state.shafts[s];
     const sx = getShaftX(s), shaftW = getShaftW(s);
@@ -355,15 +356,7 @@ function render() {
       ctx.strokeRect(sx + 5, ty + 2, shaftW - 10, floorH - 8);
       ctx.setLineDash([]);
 
-      const badgeX = s === NUM_SHAFTS - 1 ? sx - 18 : sx + shaftW + 18;
-      const badgeY = ty + floorH * 0.5;
-      ctx.fillStyle = '#0284c7';
-      ctx.beginPath(); ctx.roundRect(badgeX - 18, badgeY - 14, 36, 28, 8); ctx.fill();
-      ctx.strokeStyle = '#e0f2fe'; ctx.lineWidth = 2; ctx.stroke();
-      ctx.fillStyle = '#ffffff';
-      ctx.font = '800 13px "JetBrains Mono", monospace';
-      ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-      ctx.fillText(`${dragState.targetFloor}F`, badgeX, badgeY + 0.5);
+      dragBadge = { x: s === NUM_SHAFTS - 1 ? sx - 18 : sx + shaftW + 18, y: ty + floorH * 0.5 };
     }
 
     // Soft pulse hint on available shafts when player taps left lobby
@@ -417,6 +410,16 @@ function render() {
     }
   }
 
+  if (dragBadge) {
+    ctx.fillStyle = '#0284c7';
+    ctx.beginPath(); ctx.roundRect(dragBadge.x - 18, dragBadge.y - 14, 36, 28, 8); ctx.fill();
+    ctx.strokeStyle = '#e0f2fe'; ctx.lineWidth = 2; ctx.stroke();
+    ctx.fillStyle = '#ffffff';
+    ctx.font = '800 13px "JetBrains Mono", monospace';
+    ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    ctx.fillText(`${dragState.targetFloor}F`, dragBadge.x, dragBadge.y + 0.5);
+  }
+
   // 5. Walkers (with boarding micro-jump arc!)
   for (const wk of state.walkers) {
     const topY = roofH + (NUM_FLOORS - wk.floor) * floorH;
@@ -446,8 +449,10 @@ function render() {
   for (const pop of state.popups) {
     ctx.globalAlpha = Math.max(0, pop.life / pop.maxLife);
     ctx.font = '800 12px "Manrope", sans-serif';
-    ctx.fillStyle = '#020617'; ctx.fillText(pop.text, pop.x + 1, pop.y + 1.5);
-    ctx.fillStyle = pop.color; ctx.fillText(pop.text, pop.x, pop.y);
+    const half = ctx.measureText(pop.text).width / 2 + 4;
+    const popX = Math.max(half, Math.min(w - half, pop.shaftIdx === null ? pop.x : getCabCenter(pop.shaftIdx, 1).x));
+    ctx.fillStyle = '#020617'; ctx.fillText(pop.text, popX + 1, pop.y + 1.5);
+    ctx.fillStyle = pop.color; ctx.fillText(pop.text, popX, pop.y);
   }
   ctx.globalAlpha = 1;
 
@@ -474,7 +479,7 @@ function drawShaftPeek(c, s, now, wallH) {
   shade.addColorStop(0, 'rgba(0, 0, 0, 0.6)'); shade.addColorStop(1, 'rgba(0, 0, 0, 0)');
   c.fillStyle = shade; c.fillRect(x, roofH, width, wallH);
 
-  const plateW = Math.min(width - 2, 112), plateH = Math.min(150, wallH * 0.36);
+  const plateW = Math.min(width - 2, 112), plateH = Math.min(150, wallH - 12);
   const color = canUnlock ? '#34d399' : '#facc15';
   if (canUnlock) drawBloomGlow(c, cx, cy, plateH * 0.75, `rgba(52, 211, 153, ${0.34 + Math.sin(now * 4) * 0.14})`);
   c.fillStyle = canUnlock ? '#064e3b' : '#0f172a';
@@ -488,9 +493,11 @@ function drawShaftPeek(c, s, now, wallH) {
   c.textAlign = 'center'; c.textBaseline = 'middle';
   c.fillStyle = '#e2e8f0';
   c.font = '800 10px "Unbounded", sans-serif';
-  if (width < 90) {
-    c.save(); c.translate(cx, cy + 1); c.rotate(-Math.PI / 2); c.fillText(`ШАХТА ${s + 1}`, 0, 0); c.restore();
-  } else c.fillText(`ШАХТА ${s + 1}`, cx, cy);
+  if (plateH >= 120) { // на телефоні боком лишаються тільки плюс і ціна
+    c.save(); c.translate(cx, cy + 1);
+    if (width < 90) c.rotate(-Math.PI / 2);
+    c.fillText(`ШАХТА ${s + 1}`, 0, 0); c.restore();
+  }
   c.fillStyle = canUnlock ? '#6ee7b7' : '#fde68a';
   c.font = '800 11px "JetBrains Mono", monospace';
   c.fillText(String(cost), cx, cy + plateH / 2 - 21);

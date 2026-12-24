@@ -7,14 +7,19 @@ function getNextShaftOffer() {
   return sh ? { shaftIdx: sh.index, cost: getShaftCost(state.mode, sh.index) } : null;
 }
 
+// Одразу після купівлі під пальцем опиняється пропозиція наступної шахти, тому другий дотик не рахується
+const SHAFT_UNLOCK_PAUSE_MS = 900;
+let shaftUnlockedAt = -Infinity;
+
 function unlockShaft(shaftIdx, fromShop = false) {
   const offer = getNextShaftOffer();
-  if (!offer || offer.shaftIdx !== shaftIdx) return false;
+  if (!offer || offer.shaftIdx !== shaftIdx || performance.now() - shaftUnlockedAt < SHAFT_UNLOCK_PAUSE_MS) return false;
   const num = shaftIdx + 1;
   if (!buyShaft(shaftIdx)) {
     showToast(`Потрібно ${offer.cost} ₴ для відкриття ${num}-ї шахти`);
     return false;
   }
+  shaftUnlockedAt = performance.now();
 
   const label = `ШАХТА ${num} ВІДКРИТА!`;
   if (fromShop) {
@@ -22,7 +27,7 @@ function unlockShaft(shaftIdx, fromShop = false) {
   } else {
     const pos = getCabCenter(shaftIdx, 4.5);
     spawnSparks(pos.x, pos.y, 26, '#34d399');
-    addPopup(pos.x, pos.y, label, '#34d399');
+    addPopup(pos.x, pos.y, label, '#34d399', shaftIdx);
   }
   sfx.fanfare();
   sfx.vibrate(25);

@@ -99,7 +99,7 @@ function createState(mode, { isDemo = false, seed = generateSeedCode(), duel = n
 // Відкриті шахти ділять місце порівну. Наступну зачинену видно вузькою смужкою справа, решти не видно зовсім.
 const SHAFT_MARGIN = 7;
 const SHAFT_SLIDE_TIME = 0.7;
-let shaftSlide = null; // зсув після купівлі шахти: { from, to, t }
+let shaftSlide = null; // зсув після купівлі шахти: { from, to, t, w }
 
 function getColumns(openCount) {
   const { w } = layout;
@@ -139,16 +139,30 @@ function applyColumns(columns) {
   Object.assign(layout, columns);
 }
 
-// Одразу ставить шахти на місце: нова гра, меню, інший розмір екрана
+function getTargetColumns() {
+  return getColumns(state ? state.shafts.filter(s => !s.locked).length : NUM_SHAFTS);
+}
+
+// Одразу ставить шахти на місце: нова гра, меню
 function placeShafts() {
   shaftSlide = null;
-  applyColumns(getColumns(state ? state.shafts.filter(s => !s.locked).length : NUM_SHAFTS));
+  applyColumns(getTargetColumns());
+}
+
+// Поле змінило розмір. Зсув не обриваємо: на телефоні сама купівля трохи міняє висоту поля
+function refitShafts() {
+  if (!shaftSlide) { placeShafts(); return; }
+  const { from } = shaftSlide, k = layout.w / shaftSlide.w;
+  shaftSlide.from = { lobbyW: from.lobbyW * k, cabMax: from.cabMax, shaftWidths: from.shaftWidths.map(width => width * k) };
+  shaftSlide.to = getTargetColumns();
+  shaftSlide.w = layout.w;
+  updateShaftSlide(0);
 }
 
 function startShaftSlide() {
   shaftSlide = {
     from: { lobbyW: layout.lobbyW, cabMax: layout.cabMax, shaftWidths: layout.shaftWidths },
-    to: getColumns(state.shafts.filter(s => !s.locked).length), t: 0
+    to: getTargetColumns(), t: 0, w: layout.w
   };
 }
 
@@ -335,9 +349,10 @@ function spawnOpeningPassengers(count) {
   for (const spec of state.passengerTimeline.opening(count, state.timeElapsed)) spawnPassenger(spec);
 }
 
-function addPopup(x, y, text, color = '#34d399') {
+// shaftIdx - напис тримається над цією шахтою, навіть коли вона зсувається
+function addPopup(x, y, text, color = '#34d399', shaftIdx = null) {
   if (state.isDemo) return;
-  state.popups.push({ x, y, text, color, life: 1.25, maxLife: 1.25 });
+  state.popups.push({ x, y, text, color, shaftIdx, life: 1.25, maxLife: 1.25 });
 }
 
 function spawnSparks(x, y, count = 12, color = '#fbbf24') {

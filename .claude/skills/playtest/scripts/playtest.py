@@ -65,7 +65,7 @@ RUN = """({seconds, fps, active}) => {
   for (let t = 0; t < seconds && !state.gameOver; t += 1 / fps, frame++) {
     if (active && frame % Math.round(fps * 1.1) === 0) {
       const offer = getNextShaftOffer();
-      if (offer && state.coins >= offer.cost) unlockShaft(offer.shaftIdx); // купівлі не мають міняти пасажирів
+      if (offer) buyShaft(offer.shaftIdx); // купівлі не мають міняти пасажирів
       for (const s of state.shafts) {
         while (s.state === 'broken') repairShaftClick(s.index);
         if (!s.locked && !s.blackoutPaused) dispatchShaftToFloor(s.index, 1 + ((frame * 7 + s.index * 3) % NUM_FLOORS));
@@ -161,9 +161,9 @@ def main():
                 page.evaluate('() => { state.coins = getNextShaftOffer().cost - 1; }'); tap_shaft(1, 4)
                 if page.evaluate(f'{opened} !== 1'): bad.append('відкрилася без грошей')
                 for i, price in enumerate(prices):
-                    page.evaluate('p => { state.coins = p; }', price); tap_shaft(i + 1, 4)
+                    page.evaluate('p => { state.coins = p; }', price); tap_shaft(i + 1, 4); tap_shaft(i + 1, 4)
                     if page.evaluate(f'{opened} !== {i + 2} || state.coins !== 0'): bad.append(f'шахта {i + 2} не відкрилася за {price}')
-                    page.evaluate(settle)
+                    page.evaluate('() => { shaftUnlockedAt = -Infinity; }'); page.evaluate(settle)
                     if page.evaluate(f'Math.abs(getShaftX(2) + getShaftW(2) + 7 - layout.w) > 0.5 || Math.abs(getShaftW(0) - getShaftW({i + 1})) > 0.5'): bad.append(f'шахти стали нерівно після {i + 2}-ї')
                     for s in range(i + 2):
                         page.evaluate("s => { const sh = state.shafts[s]; sh.y = 1; sh.state = 'idle'; sh.queue = []; sh.blackoutPaused = false; }", s); tap_shaft(s, 6)
@@ -171,6 +171,13 @@ def main():
                 if page.evaluate('getNextShaftOffer() !== null'): bad.append('пропонує зайву шахту')
                 t.check(f'Шахти відкриваються по одній, екран зсувається ({label})', not bad and not page.errors, ', '.join(bad + page.errors))
                 page.context.close()
+        for vp in (SMALL, PHONE, {'width': 412, 'height': 915}, {'width': 1280, 'height': 720}):
+            page = new_page(viewport=vp, manual=False); open_game(page); page.click('#btnStartShift'); page.wait_for_timeout(200)
+            page.evaluate("() => { const r = render; window.__widths = []; render = () => { r(); window.__widths.push(Math.round(getShaftW(0))); }; state.coins = 1000; }")
+            tap_shaft(1, 4); page.wait_for_timeout(150); tap_shaft(2, 4); page.wait_for_timeout(850)
+            seen = page.evaluate('new Set(window.__widths).size')
+            t.check(f'Екран зсувається плавно, подвійний дотик купує одну шахту ({vp["width"]}×{vp["height"]})', seen > 6 and page.evaluate('state.coins >= 920 && state.shafts[2].locked && !shaftSlide'), f'різних положень: {seen}')
+            page.context.close()
         page = new_page(); open_game(page); page.click('#btnStartCareer')
         page.evaluate('() => { state.coins = 100; }'); page.click('#btnShop'); page.click('#btnBannerUnlock'); page.click('#btnCloseShop'); page.evaluate(settle)
         page.reload(wait_until='load'); page.click('#btnStartCareer')
@@ -245,6 +252,8 @@ def main():
         page = new_page(); open_game(page); page.click('#btnStartShift')
         page.evaluate('() => { state.coins = 1000; }')
         page.click('#btnShop'); page.click('#btnBannerUnlock'); page.click('#btnBannerUnlock')
+        t.check('Подвійний дотик у магазині купує лише одну шахту', page.evaluate('state.coins === 920'))
+        page.wait_for_timeout(950); page.click('#btnBannerUnlock')
         page.click('[data-buy-lift="otis"]')
         page.click('#shopTabUpgrades'); page.click('[data-buy-upg="doors"]')
         t.check('Магазин: дві шахти, ліфт і апгрейд списують правильну суму',
