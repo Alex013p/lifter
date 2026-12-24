@@ -398,7 +398,7 @@ function render() {
       ctx.fillStyle = '#ffffff';
       ctx.font = '800 13px "JetBrains Mono", monospace';
       ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-      ctx.fillText(`${dragState.targetFloor}F`, badgeX, badgeY + 0.5);
+      ctx.fillText(String(dragState.targetFloor), badgeX, badgeY + 0.5);
     }
 
     // Soft pulse hint on available shafts when player taps left lobby
@@ -517,6 +517,8 @@ function drawRoofMachineRoom(c, now, roofH, shaftW) {
     }
   }
 }
+
+const WRENCH_PATH = new Path2D('M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.77-3.77a6 6 0 0 1-7.94 7.94l-6.91 6.91a2.12 2.12 0 0 1-3-3l6.91-6.91a6 6 0 0 1 7.94-7.94l-3.76 3.76z');
 
 // Фундамент на всю ширину будинку: плита, палі й ґрунт. Від кількості та ширини шахт не залежить
 function drawFoundation(c, top) {
@@ -725,8 +727,11 @@ function drawElevatorCab(c, brandId, cx, cy, w, h, opts) {
     c.beginPath(); c.arc(cx, cy, 12, 0, Math.PI * 2); c.stroke();
     c.strokeStyle = '#38bdf8';
     c.beginPath(); c.arc(cx, cy, 12, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * brokenProg); c.stroke();
-    c.fillStyle = '#ffffff'; c.font = '900 10px "Unbounded", sans-serif';
-    c.fillText('FIX', cx, cy + 0.5);
+    c.save();
+    c.translate(cx - 7.2, cy - 7.2); c.scale(0.6, 0.6);
+    c.strokeStyle = '#ffffff'; c.lineWidth = 2.6; c.lineCap = 'round'; c.lineJoin = 'round';
+    c.stroke(WRENCH_PATH);
+    c.restore();
   }
 
   c.restore();

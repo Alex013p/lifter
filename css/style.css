@@ -154,6 +154,14 @@ html, body {
 }
 .stamp-anim { animation: stampDrop 0.45s cubic-bezier(0.22, 1, 0.36, 1) forwards; }
 
+/* Поле нікнейма, коли без нього намагаються почати гру */
+@keyframes nickShake {
+  0%, 100% { transform: translateX(0); }
+  25% { transform: translateX(-5px); }
+  75% { transform: translateX(5px); }
+}
+#nicknameInput.nick-missing { border-color: #fb7185; animation: nickShake 0.16s ease-in-out 2; }
+
 .hazard-bg {
   background-image: repeating-linear-gradient(
     -45deg,

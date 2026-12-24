@@ -72,7 +72,7 @@ document.getElementById('btnCopyShareLb').addEventListener('click', () => {
   sfx.click();
   const seed = (state && !state.isDemo) ? state.seed : (incomingChallenge ? incomingChallenge.seed : generateSeedCode());
   const hash = `#${currentLbTab}=${seed}`;
-  copyTextToClipboard(getShareUrl(hash), `Посилання ${hash} скопійовано!`);
+  copyTextToClipboard(getShareUrl(hash), 'Посилання скопійовано!');
 });
 
 document.getElementById('btnShareChallenge').addEventListener('click', () => { sfx.click(); shareChallenge(); });
@@ -108,6 +108,8 @@ function loop(ts) {
   requestAnimationFrame(loop);
 }
 
+document.getElementById('nicknameInput').addEventListener('input', () => { if (readNickname()) showNicknameError(false); });
+
 // Boot
 document.getElementById('nicknameInput').value = playerNickname;
 document.getElementById('chkSafeNames').checked = safeNamesMode;
@@ -115,7 +117,7 @@ updateMuteUI();
 initTextures();
 placeHudStats();
 resizeCanvas();
-document.getElementById('gameVersion').textContent = `v${GAME_VERSION.replace(/\.0$/, '')}`;
+document.getElementById('gameVersion').textContent = `Версія ${GAME_VERSION.replace(/\.0$/, '')}`;
 applyIncomingHash(true);
 
 state = createState('shift', { isDemo: true });
