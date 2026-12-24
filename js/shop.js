@@ -14,13 +14,13 @@ function closeShop() {
     state.paused = false;
   }
   if (pendingInstallFx.length > 0 && state) {
-    for (const fx of pendingInstallFx) {
+    for (const [i, fx] of pendingInstallFx.entries()) {
       const sh = state.shafts[fx.shaftIdx];
       if (sh) {
         const pos = getCabCenter(fx.shaftIdx, sh.y);
         sh.arrivalPulse = 1.0;
         spawnSparks(pos.x, pos.y, 28, fx.color);
-        addPopup(pos.x, pos.y - 18, fx.label, fx.color);
+        addPopup(pos.x, pos.y - 18 - i * 18, fx.label, fx.color, fx.shaftIdx);
       }
     }
     pendingInstallFx = [];
@@ -44,7 +44,10 @@ function renderShop() {
     const offer = getNextShaftOffer();
     if (offer) {
       const { cost, shaftIdx } = offer;
-      const can = state.coins >= cost;
+      // Перші миті після купівлі кнопка неактивна: під пальцем уже інша шахта (див. unlockShaft)
+      const wait = shaftUnlockedAt + SHAFT_UNLOCK_PAUSE_MS - performance.now();
+      const can = state.coins >= cost && wait <= 0;
+      if (wait > 0) setTimeout(() => { if (!document.getElementById('shopModal').classList.contains('hidden')) renderShop(); }, wait + 20);
       banner.classList.remove('hidden');
       banner.innerHTML = `
         <div class="hazard-bg rounded-2xl p-3 border ${can ? 'border-emerald-400' : 'border-amber-400/40'} flex items-center justify-between gap-3">
@@ -102,7 +105,7 @@ function renderShop() {
         actionHtml = '<span class="px-3 py-1.5 rounded-xl bg-slate-800/80 text-slate-400 font-display font-bold text-[10px] border border-white/10">Нижчий клас</span>';
       } else {
         const btnCls = can ? 'btn-gold' : 'btn-slate opacity-50 cursor-not-allowed';
-        const tradeHtml = tradeIn > 0 ? `<span class="text-[10px] text-emerald-400 font-bold">Trade-In -${tradeIn} ₴</span>` : '';
+        const tradeHtml = tradeIn > 0 ? `<span class="text-[10px] text-emerald-400 font-bold">Старий ліфт -${tradeIn} ₴</span>` : '';
         actionHtml = `<button data-buy-lift="${b.id}" ${can ? '' : 'disabled'} class="btn-3d ${btnCls} px-4 py-2 rounded-xl font-display font-extrabold text-xs">${finalCost} ₴</button>${tradeHtml}`;
       }
 
@@ -171,7 +174,7 @@ function renderShop() {
       const cost = isMax ? 0 : getUpgradeCost(up, lvl, state.mode);
       const can = !isMax && state.coins >= cost;
       const rightHtml = isMax
-        ? '<span class="px-3 py-1.5 rounded-xl bg-emerald-500/20 text-emerald-300 font-display font-bold text-[10px]">MAX</span>'
+        ? '<span class="px-3 py-1.5 rounded-xl bg-emerald-500/20 text-emerald-300 font-display font-bold text-[10px]">Макс.</span>'
         : `<button data-buy-upg="${up.id}" ${can ? '' : 'disabled'} class="btn-3d ${can ? 'btn-gold' : 'btn-slate opacity-50 cursor-not-allowed'} px-4 py-2 rounded-xl font-display font-extrabold text-xs">${cost} ₴</button>`;
 
       return `

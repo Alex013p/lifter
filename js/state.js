@@ -15,8 +15,7 @@ let shopPreviews = [];
 let pendingInstallFx = [];
 let flyingCoins = [];
 let dragState = { active: false, dragging: false, shaftIdx: -1, startX: 0, startY: 0, targetFloor: null };
-let tutStep = 0;
-let tutActive = false;
+let tutActive = false; // відкрито шпаргалку
 let cameraShake = 0;
 let lastTime = 0;
 let incomingChallenge = null; // виклик з адреси сторінки: { mode, seed, duel }
@@ -58,7 +57,7 @@ function createShaft(index, brandId, locked = false) {
 function createState(mode, { isDemo = false, seed = generateSeedCode(), duel = null, day = 1, careerSlot = 'main' } = {}) {
   const seedKey = `${mode}-${seed}`;
   const startsAt = (day - 1) * CAREER_DAY_DURATION;
-  const eventTimeline = createEventTimeline(seedKey);
+  const eventTimeline = createEventTimeline(mode, seedKey);
   const passengerTimeline = createPassengerTimeline(isDemo ? 'demo' : mode, seedKey, t => isDemo ? null : eventTimeline.at(t));
   passengerTimeline.takeUntil(startsAt); // продовження кар'єри: попередні дні вже минули
   return {
@@ -73,6 +72,7 @@ function createState(mode, { isDemo = false, seed = generateSeedCode(), duel = n
     score: 0, coins: 0, totalEarned: 0,
     combo: 1, comboTimer: 0, maxCombo: 1,
     delivered: 0, cleanTrips: 0,
+    lost: 0, // null - невідомо: кар'єру почато до версії, яка рахує втрачених
     passengerIdSeq: 1,
     upgrades: { doors: 0, coffee: 0, toolkit: 0 },
     waitingByFloor: Array.from({ length: NUM_FLOORS + 1 }, () => []),
@@ -92,7 +92,7 @@ function createState(mode, { isDemo = false, seed = generateSeedCode(), duel = n
 // Відкриті шахти ділять місце порівну. Наступну зачинену видно вузькою смужкою справа, решти не видно зовсім.
 const SHAFT_MARGIN = 7;
 const SHAFT_SLIDE_TIME = 0.7;
-let shaftSlide = null; // зсув після купівлі шахти: { from, to, t }
+let shaftSlide = null; // зсув після купівлі шахти: { from, to, t, w }
 
 function getColumns(openCount) {
   const { w } = layout;
@@ -132,16 +132,30 @@ function applyColumns(columns) {
   Object.assign(layout, columns);
 }
 
-// Одразу ставить шахти на місце: нова гра, меню, інший розмір екрана
+function getTargetColumns() {
+  return getColumns(state ? state.shafts.filter(s => !s.locked).length : NUM_SHAFTS);
+}
+
+// Одразу ставить шахти на місце: нова гра, меню
 function placeShafts() {
   shaftSlide = null;
-  applyColumns(getColumns(state ? state.shafts.filter(s => !s.locked).length : NUM_SHAFTS));
+  applyColumns(getTargetColumns());
+}
+
+// Поле змінило розмір. Зсув не обриваємо: на телефоні сама купівля трохи міняє висоту поля
+function refitShafts() {
+  if (!shaftSlide) { placeShafts(); return; }
+  const { from } = shaftSlide, k = layout.w / shaftSlide.w;
+  shaftSlide.from = { lobbyW: from.lobbyW * k, cabMax: from.cabMax, shaftWidths: from.shaftWidths.map(width => width * k) };
+  shaftSlide.to = getTargetColumns();
+  shaftSlide.w = layout.w;
+  updateShaftSlide(0);
 }
 
 function startShaftSlide() {
   shaftSlide = {
     from: { lobbyW: layout.lobbyW, cabMax: layout.cabMax, shaftWidths: layout.shaftWidths },
-    to: getColumns(state.shafts.filter(s => !s.locked).length), t: 0
+    to: getTargetColumns(), t: 0, w: layout.w
   };
 }
 
@@ -199,7 +213,7 @@ function updateInfoStrip() {
   if (!state || state.isDemo) {
     inner.style.borderColor = '';
     iconEl.innerHTML = '';
-    titleEl.textContent = 'Демо-режим ОСББ';
+    titleEl.textContent = 'Година пік';
     titleEl.style.color = '';
     subEl.textContent = 'Тисніть у потрібну шахту або тягніть кабіну';
     rightEl.innerHTML = '';
@@ -246,7 +260,8 @@ function updateInfoStrip() {
   iconEl.innerHTML = '';
   titleEl.textContent = ph.name;
   titleEl.style.color = '';
-  subEl.textContent = state.mode === 'career' ? `День ${state.day} • #${state.seed}` : `Зміна #${state.seed}`;
+  subEl.textContent = state.mode !== 'career' ? (state.dailyDay ? 'Зміна дня' : '')
+    : getLateDays(state.day) > 0 ? 'Знос росте' : `День ${state.day}`;
   rightEl.innerHTML = '';
 }
 
@@ -328,9 +343,10 @@ function spawnOpeningPassengers(count) {
   for (const spec of state.passengerTimeline.opening(count, state.timeElapsed)) spawnPassenger(spec);
 }
 
-function addPopup(x, y, text, color = '#34d399') {
+// shaftIdx - напис тримається над цією шахтою, навіть коли вона зсувається
+function addPopup(x, y, text, color = '#34d399', shaftIdx = null) {
   if (state.isDemo) return;
-  state.popups.push({ x, y, text, color, life: 1.25, maxLife: 1.25 });
+  state.popups.push({ x, y, text, color, shaftIdx, life: 1.25, maxLife: 1.25 });
 }
 
 function spawnSparks(x, y, count = 12, color = '#fbbf24') {

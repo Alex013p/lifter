@@ -165,36 +165,52 @@ function syncSkyUi({ from, to, t }, theme, blackout) {
 }
 
 // ---------- Нерухоме тло ----------
-const backdrop = { key: '', changedAt: -1e9, sharp: true, pics: new Map() };
+const backdrop = { key: '', changedAt: -1e9, sharp: true, pics: new Map(), next: null };
 
 // Поки шахти зсуваються, тло малюється щокадру, тому беремо вчетверо менше пікселів, а потім знову чітко
 function getBackdrop(themeIdx, nowMs) {
   const key = [layout.w, layout.h, layout.roofH, layout.floorH, ...state.shafts.map((s, i) => `${getShaftX(i).toFixed(1)}:${getShaftW(i).toFixed(1)}:${s.locked}`)].join('|');
   if (key !== backdrop.key) {
     backdrop.sharp = nowMs - backdrop.changedAt > 200;
-    backdrop.key = key; backdrop.changedAt = nowMs; backdrop.pics.clear();
+    clearBackdrops();
+    backdrop.key = key; backdrop.changedAt = nowMs;
   } else if (!backdrop.sharp && nowMs - backdrop.changedAt > 200) {
-    backdrop.sharp = true; backdrop.pics.clear();
+    backdrop.sharp = true; clearBackdrops();
   }
   let pic = backdrop.pics.get(themeIdx);
   if (!pic) {
+    const job = backdrop.next && backdrop.next.themeIdx === themeIdx ? backdrop.next : startBackdrop(themeIdx);
+    while (job.steps.length) job.steps.shift()();
+    pic = job.pic;
+    backdrop.next = null;
     if (backdrop.pics.size > 1) backdrop.pics.delete(backdrop.pics.keys().next().value);
-    const scale = backdrop.sharp ? Math.min(window.devicePixelRatio || 1, 2) : 1;
-    pic = paintOffscreen(layout.w, layout.h, scale, c => paintBuilding(c, SKY_THEMES[themeIdx]));
     backdrop.pics.set(themeIdx, pic);
   }
   return pic;
 }
-function resetBackdrop() { backdrop.key = ''; backdrop.pics.clear(); }
+function clearBackdrops() { backdrop.pics.clear(); backdrop.next = null; }
+function resetBackdrop() { backdrop.key = ''; clearBackdrops(); }
 
-function paintBuilding(c, T) {
+// Тло для наступної пори дня готуємо заздалегідь, по шматочку за кадр, щоб гра не смикалася
+function prepareBackdrop(themeIdx) {
+  if (!backdrop.sharp || lookWaiting > 0 || backdrop.pics.has(themeIdx)) return;
+  if (!backdrop.next || backdrop.next.themeIdx !== themeIdx) backdrop.next = startBackdrop(themeIdx);
+  if (backdrop.next.steps.length) backdrop.next.steps.shift()();
+}
+function startBackdrop(themeIdx) {
+  const scale = backdrop.sharp ? Math.min(window.devicePixelRatio || 1, 2) : 1;
+  let steps;
+  const pic = paintOffscreen(layout.w, layout.h, scale, c => { steps = getBuildingSteps(c, SKY_THEMES[themeIdx]); });
+  return { themeIdx, pic, steps };
+}
+
+function getBuildingSteps(c, T) {
   const { w, roofH, floorH } = layout, bottom = roofH + NUM_FLOORS * floorH;
-  paintSky(c, T);
-  for (let f = 1; f <= NUM_FLOORS; f++) paintCorridor(c, T, f);
-  for (let s = 0; s < state.shafts.length; s++) if (getShaftW(s) > 1) paintShaft(c, T, s);
-  paintPillar(c, T, w - 5, roofH, 10, bottom - roofH);
-  paintRoof(c, T);
-  paintBasement(c, T);
+  const steps = [() => paintSky(c, T)];
+  for (let f = 1; f <= NUM_FLOORS; f++) steps.push(() => paintCorridor(c, T, f));
+  for (let s = 0; s < state.shafts.length; s++) if (getShaftW(s) > 1) steps.push(() => paintShaft(c, T, s));
+  steps.push(() => { paintPillar(c, T, w - 5, roofH, 10, bottom - roofH); paintRoof(c, T); }, () => paintBasement(c, T));
+  return steps;
 }
 
 // Залити ділянку так, щоб картинка під нею набула відтінку пори дня

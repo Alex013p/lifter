@@ -131,14 +131,10 @@ html, body {
   pointer-events: none;
 }
 
-@keyframes tutRingPulse {
-  0%, 100% { box-shadow: 0 0 0 3px #fbbf24, 0 0 22px 6px rgba(251, 191, 36, 0.75); }
-  50% { box-shadow: 0 0 0 6px #fde68a, 0 0 32px 10px rgba(251, 191, 36, 0.95); }
-}
-.tut-highlight {
-  z-index: 60 !important;
-  animation: tutRingPulse 1.1s infinite ease-in-out !important;
-}
+/* Підказка лежить на даху і не перехоплює дотики: під нею працює восьмий поверх */
+#coachCard { pointer-events: none; }
+#coachCard button { pointer-events: auto; }
+#helpRows svg { width: 26px; height: 26px; }
 
 @keyframes cashBounce {
   0% { transform: scale(1); }
@@ -153,6 +149,14 @@ html, body {
   100% { transform: scale(1) rotate(-8deg); opacity: 1; }
 }
 .stamp-anim { animation: stampDrop 0.45s cubic-bezier(0.22, 1, 0.36, 1) forwards; }
+
+/* Поле нікнейма, коли без нього намагаються почати гру */
+@keyframes nickShake {
+  0%, 100% { transform: translateX(0); }
+  25% { transform: translateX(-5px); }
+  75% { transform: translateX(5px); }
+}
+#nicknameInput.nick-missing { border-color: #fb7185; animation: nickShake 0.16s ease-in-out 2; }
 
 .hazard-bg {
   background-image: repeating-linear-gradient(
@@ -249,8 +253,10 @@ body.sky-light {
   display: flex; align-items: center; justify-content: space-between; gap: 8px; height: 26px; padding: 0 10px;
   border-radius: 13px; border: 1px solid transparent; font-size: 12px; font-weight: 700; overflow: hidden;
 }
-#infoStripTitle { font-weight: 800; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; flex: none; max-width: calc(100% - 20px); }
-#infoStripSub { color: var(--cell-sub); }
+/* Назва бере стільки місця, скільки їй треба, підпис - решту */
+#infoStripInner > :first-child { flex: 1; }
+#infoStripTitle { font-weight: 800; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; flex: 0 1 auto; min-width: 0; }
+#infoStripSub { color: var(--cell-sub); flex: 1 1 0; min-width: 0; }
 /* Телефон боком: пауза має вміститися вся */
 @media (max-height: 460px) {
   #pauseOverlay .gloss-panel { padding: 12px 20px; }

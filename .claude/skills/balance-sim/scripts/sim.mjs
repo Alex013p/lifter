@@ -43,6 +43,7 @@ const pct = (list, q) => list.length ? list[Math.min(list.length - 1, Math.floor
 const share = (rows, f) => Math.round(100 * rows.filter(f).length / rows.length);
 const labels = vm.runInContext('({ skills: BOT_SKILLS, plans: BOT_PLANS })', context);
 const tiers = vm.runInContext('ELEVATOR_BRANDS.map(b => b.id)', context);
+const ranks = vm.runInContext('RANKS', context)[mode].map(r => r.id);
 
 const skills = arg('skill') ? [arg('skill')] : ['novice', 'average', 'master'];
 const plans = arg('plan') ? [arg('plan')] : ['none', 'cheap', 'steady', 'rush', 'otis'];
@@ -59,7 +60,7 @@ for (const skill of skills) for (const plan of plans) {
   row['шахта 2'] = when('shaft2');
   row['шахта 3'] = when('shaft3');
   row['KONE DX'] = when('kone');
-  if (mode === 'shift') row['ранги S/A/B/C, %'] = [[5500, 1e9], [3500, 5500], [1800, 3500], [-1, 1800]].map(([a, b]) => share(rows, r => r.score >= a && r.score < b)).join('/');
+  if (mode === 'shift') row[`ранги ${ranks.join('/')}, %`] = ranks.map(id => share(rows, r => vm.runInContext('getRank', context)(mode, r.score).id === id)).join('/');
   report.push(row);
 }
 if (process.argv.includes('--json')) console.log(JSON.stringify(report, null, 1));

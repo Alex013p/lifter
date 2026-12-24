@@ -9,16 +9,23 @@ const FIRST_EVENT_AT = 45;
 const EVENT_GAP_MIN = 46;
 const EVENT_GAP_SPREAD = 10;
 
+function getCareerDayAt(t) { return Math.floor(t / CAREER_DAY_DURATION) + 1; }
+// Скільки днів будинок уже «старіє»: 0 до дня CAREER_LATE.afterDay включно
+function getLateDays(day) {
+  return Math.max(0, day - CAREER_LATE.afterDay);
+}
+
 // Фаза за ігровим часом t (секунди від початку зміни або від дня 1 кар'єри)
 function getPhaseAt(mode, t) {
   if (mode === 'demo') {
     return { name: 'Демо', interval: 2.0, bias: 'mixed', vip: 0.25, sky: (Math.sin(t * 0.16) + 1) * 0.45 };
   }
   if (mode === 'career') {
-    const day = Math.floor(t / CAREER_DAY_DURATION) + 1;
+    const day = getCareerDayAt(t);
     const prog = (t % CAREER_DAY_DURATION) / CAREER_DAY_DURATION;
     const isPause = prog > 0.46 && prog < 0.54;
-    const baseInt = t < CAREER_WARMUP.until ? CAREER_WARMUP.interval : Math.max(1.15, 2.55 - (day - 1) * 0.20);
+    const baseInt = t < CAREER_WARMUP.until ? CAREER_WARMUP.interval
+      : Math.max(CAREER_LATE.intervalMin, Math.max(1.15, 2.55 - (day - 1) * 0.20) - getLateDays(day) * CAREER_LATE.intervalStep);
     const bias = prog < 0.46 ? 'morning' : prog > 0.54 ? 'evening' : 'mixed';
     const name = isPause ? 'Перерва' : bias === 'morning' ? 'Ранковий виїзд' : 'Вечірній наплив';
     return { name, interval: isPause ? 5.5 : baseInt, bias, vip: Math.min(0.35, 0.12 + (day - 1) * 0.045), sky: prog };
@@ -27,7 +34,7 @@ function getPhaseAt(mode, t) {
   return { ...ph, sky: Math.min(1, t / SHIFT_DURATION) };
 }
 
-function createEventTimeline(seedKey) {
+function createEventTimeline(mode, seedKey) {
   const rng = createMulberry32(`${seedKey}-events`);
   const list = [];
   let nextAt = FIRST_EVENT_AT;
@@ -37,7 +44,10 @@ function createEventTimeline(seedKey) {
       while (nextAt <= t) {
         const ev = OSBB_EVENTS[Math.floor(rng() * OSBB_EVENTS.length)];
         list.push({ ...ev, startsAt: nextAt, endsAt: nextAt + ev.dur });
-        nextAt += ev.dur + EVENT_GAP_MIN + rng() * EVENT_GAP_SPREAD;
+        const late = mode === 'career' && getLateDays(getCareerDayAt(nextAt)) > 0;
+        nextAt += ev.dur + (late
+          ? CAREER_LATE.eventGapMin + rng() * CAREER_LATE.eventGapSpread
+          : EVENT_GAP_MIN + rng() * EVENT_GAP_SPREAD);
       }
       return list.find(ev => t >= ev.startsAt && t < ev.endsAt) || null;
     }

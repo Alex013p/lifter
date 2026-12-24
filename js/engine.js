@@ -7,14 +7,19 @@ function getNextShaftOffer() {
   return sh ? { shaftIdx: sh.index, cost: getShaftCost(state.mode, sh.index) } : null;
 }
 
+// Одразу після купівлі під пальцем опиняється пропозиція наступної шахти, тому другий дотик не рахується
+const SHAFT_UNLOCK_PAUSE_MS = 900;
+let shaftUnlockedAt = -Infinity;
+
 function unlockShaft(shaftIdx, fromShop = false) {
   const offer = getNextShaftOffer();
-  if (!offer || offer.shaftIdx !== shaftIdx) return false;
+  if (!offer || offer.shaftIdx !== shaftIdx || performance.now() - shaftUnlockedAt < SHAFT_UNLOCK_PAUSE_MS) return false;
   const num = shaftIdx + 1;
   if (!buyShaft(shaftIdx)) {
     showToast(`Потрібно ${offer.cost} ₴ для відкриття ${num}-ї шахти`);
     return false;
   }
+  shaftUnlockedAt = performance.now();
 
   const label = `ШАХТА ${num} ВІДКРИТА!`;
   if (fromShop) {
@@ -22,7 +27,7 @@ function unlockShaft(shaftIdx, fromShop = false) {
   } else {
     const pos = getCabCenter(shaftIdx, 4.5);
     spawnSparks(pos.x, pos.y, 26, '#34d399');
-    addPopup(pos.x, pos.y, label, '#34d399');
+    addPopup(pos.x, pos.y, label, '#34d399', shaftIdx);
   }
   sfx.fanfare();
   sfx.vibrate(25);
@@ -133,6 +138,12 @@ function repairShaftClick(shaftIdx) {
     addPopup(pos.x, pos.y - 20, actualFee > 0 ? `РЕМОНТ -${actualFee} ₴` : 'РЕМОНТ +20!', '#38bdf8');
     updateHUD();
   }
+}
+
+// Шанс поломки на поверх. У пізній кар'єрі зношуються всі ліфти, навіть найкращі
+function getBreakdownRate(brand) {
+  const wear = state.mode === 'career' ? getLateDays(state.day) * CAREER_LATE.wearPerDay : 0;
+  return brand.breakdownRate + wear;
 }
 
 function triggerBreakdown(shaft) {
@@ -288,6 +299,7 @@ function arriveAtFloor(shaft, floor) {
 
 function handleLostPassenger(x, y) {
   if (state.isDemo) return;
+  if (state.lost !== null) state.lost++;
   state.combo = 1;
   state.comboTimer = 0;
   sfx.angry();
@@ -356,7 +368,10 @@ function updateGame(dt) {
         commitCareerCheckpoint();
         saveCareerProgress();
         sfx.fanfare();
-        showToast(`День ${state.day - 1} пройдено! +250 балів та +1 серце ОСББ`);
+        showToast(getLateDays(state.day) === 1
+          ? `День ${state.day - 1} пройдено! Далі будинок старіє: ліфти ламаються частіше, а подій удвічі більше`
+          : `День ${state.day - 1} пройдено! +250 балів та +1 серце ОСББ`);
+        updateInfoStrip();
       }
     }
   }
@@ -486,7 +501,7 @@ function updateGame(dt) {
       // Кожна шахта має власний потік поломок: він не впливає на пасажирів
       if (!state.isDemo && shaft.travelAccum >= 1.0) {
         shaft.travelAccum -= 1.0;
-        if (state.breakdownRngs[shaft.index]() < brand.breakdownRate) {
+        if (state.breakdownRngs[shaft.index]() < getBreakdownRate(brand)) {
           triggerBreakdown(shaft);
           continue;
         }

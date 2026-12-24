@@ -12,7 +12,7 @@ description: Покроково додати в гру «Ліфтер» нови
 2. Заповни обидві ціни (`costShift`, `costCareer`), відсотки для смужок (`speedPct`, `capPct`, `relPct`, `tipPct`), `safeName` і `safeShort` для режиму «Цензура назв».
 3. Вигляд: опиши кабіну, раму й двері в `tools/look/lifts.py`, прорахуй за `tools/look/README.md`, додай `id` у `LOOK_BRANDS` (`js/scene.js`) і колір світла в `CAB_LOOKS` (`js/actors.js`). Без запису в `CAB_LOOKS` гра зупиниться з помилкою.
 4. `js/audio.js`, `brandChime`: сигнал прибуття.
-5. Тексти, де найкращий ліфт названо прямо: `index.html` (картка спринту), `js/save.js` (картка кар'єри), `TUTORIAL_STEPS`.
+5. Тексти, де найкращий ліфт названо прямо: `index.html` (картка спринту), `js/save.js` (картка кар'єри).
 
 ## Тип пасажира
 1. `js/config.js`: `ARCHETYPES` (вага, терпіння, швидкість посадки, чайові) і `REGULAR_ARCH_KEYS`, якщо він з'являється у звичайному потоці.

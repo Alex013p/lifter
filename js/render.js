@@ -20,7 +20,7 @@ function resizeCanvas() {
   layout.floorH = Math.max(20, Math.floor((rect.height - layout.roofH - minBase) / NUM_FLOORS));
   layout.baseH = rect.height - layout.roofH - NUM_FLOORS * layout.floorH;
   resetBackdrop();
-  placeShafts();
+  refitShafts();
 }
 
 function floorToY(f) { return layout.roofH + (NUM_FLOORS - f) * layout.floorH + layout.floorH * 0.5; }
@@ -72,6 +72,7 @@ function render() {
 
   ctx.drawImage(getBackdrop(blend.from, now * 1000), 0, 0, w, h);
   if (blend.t > 0.01) { ctx.globalAlpha = blend.t; ctx.drawImage(getBackdrop(blend.to, now * 1000), 0, 0, w, h); ctx.globalAlpha = 1; }
+  else prepareBackdrop(blend.to);
   if (blackoutLevel > 0.01) { ctx.fillStyle = `rgba(4,7,24,${0.66 * blackoutLevel})`; ctx.fillRect(-20, -20, w + 40, h + 40); }
 
   const live = state.shafts.filter(isShaftLive);
@@ -210,7 +211,7 @@ function drawWalkers(light, live, now) {
 
 function drawShaftCab(shaft, now) {
   const s = shaft.index, w = getShaftW(s), center = getCabCenter(s, shaft.y), brand = BRAND_MAP[shaft.brandId];
-  const cabW = Math.min(w - 16, layout.cabMax), cabH = layout.floorH - 11, y = center.y - 2 + shaft.springOffset * 10;
+  const cabW = Math.max(20, Math.min(w - 16, layout.cabMax)), cabH = layout.floorH - 11, y = center.y - 2 + shaft.springOffset * 10;
   const still = reducedMotion.matches;
   let x = center.x;
   if (shaft.brandId === 'sovlift' && shaft.state === 'moving' && !still) x += Math.sin(now * 48) * 0.8;
