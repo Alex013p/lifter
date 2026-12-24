@@ -127,7 +127,7 @@ function startGame(mode, { seed = null, duel = null, save = null, careerSlot = '
   updateHUD(true);
   renderDock();
 
-  if (mode === 'career') saveCareerProgress();
+  if (mode === 'career') { commitCareerCheckpoint(); saveCareerProgress(); }
   if (!lsGet(LS_TUT, '')) startTutorial();
 }
 
@@ -362,8 +362,8 @@ function returnToMenu() {
     scoreAnimRaf = null;
   }
   let unfinishedChallenge = null;
+  // Недограний день не зберігаємо: у слоті вже лежить знімок початку цього дня
   if (state && !state.isDemo && state.mode === 'career' && !state.gameOver && state.hearts > 0) {
-    saveCareerProgress();
     if (state.careerSlot === 'challenge') unfinishedChallenge = { mode: 'career', seed: state.seed, duel: state.duel };
   }
   document.getElementById('pauseOverlay').classList.add('hidden');
