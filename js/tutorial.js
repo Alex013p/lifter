@@ -4,20 +4,26 @@
 // Урок не відкриває вікон. Він підсвічує потрібне місце, а час стоїть, доки гравець не зробить хід.
 // Розклад зміни залежить лише від ігрового часу, тому зупинка не змінює пасажирів у дуелі.
 let coach = null; // null у демо та в меню
+// Якщо пам'ять браузера недоступна, урок хоча б не повторюється до перезавантаження сторінки
+let lessonPassed = false;
+let hintsInMemory = null;
 
 function loadHints() {
-  try { return JSON.parse(lsGet(LS_HINTS, 'null')); } catch { return null; }
+  try { return JSON.parse(lsGet(LS_HINTS, 'null')) || hintsInMemory; } catch { return hintsInMemory; }
 }
-function saveHints() { lsSet(LS_HINTS, JSON.stringify(coach.hints)); }
+function saveHints() {
+  hintsInMemory = coach.hints;
+  lsSet(LS_HINTS, JSON.stringify(coach.hints));
+}
 
 function startCoach() {
   coach = {
-    lesson: null, note: null, hint: null, gap: HINT_GAP, cardKey: '',
+    lesson: null, note: null, hint: null, gap: HINT_GAP, cardKey: null, // null: картка з минулої зміни ще може бути на екрані
     hints: loadHints(),
     shownNow: new Set(),
     lockedAtStart: state.shafts.filter(s => s.locked).map(s => s.index)
   };
-  if (!lsGet(LS_TUT, '')) startLesson();
+  if (!lessonPassed && !lsGet(LS_TUT, '')) startLesson();
   updateCoach(0);
 }
 
@@ -35,6 +41,7 @@ function finishLesson(skipped) {
   coach.lesson = null;
   coach.note = skipped ? null : { ...LESSON_TEXTS.done(), ttl: 5 };
   coach.gap = HINT_GAP;
+  lessonPassed = true;
   lsSet(LS_TUT, '1');
   if (!coach.hints) { coach.hints = {}; saveHints(); }
 }

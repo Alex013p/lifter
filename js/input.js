@@ -65,8 +65,9 @@ function finishDrag(commit) {
   dragState = { active: false, dragging: false, shaftIdx: -1, startX: 0, startY: 0, targetFloor: null };
   if (commit && dragging && targetFloor !== null) {
     dispatchShaftToFloor(shaftIdx, targetFloor, true);
-  } else if (commit && shaft && shaft.state === 'idle') {
-    // Простий дотик до кабіни, що стоїть: відчинити двері тим, хто чекає на цьому поверсі
+  } else if (commit && shaft && shaft.state === 'idle' && Math.abs(shaft.y - targetFloor) < 0.06) {
+    // Простий дотик до кабіни, що стоїть на поверсі: відчинити двері тим, хто там чекає.
+    // Між поверхами - ні, інакше зайвий дотик після ремонту відправив би ліфт не туди
     dispatchShaftToFloor(shaftIdx, targetFloor, false);
   }
 }
