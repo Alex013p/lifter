@@ -153,7 +153,6 @@ function renderShop() {
         pendingInstallFx.push({ shaftIdx: shopSelectedShaft, color: b.accent, label: `${getBrandShort(b)}!` });
         sfx.fanfare();
         showToast(`Встановлено ${getBrandName(b)} у Шахту ${shopSelectedShaft + 1}!`);
-        saveCareerProgress();
         updateHUD(); renderDock(); renderShop();
       });
     });
@@ -196,7 +195,6 @@ function renderShop() {
         if (!buyUpgrade(id)) return;
         sfx.fanfare();
         showToast(`${up.name} покращено до рівня ${state.upgrades[id]}!`);
-        saveCareerProgress();
         updateHUD(); renderShop();
       });
     });

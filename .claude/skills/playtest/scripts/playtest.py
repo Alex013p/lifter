@@ -97,6 +97,16 @@ COVERED = """(mode) => {
 }"""
 
 
+def launch(p):
+    """У хмарі браузер уже встановлено, але його версія може не збігатися з версією Playwright."""
+    try:
+        return p.chromium.launch()
+    except Exception:
+        ready = Path('/opt/pw-browsers/chromium')
+        if not ready.exists(): raise
+        return p.chromium.launch(executable_path=str(ready))
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument('--shots', help='тека для знімків екрана')
@@ -110,7 +120,7 @@ def main():
     if shots: shots.mkdir(parents=True, exist_ok=True)
 
     with sync_playwright() as p:
-        browser = p.chromium.launch()
+        browser = launch(p)
 
         def new_page(viewport=PHONE, manual=True, ctx=None):
             ctx = ctx or browser.new_context(viewport=viewport, device_scale_factor=2, is_mobile=True, has_touch=True, locale='uk-UA')
@@ -149,7 +159,7 @@ def main():
         # --- Збереження кар'єри
         page = new_page(); open_game(page)
         page.click('#btnStartCareer')
-        page.evaluate('() => { state.day = 6; state.timeElapsed = 5 * CAREER_DAY_DURATION; state.coins = 2222; state.score = 5000; saveCareerProgress(); }')
+        page.evaluate('() => { state.day = 6; state.timeElapsed = 5 * CAREER_DAY_DURATION; state.coins = 2222; state.score = 5000; commitCareerCheckpoint(); saveCareerProgress(); }')
         page.reload(wait_until='load')
         t.check('Після перезавантаження власна кар’єра не вважається викликом', not page.is_visible('#seedChallengeBanner'))
         t.check('Кнопка показує продовження кар’єри', 'ДЕНЬ 6' in page.inner_text('#careerCardTitle'))
@@ -163,7 +173,7 @@ def main():
         open_game(page, '#career=WXYZ&beat=Олег:900')
         t.check('Картка попереджає, що виклик іде окремо', 'день 6' in page.inner_text('#careerCardDesc'), page.inner_text('#careerCardDesc'))
         page.click('#btnStartCareer')
-        page.evaluate('() => { state.day = 3; state.timeElapsed = 2 * CAREER_DAY_DURATION; saveCareerProgress(); }')
+        page.evaluate('() => { state.day = 3; state.timeElapsed = 2 * CAREER_DAY_DURATION; commitCareerCheckpoint(); saveCareerProgress(); }')
         t.check('Виклик друга не затирає власну кар’єру', page.evaluate('localStorage.getItem(LS_CAREER_SAVE)') == save_before)
         page.reload(wait_until='load')
         t.check('Виклик теж можна продовжити', 'ВИКЛИК (ДЕНЬ 3)' in page.inner_text('#careerCardTitle'), page.inner_text('#careerCardTitle'))
@@ -173,9 +183,30 @@ def main():
         page.click('#btnPlayNewSeed')
         t.check('«Нова зміна» після виклику повертає до власної кар’єри', page.evaluate('state.day === 6 && state.careerSlot === "main"'))
 
+        # --- Лазівка: вихід у меню посеред дня не зберігає заробіток цього дня
+        page = new_page(); open_game(page)
+        page.click('#btnStartCareer')
+        page.evaluate("""() => { state.day = 4; state.timeElapsed = 3 * CAREER_DAY_DURATION; state.coins = 300; state.score = 1000;
+          commitCareerCheckpoint(); saveCareerProgress(); }""")
+        page.evaluate("() => { state.coins += 500; state.score += 900; state.delivered += 7; state.hearts -= 1; buyUpgrade('coffee'); }")
+        page.evaluate('returnToMenu()')
+        page.click('#btnStartCareer')
+        t.check('Вихід у меню посеред дня не зберігає гроші й рахунок цього дня',
+                page.evaluate('state.day === 4 && state.coins === 300 && state.score === 1000 && state.upgrades.coffee === 0'),
+                page.evaluate('JSON.stringify([state.day, state.coins, state.score, state.upgrades.coffee])'))
+        page.evaluate("() => { state.coins += 500; state.score += 900; unlockShaft3(); }")
+        page.reload(wait_until='load')
+        page.click('#btnStartCareer')
+        t.check('Покупка й перезавантаження посеред дня теж не зберігають заробіток',
+                page.evaluate('state.coins === 300 && state.score === 1000 && state.shafts[2].locked'))
+        page.evaluate("() => { state.breakdownRngs = state.breakdownRngs.map(() => () => 1); state.coins = 2000; buyUpgrade('coffee'); window.__coins = state.coins; state.timeElapsed = state.day * CAREER_DAY_DURATION - 0.01; state.timeLeft = 0.01; updateGame(0.02); }")
+        t.check('Кінець дня зберігає прогрес: наступний день, гроші, бали й покупки',
+                page.evaluate('(() => { const s = loadCareerSave("main"); return s.day === 5 && s.coins === window.__coins && s.score === 1250 && s.upgrades.coffee === 1; })()'),
+                page.evaluate('JSON.stringify(loadCareerSave("main"))'))
+
         # --- Почати спочатку й завершена власна кар'єра
         page = new_page(); open_game(page); page.click('#btnStartCareer')
-        page.evaluate('() => { state.day = 6; state.timeElapsed = 5 * CAREER_DAY_DURATION; saveCareerProgress(); }')
+        page.evaluate('() => { state.day = 6; state.timeElapsed = 5 * CAREER_DAY_DURATION; commitCareerCheckpoint(); saveCareerProgress(); }')
         saved_day = 'JSON.parse(localStorage.getItem(LS_CAREER_SAVE)).day'
         page.click('#btnPause'); page.dblclick('#btnRestartFromPause')
         t.check('«Почати спочатку» в кар’єрі перепитує, подвійний дотик не стирає прогрес', page.evaluate(f'{saved_day} === 6 && state.day === 6'))
