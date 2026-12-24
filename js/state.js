@@ -264,7 +264,7 @@ function updateInfoStrip() {
   iconEl.innerHTML = '';
   titleEl.textContent = ph.name;
   titleEl.style.color = '#e2e8f0';
-  subEl.textContent = state.mode !== 'career' ? ''
+  subEl.textContent = state.mode !== 'career' ? (state.dailyDay ? 'Зміна дня' : '')
     : getLateDays(state.day) > 0 ? 'Знос росте' : `День ${state.day}`;
   rightEl.innerHTML = '';
 }
