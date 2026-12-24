@@ -30,7 +30,7 @@ for (const f of ['config', 'timeline', 'save', 'state', 'cards', 'engine']) load
 // Малювання та інтерфейс боту не потрібні
 vm.runInContext(`
   getCabCenter = () => ({ x: 0, y: 0 }); floorToY = () => 0;
-  renderDock = updateHUD = showToast = updateInfoStrip = launchFlyingCoins = spawnSparks = spawnSmoke = addPopup = saveCareerProgress = showCardPicker = hideCardPicker = () => {};
+  updateHUD = showToast = updateInfoStrip = launchFlyingCoins = spawnSparks = spawnSmoke = addPopup = saveCareerProgress = showCardPicker = hideCardPicker = () => {};
   endGame = () => { state.gameOver = true; };
   { const lost = handleLostPassenger; handleLostPassenger = (x, y) => { botHooks.lost(); lost(x, y); }; }
 `, context);

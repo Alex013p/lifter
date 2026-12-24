@@ -15,8 +15,7 @@ let shopPreviews = [];
 let pendingInstallFx = [];
 let flyingCoins = [];
 let dragState = { active: false, dragging: false, shaftIdx: -1, startX: 0, startY: 0, targetFloor: null };
-let tutStep = 0;
-let tutActive = false;
+let tutActive = false; // відкрито шпаргалку
 let cameraShake = 0;
 let lastTime = 0;
 let incomingChallenge = null; // виклик з адреси сторінки: { mode, seed, duel }
@@ -25,7 +24,7 @@ let shownManualHint = false;
 let lastEndSummary = null;
 let hudCache = {};
 
-let layout = { w: 800, h: 600, roofH: 48, lobbyW: 250, shaftW: 160, floorH: 64 };
+let layout = { w: 800, h: 600, roofH: 48, lobbyW: 250, shaftW: 160, floorH: 64, baseH: 42 };
 
 const SKYLINE = Array.from({ length: 18 }, (_, i) => ({
   xFrac: i / 18,
@@ -166,7 +165,7 @@ function updateInfoStrip() {
   iconEl.innerHTML = '';
   titleEl.textContent = ph.name;
   titleEl.style.color = '#e2e8f0';
-  subEl.textContent = state.mode !== 'career' ? ''
+  subEl.textContent = state.mode !== 'career' ? (state.dailyDay ? 'Зміна дня' : '')
     : getDayCardLabel() || (getLateDays(state.day) > 0 ? 'Знос росте' : `День ${state.day}`);
   rightEl.innerHTML = '';
 }
@@ -201,7 +200,6 @@ function startOsbbEvent(ev) {
   state.activeEvent = { ...ev, timeLeft: ev.endsAt - state.timeElapsed, genShaftIdx };
   sfx.eventChime();
   updateInfoStrip();
-  renderDock();
 }
 
 function clearActiveEvent() {
@@ -209,7 +207,6 @@ function clearActiveEvent() {
   for (const s of state.shafts) s.blackoutPaused = false;
   state.activeEvent = null;
   updateInfoStrip();
-  renderDock();
 }
 
 // Події йдуть за розкладом зміни, а не за таймером, тому однакові для всіх гравців

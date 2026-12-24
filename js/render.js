@@ -19,7 +19,8 @@ function resizeCanvas() {
     ? Math.max(108, Math.min(160, rect.width * 0.30))
     : Math.max(140, Math.min(285, rect.width * 0.34));
   layout.shaftW = (rect.width - layout.lobbyW - 14) / NUM_SHAFTS;
-  layout.floorH = (rect.height - layout.roofH - 6) / NUM_FLOORS;
+  layout.baseH = rect.width < 520 ? 34 : 42; // фундамент під першим поверхом
+  layout.floorH = (rect.height - layout.roofH - layout.baseH) / NUM_FLOORS;
 }
 
 function floorToY(f) { return layout.roofH + (NUM_FLOORS - f) * layout.floorH + layout.floorH * 0.5; }
@@ -231,7 +232,8 @@ function render() {
   }
 
   // 4. 2.5D Recessed Shafts, Volumetric Lights, Dust Motes & Elevator Cabins
-  const shaftH = h - roofH;
+  const shaftH = NUM_FLOORS * floorH;
+  drawFoundation(ctx, roofH + shaftH);
   for (let s = 0; s < NUM_SHAFTS; s++) {
     const shaft = state.shafts[s];
     const sx = getShaftX(s);
@@ -428,7 +430,7 @@ function render() {
       passengers: visibleInCab, isBroken: shaft.state === 'broken',
       brokenProg: shaft.brokenClicks / shaft.brokenClicksNeeded,
       arrivalPulse: shaft.arrivalPulse, isSelected: s === selectedShaftIdx && !state.isDemo,
-      blackoutPaused: shaft.blackoutPaused, now
+      blackoutPaused: shaft.blackoutPaused, load: getShaftWeight(shaft), capacity: brand.weightCap, now
     });
 
     // Subtle panoramic glass sheen over KONE/Schindler shafts
@@ -518,8 +520,41 @@ function drawRoofMachineRoom(c, now, roofH, shaftW) {
 
 const WRENCH_PATH = new Path2D('M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.77-3.77a6 6 0 0 1-7.94 7.94l-6.91 6.91a2.12 2.12 0 0 1-3-3l6.91-6.91a6 6 0 0 1 7.94-7.94l-3.76 3.76z');
 
+// Фундамент на всю ширину будинку: плита, палі й ґрунт. Від кількості та ширини шахт не залежить
+function drawFoundation(c, top) {
+  const { w, h } = layout;
+  const slabH = 12, depth = h - top;
+
+  const soil = c.createLinearGradient(0, top, 0, h);
+  soil.addColorStop(0, '#2b2119'); soil.addColorStop(1, '#120d0a');
+  c.fillStyle = soil; c.fillRect(0, top, w, depth);
+  for (let i = 0; i < w / 12; i++) {
+    // Розсип сталий між кадрами, але без помітних рядів
+    const rx = (i * 0.618) % 1, ry = (i * i * 0.377) % 1;
+    c.fillStyle = i % 3 === 0 ? 'rgba(148, 163, 184, 0.30)' : 'rgba(180, 140, 100, 0.22)';
+    c.beginPath();
+    c.ellipse(rx * w, top + slabH + 4 + ry * (depth - slabH - 7), 2 + i % 3, 1.3 + i % 2, 0, 0, Math.PI * 2);
+    c.fill();
+  }
+
+  // Палі, що розширюються донизу
+  const piles = Math.max(4, Math.round(w / 92)), step = w / piles, pileH = depth - slabH - 6;
+  c.beginPath();
+  for (let i = 0; i < piles; i++) {
+    const px = step * (i + 0.5), py = top + slabH;
+    c.moveTo(px - 9, py); c.lineTo(px + 9, py); c.lineTo(px + 9, py + pileH - 5);
+    c.lineTo(px + 15, py + pileH); c.lineTo(px - 15, py + pileH); c.lineTo(px - 9, py + pileH - 5);
+    c.closePath();
+  }
+  c.rect(0, top, w, slabH);
+  c.fillStyle = '#475569'; c.fill();
+  c.globalAlpha = 0.55; c.fillStyle = TEXTURES.concrete || '#1e293b'; c.fill(); c.globalAlpha = 1;
+  c.fillStyle = 'rgba(255, 255, 255, 0.22)'; c.fillRect(0, top, w, 1.5);
+  c.fillStyle = 'rgba(0, 0, 0, 0.40)'; c.fillRect(0, top + slabH - 2, w, 2);
+}
+
 function drawElevatorCab(c, brandId, cx, cy, w, h, opts) {
-  const { doorProgress = 0, floorNum = 1, passengers = [], isBroken = false, brokenProg = 0, arrivalPulse = 0, isSelected = false, blackoutPaused = false, now = 0 } = opts;
+  const { doorProgress = 0, floorNum = 1, passengers = [], isBroken = false, brokenProg = 0, arrivalPulse = 0, isSelected = false, blackoutPaused = false, load = 0, capacity = 0, now = 0 } = opts;
   const x = cx - w / 2, y = cy - h / 2;
   c.save();
 
@@ -632,6 +667,17 @@ function drawElevatorCab(c, brandId, cx, cy, w, h, opts) {
   if (brandId === 'kone' && arrivalPulse > 0.05) {
     c.strokeStyle = `rgba(34,211,238,${arrivalPulse})`; c.lineWidth = 3.5;
     c.beginPath(); c.roundRect(x - 2, y - 2, w + 4, h + 4, 9); c.stroke();
+  }
+
+  // Скільки місць у кабіні вже зайнято (у магазині місткість не передаємо)
+  if (capacity > 0 && !isBroken) {
+    const seatW = (w - 12) / capacity;
+    c.fillStyle = 'rgba(2, 6, 23, 0.85)';
+    c.fillRect(x + 5, y + h - 6, w - 10, 5);
+    for (let i = 0; i < capacity; i++) {
+      c.fillStyle = i >= load ? '#475569' : load >= capacity ? '#fbbf24' : '#38bdf8';
+      c.fillRect(x + 6 + i * seatW + 0.75, y + h - 5, seatW - 1.5, 3);
+    }
   }
 
   // Floor LED Pill with soft glow

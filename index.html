@@ -86,7 +86,7 @@
         </button>
 
         <!-- Circular Glossy Icon Buttons -->
-        <button id="btnHelp" title="Міні-навчання" class="btn-3d btn-slate w-7 h-7 sm:w-9 sm:h-9 rounded-full flex items-center justify-center font-display font-extrabold text-[11px] sm:text-xs text-sky-300">?</button>
+        <button id="btnHelp" title="Шпаргалка" class="btn-3d btn-slate w-7 h-7 sm:w-9 sm:h-9 rounded-full flex items-center justify-center font-display font-extrabold text-[11px] sm:text-xs text-sky-300">?</button>
         <button id="btnMute" title="Звук" class="btn-3d btn-slate w-7 h-7 sm:w-9 sm:h-9 rounded-full flex items-center justify-center text-slate-200">
           <svg id="iconSoundOn" class="w-3.5 h-3.5 sm:w-4 sm:h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
             <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><path d="M15.54 8.46a5 5 0 0 1 0 7.07"/><path d="M19.07 4.93a10 10 0 0 1 0 14.14"/>
@@ -120,9 +120,21 @@
   </div>
 
   <!-- CENTER STAGE: HI-DPI 2.5D DIORAMA BUILDING CANVAS -->
-  <main class="relative flex-1 w-full max-w-6xl mx-auto px-1.5 sm:px-3 min-h-0 flex flex-col">
+  <main class="relative flex-1 w-full max-w-6xl mx-auto px-1.5 sm:px-3 pb-1.5 min-h-0 flex flex-col">
     <div id="canvasWrapper" class="relative flex-1 w-full rounded-2xl overflow-hidden border border-white/15 bg-slate-950 shadow-[0_16px_44px_rgba(0,0,0,0.75)]">
       <canvas id="gameCanvas"></canvas>
+
+      <!-- Урок і підказки: одна картка на даху, вікон немає -->
+      <div id="coachCard" class="hidden absolute top-0.5 inset-x-1 z-20 flex justify-center" aria-live="polite">
+        <div class="max-w-md w-full rounded-xl px-2.5 py-1 bg-slate-950/95 border border-amber-400/60 flex items-center gap-2">
+          <div class="flex-1 min-w-0">
+            <div id="coachTitle" class="text-xs font-extrabold text-amber-300 leading-tight"></div>
+            <div id="coachDesc" class="text-[11px] font-semibold text-slate-100 leading-tight mt-0.5"></div>
+          </div>
+          <button id="btnCoachAction" class="hidden btn-3d btn-gold min-h-[34px] px-3 rounded-lg font-display font-extrabold text-[10px] shrink-0"></button>
+          <button id="btnCoachClose" class="min-h-[34px] px-1.5 text-[11px] font-bold text-slate-300 shrink-0"></button>
+        </div>
+      </div>
 
       <!-- Pause Overlay -->
       <div id="pauseOverlay" class="hidden absolute inset-0 bg-slate-950/70 backdrop-blur-md z-30 flex items-center justify-center p-4">
@@ -143,32 +155,16 @@
     </div>
   </main>
 
-  <!-- BOTTOM TACTILE SHAFT DOCK -->
-  <footer class="shrink-0 w-full px-1.5 sm:px-3 pt-1 pb-1.5 z-20">
-    <div id="dispatcherDock" class="max-w-6xl mx-auto grid grid-cols-3 gap-1.5 sm:gap-2.5"></div>
-  </footer>
-
   <!-- FULL-SCREEN FX OVERLAY FOR FLYING SPINNING GOLD COINS -->
   <canvas id="fxCanvas"></canvas>
 
-  <!-- 4-STEP INTERACTIVE MINI-TUTORIAL OVERLAY -->
-  <div id="tutorialOverlay" class="hidden fixed inset-0 bg-slate-950/60 backdrop-blur-[2px] z-50 flex items-center justify-center p-3">
-    <div class="gloss-panel rounded-3xl max-w-md w-full p-5 sm:p-6 border-sky-400/35">
-      <div class="flex items-center justify-between mb-3">
-        <div id="tutDots" class="flex items-center gap-1.5"></div>
-        <button id="btnTutSkip" class="text-xs font-bold text-slate-400 hover:text-white transition-colors">Пропустити</button>
-      </div>
-      <div class="flex items-center gap-3.5 mb-3">
-        <div id="tutIcon" class="w-14 h-14 rounded-2xl bg-gradient-to-br from-sky-500/25 to-indigo-600/35 border border-sky-400/40 flex items-center justify-center text-sky-300 shrink-0 shadow-inner"></div>
-        <div>
-          <span id="tutStepLabel" class="font-mono-led text-[10px] font-extrabold uppercase tracking-wider text-sky-300">КРОК 1 / 4</span>
-          <h3 id="tutTitle" class="font-display text-base sm:text-lg font-extrabold text-white leading-tight mt-0.5"></h3>
-        </div>
-      </div>
-      <p id="tutDesc" class="text-sm text-slate-200 leading-relaxed mb-5"></p>
-      <button id="btnTutNext" class="btn-3d btn-cyan w-full py-3 rounded-2xl font-display font-extrabold text-xs sm:text-sm">
-        ОК, далі →
-      </button>
+  <!-- HELP CHEAT SHEET (кнопка «?») -->
+  <div id="tutorialOverlay" class="hidden fixed inset-0 bg-slate-950/60 backdrop-blur-[2px] z-50 flex items-center justify-center p-3 overflow-y-auto">
+    <div class="gloss-panel rounded-3xl max-w-md w-full p-5 sm:p-6 my-auto">
+      <h3 class="font-display text-base sm:text-lg font-extrabold text-white mb-3">Шпаргалка</h3>
+      <div id="helpRows" class="space-y-3 mb-5"></div>
+      <button id="btnHelpClose" class="btn-3d btn-cyan w-full py-3 rounded-2xl font-display font-extrabold text-xs sm:text-sm">Зрозуміло</button>
+      <button id="btnHelpLesson" class="w-full mt-2 py-2.5 text-xs font-bold text-slate-300">Пройти навчання ще раз</button>
     </div>
   </div>
 
@@ -226,6 +222,18 @@
           class="w-full px-4 py-2.5 rounded-2xl bg-slate-950/85 border border-white/15 focus:border-amber-400 focus:outline-none text-white font-bold text-sm shadow-inner" />
         <p id="nicknameError" role="alert" class="hidden mt-1.5 text-xs font-bold text-rose-300">Щоб почати гру, потрібен нікнейм</p>
       </div>
+
+      <!-- Daily Shift Card -->
+      <button id="btnStartDaily" class="btn-3d btn-emerald w-full text-left p-4 rounded-2xl mb-3">
+        <div class="flex items-center justify-between gap-2 mb-1.5">
+          <span class="font-display font-extrabold text-xs sm:text-sm flex items-center gap-1.5">
+            <svg class="w-4 h-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="17" rx="3"/><path d="M8 2v4M16 2v4M3 10h18"/><path d="M9 15.5l2.2 2.2 4-4.2"/></svg>
+            <span>ЗМІНА ДНЯ</span>
+          </span>
+          <span id="dailyCardDate" class="text-[11px] font-extrabold px-2 py-0.5 rounded-lg bg-slate-950/20 whitespace-nowrap"></span>
+        </div>
+        <p id="dailyCardDesc" class="text-xs font-bold leading-snug"></p>
+      </button>
 
       <!-- 2 Glossy Mode Cards -->
       <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 mb-4">
@@ -302,7 +310,7 @@
   </div>
 
   <!-- LEADERBOARD MODAL -->
-  <div id="leaderboardModal" class="hidden fixed inset-0 bg-slate-950/75 backdrop-blur-md z-50 flex items-center justify-center p-3 overflow-y-auto">
+  <div id="leaderboardModal" class="hidden fixed inset-0 bg-slate-950/75 backdrop-blur-md z-[60] flex items-center justify-center p-3 overflow-y-auto">
     <div class="gloss-panel rounded-3xl max-w-lg w-full p-4 sm:p-5 my-auto max-h-[88dvh] flex flex-col">
       <div class="flex items-center justify-between mb-3 shrink-0">
         <div>
@@ -377,6 +385,8 @@
         </div>
       </div>
 
+      <div id="endDaily" class="hidden mb-3 px-3 py-2 rounded-xl bg-emerald-500/15 border border-emerald-400/40 text-emerald-200 font-bold text-xs text-center"></div>
+
       <!-- Viral Challenge Share CTA -->
       <button id="btnShareChallenge" class="btn-3d btn-emerald w-full py-2.5 rounded-2xl font-display font-extrabold text-xs mb-2.5 flex items-center justify-center gap-2">
         <svg class="w-4 h-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12v8a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-8"/><polyline points="16 6 12 2 8 6"/><line x1="12" y1="2" x2="12" y2="15"/></svg>
@@ -397,7 +407,7 @@
   </div>
 
   <!-- TOAST -->
-  <div id="toastContainer" class="fixed bottom-24 left-1/2 -translate-x-1/2 z-50 pointer-events-none"></div>
+  <div id="toastContainer" class="fixed bottom-24 left-1/2 -translate-x-1/2 z-[70] pointer-events-none"></div>
 
   <script src="js/config.js?v=6.6.0"></script>
   <script src="js/timeline.js?v=6.6.0"></script>
@@ -405,6 +415,7 @@
   <script src="js/audio.js?v=6.6.0"></script>
   <script src="js/leaderboard.js?v=6.6.0"></script>
   <script src="js/save.js?v=6.6.0"></script>
+  <script src="js/daily.js?v=6.6.0"></script>
   <script src="js/state.js?v=6.6.0"></script>
   <script src="js/cards.js?v=6.6.0"></script>
   <script src="js/engine.js?v=6.6.0"></script>

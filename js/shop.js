@@ -153,7 +153,7 @@ function renderShop() {
         pendingInstallFx.push({ shaftIdx: shopSelectedShaft, color: b.accent, label: `${getBrandShort(b)}!` });
         sfx.fanfare();
         showToast(`Встановлено ${getBrandName(b)} у Шахту ${shopSelectedShaft + 1}!`);
-        updateHUD(); renderDock(); renderShop();
+        updateHUD(); renderShop();
       });
     });
   } else {
