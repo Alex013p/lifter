@@ -74,6 +74,11 @@ function drawPassengerBadge(c, x, y, p) {
   c.strokeStyle = angry ? '#ffffff' : MOOD_COLORS[mood]; c.beginPath(); c.arc(x, y, r - 0.8, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * left); c.stroke();
   c.fillStyle = angry ? '#ffffff' : '#141c36'; c.font = '800 12px Manrope, sans-serif'; c.textAlign = 'center'; c.textBaseline = 'middle';
   c.fillText(String(p.toFloor), x, y + 0.7);
+}
+// Корона VIP, два місця, більша платня. up - позначка вище кружечка, щоб не закрити сусіда в нижньому ряду
+function drawPassengerTag(c, x, y, p, up) {
+  c.textAlign = 'center'; c.textBaseline = 'middle';
+  if (up) y -= 14;
   if (p.isVip) { // корона
     c.fillStyle = '#ffcf4a'; c.strokeStyle = '#5a3a00'; c.lineWidth = 0.8;
     c.beginPath(); [[-6, 0], [-7, -7], [-3, -4], [0, -8.5], [3, -4], [7, -7], [6, 0]].forEach(([dx, dy]) => c.lineTo(x + 9 + dx * 0.75, y + 11 + dy * 0.85)); c.closePath(); c.fill(); c.stroke();

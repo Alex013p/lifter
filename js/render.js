@@ -195,9 +195,9 @@ function drawWaiting(f, light, live, now) {
     drawPassenger(ctx, lobbyW - 14 - i * spacing, f, waiting[i], now, { tone, lit, shadow });
   }
   // Кружечки поверх усіх людей. У тісній черзі стоять у два ряди, щоб було видно кожен номер
-  for (let i = waiting.length - 1; i >= 0; i--) {
-    if (!state.walkingIds.has(waiting[i].id)) drawPassengerBadge(ctx, lobbyW - 14 - i * spacing, getBadgeY(f) + (spacing < 21 && i % 2 ? 14 : 0), waiting[i]);
-  }
+  const tight = spacing < 21, badges = waiting.map((p, i) => ({ p, x: lobbyW - 14 - i * spacing, low: tight && i % 2 === 1 })).filter(b => !state.walkingIds.has(b.p.id)).reverse();
+  for (const { p, x, low } of badges) drawPassengerBadge(ctx, x, getBadgeY(f) + (low ? 14 : 0), p);
+  for (const { p, x, low } of badges) drawPassengerTag(ctx, x, getBadgeY(f) + (low ? 14 : 0), p, tight && !low);
 }
 
 function drawWalkers(light, live, now) {
