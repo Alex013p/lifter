@@ -1,0 +1,105 @@
+// Бот виконується в тому самому контексті, що й код гри, тому бачить state, ELEVATOR_BRANDS тощо.
+// Він грає за правилами гравця: думає між командами, інколи помиляється і не одразу помічає поломку.
+
+const BOT_SKILLS = {
+  // think - пауза між командами, с; miss - частка невдалих рішень; notice - за скільки помічає поломку, с
+  novice: { label: 'новачок', think: 2.2, miss: 0.4, notice: 3, repairTap: 0.35 },
+  average: { label: 'середній', think: 1.2, miss: 0.2, notice: 1.5, repairTap: 0.22 },
+  master: { label: 'майстер', think: 0.5, miss: 0.03, notice: 0.6, repairTap: 0.15 }
+};
+
+// Стратегії купівель: функція повертає наступну ціль або null
+const BOT_PLANS = {
+  none: { label: 'без покупок', next: () => null },
+  cheap: { label: 'найдешевше з доступного', next: () => cheapestGoal() },
+  steady: { label: 'шахта 3, далі всі ліфти рівно', next: () => shaftGoal() || evenLiftGoal() || upgradeGoal() },
+  rush: { label: 'шахта 3, далі одразу KONE', next: () => shaftGoal() || liftGoal(0, 'kone') || liftGoal(1, 'kone') || liftGoal(2, 'kone') || upgradeGoal() },
+  otis: { label: 'шахта 3, три Otis, далі KONE', next: () => shaftGoal() || [0, 1, 2].map(i => liftGoal(i, 'otis')).find(Boolean) || [0, 1, 2].map(i => liftGoal(i, 'kone')).find(Boolean) || upgradeGoal() }
+};
+
+function shaftGoal() {
+  if (!state.shafts[2].locked) return null;
+  return { id: 'shaft3', cost: getShaft3Cost(state.mode), buy() { state.coins -= this.cost; const s = state.shafts[2]; s.locked = false; s.brandId = 'sovlift'; s.state = 'idle'; } };
+}
+function liftGoal(idx, brandId) {
+  const s = state.shafts[idx];
+  if (s.locked || BRAND_MAP[s.brandId].tier >= BRAND_MAP[brandId].tier) return null;
+  return { id: brandId, cost: getLiftPrice(BRAND_MAP[s.brandId], BRAND_MAP[brandId], state.mode), buy: () => installLift(idx, brandId) };
+}
+function evenLiftGoal() {
+  const open = state.shafts.filter(s => !s.locked).sort((a, b) => BRAND_MAP[a.brandId].tier - BRAND_MAP[b.brandId].tier);
+  const next = ELEVATOR_BRANDS[BRAND_MAP[open[0].brandId].tier + 1];
+  return next ? liftGoal(open[0].index, next.id) : null;
+}
+function upgradeGoal() {
+  const goals = BUILDING_UPGRADES.filter(u => state.upgrades[u.id] < u.maxLvl)
+    .map(u => ({ id: u.id, cost: getUpgradeCost(u, state.upgrades[u.id], state.mode), buy: () => buyUpgrade(u.id) }));
+  return goals.sort((a, b) => a.cost - b.cost)[0] || null;
+}
+function cheapestGoal() {
+  const lifts = state.shafts.filter(s => !s.locked).map(s => {
+    const next = ELEVATOR_BRANDS[BRAND_MAP[s.brandId].tier + 1];
+    return next ? liftGoal(s.index, next.id) : null;
+  });
+  return [shaftGoal(), upgradeGoal(), ...lifts].filter(Boolean).sort((a, b) => a.cost - b.cost)[0] || null;
+}
+
+// Поверхи, куди варто їхати, від найвигіднішого: скільки людей обслужимо за секунду дороги, з увагою до терпіння
+function rankFloors(shaft) {
+  const brand = BRAND_MAP[shaft.brandId];
+  const room = brand.weightCap - getShaftWeight(shaft);
+  const here = Math.round(shaft.y);
+  const options = [];
+  for (let f = 1; f <= NUM_FLOORS; f++) {
+    if (f === here) continue;
+    let value = 0;
+    for (const p of shaft.passengers) if (p.toFloor === f) value += 1.2 + (p.patience / p.maxPatience < 0.45 ? 1 : 0);
+    const claimed = state.shafts.some(s => s !== shaft && !s.locked && s.targetFloor === f);
+    if (room > 0 && !claimed) {
+      for (const p of state.waitingByFloor[f].slice(0, room)) value += 0.8 + (p.isVip ? 0.5 : 0) + (p.patience / p.maxPatience < 0.4 ? 1.2 : 0);
+    }
+    if (value > 0) options.push({ f, score: value / (Math.abs(f - shaft.y) / brand.speed + brand.doorTime + 0.4) });
+  }
+  return options.sort((a, b) => b.score - a.score).map(o => o.f);
+}
+
+function playGame({ mode, seed, skill, plan, maxDays }) {
+  const cfg = BOT_SKILLS[skill], strategy = BOT_PLANS[plan];
+  state = createState(mode, { seed });
+  spawnOpeningPassengers(3);
+  const res = { lost: 0, bought: {}, incomeByMinute: [0, 0, 0] };
+  botHooks.lost = () => { res.lost++; };
+  const luck = createMulberry32(`${seed}-bot`); // помилки бота теж відтворювані
+  let think = 0, tap = 0;
+  const dt = 1 / 30;
+  while (!state.gameOver && !(mode === 'career' && state.day > maxDays)) {
+    const before = state.totalEarned;
+    updateGame(dt);
+    if (mode === 'shift') res.incomeByMinute[Math.min(2, Math.floor(state.timeElapsed / 60))] += state.totalEarned - before;
+    if (state.gameOver) break;
+
+    for (let goal = strategy.next(); goal && state.coins >= goal.cost; goal = strategy.next()) {
+      goal.buy();
+      if (!(goal.id in res.bought)) res.bought[goal.id] = mode === 'career' ? state.day : state.timeElapsed;
+    }
+
+    const broken = state.shafts.find(s => s.state === 'broken');
+    if (!broken) tap = cfg.notice;
+    else if ((tap -= dt) <= 0) { repairShaftClick(broken.index); tap = cfg.repairTap; }
+
+    think -= dt;
+    if (think > 0 || (broken && tap < cfg.repairTap)) continue; // поки ремонтує, іншими ліфтами не керує
+    for (const s of state.shafts) {
+      if (s.locked || s.blackoutPaused || s.state !== 'idle' || s.queue.length) continue;
+      const floors = rankFloors(s);
+      if (!floors.length) continue;
+      dispatchShaftToFloor(s.index, luck() < cfg.miss ? floors[Math.floor(luck() * floors.length)] : floors[0]);
+      think = cfg.think * (0.7 + luck() * 0.6);
+      break;
+    }
+  }
+  return {
+    ...res, score: state.score, delivered: state.delivered, earned: state.totalEarned, cleanTrips: state.cleanTrips,
+    maxCombo: state.maxCombo, day: state.day, topTier: Math.max(...state.shafts.map(s => s.brandId ? BRAND_MAP[s.brandId].tier : 0))
+  };
+}

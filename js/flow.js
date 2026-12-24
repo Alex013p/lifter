@@ -101,7 +101,7 @@ function startGame(mode, { seed = null, duel = null, save = null, careerSlot = '
     state.maxCombo = save.maxCombo;
     state.delivered = save.delivered;
     state.cleanTrips = save.cleanTrips;
-    state.upgrades = { ...save.upgrades };
+    state.upgrades = { ...state.upgrades, ...save.upgrades }; // новий апгрейд у старому збереженні має рівень 0
     save.shafts.forEach((sv, idx) => {
       if (state.shafts[idx]) {
         state.shafts[idx].brandId = sv.brandId;
