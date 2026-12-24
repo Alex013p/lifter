@@ -32,8 +32,9 @@ canvas.addEventListener('pointerdown', (e) => {
 
   const shaft = state.shafts[shaftIdx];
   if (shaft.locked) { unlockShaft3(false); return; }
-  if (shaft.blackoutPaused) { showToast('Блекаут! Працює лише ліфт на генераторі.'); return; }
+  // Лагодити можна й під час блекауту, тому поломка йде першою
   if (shaft.state === 'broken') { repairShaftClick(shaftIdx); return; }
+  if (shaft.blackoutPaused) { showToast('Блекаут! Працює лише ліфт на генераторі.'); return; }
 
   selectedShaftIdx = shaftIdx;
 
@@ -64,6 +65,8 @@ function finishDrag(commit) {
   dragState = { active: false, dragging: false, shaftIdx: -1, startX: 0, startY: 0, targetFloor: null };
   if (commit && dragging && targetFloor !== null) {
     dispatchShaftToFloor(shaftIdx, targetFloor, true);
+  } else if (commit && !dragging && state.shafts[shaftIdx].queue.includes(targetFloor)) {
+    dispatchShaftToFloor(shaftIdx, targetFloor, false); // кабіна поруч, але торкнулися зупинки з черги: прибираємо її
   }
 }
 

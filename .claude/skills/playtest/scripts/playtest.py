@@ -161,6 +161,12 @@ def main():
         page.evaluate('() => triggerBreakdown(state.shafts[1])')
         for _ in range(4): tap(1, 8)
         t.check('Зламаний ліфт лагодиться дотиками до кабіни', page.evaluate("state.shafts[1].state === 'idle'"))
+        page.evaluate('() => { triggerBreakdown(state.shafts[1]); state.shafts[1].blackoutPaused = true; }')
+        for _ in range(4): tap(1, 8)
+        t.check('Ремонт працює і під час блекауту', page.evaluate("state.shafts[1].state === 'idle'"))
+        page.evaluate("() => { const s = state.shafts[1]; s.blackoutPaused = false; s.y = 4.1; s.state = 'moving'; s.targetFloor = 8; s.queue = [4, 2]; }")
+        tap(1, 4)
+        t.check('Зупинку прибирає дотик, навіть коли кабіна поруч', page.evaluate('state.shafts[1].queue.join()') == '2')
         page.evaluate('() => { state.coins = 200; }'); tap(2, 4)
         t.check('Третя шахта відкривається дотиком до неї', page.evaluate('!state.shafts[2].locked && state.coins === 0'))
 

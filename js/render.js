@@ -233,6 +233,7 @@ function render() {
 
   // 4. 2.5D Recessed Shafts, Volumetric Lights, Dust Motes & Elevator Cabins
   const shaftH = NUM_FLOORS * floorH;
+  drawFoundation(ctx, roofH + shaftH);
   for (let s = 0; s < NUM_SHAFTS; s++) {
     const shaft = state.shafts[s];
     const sx = getShaftX(s);
@@ -451,8 +452,6 @@ function render() {
     }
   }
 
-  drawFoundation(ctx, roofH + shaftH);
-
   // 5. Walkers (with boarding micro-jump arc!)
   for (const wk of state.walkers) {
     const topY = roofH + (NUM_FLOORS - wk.floor) * floorH;
@@ -519,53 +518,37 @@ function drawRoofMachineRoom(c, now, roofH, shaftW) {
   }
 }
 
-// Фундамент: плита під будинком, приямки з пружинами під шахтами й ґрунт
+// Фундамент на всю ширину будинку: плита, палі й ґрунт. Від кількості та ширини шахт не залежить
 function drawFoundation(c, top) {
-  const { w, h, lobbyW, shaftW } = layout;
-  const slabH = 9, pitH = 13;
+  const { w, h } = layout;
+  const slabH = 12, depth = h - top;
 
   const soil = c.createLinearGradient(0, top, 0, h);
   soil.addColorStop(0, '#2b2119'); soil.addColorStop(1, '#120d0a');
-  c.fillStyle = soil; c.fillRect(0, top, w, h - top);
-  for (let i = 0; i < w / 13; i++) {
-    c.fillStyle = i % 3 === 0 ? 'rgba(148, 163, 184, 0.30)' : 'rgba(180, 140, 100, 0.22)';
-    c.beginPath();
+  c.fillStyle = soil; c.fillRect(0, top, w, depth);
+  for (let i = 0; i < w / 12; i++) {
     // Розсип сталий між кадрами, але без помітних рядів
     const rx = (i * 0.618) % 1, ry = (i * i * 0.377) % 1;
-    c.ellipse(rx * w, top + pitH + 9 + ry * Math.max(1, h - top - pitH - 12), 2 + i % 3, 1.3 + i % 2, 0, 0, Math.PI * 2);
+    c.fillStyle = i % 3 === 0 ? 'rgba(148, 163, 184, 0.30)' : 'rgba(180, 140, 100, 0.22)';
+    c.beginPath();
+    c.ellipse(rx * w, top + slabH + 4 + ry * (depth - slabH - 7), 2 + i % 3, 1.3 + i % 2, 0, 0, Math.PI * 2);
     c.fill();
   }
 
-  // Бетон: плита на всю ширину, під шахтами вона товща
-  const shaftsX = getShaftX(0), shaftsW = shaftW * NUM_SHAFTS;
-  c.fillStyle = '#475569';
-  c.fillRect(0, top, w, slabH);
-  c.fillRect(shaftsX - 6, top, shaftsW + 12, pitH + 6);
-  c.fillStyle = TEXTURES.concrete || '#1e293b';
-  c.globalAlpha = 0.55;
-  c.fillRect(0, top, w, slabH);
-  c.fillRect(shaftsX - 6, top, shaftsW + 12, pitH + 6);
-  c.globalAlpha = 1;
-  c.fillStyle = 'rgba(255, 255, 255, 0.22)';
-  c.fillRect(0, top, lobbyW + 6, 1.5);
-  c.fillStyle = 'rgba(0, 0, 0, 0.45)';
-  c.fillRect(0, top + slabH - 1.5, shaftsX - 6, 1.5);
-  c.fillRect(shaftsX - 6, top + pitH + 4.5, shaftsW + 12, 1.5);
-
-  for (let s = 0; s < NUM_SHAFTS; s++) {
-    const sx = getShaftX(s);
-    c.fillStyle = '#050912';
-    c.fillRect(sx + 3.5, top, shaftW - 7, pitH);
-    if (state.shafts[s].locked) continue;
-    // Пружини, на які сіла б кабіна
-    c.strokeStyle = '#94a3b8'; c.lineWidth = 1.4;
-    for (const bx of [sx + shaftW * 0.32, sx + shaftW * 0.68]) {
-      c.beginPath();
-      c.moveTo(bx - 5, top + 2);
-      for (let k = 0; k < 5; k++) c.lineTo(bx + (k % 2 ? -5 : 5), top + 4 + k * 2);
-      c.stroke();
-    }
+  // Палі, що розширюються донизу
+  const piles = Math.max(4, Math.round(w / 92)), step = w / piles, pileH = depth - slabH - 6;
+  c.beginPath();
+  for (let i = 0; i < piles; i++) {
+    const px = step * (i + 0.5), py = top + slabH;
+    c.moveTo(px - 9, py); c.lineTo(px + 9, py); c.lineTo(px + 9, py + pileH - 5);
+    c.lineTo(px + 15, py + pileH); c.lineTo(px - 15, py + pileH); c.lineTo(px - 9, py + pileH - 5);
+    c.closePath();
   }
+  c.rect(0, top, w, slabH);
+  c.fillStyle = '#475569'; c.fill();
+  c.globalAlpha = 0.55; c.fillStyle = TEXTURES.concrete || '#1e293b'; c.fill(); c.globalAlpha = 1;
+  c.fillStyle = 'rgba(255, 255, 255, 0.22)'; c.fillRect(0, top, w, 1.5);
+  c.fillStyle = 'rgba(0, 0, 0, 0.40)'; c.fillRect(0, top + slabH - 2, w, 2);
 }
 
 function drawElevatorCab(c, brandId, cx, cy, w, h, opts) {

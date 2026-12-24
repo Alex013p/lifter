@@ -59,8 +59,9 @@ function dispatchShaftToFloor(shaftIdx, floor, immediate = false) {
   const shaft = state.shafts[shaftIdx];
   if (!shaft) return;
   if (shaft.locked) { unlockShaft3(false); return; }
-  if (shaft.blackoutPaused) { showToast('Блекаут! Працює лише ліфт на генераторі.'); return; }
+  // Лагодити можна й під час блекауту, тому поломка йде першою
   if (shaft.state === 'broken') { repairShaftClick(shaftIdx); return; }
+  if (shaft.blackoutPaused) { showToast('Блекаут! Працює лише ліфт на генераторі.'); return; }
 
   sfx.click();
   sfx.vibrate(10);
