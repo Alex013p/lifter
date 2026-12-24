@@ -127,7 +127,7 @@ function startGame(mode, { seed = null, duel = null, save = null, careerSlot = '
   renderDock();
 
   if (mode === 'career') saveCareerProgress();
-  if (!lsGet(LS_TUT, '')) startTutorial();
+  startCoach();
 }
 
 function endGame() {
@@ -353,13 +353,13 @@ function returnToMenu() {
   document.getElementById('shopModal').classList.add('hidden');
   document.getElementById('tutorialOverlay').classList.add('hidden');
   document.getElementById('leaderboardModal').classList.add('hidden');
-  document.getElementById('btnShop').classList.remove('tut-highlight');
   tutActive = false;
   shopPreviews = [];
   flyingCoins = [];
   cameraShake = 0;
   dragState = { active: false, dragging: false, shaftIdx: -1, startX: 0, startY: 0, targetFloor: null };
 
+  stopCoach();
   state = createState('shift', { isDemo: true });
   spawnOpeningPassengers(2);
   updateInfoStrip();

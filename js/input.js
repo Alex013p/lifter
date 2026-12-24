@@ -61,9 +61,13 @@ canvas.addEventListener('pointermove', (e) => {
 function finishDrag(commit) {
   if (!dragState.active) return;
   const { dragging, shaftIdx, targetFloor } = dragState;
+  const shaft = state && state.shafts[shaftIdx];
   dragState = { active: false, dragging: false, shaftIdx: -1, startX: 0, startY: 0, targetFloor: null };
   if (commit && dragging && targetFloor !== null) {
     dispatchShaftToFloor(shaftIdx, targetFloor, true);
+  } else if (commit && shaft && shaft.state === 'idle') {
+    // Простий дотик до кабіни, що стоїть: відчинити двері тим, хто чекає на цьому поверсі
+    dispatchShaftToFloor(shaftIdx, targetFloor, false);
   }
 }
 
