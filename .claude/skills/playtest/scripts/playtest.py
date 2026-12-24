@@ -441,18 +441,87 @@ def main():
         t.check('Зміна завершується звітом', page.is_visible('#gameOverModal'))
         page.wait_for_function('LeaderboardService.getLocal().some(r => r.nickname === "Тест" && r.score === 1234)', timeout=3000)
         t.check('Результат потрапляє в таблицю лідерів', True)
-        page.evaluate('() => { window.__copied = ""; copyTextToClipboard = text => { window.__copied = text; }; }')
+        t.check('Звіт показує, скільки забракло до наступного рангу',
+                page.inner_text('#endRankText') == 'До рангу B забракло 1766 очок', page.inner_text('#endRankText'))
+        page.evaluate('() => { window.__copied = ""; delete Navigator.prototype.share; copyTextToClipboard = text => { window.__copied = text; }; }')
         page.click('#btnShareChallenge')
         text = page.evaluate('window.__copied')
         t.check('Текст виклику містить код зміни й рахунок', '#shift=' in text and 'beat=' in text and '1234' in text, text)
         t.check('У тексті виклику немає довгого тире', '—' not in text)
         t.check('Жодної помилки в консолі за сесію', not page.errors, '; '.join(page.errors))
 
-        # --- Ранги: межа кожного порога в обох режимах
+        # --- Звіт: ранг, рекорд, втрачені пасажири, вікно «Поділитися»
         page = new_page(); open_game(page)
-        ranks = page.evaluate("""() => ['shift', 'career'].map(mode => (mode === 'shift' ? [8500, 6000, 3000] : [50000, 20000, 5000])
-          .flatMap(at => [at, at - 1]).map(score => { startGame(mode); state.score = score; endGame(); return document.getElementById('endGradeStamp').textContent; }).join(''))""")
-        t.check('Ранги S, A і B починаються рівно зі своїх порогів', ranks == ['SAABBC', 'SAABBC'], str(ranks))
+        wrong = page.evaluate("""() => Object.keys(RANKS).flatMap(mode => RANKS[mode].slice(0, -1).flatMap((r, i) => {
+          const below = RANKS[mode][i + 1], next = getNextRank(mode, r.from - 1);
+          return getRank(mode, r.from) === r && getRank(mode, r.from - 1) === below && next === r && getNextRank(mode, r.from) === (RANKS[mode][i - 1] || null) ? [] : [`${mode} ${r.id}`];
+        }))""")
+        t.check('Ранг змінюється рівно на порозі', not wrong, ', '.join(wrong))
+        report = """([mode, seed, score, lost]) => {
+          startGame(mode, { seed }); playerNickname = 'Ілля'; state.score = score + (mode === 'shift' ? 50 * lost : 0);
+          for (let i = 0; i < lost; i++) handleLostPassenger(0, 0);
+          if (!state.gameOver) endGame();
+          const text = id => { const el = document.getElementById(id); return el.classList.contains('hidden') ? '' : el.textContent; };
+          return [text('endRankText'), text('endBestText'), text('endNewRecord') ? 'рекорд' : '', text('endLost')].join(' | ');
+        }"""
+        # «Ілля» - ще й вигаданий гравець із рахунком 4280: чужий результат не має стати рекордом тезки
+        for name, args, want in (
+            ('перша гра', ['shift', 'AAAA', 3000, 2], 'До рангу A забракло 3000 очок |  | рекорд | 2'),
+            ('гірше за рекорд', ['shift', 'BBBB', 1799, 0], 'До рангу B забракло 1201 очка | До власного рекорду 3000 забракло 1201 очка |  | 0'),
+            ('краще лише в цій зміні', ['shift', 'BBBB', 2000, 0], 'До рангу B забракло 1000 очок | До власного рекорду 3000 забракло 1000 очок |  | 0'),
+            ('рекорд повторено', ['shift', 'CCCC', 3000, 0], 'До рангу A забракло 3000 очок | Власний рекорд 3000 повторено |  | 0'),
+            ('новий рекорд', ['shift', 'CCCC', 8500, 0], 'Найвищий ранг! | Попередній рекорд: 3000 | рекорд | 0'),
+            ('за крок до рангу', ['shift', 'DDDD', 8499, 0], 'До рангу S забракло 1 очка | До власного рекорду 8500 забракло 1 очка |  | 0'),
+            ('кар’єра рахує рекорд окремо', ['career', 'AAAA', 0, 5], 'До рангу B забракло 5000 очок |  |  | 5')):
+            page.evaluate('() => { LeaderboardService.isRealistic = () => true; }')
+            got = page.evaluate(report, args)
+            t.check(f'Звіт: {name}', got == want, got)
+        shared = page.evaluate("""async () => {
+          const out = [];
+          copyTextToClipboard = () => out.push('копія');
+          const fail = name => () => { out.push('вікно'); return Promise.reject(new DOMException('', name)); };
+          for (const share of [data => { out.push(data.text.includes('beat=') ? 'вікно' : 'без посилання'); return Promise.resolve(); }, fail('AbortError'), fail('NotAllowedError'), () => { throw new Error(); }, undefined]) {
+            Object.defineProperty(navigator, 'share', { value: share, configurable: true });
+            document.getElementById('btnShareChallenge').click();
+            await new Promise(r => setTimeout(r)); out.push('/');
+          }
+          return out.join(' ');
+        }""")
+        t.check('Виклик відкриває «Поділитися», а копіює лише без нього', shared == 'вікно / вікно / вікно копія / копія / копія /', shared)
+
+        page.click('#btnEndLb')
+        on_top = """id => { const m = document.getElementById(id), r = m.firstElementChild.getBoundingClientRect();
+          return m.contains(document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2)); }"""
+        page.evaluate('closeLeaderboard()')
+        t.check('Після таблиці лідерів знову видно звіт', page.evaluate(on_top, 'gameOverModal'))
+        page.evaluate('() => { startGame("shift"); lsSet(LS_LB, "[null]"); LeaderboardService.submit = async () => false; endGame(); }')
+        t.check('Пошкоджена таблиця в пам’яті не ховає звіт', page.is_visible('#gameOverModal'))
+
+        page = new_page(); open_game(page); page.click('#btnStartCareer')
+        page.evaluate('() => { handleLostPassenger(0, 0); handleLostPassenger(0, 0); commitCareerCheckpoint(); saveCareerProgress(); }')
+        page.reload(wait_until='load'); page.click('#btnStartCareer')
+        t.check('Кар’єра пам’ятає втрачених після перезавантаження', page.evaluate('state.lost === 2'), str(page.evaluate('state.lost')))
+        page.evaluate('() => { const s = JSON.parse(lsGet(LS_CAREER_SAVE)); delete s.lost; lsSet(LS_CAREER_SAVE, JSON.stringify(s)); }')
+        page.reload(wait_until='load'); page.click('#btnStartCareer')
+        page.evaluate('() => { state.hearts = 1; handleLostPassenger(0, 0); }')
+        t.check('Старе збереження відкривається, а невідоме число втрачених - це риска', page.inner_text('#endLost') == '-', page.inner_text('#endLost'))
+        for vp in (SMALL, PHONE, {'width': 412, 'height': 915}):
+            page = new_page(viewport=vp); open_game(page)
+            page.evaluate('document.fonts.ready')
+            cut = page.evaluate("""() => {
+              playerNickname = 'Тест'; LeaderboardService.isRealistic = () => true;
+              LeaderboardService.submit({ nickname: 'Тест', mode: 'career', seed: 'AAAA', score: 11111 });
+              startGame('career', { seed: 'BBBB' });
+              Object.assign(state, { score: 11888, totalEarned: 123456, delivered: 1234, lost: 118, day: 28, cleanTrips: 118, maxCombo: 5 });
+              Object.assign(state.shafts[0], { brandId: 'schindler', totalCarried: 1234 });
+              endGame();
+              const modal = document.getElementById('gameOverModal'), bad = modal.scrollHeight > innerHeight ? [`висота ${modal.scrollHeight}`] : [];
+              for (const el of modal.querySelectorAll('button, [id^=end]:not(#endGradeStamp)')) if (el.scrollWidth > el.clientWidth + 1 && el.clientWidth) bad.push(el.id || el.textContent.trim().slice(0, 20));
+              return bad;
+            }""")
+            t.check(f'Звіт уміщується на екрані ({vp["width"]}×{vp["height"]})', not cut, ', '.join(cut))
+            if shots: page.wait_for_timeout(1200); page.screenshot(path=str(shots / f'7-report-{vp["width"]}.png'))
+            page.context.close()
 
         page = new_page(viewport=SMALL); open_game(page)
         own = page.evaluate('''async () => { const isNew = await LeaderboardService.submit({ nickname: 'Олександр', mode: 'shift', seed: 'AB23',
@@ -515,7 +584,7 @@ def main():
             page.wait_for_timeout(250); page.screenshot(path=str(shots / '2-game.png'))
             page.evaluate('() => { state.coins = 900; }'); page.click('#btnShop'); page.wait_for_timeout(300)
             page.screenshot(path=str(shots / '3-shop.png')); page.click('#btnCloseShop')
-            page.evaluate('() => { state.score = 3600; state.timeElapsed = SHIFT_DURATION; }'); page.wait_for_timeout(1500)
+            page.evaluate('() => { state.score = 3260; state.timeElapsed = SHIFT_DURATION; }'); page.wait_for_timeout(1500)
             page.screenshot(path=str(shots / '4-report.png'))
         # Дотик туди, де поверх видно на екрані: canvas може бути розтягнутий, якщо його розмір застарів.
         # Без is_mobile: емуляція телефона сама надсилає resize після завантаження й часом ховає цю помилку
