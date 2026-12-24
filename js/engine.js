@@ -25,9 +25,7 @@ function unlockShaft3(fromShop = false) {
   sfx.fanfare();
   sfx.vibrate(25);
   showToast('3-тю шахту відкрито! Встановлено СовЛіфт-79.');
-  saveCareerProgress();
   updateHUD();
-  renderDock();
 }
 
 // Купівлі без інтерфейсу: цим кодом користуються і магазин, і бот balance-sim
@@ -60,8 +58,9 @@ function dispatchShaftToFloor(shaftIdx, floor, immediate = false) {
   const shaft = state.shafts[shaftIdx];
   if (!shaft) return;
   if (shaft.locked) { unlockShaft3(false); return; }
-  if (shaft.blackoutPaused) { showToast('Блекаут! Працює лише ліфт на генераторі.'); return; }
+  // Лагодити можна й під час блекауту, тому поломка йде першою
   if (shaft.state === 'broken') { repairShaftClick(shaftIdx); return; }
+  if (shaft.blackoutPaused) { showToast('Блекаут! Працює лише ліфт на генераторі.'); return; }
 
   sfx.click();
   sfx.vibrate(10);
@@ -73,7 +72,6 @@ function dispatchShaftToFloor(shaftIdx, floor, immediate = false) {
       shaft.targetFloor = floor;
       shaft.state = 'moving';
     }
-    renderDock();
     return;
   }
 
@@ -91,7 +89,6 @@ function dispatchShaftToFloor(shaftIdx, floor, immediate = false) {
     if (shaft.queue.length < 3) shaft.queue.push(floor);
     else shaft.queue[2] = floor;
   }
-  renderDock();
 }
 
 function repairShaftClick(shaftIdx) {
@@ -119,8 +116,13 @@ function repairShaftClick(shaftIdx) {
     checkDuelBeaten();
     addPopup(pos.x, pos.y - 20, actualFee > 0 ? `РЕМОНТ -${actualFee} ₴` : 'РЕМОНТ +20!', '#38bdf8');
     updateHUD();
-    renderDock();
   }
+}
+
+// Шанс поломки на поверх. У пізній кар'єрі зношуються всі ліфти, навіть найкращі
+function getBreakdownRate(brand) {
+  const wear = state.mode === 'career' ? getLateDays(state.day) * CAREER_LATE.wearPerDay : 0;
+  return brand.breakdownRate + wear;
 }
 
 function triggerBreakdown(shaft) {
@@ -134,7 +136,6 @@ function triggerBreakdown(shaft) {
   const pos = getCabCenter(shaft.index, shaft.y);
   spawnSparks(pos.x, pos.y, 20, '#fb7185');
   addPopup(pos.x, pos.y - 22, 'ПОЛОМКА!', '#fb7185');
-  renderDock();
 }
 
 function arriveAtFloor(shaft, floor) {
@@ -273,7 +274,6 @@ function arriveAtFloor(shaft, floor) {
     shaft.cleanRunDir = 0;
   }
 
-  renderDock();
 }
 
 function handleLostPassenger(x, y) {
@@ -342,9 +342,13 @@ function updateGame(dt) {
         state.hearts = Math.min(state.maxHearts, state.hearts + 1);
         state.score += 250;
         checkDuelBeaten();
+        commitCareerCheckpoint();
         saveCareerProgress();
         sfx.fanfare();
-        showToast(`День ${state.day - 1} пройдено! +250 балів та +1 серце ОСББ`);
+        showToast(getLateDays(state.day) === 1
+          ? `День ${state.day - 1} пройдено! Далі будинок старіє: ліфти ламаються частіше, а подій удвічі більше`
+          : `День ${state.day - 1} пройдено! +250 балів та +1 серце ОСББ`);
+        updateInfoStrip();
       }
     }
   }
@@ -437,7 +441,7 @@ function updateGame(dt) {
 
     if (shaft.state === 'doors_open') {
       shaft.doorTimer -= dt;
-      if (shaft.doorTimer <= 0) { shaft.state = 'idle'; renderDock(); }
+      if (shaft.doorTimer <= 0) { shaft.state = 'idle'; }
       continue;
     }
 
@@ -453,7 +457,6 @@ function updateGame(dt) {
         }
         shaft.cleanRunDir = newDir;
         shaft.state = 'moving';
-        renderDock();
       }
     }
 
@@ -475,7 +478,7 @@ function updateGame(dt) {
       // Кожна шахта має власний потік поломок: він не впливає на пасажирів
       if (!state.isDemo && shaft.travelAccum >= 1.0) {
         shaft.travelAccum -= 1.0;
-        if (state.breakdownRngs[shaft.index]() < brand.breakdownRate) {
+        if (state.breakdownRngs[shaft.index]() < getBreakdownRate(brand)) {
           triggerBreakdown(shaft);
           continue;
         }
