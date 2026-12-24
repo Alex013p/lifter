@@ -147,14 +147,19 @@ function updateInfoStrip() {
       titleEl.textContent = 'РЕКОРД ПОБИТО!';
       titleEl.style.color = '#34d399';
       subEl.textContent = `${d.nick}: ${d.score}`;
-      rightEl.innerHTML = '<span class="font-mono-led font-extrabold text-[10px] text-emerald-300">100%</span>';
+      rightEl.innerHTML = `<span class="font-extrabold text-[10px] text-emerald-300">${getDayCardLabel() || '100%'}</span>`;
     } else {
       titleEl.textContent = `Ціль ${d.nick}: ${d.score}`;
       titleEl.style.color = '#fbbf24';
-      subEl.textContent = getDayCardLabel() || getCurrentPhase().name;
+      subEl.textContent = getCurrentPhase().name;
+      // Підпис картки дня стоїть над смужкою: поруч із ціллю на телефоні для нього немає місця
+      const card = getDayCardLabel();
       rightEl.innerHTML = `
-        <div class="w-16 sm:w-24 h-1.5 bg-slate-900 rounded-full overflow-hidden">
+        <div class="w-16 sm:w-24">
+        ${card ? `<div id="duelCardLabel" class="text-[10px] leading-none font-semibold text-slate-300 text-center whitespace-nowrap mb-0.5">${card}</div>` : ''}
+        <div class="w-full h-1.5 bg-slate-900 rounded-full overflow-hidden">
           <div class="h-full bg-gradient-to-r from-amber-400 to-emerald-400 transition-all duration-200" style="width:${pct}%"></div>
+        </div>
         </div>
       `;
     }

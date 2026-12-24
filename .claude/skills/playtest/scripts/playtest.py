@@ -455,7 +455,7 @@ def main():
           const hearts = [null, 'inspection', 'insurance'].map(lose); state.gameOver = false; state.running = true;
           const stop = (card, brand, doors) => { state.card = card; state.upgrades.doors = doors; const s = state.shafts[0]; s.brandId = brand; s.passengers = []; state.waitingByFloor[4] = []; arriveAtFloor(s, 4); return s.doorTimer; };
           const doors = [['sovlift', 0], ['kone', 3]].map(([b, d]) => [stop('polite', b, d) / stop(null, b, d), stop('sticky', b, d) / stop(null, b, d)].map(x => +x.toFixed(2)));
-          state.card = 'treat'; state.duel = { nick: 'Оля', score: 9e6 }; updateInfoStrip(); const duelSub = document.getElementById('infoStripSub').textContent; state.duel = null;
+          state.card = 'treat'; state.duel = { nick: 'Оля', score: 9e6 }; updateInfoStrip(); const duelSub = document.getElementById('duelCardLabel').textContent; state.duel = null;
           state.card = 'insurance'; state.shield = 0; updateInfoStrip(); const spent = document.getElementById('infoStripSub').textContent;
           const rate = card => { state.card = card; return getBreakdownRate(BRAND_MAP.sovlift); };
           const patience = card => { state.card = card; state.waitingByFloor[3] = []; spawnPassenger({ fromFloor: 3, toFloor: 1, arch: 'manager', bobPhase: 0 }); return state.waitingByFloor[3][0].maxPatience; };
@@ -671,6 +671,11 @@ def main():
                 state.card = id; state.shield = getCardFx('shield'); updateInfoStrip();
                 const el = document.getElementById('infoStripSub');
                 if (el.scrollWidth > el.clientWidth + 1) bad.push(`смуга: ${el.textContent} ${el.scrollWidth}>${el.clientWidth}`);
+                state.duel = { nick: 'Оля', score: 12000 }; updateInfoStrip();
+                const label = document.getElementById('duelCardLabel'), r = label.getBoundingClientRect(), box = document.getElementById('infoStripInner').getBoundingClientRect();
+                const title = document.getElementById('infoStripTitle').getBoundingClientRect(), stats = document.getElementById('infoStripStats').getBoundingClientRect();
+                if (label.scrollWidth > label.clientWidth + 1 || r.left < title.right || r.right > stats.left || r.top < box.top || r.bottom > box.bottom) bad.push(`дуель: ${label.textContent} ${label.scrollWidth}>${label.clientWidth}`);
+                state.duel = null;
               }
               return bad;
             }""")
@@ -678,6 +683,8 @@ def main():
             if shots:
                 page.evaluate("() => { state.day = 8; state.coins = 2400; state.hearts = 3; state.timeElapsed = 8 * CAREER_DAY_DURATION - 0.01; state.paused = false; state.card = null; state.shield = 0; updateGame(0.05); }")
                 page.wait_for_timeout(300); page.screenshot(path=str(shots / f'5-cards-{vp["width"]}.png'))
+                page.evaluate("() => { pickDayCard(state.cardOffer[1]); state.duel = { nick: 'Оля', score: 12000 }; updateHUD(true); updateInfoStrip(); render(); }")
+                page.screenshot(path=str(shots / f'6-card-duel-{vp["width"]}.png'), clip={'x': 0, 'y': 0, 'width': vp['width'], 'height': 110})
             page.context.close()
         for vp in (SMALL, PHONE, {'width': 412, 'height': 915}, {'width': 1280, 'height': 720}):
             covered = []
