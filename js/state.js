@@ -79,6 +79,7 @@ function createState(mode, { isDemo = false, seed = generateSeedCode(), duel = n
     score: 0, coins: 0, totalEarned: 0,
     combo: 1, comboTimer: 0, maxCombo: 1,
     delivered: 0, cleanTrips: 0,
+    lost: 0, // null - невідомо: кар'єру почато до версії, яка рахує втрачених
     passengerIdSeq: 1,
     upgrades: { doors: 0, coffee: 0, toolkit: 0 },
     waitingByFloor: Array.from({ length: NUM_FLOORS + 1 }, () => []),

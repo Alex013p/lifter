@@ -299,6 +299,7 @@ function arriveAtFloor(shaft, floor) {
 
 function handleLostPassenger(x, y) {
   if (state.isDemo) return;
+  if (state.lost !== null) state.lost++;
   state.combo = 1;
   state.comboTimer = 0;
   sfx.angry();
