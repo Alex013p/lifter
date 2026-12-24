@@ -1,7 +1,7 @@
 // =========================================================================
 // 0. CLOUD LEADERBOARD CONFIG (Optional Firebase Realtime DB REST URL)
 // =========================================================================
-const GAME_VERSION = '6.4.0';
+const GAME_VERSION = '6.5.0';
 const PUBLIC_URL = 'https://alex013p.github.io/lifter/';
 const FIREBASE_DB_URL = ''; // Вставте URL Firebase Realtime DB (напр. https://your-app-default-rtdb.europe-west1.firebasedatabase.app)
 
@@ -21,6 +21,7 @@ const LS_LB = 'liftrush_lb_v6_s2';
 const LS_CAREER_SAVE = 'liftrush_career_save_v6';
 const LS_CAREER_CHALLENGE_SAVE = 'liftrush_career_challenge_v6'; // кар'єра з виклику друга, окремо від власної
 const LS_OWN_HASH = 'liftrush_own_hash_v6'; // код останньої власної зміни, щоб не плутати його з викликом
+const LS_DAILY = 'liftrush_daily_v6'; // зміна дня: останній день, рекорд за нього, дні поспіль
 const LS_MUTE = 'liftrush_mute_v6';
 const LS_SAFE = 'liftrush_safe_v6';
 

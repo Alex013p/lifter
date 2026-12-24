@@ -337,6 +337,60 @@ def main():
             t.check(f'Однаковий код - однакові пасажири й події ({mode}, {len(runs[0]["log"])} пасажирів)', same,
                     str([(len(r['log']), r['events']) for r in runs]))
 
+        # --- Зміна дня. Дату підміняємо самі: page.clock ховає від гри, що сторінку перезавантажено
+        def set_date(page, iso):
+            page.add_init_script(f"{{ const D = window.__RealDate = window.__RealDate || Date; window.Date = class extends D {{ constructor(...a) {{ super(...(a.length ? a : ['{iso}'])); }} }}; }}")
+
+        def at(page, iso):
+            set_date(page, iso)
+            page.reload(wait_until='load')
+
+        def finish(page, score):
+            page.evaluate(f'() => {{ state.score = {score}; state.timeElapsed = SHIFT_DURATION - 0.01; updateGame(0.05); }}')
+
+        page = new_page(); set_date(page, '2026-12-24T10:00:00Z'); open_game(page)
+        t.check('Зміна дня: код дня змінюється опівночі за Києвом', page.evaluate("""() =>
+          [['2026-12-24T21:59:00Z', '241226'], ['2026-12-24T22:01:00Z', '251226'], ['2026-07-01T20:59:00Z', '010726'], ['2026-07-01T21:01:00Z', '020726'], ['2026-12-31T22:30:00Z', '010127']]
+            .every(([iso, code]) => getDailyCode(getDailyDay(new Date(iso))) === code)"""))
+        t.check('Зміна дня: дні пишуться правильно', page.evaluate('[1, 2, 5, 11, 12, 21, 22, 111].map(formatDays).join()') == '1 день,2 дні,5 днів,11 днів,12 днів,21 день,22 дні,111 днів')
+        page.click('#btnStartDaily')
+        page.click('#btnPause'); page.click('#btnMenuFromPause')
+        t.check('Зміна дня: недограна зміна не зараховується', page.evaluate('loadDaily() === null'))
+        page.click('#btnStartDaily'); finish(page, 2000)
+        page.click('#btnReplaySameSeed'); finish(page, 1500)
+        t.check('Зміна дня: повторна гра лишає кращий рахунок і не додає день', page.evaluate('(d => d.best === 2000 && d.streak === 1)(loadDaily())'))
+        page.evaluate('() => { copyTextToClipboard = text => { window.__copied = text; }; }'); page.click('#btnShareChallenge')
+        text = page.evaluate('window.__copied')
+        t.check('Зміна дня: у тексті для друга є дата й посилання', 'Зміна дня, 24 грудня' in text and '#shift=241226&beat=' in text and '—' not in text, text)
+        at(page, '2026-12-25T10:00:00Z')
+        t.check('Зміна дня: вчорашній код після перезавантаження не вважається викликом', not page.is_visible('#seedChallengeBanner'))
+        page.click('#btnStartDaily'); finish(page, 1000)
+        t.check('Зміна дня: наступний день додається до лічильника', page.evaluate('(d => d.best === 1000 && d.streak === 2)(loadDaily())') and '2 дні поспіль' in page.inner_text('#endDaily'), page.inner_text('#endDaily'))
+        page.click('#btnPlayNewSeed'); finish(page, 9000)
+        t.check('Зміна дня: звичайний спринт її не зачіпає', page.evaluate('loadDaily().best === 1000') and not page.is_visible('#endDaily'))
+        at(page, '2026-12-27T10:00:00Z')
+        t.check('Зміна дня: після пропуску лічильник починається заново', 'поспіль' not in page.inner_text('#dailyCardDesc'))
+        page.click('#btnStartDaily'); finish(page, 1000)
+        t.check('Зміна дня: після пропуску це знову перший день', page.evaluate('loadDaily().streak === 1'))
+        open_game(page, '#shift=271226&beat=Олег:900'); page.click('#btnStartDaily')
+        t.check('Зміна дня: виклик друга на сьогодні стає дуеллю', page.evaluate('state.dailyDay > 0 && state.duel && state.duel.score === 900'))
+        open_game(page, '#shift=261226&beat=Олег:900'); page.click('#btnStartShift')
+        t.check('Зміна дня: вчорашній виклик - звичайна дуель', page.evaluate('state.dailyDay === null && state.duel.score === 900 && state.seed === "261226"'))
+        open_game(page, '#shift=271226')
+        t.check('Зміна дня: посилання без рахунку пояснює, що це зміна дня', 'зміна дня' in page.inner_text('#seedChallengeText'), page.inner_text('#seedChallengeText'))
+        page.set_viewport_size(SMALL)
+        t.check('Зміна дня: напис про виклик вміщується на 360 пікселях', page.evaluate('seedChallengeText.scrollWidth <= seedChallengeText.clientWidth'))
+        page.set_viewport_size(PHONE)
+        page.click('#btnStartShift')
+        t.check('Зміна дня: спринт за таким посиланням - теж зміна дня', page.evaluate('state.dailyDay > 0'))
+        page.evaluate("() => { const d = getDailyDay(); lsSet(LS_DAILY, JSON.stringify({ day: d + 1, best: 3000, streak: 9 })); }"); finish(page, 1000)
+        t.check('Зміна дня: дограна після півночі не затирає новіший запис', page.evaluate('(d => d.best === 3000 && d.streak === 9)(loadDaily())'))
+        page.click('#btnEndLb'); page.wait_for_timeout(100)
+        t.check('Таблиця лідерів зі звіту відкривається поверх звіту', page.evaluate("() => { const r = leaderboardList.getBoundingClientRect(); return leaderboardModal.contains(document.elementFromPoint(r.left + r.width / 2, r.top + 10)); }"))
+        t.check('Зі звіту зміни дня відкривається таблиця зміни дня', page.inner_text('#lbScopeSeed') == 'Зміна дня' and page.evaluate("currentLbScope === 'seed'"))
+        page.click('#btnCloseLeaderboard')
+        t.check('Зміна дня: без помилок у консолі', not page.errors, '; '.join(page.errors))
+
         # --- Пізня кар'єра: після дня 8 складність росте далі, а перші дні лишаються як були
         page = new_page(); open_game(page)
         late = page.evaluate("""() => {

@@ -7,6 +7,16 @@ document.getElementById('btnStartShift').addEventListener('click', () => {
   startGame('shift', challenge ? { seed: challenge.seed, duel: challenge.duel } : {});
 });
 
+document.getElementById('btnStartDaily').addEventListener('click', () => {
+  sfx.init(); sfx.click();
+  const seed = getDailyCode();
+  const challenge = incomingChallenge && incomingChallenge.mode === 'shift' && incomingChallenge.seed === seed ? incomingChallenge : null;
+  startGame('shift', { seed, duel: challenge ? challenge.duel : null });
+});
+// Гру могли лишити відкритою до наступного дня
+document.addEventListener('visibilitychange', () => { if (!document.hidden) refreshDailyCard(); });
+setInterval(refreshDailyCard, 60000);
+
 document.getElementById('btnStartCareer').addEventListener('click', () => {
   sfx.init(); sfx.click();
   const { careerSlot, challenge, save } = getCareerStartPlan();
@@ -62,7 +72,7 @@ document.getElementById('btnRestartFromPause').addEventListener('click', () => {
 document.getElementById('btnMenuFromPause').addEventListener('click', () => { sfx.click(); returnToMenu(); });
 
 document.getElementById('btnStartLb').addEventListener('click', () => { sfx.init(); sfx.click(); openLeaderboard('shift', 'global'); });
-document.getElementById('btnEndLb').addEventListener('click', () => { sfx.click(); openLeaderboard(state ? state.mode : 'shift', 'global'); });
+document.getElementById('btnEndLb').addEventListener('click', () => { sfx.click(); openLeaderboard(state ? state.mode : 'shift', state && state.dailyDay ? 'seed' : 'global'); });
 document.getElementById('btnCloseLeaderboard').addEventListener('click', () => { sfx.click(); closeLeaderboard(); });
 document.getElementById('lbTabShift').addEventListener('click', () => { sfx.click(); currentLbTab = 'shift'; updateLbTabStyles(); renderLeaderboardModal(); });
 document.getElementById('lbTabCareer').addEventListener('click', () => { sfx.click(); currentLbTab = 'career'; updateLbTabStyles(); renderLeaderboardModal(); });
@@ -70,7 +80,7 @@ document.getElementById('lbScopeGlobal').addEventListener('click', () => { sfx.c
 document.getElementById('lbScopeSeed').addEventListener('click', () => { sfx.click(); currentLbScope = 'seed'; updateLbTabStyles(); renderLeaderboardModal(); });
 document.getElementById('btnCopyShareLb').addEventListener('click', () => {
   sfx.click();
-  const seed = (state && !state.isDemo) ? state.seed : (incomingChallenge ? incomingChallenge.seed : generateSeedCode());
+  const seed = getLbSeed() || generateSeedCode();
   const hash = `#${currentLbTab}=${seed}`;
   copyTextToClipboard(getShareUrl(hash), 'Посилання скопійовано!');
 });
