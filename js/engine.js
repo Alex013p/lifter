@@ -125,7 +125,7 @@ function repairShaftClick(shaftIdx) {
 // Шанс поломки на поверх. У пізній кар'єрі зношуються всі ліфти, навіть найкращі
 function getBreakdownRate(brand) {
   const wear = state.mode === 'career' ? getLateDays(state.day) * CAREER_LATE.wearPerDay : 0;
-  return brand.breakdownRate + wear;
+  return (brand.breakdownRate + wear + getCardFx('wear')) * getCardFx('breakdown');
 }
 
 function triggerBreakdown(shaft) {
@@ -184,11 +184,11 @@ function arriveAtFloor(shaft, floor) {
         }
         const vipScoreMult = spec.isVip ? 2 : 1;
         const scoreMult = getScoreMult(state.combo);
-        floorScore += Math.round((fast ? 30 : 15) * vipScoreMult * scoreMult);
+        floorScore += Math.round((fast ? 30 : 15) * vipScoreMult * scoreMult * getCardFx('score'));
 
         const comboTipMult = 1 + (state.combo - 1) * 0.10;
         const modeBoost = state.mode === 'shift' ? 1.25 : 1.0;
-        const baseTip = (fast ? 18 : 11) * spec.tipMult * modeBoost * evTipMult;
+        const baseTip = (fast ? 18 : 11) * spec.tipMult * modeBoost * evTipMult * getCardFx('tips');
         floorTips += Math.round(baseTip * comboTipMult * brand.tipMult);
       }
 
@@ -253,7 +253,7 @@ function arriveAtFloor(shaft, floor) {
     }
   }
 
-  const finalDoorTimer = Math.max(0.24, brand.doorTime * doorSpeedMult + extraDoor);
+  const finalDoorTimer = Math.max(0.24, brand.doorTime * doorSpeedMult + extraDoor) * getCardFx('doors');
   shaft.doorTimer = finalDoorTimer;
 
   // Dynamic walker speed scaled to doorTimer so nobody teleports into fast lifts
@@ -290,9 +290,14 @@ function handleLostPassenger(x, y) {
   if (state.mode === 'shift') {
     state.score = Math.max(0, state.score - 50);
     addPopup(x, y, '-50', '#fb7185');
+  } else if (state.shield > 0) {
+    state.shield--;
+    addPopup(x, y, 'СТРАХОВКА', '#fbbf24');
+    updateInfoStrip();
   } else {
-    state.hearts--;
-    addPopup(x, y, '-1 СЕРЦЕ', '#fb7185');
+    const loss = getCardFx('heartLoss');
+    state.hearts = Math.max(0, state.hearts - loss);
+    addPopup(x, y, loss > 1 ? `-${loss} СЕРЦЯ` : '-1 СЕРЦЕ', '#fb7185');
     if (state.hearts <= 0) endGame();
   }
 }
@@ -344,16 +349,15 @@ function updateGame(dt) {
       } else {
         state.day++;
         state.timeLeft = state.day * CAREER_DAY_DURATION - state.timeElapsed;
-        state.hearts = Math.min(state.maxHearts, state.hearts + 1);
+        const healed = state.hearts < state.maxHearts;
+        if (healed) state.hearts++;
         state.score += 250;
         checkDuelBeaten();
         commitCareerCheckpoint();
         saveCareerProgress();
         sfx.fanfare();
-        showToast(getLateDays(state.day) === 1
-          ? `День ${state.day - 1} пройдено! Далі будинок старіє: ліфти ламаються частіше, а подій удвічі більше`
-          : `День ${state.day - 1} пройдено! +250 балів та +1 серце ОСББ`);
-        updateInfoStrip();
+        offerDayCards({ day: state.day - 1, healed });
+        return;
       }
     }
   }
@@ -473,7 +477,7 @@ function updateGame(dt) {
       }
       shaft.cleanRunDir = dir;
 
-      const step = brand.speed * dt;
+      const step = brand.speed * getCardFx('speed') * dt;
       shaft.travelAccum += step;
       shaft.sheaveAngle += dir * step * 4.2;
 

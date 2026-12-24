@@ -30,7 +30,7 @@ function closeTutorial() {
   lsSet(LS_TUT, '1');
   document.getElementById('tutorialOverlay').classList.add('hidden');
   document.getElementById('btnShop').classList.remove('tut-highlight');
-  if (state && !state.gameOver && document.getElementById('shopModal').classList.contains('hidden') && document.getElementById('pauseOverlay').classList.contains('hidden')) {
+  if (state && !state.gameOver && !state.cardOffer && document.getElementById('shopModal').classList.contains('hidden') && document.getElementById('pauseOverlay').classList.contains('hidden')) {
     state.paused = false;
   }
 }

@@ -77,6 +77,8 @@ function createState(mode, { isDemo = false, seed = generateSeedCode(), duel = n
     timeElapsed: startsAt,
     timeLeft: mode === 'career' ? CAREER_DAY_DURATION : SHIFT_DURATION,
     day, hearts: 5, maxHearts: 5,
+    card: null, cardOffer: null, shield: 0, // картка дня, три картки на вибір і невикористана страховка
+    openingCount: 0, // скільки людей уже чекатимуть, коли гравець вибере картку в продовженій кар'єрі
     score: 0, coins: 0, totalEarned: 0,
     combo: 1, comboTimer: 0, maxCombo: 1,
     delivered: 0, cleanTrips: 0,
@@ -149,7 +151,7 @@ function updateInfoStrip() {
     } else {
       titleEl.textContent = `Ціль ${d.nick}: ${d.score}`;
       titleEl.style.color = '#fbbf24';
-      subEl.textContent = getCurrentPhase().name;
+      subEl.textContent = getDayCardLabel() || getCurrentPhase().name;
       rightEl.innerHTML = `
         <div class="w-16 sm:w-24 h-1.5 bg-slate-900 rounded-full overflow-hidden">
           <div class="h-full bg-gradient-to-r from-amber-400 to-emerald-400 transition-all duration-200" style="width:${pct}%"></div>
@@ -165,7 +167,7 @@ function updateInfoStrip() {
   titleEl.textContent = ph.name;
   titleEl.style.color = '#e2e8f0';
   subEl.textContent = state.mode !== 'career' ? ''
-    : getLateDays(state.day) > 0 ? 'Знос росте' : `День ${state.day}`;
+    : getDayCardLabel() || (getLateDays(state.day) > 0 ? 'Знос росте' : `День ${state.day}`);
   rightEl.innerHTML = '';
 }
 
@@ -224,7 +226,7 @@ function syncOsbbEvent() {
 function spawnPassenger(spec) {
   const waiting = state.waitingByFloor[spec.fromFloor];
   if (waiting.length >= 6) return;
-  const maxPatience = ARCHETYPES[spec.arch].patience * (1 + state.upgrades.coffee * 0.15);
+  const maxPatience = ARCHETYPES[spec.arch].patience * (1 + state.upgrades.coffee * 0.15) * getCardFx('patience');
 
   const p = {
     id: state.passengerIdSeq++,

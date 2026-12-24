@@ -1,7 +1,7 @@
 // =========================================================================
 // 0. CLOUD LEADERBOARD CONFIG (Optional Firebase Realtime DB REST URL)
 // =========================================================================
-const GAME_VERSION = '6.2.2';
+const GAME_VERSION = '6.6.0';
 const PUBLIC_URL = 'https://alex013p.github.io/lifter/';
 const FIREBASE_DB_URL = ''; // Вставте URL Firebase Realtime DB (напр. https://your-app-default-rtdb.europe-west1.firebasedatabase.app)
 
@@ -188,6 +188,43 @@ const CAREER_LATE = {
   eventGapMin: 18,      // пауза між подіями: разом із тривалістю виходить дві події за день
   eventGapSpread: 9
 };
+
+// Картка дня: перед кожним днем кар'єри, починаючи з другого, гравець бере одну з трьох.
+// Щоразу пропонуємо по одній з кожної групи: ризик, спокій і послуга за гроші. Картка діє один день.
+// plus і minus - що побачить гравець, fx - що вона робить насправді. hard - не випадає у 2-й і 3-й день. Без картки діють числа з CARD_FX_NONE.
+const CARD_FX_NONE = {
+  tips: 1, score: 1,      // множники чайових і очок за доставку
+  patience: 1,            // терпіння тих, хто прийде цього дня
+  speed: 1, doors: 1,     // швидкість ліфтів і тривалість стоянки з відчиненими дверима
+  breakdown: 1, wear: 0,  // множник шансу поломки й додаток до нього
+  heartLoss: 1, shield: 0 // скільки сердець коштує втрачений пасажир і скільки втрат минеться без цього
+};
+const CARD_GROUPS = [
+  { id: 'risk', label: 'Ризик', color: '#fb7185', cards: [
+    { id: 'rush', name: 'Усі спізнюються', short: 'Усі спішать', plus: 'Чайові +30%', minus: 'Терпіння -15%', fx: { tips: 1.3, patience: 0.85 } },
+    { id: 'inspection', name: 'Комісія в будинку', short: 'Комісія', plus: 'Очки за доставку +50%', minus: 'Втрачений пасажир коштує 2 серця', hard: true, fx: { score: 1.5, heartLoss: 2 } },
+    { id: 'savings', name: 'Економія на запчастинах', short: 'Економія', plus: 'Чайові +40%', minus: 'Ліфти ламаються значно частіше', hard: true, fx: { tips: 1.4, wear: 0.025 } },
+    { id: 'sticky', name: 'Двері заїдають', short: 'Тугі двері', plus: 'Очки за доставку +30%', minus: 'Посадка на 30% довша', fx: { score: 1.3, doors: 1.3 } }
+  ] },
+  { id: 'calm', label: 'Спокій', color: '#38bdf8', cards: [
+    { id: 'dayoff', name: 'Нікому не горить', short: 'Спокій', plus: 'Терпіння +20%', minus: 'Чайові -25%', fx: { patience: 1.2, tips: 0.75 } },
+    { id: 'mechanic', name: 'Черговий механік', short: 'Механік', plus: 'Поломок удвічі менше', minus: 'Очки за доставку -20%', fx: { breakdown: 0.5, score: 0.8 } },
+    { id: 'polite', name: 'Ввічливі сусіди', short: 'Чемність', plus: 'Посадка на 35% швидша', minus: 'Чайові -20%', fx: { doors: 0.65, tips: 0.8 } }
+  ] },
+  { id: 'paid', label: 'За гроші', color: '#fbbf24', cards: [
+    { id: 'insurance', name: 'Страховка ОСББ', short: 'Страховка', plus: 'Перші 2 втрати не забирають сердець', price: 1.2, fx: { shield: 2 } },
+    { id: 'turbo', name: 'Турборежим', short: 'Турбо', plus: 'Ліфти на 20% швидші', price: 1, fx: { speed: 1.2 } },
+    { id: 'treat', name: 'Кава для всього під’їзду', short: 'Кава всім', plus: 'Терпіння +25%', price: 1, fx: { patience: 1.25 } },
+    { id: 'crew', name: 'Бригада на весь день', short: 'Бригада', plus: 'Жодної поломки', price: 1, fx: { breakdown: 0 } },
+    { id: 'party', name: 'Свято двору', short: 'Свято', plus: 'Очки за доставку +50%', price: 1.2, fx: { score: 1.5 } }
+  ] }
+];
+const CARD_MAP = Object.fromEntries(CARD_GROUPS.flatMap(g => g.cards.map(c => [c.id, { ...c, group: g }])));
+// Ціна росте разом із денним заробітком, щоб гроші мали сенс і тоді, коли всі ліфти вже куплено
+const CARD_PRICE = { base: 60, power: 1.7 };
+function getCardPrice(card, day) {
+  return card.price ? Math.round(card.price * CARD_PRICE.base * Math.pow(day, CARD_PRICE.power) / 10) * 10 : 0;
+}
 
 const TUTORIAL_STEPS = [
   {
