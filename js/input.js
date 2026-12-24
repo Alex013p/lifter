@@ -1,0 +1,96 @@
+// =========================================================================
+// 8. MANUAL-ONLY POINTER (SHAFT TAP + DRAG & DROP) & KEYBOARD
+// =========================================================================
+function getCanvasCoords(e) {
+  const rect = canvas.getBoundingClientRect();
+  return { x: e.clientX - rect.left, y: e.clientY - rect.top };
+}
+
+canvas.addEventListener('pointerdown', (e) => {
+  if (!state || state.isDemo || !state.running || state.paused || state.gameOver) return;
+  e.preventDefault();
+  sfx.init();
+  const { x, y } = getCanvasCoords(e);
+  if (y <= layout.roofH) return;
+
+  const row = Math.floor((y - layout.roofH) / layout.floorH);
+  const floor = Math.max(1, Math.min(NUM_FLOORS, NUM_FLOORS - row));
+
+  // 100% Manual Shaft Control: tapping left lobby NEVER auto-dispatches a lift
+  if (x < layout.lobbyW + 5) {
+    shaftHintTimer = 0.75;
+    if (!shownManualHint) {
+      shownManualHint = true;
+      showToast('Тисніть у потрібну шахту або тягніть кабіну!');
+    }
+    return;
+  }
+
+  const shaftIdx = Math.floor((x - layout.lobbyW - 7) / layout.shaftW);
+  if (shaftIdx < 0 || shaftIdx >= NUM_SHAFTS) return;
+
+  const shaft = state.shafts[shaftIdx];
+  if (shaft.locked) { unlockShaft3(false); return; }
+  if (shaft.blackoutPaused) { showToast('Блекаут! Працює лише ліфт на генераторі.'); return; }
+  if (shaft.state === 'broken') { repairShaftClick(shaftIdx); return; }
+
+  selectedShaftIdx = shaftIdx;
+  renderDock();
+
+  const cabC = getCabCenter(shaftIdx, shaft.y);
+  if (Math.abs(y - cabC.y) <= layout.floorH * 0.58) {
+    dragState = { active: true, dragging: false, shaftIdx, startX: x, startY: y, targetFloor: floor };
+    try { canvas.setPointerCapture(e.pointerId); } catch {}
+  } else {
+    dispatchShaftToFloor(shaftIdx, floor, false);
+  }
+});
+
+canvas.addEventListener('pointermove', (e) => {
+  if (!dragState.active) return;
+  const { x, y } = getCanvasCoords(e);
+  if (!dragState.dragging && Math.hypot(x - dragState.startX, y - dragState.startY) > 10) {
+    dragState.dragging = true;
+  }
+  if (dragState.dragging) {
+    const row = Math.floor((y - layout.roofH) / layout.floorH);
+    dragState.targetFloor = Math.max(1, Math.min(NUM_FLOORS, NUM_FLOORS - row));
+  }
+});
+
+function finishDrag(commit) {
+  if (!dragState.active) return;
+  const { dragging, shaftIdx, targetFloor } = dragState;
+  dragState = { active: false, dragging: false, shaftIdx: -1, startX: 0, startY: 0, targetFloor: null };
+  if (commit && dragging && targetFloor !== null) {
+    dispatchShaftToFloor(shaftIdx, targetFloor, true);
+  }
+}
+
+canvas.addEventListener('pointerup', () => finishDrag(true));
+canvas.addEventListener('pointercancel', () => finishDrag(false));
+
+window.addEventListener('keydown', (e) => {
+  if (document.activeElement && document.activeElement.tagName === 'INPUT') return;
+  if (!state || state.isDemo || !state.running || state.gameOver || tutActive) return;
+  const k = e.key.toLowerCase();
+  if (k === 'p' || k === 'escape') { togglePause(); return; }
+  if (k === 'b') {
+    if (document.getElementById('shopModal').classList.contains('hidden')) openShop('lifts', selectedShaftIdx);
+    else closeShop();
+    return;
+  }
+  if (state.paused) return;
+  if (k === '1' || k === '2' || k === '3') {
+    const idx = parseInt(k, 10) - 1;
+    const sh = state.shafts[idx];
+    if (sh && !sh.locked && !sh.blackoutPaused) {
+      selectedShaftIdx = idx;
+      renderDock();
+    }
+  } else if (k === ' ') {
+    e.preventDefault();
+    const broken = state.shafts.find(s => s.state === 'broken');
+    if (broken) repairShaftClick(broken.index);
+  }
+});

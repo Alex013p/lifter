@@ -1,0 +1,202 @@
+// =========================================================================
+// 0. CLOUD LEADERBOARD CONFIG (Optional Firebase Realtime DB REST URL)
+// =========================================================================
+const GAME_VERSION = '6.1.0';
+const PUBLIC_URL = 'https://alex013p.github.io/lifter/';
+const FIREBASE_DB_URL = ''; // Вставте URL Firebase Realtime DB (напр. https://your-app-default-rtdb.europe-west1.firebasedatabase.app)
+
+// =========================================================================
+// 1. CONSTANTS, INLINE VECTOR SVG ICONS, DETERMINISTIC PRNG & CONFIG
+// =========================================================================
+const NUM_FLOORS = 8;
+const NUM_SHAFTS = 3;
+const SHIFT_DURATION = 180;
+const CAREER_DAY_DURATION = 75;
+const COMBO_DURATION = 6.0;
+
+const LS_TUT = 'liftrush_tut_v6';
+const LS_NICK = 'liftrush_nick_v6';
+const LS_LB = 'liftrush_lb_v6_s2';
+const LS_CAREER_SAVE = 'liftrush_career_save_v6';
+const LS_CAREER_CHALLENGE_SAVE = 'liftrush_career_challenge_v6'; // кар'єра з виклику друга, окремо від власної
+const LS_OWN_HASH = 'liftrush_own_hash_v6'; // код останньої власної зміни, щоб не плутати його з викликом
+const LS_MUTE = 'liftrush_mute_v6';
+const LS_SAFE = 'liftrush_safe_v6';
+
+const SVG_ICONS = {
+  heartFull: '<svg class="w-3.5 h-3.5 text-rose-500 drop-shadow-[0_0_5px_rgba(244,63,94,0.8)]" viewBox="0 0 24 24" fill="currentColor"><path d="M12 21.35l-1.45-1.32C5.4 15.36 2 12.28 2 8.5 2 5.42 4.42 3 7.5 3c1.74 0 3.41.81 4.5 2.09C13.09 3.81 14.76 3 16.5 3 19.58 3 22 5.42 22 8.5c0 3.78-3.4 6.86-8.55 11.54L12 21.35z"/></svg>',
+  heartEmpty: '<svg class="w-3.5 h-3.5 text-slate-600 opacity-50" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 21.35l-1.45-1.32C5.4 15.36 2 12.28 2 8.5 2 5.42 4.42 3 7.5 3c1.74 0 3.41.81 4.5 2.09C13.09 3.81 14.76 3 16.5 3 19.58 3 22 5.42 22 8.5c0 3.78-3.4 6.86-8.55 11.54L12 21.35z"/></svg>',
+  skyMorning: '<svg class="w-4 h-4 text-amber-300" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M12 2v3M4.9 6.9l2.1 2.1M19.1 6.9l-2.1 2.1M3 16h18"/><path d="M8 16a4 4 0 0 1 8 0" fill="currentColor"/></svg>',
+  skyDay: '<svg class="w-4 h-4 text-yellow-300" viewBox="0 0 24 24" fill="currentColor"><circle cx="12" cy="12" r="5"/><path stroke="currentColor" stroke-width="2" stroke-linecap="round" d="M12 2v2m0 16v2M4.93 4.93l1.41 1.41m11.32 11.32l1.41 1.41M2 12h2m16 0h2M4.93 19.07l1.41-1.41m11.32-11.32l1.41-1.41"/></svg>',
+  skyEvening: '<svg class="w-4 h-4 text-orange-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M3 17h18"/><path d="M7 17a5 5 0 0 1 10 0" fill="currentColor"/><path d="M12 5v4M5 10l2 2M19 10l-2 2"/></svg>',
+  skyNight: '<svg class="w-4 h-4 text-indigo-300" viewBox="0 0 24 24" fill="currentColor"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg>',
+  bolt: '<svg class="w-3.5 h-3.5 shrink-0" viewBox="0 0 24 24" fill="currentColor"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></svg>',
+  crown: '<svg class="w-3.5 h-3.5 shrink-0" viewBox="0 0 24 24" fill="currentColor"><path d="M3 18h18l-2-11-4.5 4.5L12 6l-2.5 5.5L5 7l-2 11z"/></svg>',
+  box: '<svg class="w-3.5 h-3.5 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z"/><polyline points="3.27 6.96 12 12.01 20.73 6.96"/><line x1="12" y1="22.08" x2="12" y2="12"/></svg>',
+  wrench: '<svg class="w-3.5 h-3.5 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"><path d="M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.77-3.77a6 6 0 0 1-7.94 7.94l-6.91 6.91a2.12 2.12 0 0 1-3-3l6.91-6.91a6 6 0 0 1 7.94-7.94l-3.76 3.76z"/></svg>',
+  lock: '<svg class="w-3 h-3 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>',
+  door: '<svg class="w-6 h-6 text-sky-300" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="2" width="16" height="20" rx="2"/><line x1="12" y1="2" x2="12" y2="22"/><path d="M8 12H6M18 12h-2"/></svg>',
+  coffee: '<svg class="w-6 h-6 text-amber-300" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 8h1a4 4 0 0 1 0 8h-1"/><path d="M2 8h16v9a4 4 0 0 1-4 4H6a4 4 0 0 1-4-4V8z"/><line x1="6" y1="1" x2="6" y2="4"/><line x1="10" y1="1" x2="10" y2="4"/><line x1="14" y1="1" x2="14" y2="4"/></svg>',
+  toolkit: '<svg class="w-6 h-6 text-emerald-300" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.77-3.77a6 6 0 0 1-7.94 7.94l-6.91 6.91a2.12 2.12 0 0 1-3-3l6.91-6.91a6 6 0 0 1 7.94-7.94l-3.76 3.76z"/></svg>',
+  tutTouch: '<svg class="w-7 h-7" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 19V5M5 12l7-7 7 7"/><path d="M5 19h14"/></svg>',
+  tutUsers: '<svg class="w-7 h-7" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>',
+  tutWrench: '<svg class="w-7 h-7" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.77-3.77a6 6 0 0 1-7.94 7.94l-6.91 6.91a2.12 2.12 0 0 1-3-3l6.91-6.91a6 6 0 0 1 7.94-7.94l-3.76 3.76z"/></svg>',
+  tutShop: '<svg class="w-7 h-7" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="9" cy="21" r="1"/><circle cx="20" cy="21" r="1"/><path d="M1 1h4l2.68 13.39a2 2 0 0 0 2 1.61h9.72a2 2 0 0 0 2-1.61L23 6H6"/></svg>'
+};
+
+function lsGet(k, fallback) { try { const v = localStorage.getItem(k); return v !== null ? v : fallback; } catch { return fallback; } }
+function lsSet(k, v) { try { localStorage.setItem(k, v); } catch {} }
+
+let safeNamesMode = lsGet(LS_SAFE, '0') === '1';
+
+function hashSeedStr(str) {
+  let h = 2166136261 >>> 0;
+  for (let i = 0; i < str.length; i++) {
+    h ^= str.charCodeAt(i);
+    h = Math.imul(h, 16777619);
+  }
+  return h >>> 0;
+}
+function createMulberry32(seedStr) {
+  let a = hashSeedStr(seedStr);
+  return function() {
+    a |= 0; a = (a + 0x6D2B79F5) | 0;
+    let t = Math.imul(a ^ (a >>> 15), 1 | a);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+function generateSeedCode() {
+  const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+  let out = '';
+  for (let i = 0; i < 4; i++) out += chars[Math.floor(Math.random() * chars.length)];
+  return out;
+}
+
+const ELEVATOR_BRANDS = [
+  {
+    id: 'sovlift', tier: 0, name: 'СовЛіфт-79', safeName: 'СовЛіфт-79', short: 'СовЛіфт', safeShort: 'СовЛіфт', origin: 'СРСР',
+    costShift: 0, costCareer: 0,
+    speed: 1.18, speedPct: 35, weightCap: 4, capPct: 50,
+    doorTime: 0.92, breakdownRate: 0.046, relPct: 25,
+    repairClicks: 4, repairFee: 15, tipMult: 1.0, tipPct: 30,
+    accent: '#a3a375', lightRgb: '253, 224, 71', lightAlpha: 0.16,
+    desc: 'Потерте ДВП, решітка, оливкові двері й тьмяна лампа. Часто іскрить, запчастини 15 ₴.'
+  },
+  {
+    id: 'huinyan', tier: 1, name: 'Хуйнянь-3000', safeName: 'Хунь-Янь-3000', short: 'Хуйнянь', safeShort: 'Хунь-Янь', origin: 'Економ',
+    costShift: 110, costCareer: 200,
+    speed: 1.58, speedPct: 52, weightCap: 5, capPct: 62,
+    doorTime: 0.78, breakdownRate: 0.028, relPct: 48,
+    repairClicks: 4, repairFee: 20, tipMult: 1.15, tipPct: 45,
+    accent: '#94a3b8', lightRgb: '224, 242, 254', lightAlpha: 0.20,
+    desc: 'Матова оцинкована кабіна, холодна лампа, 7-сегментний LED. Чайові ×1.15.'
+  },
+  {
+    id: 'otis', tier: 2, name: 'Otis Gen3', safeName: 'OT1S Gen3', short: 'Otis Gen3', safeShort: 'OT1S', origin: 'Сучасний',
+    costShift: 420, costCareer: 950,
+    speed: 2.08, speedPct: 68, weightCap: 6, capPct: 75,
+    doorTime: 0.60, breakdownRate: 0.010, relPct: 74,
+    repairClicks: 4, repairFee: 10, tipMult: 1.35, tipPct: 65,
+    accent: '#38bdf8', lightRgb: '56, 189, 248', lightAlpha: 0.26,
+    desc: 'Шліфована нержавійка, LED-стеля та синій eView. Чайові ×1.35.'
+  },
+  {
+    id: 'schindler', tier: 3, name: 'Schindler 5500', safeName: 'Schindl3r 5500', short: 'Schindler', safeShort: 'Schindl3r', origin: 'Бізнес',
+    costShift: 850, costCareer: 3200,
+    speed: 2.68, speedPct: 84, weightCap: 7, capPct: 88,
+    doorTime: 0.46, breakdownRate: 0.003, relPct: 90,
+    repairClicks: 5, repairFee: 0, tipMult: 1.70, tipPct: 82,
+    accent: '#f43f5e', lightRgb: '244, 63, 94', lightAlpha: 0.30,
+    desc: 'Титан, димчасте скло, червоно-янтарні LED-колони. Безкоштовний ремонт, ×1.7.'
+  },
+  {
+    id: 'kone', tier: 4, name: 'KONE DX', safeName: 'K0NE DX', short: 'KONE DX', safeShort: 'K0NE DX', origin: 'Преміум',
+    costShift: 1650, costCareer: 9500,
+    speed: 3.35, speedPct: 100, weightCap: 8, capPct: 100,
+    doorTime: 0.34, breakdownRate: 0.0005, relPct: 100,
+    repairClicks: 5, repairFee: 0, tipMult: 2.20, tipPct: 100,
+    accent: '#22d3ee', lightRgb: '34, 211, 238', lightAlpha: 0.36,
+    desc: 'Панорамне сапфірове скло, північне сяйво Aurora та неоновий шлейф. Чайові ×2.2!'
+  }
+];
+const BRAND_MAP = Object.fromEntries(ELEVATOR_BRANDS.map(b => [b.id, b]));
+
+function getBrandName(b) { return safeNamesMode ? b.safeName : b.name; }
+function getBrandShort(b) { return safeNamesMode ? b.safeShort : b.short; }
+function getBrandCost(brand, mode) { return mode === 'career' ? brand.costCareer : brand.costShift; }
+function getShaft3Cost(mode) { return mode === 'career' ? 450 : 200; }
+
+const TRADE_IN_RATE = 0.25;
+function getTradeIn(brand, mode) { return Math.floor(getBrandCost(brand, mode) * TRADE_IN_RATE); }
+function getLiftPrice(curBrand, nextBrand, mode) { return Math.max(0, getBrandCost(nextBrand, mode) - getTradeIn(curBrand, mode)); }
+
+const BUILDING_UPGRADES = [
+  {
+    id: 'doors', name: 'Змастити двері', iconKey: 'door', maxLvl: 3,
+    baseShift: 90, multShift: 1.7, baseCareer: 180, multCareer: 1.8,
+    desc: '+15% швидкість посадки й висадки за кожен рівень.'
+  },
+  {
+    id: 'coffee', name: 'Кавомат у холі', iconKey: 'coffee', maxLvl: 3,
+    baseShift: 140, multShift: 1.7, baseCareer: 280, multCareer: 1.8,
+    desc: '+15% терпіння всіх пасажирів за кожен рівень.'
+  },
+  {
+    id: 'toolkit', name: 'Валіза механіка', iconKey: 'toolkit', maxLvl: 3,
+    baseShift: 120, multShift: 1.7, baseCareer: 240, multCareer: 1.8,
+    desc: 'Швидший ремонт кабін та -50% вартості запчастин за рівень.'
+  }
+];
+function getUpgradeCost(upg, lvl, mode) {
+  const base = mode === 'career' ? upg.baseCareer : upg.baseShift;
+  const mult = mode === 'career' ? upg.multCareer : upg.multShift;
+  return Math.round((base * Math.pow(mult, lvl)) / 10) * 10;
+}
+
+const ARCHETYPES = {
+  manager:     { label: 'Менеджер',    weight: 1, patience: 27, boardMult: 1.0,  tipMult: 1.15 },
+  grandma:     { label: 'Бабуся',      weight: 1, patience: 38, boardMult: 1.35, tipMult: 0.95 },
+  student:     { label: 'Студент',     weight: 1, patience: 28, boardMult: 0.80, tipMult: 1.0  },
+  courier:     { label: 'Кур’єр',      weight: 1, patience: 19, boardMult: 0.85, tipMult: 1.50 },
+  fashionista: { label: 'Модниця',     weight: 1, patience: 25, boardMult: 1.0,  tipMult: 1.20 },
+  builder:     { label: 'Будівельник', weight: 2, patience: 31, boardMult: 1.15, tipMult: 1.25 },
+  vip:         { label: 'VIP',         weight: 1, patience: 20, boardMult: 0.90, tipMult: 2.00, isVip: true }
+};
+const REGULAR_ARCH_KEYS = ['manager', 'grandma', 'student', 'courier', 'fashionista', 'builder'];
+
+const SHIFT_PHASES = [
+  { end: 45,  name: 'Ранковий виїзд', interval: 2.35, bias: 'morning', vip: 0.12 },
+  { end: 95,  name: 'Денний рух',     interval: 1.95, bias: 'mixed',   vip: 0.18 },
+  { end: 140, name: 'Вечірній наплив',interval: 1.70, bias: 'evening', vip: 0.24 },
+  { end: 185, name: 'ФІНАЛЬНИЙ АВРАЛ',interval: 1.35, bias: 'mixed',   vip: 0.32 }
+];
+
+const OSBB_EVENTS = [
+  { id: 'blackout', iconKey: 'bolt',  title: 'МІНІ-БЛЕКАУТ',    sub: '1 ліфт на генераторі • Чайові ×1.5', color: '#f59e0b', dur: 15 },
+  { id: 'vip_wave', iconKey: 'crown', title: 'VIP-ДЕЛЕГАЦІЯ',   sub: 'Наплив VIP-гостей на верхні поверхи!', color: '#facc15', dur: 15 },
+  { id: 'delivery', iconKey: 'box',   title: 'ГОДИНА ДОСТАВОК', sub: 'Хвиля кур’єрів на 1-му • Чайові ×1.5', color: '#fb923c', dur: 15 }
+];
+
+const TUTORIAL_STEPS = [
+  {
+    iconKey: 'tutTouch', title: 'Ручне керування шахтами',
+    desc: 'Тисни на будь-який поверх усередині Шахти 1, 2 або 3, щоб послати саме ЦЕЙ ліфт (до 3 зупинок у черзі). Або потягни кабіну пальцем вгору-вниз по її шахті!',
+    btn: 'ОК, далі →', highlightShop: false
+  },
+  {
+    iconKey: 'tutUsers', title: 'Пасажири та пріоритети',
+    desc: 'VIP і «червоні» пасажири сідають першими! Кур’єр (⚡₴) поспішає, але платить ×1.5. Будівельник (2×) займає 2 слоти ваги.',
+    btn: 'ОК, далі →', highlightShop: false
+  },
+  {
+    iconKey: 'tutWrench', title: 'Поломки та події ОСББ',
+    desc: 'Старі ліфти іноді іскрять - тапай по кабіні або кнопці Ремонт знизу. Також стеж за подіями: міні-блекаут, VIP-делегація та година доставок!',
+    btn: 'ОК, далі →', highlightShop: false
+  },
+  {
+    iconKey: 'tutShop', title: 'Магазин і прокачка',
+    desc: 'Заробляй чайові ₴, відкривай 3-тю шахту та апгрейдь ліфти аж до KONE DX! А в нижньому доці можна в один тап очистити чергу зупинок.',
+    btn: 'Поїхали!', highlightShop: true
+  }
+];

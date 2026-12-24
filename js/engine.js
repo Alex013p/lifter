@@ -1,0 +1,508 @@
+// =========================================================================
+// 6. MANUAL SHAFT DISPATCH, REPAIR & UNLOCK SHAFT #3
+// =========================================================================
+function unlockShaft3(fromShop = false) {
+  const sh = state.shafts[2];
+  if (!sh || !sh.locked) return;
+  const cost = getShaft3Cost(state.mode);
+  if (state.coins < cost) {
+    showToast(`Потрібно ${cost} ₴ для відкриття 3-ї шахти`);
+    return;
+  }
+  state.coins -= cost;
+  sh.locked = false;
+  sh.brandId = 'sovlift';
+  sh.state = 'idle';
+  if (state.activeEvent && state.activeEvent.id === 'blackout') sh.blackoutPaused = true;
+
+  if (fromShop) {
+    pendingInstallFx.push({ shaftIdx: 2, color: '#34d399', label: 'ШАХТА 3 ВІДКРИТА!' });
+  } else {
+    const pos = getCabCenter(2, 4.5);
+    spawnSparks(pos.x, pos.y, 26, '#34d399');
+    addPopup(pos.x, pos.y, 'ШАХТА 3 ВІДКРИТА!', '#34d399');
+  }
+  sfx.fanfare();
+  sfx.vibrate(25);
+  showToast('3-тю шахту відкрито! Встановлено СовЛіфт-79.');
+  saveCareerProgress();
+  updateHUD();
+  renderDock();
+}
+
+// Купівлі без інтерфейсу: цим кодом користуються і магазин, і бот balance-sim
+function installLift(shaftIdx, brandId) {
+  const shaft = state.shafts[shaftIdx];
+  const cur = BRAND_MAP[shaft.brandId];
+  const next = BRAND_MAP[brandId];
+  if (!next || next.tier <= cur.tier) return false;
+  const cost = getLiftPrice(cur, next, state.mode);
+  if (state.coins < cost) return false;
+  state.coins -= cost;
+  shaft.brandId = brandId;
+  if (shaft.state === 'broken') shaft.state = 'idle';
+  return true;
+}
+
+function buyUpgrade(id) {
+  const up = BUILDING_UPGRADES.find(u => u.id === id);
+  const lvl = state.upgrades[id];
+  if (lvl >= up.maxLvl) return false;
+  const cost = getUpgradeCost(up, lvl, state.mode);
+  if (state.coins < cost) return false;
+  state.coins -= cost;
+  state.upgrades[id]++;
+  return true;
+}
+
+function dispatchShaftToFloor(shaftIdx, floor, immediate = false) {
+  if (!state || !state.running || state.paused || state.gameOver) return;
+  const shaft = state.shafts[shaftIdx];
+  if (!shaft) return;
+  if (shaft.locked) { unlockShaft3(false); return; }
+  if (shaft.blackoutPaused) { showToast('Блекаут! Працює лише ліфт на генераторі.'); return; }
+  if (shaft.state === 'broken') { repairShaftClick(shaftIdx); return; }
+
+  sfx.click();
+  sfx.vibrate(10);
+  if (immediate) {
+    shaft.queue = [];
+    if (Math.abs(shaft.y - floor) < 0.08 && shaft.state !== 'doors_open') {
+      arriveAtFloor(shaft, floor);
+    } else {
+      shaft.targetFloor = floor;
+      shaft.state = 'moving';
+    }
+    renderDock();
+    return;
+  }
+
+  if (shaft.state === 'moving' && shaft.targetFloor === floor) return;
+  if (shaft.state === 'doors_open' && Math.abs(shaft.y - floor) < 0.06) return;
+
+  const qIdx = shaft.queue.indexOf(floor);
+  if (qIdx >= 0) {
+    shaft.queue.splice(qIdx, 1);
+  } else {
+    if (shaft.state === 'idle' && Math.abs(shaft.y - floor) < 0.06) {
+      arriveAtFloor(shaft, floor);
+      return;
+    }
+    if (shaft.queue.length < 3) shaft.queue.push(floor);
+    else shaft.queue[2] = floor;
+  }
+  renderDock();
+}
+
+function repairShaftClick(shaftIdx) {
+  const shaft = state.shafts[shaftIdx];
+  if (!shaft || shaft.state !== 'broken') return;
+  const clickPower = 1 + state.upgrades.toolkit;
+  shaft.brokenClicks += clickPower;
+  shaft.shakeTimer = 0.14;
+  const prog = Math.min(1, shaft.brokenClicks / shaft.brokenClicksNeeded);
+  sfx.wrench(prog, shaftIdx);
+
+  const pos = getCabCenter(shaftIdx, shaft.y);
+  spawnSparks(pos.x, pos.y, 7, '#38bdf8');
+
+  if (shaft.brokenClicks >= shaft.brokenClicksNeeded) {
+    const brand = BRAND_MAP[shaft.brandId];
+    const feeMult = Math.pow(0.5, state.upgrades.toolkit);
+    const fee = Math.round(brand.repairFee * feeMult);
+    const actualFee = Math.min(state.coins, fee);
+    state.coins = Math.max(0, state.coins - actualFee);
+
+    shaft.state = 'idle';
+    shaft.brokenClicks = 0;
+    state.score += 20;
+    checkDuelBeaten();
+    addPopup(pos.x, pos.y - 20, actualFee > 0 ? `РЕМОНТ -${actualFee} ₴` : 'РЕМОНТ +20!', '#38bdf8');
+    updateHUD();
+    renderDock();
+  }
+}
+
+function triggerBreakdown(shaft) {
+  const brand = BRAND_MAP[shaft.brandId];
+  shaft.state = 'broken';
+  shaft.brokenClicks = 0;
+  shaft.brokenClicksNeeded = brand.repairClicks;
+  shaft.shakeTimer = 0.35;
+  cameraShake = 0.25;
+  sfx.breakdown(shaft.index);
+  const pos = getCabCenter(shaft.index, shaft.y);
+  spawnSparks(pos.x, pos.y, 20, '#fb7185');
+  addPopup(pos.x, pos.y - 22, 'ПОЛОМКА!', '#fb7185');
+  renderDock();
+}
+
+function arriveAtFloor(shaft, floor) {
+  shaft.y = floor;
+  shaft.state = 'doors_open';
+  shaft.springVel = 2.9;
+  shaft.arrivalPulse = 1.0;
+
+  const brand = BRAND_MAP[shaft.brandId];
+  const doorSpeedMult = Math.max(0.45, 1 - state.upgrades.doors * 0.15);
+  let extraDoor = 0;
+
+  const pos = getCabCenter(shaft.index, floor);
+  if (!state.isDemo) {
+    sfx.brandChime(shaft.brandId, shaft.index);
+    sfx.doorOpen(shaft.index);
+    if (brand.speed >= 2.0) spawnSparks(pos.x, pos.y - layout.floorH * 0.35, 5, brand.accent);
+  }
+  if (shaft.brandId === 'kone') spawnSparks(pos.x, pos.y, 14, '#22d3ee');
+
+  // 1. Unload passengers
+  const remaining = [];
+  let unloaded = 0, floorScore = 0, floorTips = 0, hadVip = false;
+  const evTipMult = (state.activeEvent && (state.activeEvent.id === 'blackout' || state.activeEvent.id === 'delivery')) ? 1.5 : 1.0;
+
+  for (const p of shaft.passengers) {
+    if (p.toFloor === floor) {
+      unloaded++;
+      shaft.totalCarried++;
+      shaft.cleanRunDelivered++;
+      state.delivered++;
+
+      const spec = ARCHETYPES[p.arch];
+      if (spec.isVip) hadVip = true;
+      const fast = (p.patience / p.maxPatience) > 0.40;
+
+      if (!state.isDemo) {
+        if (fast) {
+          state.combo = Math.min(5, state.combo + 1);
+          state.comboTimer = COMBO_DURATION;
+          if (state.combo > state.maxCombo) state.maxCombo = state.combo;
+        }
+        const vipScoreMult = spec.isVip ? 2 : 1;
+        const scoreMult = getScoreMult(state.combo);
+        floorScore += Math.round((fast ? 30 : 15) * vipScoreMult * scoreMult);
+
+        const comboTipMult = 1 + (state.combo - 1) * 0.10;
+        const modeBoost = state.mode === 'shift' ? 1.25 : 1.0;
+        const baseTip = (fast ? 18 : 11) * spec.tipMult * modeBoost * evTipMult;
+        floorTips += Math.round(baseTip * comboTipMult * brand.tipMult);
+      }
+
+      state.walkers = state.walkers.filter(w => w.passenger.id !== p.id);
+      state.walkingIds.delete(p.id);
+      state.walkers.push({
+        passenger: p, floor, x: pos.x, startX: pos.x,
+        targetX: floor === 1 ? 14 : 44, dir: -1, speed: 160, walkPhase: 0, isBoarding: false
+      });
+    } else {
+      remaining.push(p);
+    }
+  }
+  shaft.passengers = remaining;
+
+  if (unloaded > 0 && !state.isDemo) {
+    state.score += floorScore;
+    state.coins += floorTips;
+    state.totalEarned += floorTips;
+    sfx.deliveryCombo(state.combo, shaft.index);
+    launchFlyingCoins(pos.x, pos.y - 8, floorTips);
+    spawnSparks(pos.x, pos.y, hadVip ? 18 : 8, '#fde047');
+    if (hadVip) {
+      addPopup(pos.x, pos.y - 36, 'VIP ×2!', '#fde047');
+    }
+    addPopup(pos.x, pos.y - 16, `+${floorScore}  +${floorTips} ₴`, hadVip ? '#fbbf24' : '#34d399');
+
+    if (shaft.cleanRunDelivered >= 3) {
+      shaft.cleanRunDelivered = 0;
+      state.cleanTrips++;
+      state.score += 60;
+      sfx.fanfare();
+      addPopup(pos.x, pos.y - 52, 'ЧИСТИЙ РЕЙС +60!', '#38bdf8');
+    }
+    checkDuelBeaten();
+  }
+
+  // 2. Priority Boarding (VIPs & Critical patience first)
+  const waiting = state.waitingByFloor[floor];
+  waiting.sort((a, b) => {
+    const aPrio = (a.isVip ? 2 : 0) + ((a.patience / a.maxPatience) < 0.30 ? 1 : 0);
+    const bPrio = (b.isVip ? 2 : 0) + ((b.patience / b.maxPatience) < 0.30 ? 1 : 0);
+    return bPrio - aPrio;
+  });
+
+  let boardedAny = false, overloaded = false;
+  const toBoard = [];
+
+  for (let i = 0; i < waiting.length; ) {
+    const p = waiting[i];
+    const w = ARCHETYPES[p.arch].weight;
+    if (getShaftWeight(shaft) + w <= brand.weightCap) {
+      waiting.splice(i, 1);
+      p.patience = Math.min(p.maxPatience, p.patience + 4.5);
+      shaft.passengers.push(p);
+      boardedAny = true;
+      toBoard.push(p);
+      if (ARCHETYPES[p.arch].boardMult > 1.2) extraDoor += 0.22;
+    } else {
+      overloaded = true;
+      i++;
+    }
+  }
+
+  const finalDoorTimer = Math.max(0.24, brand.doorTime * doorSpeedMult + extraDoor);
+  shaft.doorTimer = finalDoorTimer;
+
+  // Dynamic walker speed scaled to doorTimer so nobody teleports into fast lifts
+  const startX = layout.lobbyW - 14;
+  const dist = Math.max(30, Math.abs(pos.x - startX));
+  const boardSpeed = Math.max(260, dist / Math.max(0.16, finalDoorTimer * 0.78));
+  for (const p of toBoard) {
+    state.walkers = state.walkers.filter(w => w.passenger.id !== p.id);
+    state.walkingIds.add(p.id);
+    state.walkers.push({
+      passenger: p, floor, x: startX, startX, targetX: pos.x,
+      dir: 1, speed: boardSpeed, walkPhase: 0, isBoarding: true
+    });
+  }
+
+  if (overloaded && !state.isDemo) {
+    sfx.overload(shaft.index);
+    addPopup(pos.x, pos.y + 18, 'ПЕРЕВАНТАЖЕННЯ!', '#fbbf24');
+  }
+  if (unloaded === 0 && !boardedAny) {
+    shaft.cleanRunDelivered = 0;
+    shaft.cleanRunDir = 0;
+  }
+
+  renderDock();
+}
+
+function handleLostPassenger(x, y) {
+  if (state.isDemo) return;
+  state.combo = 1;
+  state.comboTimer = 0;
+  sfx.angry();
+  sfx.vibrate(35);
+  if (state.mode === 'shift') {
+    state.score = Math.max(0, state.score - 50);
+    addPopup(x, y, '-50', '#fb7185');
+  } else {
+    state.hearts--;
+    addPopup(x, y, '-1 СЕРЦЕ', '#fb7185');
+    if (state.hearts <= 0) endGame();
+  }
+}
+
+function updateDemoAI() {
+  for (const s of state.shafts) {
+    if (s.state !== 'idle') continue;
+    if (s.passengers.length > 0) {
+      s.targetFloor = s.passengers[0].toFloor;
+      s.state = 'moving';
+      continue;
+    }
+    for (let f = 1; f <= NUM_FLOORS; f++) {
+      if (state.waitingByFloor[f].length > 0) {
+        s.targetFloor = f; s.state = 'moving'; break;
+      }
+    }
+  }
+}
+
+function updateGame(dt) {
+  if (!state || !state.running || state.paused || state.gameOver) return;
+
+  state.timeElapsed += dt;
+  if (cameraShake > 0) cameraShake = Math.max(0, cameraShake - dt);
+  if (shaftHintTimer > 0) shaftHintTimer = Math.max(0, shaftHintTimer - dt);
+
+  // Drift ambient dust motes
+  for (const m of DUST_MOTES) {
+    m.ry -= m.vy * dt;
+    if (m.ry < 0) m.ry = 1;
+  }
+
+  if (!state.isDemo) {
+    const endsAt = state.mode === 'career' ? state.day * CAREER_DAY_DURATION : SHIFT_DURATION;
+    state.timeLeft = endsAt - state.timeElapsed;
+    if (state.combo > 1) {
+      state.comboTimer -= dt;
+      if (state.comboTimer <= 0) state.combo = 1;
+    }
+
+    syncOsbbEvent();
+
+    if (state.timeLeft <= 0) {
+      if (state.mode === 'shift') {
+        state.timeLeft = 0;
+        endGame();
+        return;
+      } else {
+        state.day++;
+        state.timeLeft = state.day * CAREER_DAY_DURATION - state.timeElapsed;
+        state.hearts = Math.min(state.maxHearts, state.hearts + 1);
+        state.score += 250;
+        checkDuelBeaten();
+        saveCareerProgress();
+        sfx.fanfare();
+        showToast(`День ${state.day - 1} пройдено! +250 балів та +1 серце ОСББ`);
+      }
+    }
+  }
+
+  for (const spec of state.passengerTimeline.takeUntil(state.timeElapsed)) spawnPassenger(spec);
+
+  if (state.isDemo) updateDemoAI();
+
+  const blackoutPatienceMult = (state.activeEvent && state.activeEvent.id === 'blackout') ? 0.75 : 1.0;
+
+  for (let f = 1; f <= NUM_FLOORS; f++) {
+    const list = state.waitingByFloor[f];
+    for (let i = list.length - 1; i >= 0; i--) {
+      const p = list[i];
+      p.patience -= dt * blackoutPatienceMult;
+      if (!state.isDemo && !p.warnedRed && (p.patience / p.maxPatience) < 0.25) {
+        p.warnedRed = true;
+        sfx.urgentTick();
+      }
+      if (p.patience <= 0) {
+        list.splice(i, 1);
+        state.walkingIds.delete(p.id);
+        handleLostPassenger(layout.lobbyW * 0.55, floorToY(f));
+        if (state.gameOver) return;
+      }
+    }
+  }
+
+  for (let i = state.walkers.length - 1; i >= 0; i--) {
+    const wk = state.walkers[i];
+    wk.walkPhase += dt * 15;
+    wk.x += wk.dir * wk.speed * dt;
+    if ((wk.dir > 0 && wk.x >= wk.targetX) || (wk.dir < 0 && wk.x <= wk.targetX)) {
+      state.walkingIds.delete(wk.passenger.id);
+      state.walkers.splice(i, 1);
+    }
+  }
+
+  for (const shaft of state.shafts) {
+    if (shaft.locked || !shaft.brandId) continue;
+    const brand = BRAND_MAP[shaft.brandId];
+
+    const sf = -shaft.springOffset * 145 - shaft.springVel * 14;
+    shaft.springVel += sf * dt;
+    shaft.springOffset += shaft.springVel * dt;
+    if (Math.abs(shaft.springOffset) < 0.002 && Math.abs(shaft.springVel) < 0.01) {
+      shaft.springOffset = 0; shaft.springVel = 0;
+    }
+
+    if (shaft.shakeTimer > 0) shaft.shakeTimer = Math.max(0, shaft.shakeTimer - dt);
+    if (shaft.arrivalPulse > 0) shaft.arrivalPulse = Math.max(0, shaft.arrivalPulse - dt * 2.0);
+
+    const targetDoor = shaft.state === 'doors_open' ? 1 : 0;
+    shaft.doorProgress += (targetDoor - shaft.doorProgress) * Math.min(1, dt * 12);
+
+    for (let i = shaft.trail.length - 1; i >= 0; i--) {
+      shaft.trail[i].alpha -= dt * 2.6;
+      if (shaft.trail[i].alpha <= 0) shaft.trail.splice(i, 1);
+    }
+
+    // Fair Blackout: passengers stuck inside blackout-paused cabins do NOT lose patience
+    for (let i = shaft.passengers.length - 1; i >= 0; i--) {
+      const p = shaft.passengers[i];
+      const rate = shaft.blackoutPaused ? 0 : shaft.state === 'broken' ? 1.0 : 0.34;
+      if (rate > 0) {
+        p.patience -= dt * rate * blackoutPatienceMult;
+        if (p.patience <= 0) {
+          shaft.passengers.splice(i, 1);
+          state.walkingIds.delete(p.id);
+          const pos = getCabCenter(shaft.index, shaft.y);
+          handleLostPassenger(pos.x, pos.y);
+          if (state.gameOver) return;
+        }
+      }
+    }
+
+    if (shaft.blackoutPaused) continue;
+
+    if (shaft.state === 'broken') {
+      if (Math.random() < dt * 7) {
+        const pos = getCabCenter(shaft.index, shaft.y);
+        spawnSparks(pos.x + (Math.random() - 0.5) * 24, pos.y - 6, 2, '#f97316');
+      }
+      if (Math.random() < dt * 4.5) {
+        const pos = getCabCenter(shaft.index, shaft.y);
+        spawnSmoke(pos.x, pos.y - 10);
+      }
+      continue;
+    }
+
+    if (shaft.state === 'doors_open') {
+      shaft.doorTimer -= dt;
+      if (shaft.doorTimer <= 0) { shaft.state = 'idle'; renderDock(); }
+      continue;
+    }
+
+    if (shaft.state === 'idle' && shaft.queue.length > 0) {
+      shaft.targetFloor = shaft.queue.shift();
+      if (Math.abs(shaft.y - shaft.targetFloor) < 0.05) {
+        arriveAtFloor(shaft, shaft.targetFloor);
+        shaft.targetFloor = null;
+      } else {
+        const newDir = shaft.targetFloor > shaft.y ? 1 : -1;
+        if (shaft.cleanRunDir !== 0 && shaft.cleanRunDir !== newDir) {
+          shaft.cleanRunDelivered = 0;
+        }
+        shaft.cleanRunDir = newDir;
+        shaft.state = 'moving';
+        renderDock();
+      }
+    }
+
+    if (shaft.state === 'moving' && shaft.targetFloor !== null) {
+      const dir = shaft.targetFloor > shaft.y ? 1 : -1;
+      if (shaft.cleanRunDir !== 0 && shaft.cleanRunDir !== dir) {
+        shaft.cleanRunDelivered = 0;
+      }
+      shaft.cleanRunDir = dir;
+
+      const step = brand.speed * dt;
+      shaft.travelAccum += step;
+      shaft.sheaveAngle += dir * step * 4.2;
+
+      if (shaft.brandId === 'kone' && Math.random() < 0.78) {
+        shaft.trail.push({ y: shaft.y, alpha: 0.62 });
+      }
+
+      // Кожна шахта має власний потік поломок: він не впливає на пасажирів
+      if (!state.isDemo && shaft.travelAccum >= 1.0) {
+        shaft.travelAccum -= 1.0;
+        if (state.breakdownRngs[shaft.index]() < brand.breakdownRate) {
+          triggerBreakdown(shaft);
+          continue;
+        }
+      }
+
+      if (Math.abs(shaft.targetFloor - shaft.y) <= step) {
+        const arrived = shaft.targetFloor;
+        shaft.targetFloor = null;
+        arriveAtFloor(shaft, arrived);
+      } else {
+        shaft.y += dir * step;
+      }
+    }
+  }
+
+  for (let i = state.particles.length - 1; i >= 0; i--) {
+    const pt = state.particles[i];
+    pt.x += pt.vx * dt; pt.y += pt.vy * dt;
+    if (!pt.smoke) pt.vy += 260 * dt;
+    pt.life -= dt;
+    if (pt.life <= 0) state.particles.splice(i, 1);
+  }
+  for (let i = state.popups.length - 1; i >= 0; i--) {
+    const pop = state.popups[i];
+    pop.y -= 28 * dt; pop.life -= dt;
+    if (pop.life <= 0) state.popups.splice(i, 1);
+  }
+
+  if (!state.isDemo) updateHUD();
+}

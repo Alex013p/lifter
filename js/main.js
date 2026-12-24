@@ -1,0 +1,122 @@
+// =========================================================================
+// 12. UI EVENT LISTENERS & MAIN ANIMATION LOOP
+// =========================================================================
+document.getElementById('btnStartShift').addEventListener('click', () => {
+  sfx.init(); sfx.click();
+  const challenge = incomingChallenge && incomingChallenge.mode === 'shift' ? incomingChallenge : null;
+  startGame('shift', challenge ? { seed: challenge.seed, duel: challenge.duel } : {});
+});
+
+document.getElementById('btnStartCareer').addEventListener('click', () => {
+  sfx.init(); sfx.click();
+  const { careerSlot, challenge, save } = getCareerStartPlan();
+  startGame('career', {
+    seed: challenge ? challenge.seed : null,
+    duel: (challenge && challenge.duel) || (save && save.duel) || null,
+    save, careerSlot
+  });
+});
+
+document.getElementById('btnResetCareerSave').addEventListener('click', () => {
+  sfx.init(); sfx.click();
+  clearCareerSave(getCareerStartPlan().careerSlot);
+  refreshStartCareerCard();
+  showToast("Прогрес Кар'єри скинуто");
+});
+
+document.getElementById('btnClearSeed').addEventListener('click', () => {
+  sfx.click();
+  setIncomingChallenge(null);
+  clearUrlHash();
+});
+
+document.getElementById('chkSafeNames').addEventListener('change', (e) => {
+  safeNamesMode = Boolean(e.target.checked);
+  lsSet(LS_SAFE, safeNamesMode ? '1' : '0');
+  renderDock();
+  if (!document.getElementById('shopModal').classList.contains('hidden')) renderShop();
+});
+
+document.getElementById('btnShop').addEventListener('click', () => {
+  sfx.init(); sfx.click();
+  openShop('lifts', selectedShaftIdx);
+});
+document.getElementById('btnCloseShop').addEventListener('click', () => { sfx.click(); closeShop(); });
+document.getElementById('shopTabLifts').addEventListener('click', () => { sfx.click(); shopTab = 'lifts'; renderShop(); });
+document.getElementById('shopTabUpgrades').addEventListener('click', () => { sfx.click(); shopTab = 'upgrades'; renderShop(); });
+
+document.getElementById('btnMute').addEventListener('click', () => {
+  sfx.init();
+  sfx.muted = !sfx.muted;
+  lsSet(LS_MUTE, sfx.muted ? '1' : '0');
+  updateMuteUI();
+  if (!sfx.muted) sfx.click();
+});
+
+document.getElementById('btnPause').addEventListener('click', () => togglePause());
+document.getElementById('btnResume').addEventListener('click', () => togglePause());
+document.getElementById('btnRestartFromPause').addEventListener('click', () => {
+  sfx.click();
+  if (state) startGame(state.mode, { seed: state.seed, duel: state.duel, careerSlot: state.careerSlot });
+});
+document.getElementById('btnMenuFromPause').addEventListener('click', () => { sfx.click(); returnToMenu(); });
+
+document.getElementById('btnStartLb').addEventListener('click', () => { sfx.init(); sfx.click(); openLeaderboard('shift', 'global'); });
+document.getElementById('btnEndLb').addEventListener('click', () => { sfx.click(); openLeaderboard(state ? state.mode : 'shift', 'global'); });
+document.getElementById('btnCloseLeaderboard').addEventListener('click', () => { sfx.click(); closeLeaderboard(); });
+document.getElementById('lbTabShift').addEventListener('click', () => { sfx.click(); currentLbTab = 'shift'; updateLbTabStyles(); renderLeaderboardModal(); });
+document.getElementById('lbTabCareer').addEventListener('click', () => { sfx.click(); currentLbTab = 'career'; updateLbTabStyles(); renderLeaderboardModal(); });
+document.getElementById('lbScopeGlobal').addEventListener('click', () => { sfx.click(); currentLbScope = 'global'; updateLbTabStyles(); renderLeaderboardModal(); });
+document.getElementById('lbScopeSeed').addEventListener('click', () => { sfx.click(); currentLbScope = 'seed'; updateLbTabStyles(); renderLeaderboardModal(); });
+document.getElementById('btnCopyShareLb').addEventListener('click', () => {
+  sfx.click();
+  const seed = (state && !state.isDemo) ? state.seed : (incomingChallenge ? incomingChallenge.seed : generateSeedCode());
+  const hash = `#${currentLbTab}=${seed}`;
+  copyTextToClipboard(getShareUrl(hash), `Посилання ${hash} скопійовано!`);
+});
+
+document.getElementById('btnShareChallenge').addEventListener('click', () => { sfx.click(); shareChallenge(); });
+document.getElementById('btnReplaySameSeed').addEventListener('click', () => {
+  sfx.click();
+  if (state) startGame(state.mode, { seed: state.seed, duel: state.duel, careerSlot: state.careerSlot });
+});
+document.getElementById('btnPlayNewSeed').addEventListener('click', () => {
+  sfx.click();
+  // Після виклику друга «Нова зміна» повертає до власної кар'єри, а не починає її заново
+  if (state) startGame(state.mode, { save: state.mode === 'career' ? loadCareerSave('main') : null });
+});
+document.getElementById('btnEndMenu').addEventListener('click', () => { sfx.click(); returnToMenu(); });
+
+window.addEventListener('resize', () => { placeHudStats(); resizeCanvas(); });
+window.addEventListener('hashchange', () => {
+  if (!state || state.isDemo) applyIncomingHash();
+});
+
+function loop(ts) {
+  if (!lastTime) lastTime = ts;
+  const dt = Math.min(0.05, Math.max(0, (ts - lastTime) / 1000));
+  lastTime = ts;
+
+  updateGame(dt);
+  render();
+  updateAndRenderFlyingCoins(dt);
+  renderShopPreviews(ts / 1000);
+
+  requestAnimationFrame(loop);
+}
+
+// Boot
+document.getElementById('nicknameInput').value = playerNickname;
+document.getElementById('chkSafeNames').checked = safeNamesMode;
+updateMuteUI();
+initTextures();
+placeHudStats();
+resizeCanvas();
+document.getElementById('gameVersion').textContent = `v${GAME_VERSION.replace(/\.0$/, '')}`;
+applyIncomingHash(true);
+
+state = createState('shift', { isDemo: true });
+spawnOpeningPassengers(2);
+updateInfoStrip();
+renderDock();
+requestAnimationFrame(loop);
