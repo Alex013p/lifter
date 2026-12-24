@@ -149,6 +149,7 @@ def main():
 
         # --- Урок і підказки: __frame - один кадр справжнього циклу, час рухає тест
         page = new_page(); page.goto(url + '#shift=ABCD', wait_until='load')
+        page.fill('#nicknameInput', 'Новачок')
         page.click('#btnStartShift')
         page.evaluate("""() => {
           window.play = sec => { for (let i = 0; i < sec * 60; i++) window.__frame((window.__ts = (window.__ts || performance.now()) + 1000 / 60)); };
