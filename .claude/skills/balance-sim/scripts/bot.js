@@ -12,14 +12,14 @@ const BOT_SKILLS = {
 const BOT_PLANS = {
   none: { label: 'без покупок', next: () => null },
   cheap: { label: 'найдешевше з доступного', next: () => cheapestGoal() },
-  steady: { label: 'шахта 3, далі всі ліфти рівно', next: () => shaftGoal() || evenLiftGoal() || upgradeGoal() },
-  rush: { label: 'шахта 3, далі одразу KONE', next: () => shaftGoal() || liftGoal(0, 'kone') || liftGoal(1, 'kone') || liftGoal(2, 'kone') || upgradeGoal() },
-  otis: { label: 'шахта 3, три Otis, далі KONE', next: () => shaftGoal() || [0, 1, 2].map(i => liftGoal(i, 'otis')).find(Boolean) || [0, 1, 2].map(i => liftGoal(i, 'kone')).find(Boolean) || upgradeGoal() }
+  steady: { label: 'шахти, далі всі ліфти рівно', next: () => shaftGoal() || evenLiftGoal() || upgradeGoal() },
+  rush: { label: 'шахти, далі одразу KONE', next: () => shaftGoal() || liftGoal(0, 'kone') || liftGoal(1, 'kone') || liftGoal(2, 'kone') || upgradeGoal() },
+  otis: { label: 'шахти, три Otis, далі KONE', next: () => shaftGoal() || [0, 1, 2].map(i => liftGoal(i, 'otis')).find(Boolean) || [0, 1, 2].map(i => liftGoal(i, 'kone')).find(Boolean) || upgradeGoal() }
 };
 
 function shaftGoal() {
-  if (!state.shafts[2].locked) return null;
-  return { id: 'shaft3', cost: getShaft3Cost(state.mode), buy() { state.coins -= this.cost; const s = state.shafts[2]; s.locked = false; s.brandId = 'sovlift'; s.state = 'idle'; } };
+  const offer = getNextShaftOffer();
+  return offer && { id: `shaft${offer.shaftIdx + 1}`, cost: offer.cost, buy: () => buyShaft(offer.shaftIdx) };
 }
 function liftGoal(idx, brandId) {
   const s = state.shafts[idx];

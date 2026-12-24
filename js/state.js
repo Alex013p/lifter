@@ -25,16 +25,9 @@ let shownManualHint = false;
 let lastEndSummary = null;
 let hudCache = {};
 
-let layout = { w: 800, h: 600, roofH: 48, lobbyW: 250, shaftW: 160, floorH: 64, baseH: 42 };
+let layout = { w: 800, h: 600, roofH: 48, lobbyW: 250, floorH: 64, baseH: 42, shaftWidths: [178, 178, 178], cabMax: 118 };
 
-const SKYLINE = Array.from({ length: 18 }, (_, i) => ({
-  xFrac: i / 18,
-  wFrac: 0.045 + (i % 3) * 0.018,
-  h: 22 + ((i * 37) % 38),
-  winSeed: i * 13
-}));
-
-// Floating dust motes inside shafts, revealed by cabin volumetric lights
+// Порошинки в шахтах, їх видно лише у світлі кабіни
 const DUST_MOTES = Array.from({ length: 42 }, (_, i) => ({
   shaftIdx: i % NUM_SHAFTS,
   rx: 0.15 + ((i * 29) % 70) / 100,
@@ -87,10 +80,97 @@ function createState(mode, { isDemo = false, seed = generateSeedCode(), duel = n
     walkingIds: new Set(),
     shafts: isDemo
       ? [createShaft(0, 'otis', false), createShaft(1, 'schindler', false), createShaft(2, 'kone', false)]
-      : [createShaft(0, 'sovlift', false), createShaft(1, 'sovlift', false), createShaft(2, null, true)],
+      : [createShaft(0, 'sovlift', false), createShaft(1, null, true), createShaft(2, null, true)],
     activeEvent: null,
     particles: [], popups: []
   };
+}
+
+// =========================================================================
+// 5b. ШИРИНА ХОЛУ Й ШАХТ
+// =========================================================================
+// Відкриті шахти ділять місце порівну. Наступну зачинену видно вузькою смужкою справа, решти не видно зовсім.
+const SHAFT_MARGIN = 7;
+const SHAFT_SLIDE_TIME = 0.7;
+let shaftSlide = null; // зсув після купівлі шахти: { from, to, t }
+
+function getColumns(openCount) {
+  const { w } = layout;
+  const narrow = w < 560, i = openCount - 1;
+  const lobbyW = narrow
+    ? Math.max(108, Math.min([240, 200, 160][i], w * [0.42, 0.34, 0.30][i]))
+    : Math.max(140, Math.min([400, 340, 285][i], w * [0.38, 0.36, 0.34][i]));
+  const room = w - lobbyW - SHAFT_MARGIN * 2;
+  const peek = openCount < NUM_SHAFTS ? (narrow ? 36 : 56) : 0;
+  const shaftW = Math.min(openCount < NUM_SHAFTS ? 380 : Infinity, (room - peek) / openCount);
+  return {
+    lobbyW, cabMax: [150, 130, 118][i],
+    // Смужка наступної шахти забирає все, що лишилося справа: на широкому екрані це глуха стіна будинку
+    shaftWidths: Array.from({ length: NUM_SHAFTS }, (_, s) => s < openCount ? shaftW : s === openCount ? room - shaftW * openCount : 0)
+  };
+}
+
+function getColumnEdges(c) {
+  const edges = [0, c.lobbyW, c.lobbyW + SHAFT_MARGIN];
+  for (const width of c.shaftWidths) edges.push(edges[edges.length - 1] + width);
+  return edges;
+}
+
+// Пасажири, іскри й написи зсуваються разом із будинком
+function applyColumns(columns) {
+  const before = getColumnEdges(layout), after = getColumnEdges(columns);
+  const move = x => {
+    let i = before.length - 1;
+    while (i > 0 && x < before[i]) i--;
+    if (i === before.length - 1) return x - before[i] + after[i];
+    return after[i] + (x - before[i]) * (after[i + 1] - after[i]) / Math.max(1, before[i + 1] - before[i]);
+  };
+  if (state) {
+    for (const wk of state.walkers) { wk.x = move(wk.x); wk.startX = move(wk.startX); wk.targetX = move(wk.targetX); }
+    for (const item of [...state.particles, ...state.popups]) item.x = move(item.x);
+  }
+  Object.assign(layout, columns);
+}
+
+// Одразу ставить шахти на місце: нова гра, меню, інший розмір екрана
+function placeShafts() {
+  shaftSlide = null;
+  applyColumns(getColumns(state ? state.shafts.filter(s => !s.locked).length : NUM_SHAFTS));
+}
+
+function startShaftSlide() {
+  shaftSlide = {
+    from: { lobbyW: layout.lobbyW, cabMax: layout.cabMax, shaftWidths: layout.shaftWidths },
+    to: getColumns(state.shafts.filter(s => !s.locked).length), t: 0
+  };
+}
+
+function updateShaftSlide(dt) {
+  if (!shaftSlide) return;
+  const { from, to } = shaftSlide;
+  shaftSlide.t = Math.min(1, shaftSlide.t + dt / SHAFT_SLIDE_TIME);
+  const k = 1 - Math.pow(1 - shaftSlide.t, 3);
+  const mix = (a, b) => a + (b - a) * k;
+  applyColumns({
+    lobbyW: mix(from.lobbyW, to.lobbyW), cabMax: mix(from.cabMax, to.cabMax),
+    shaftWidths: from.shaftWidths.map((width, s) => mix(width, to.shaftWidths[s]))
+  });
+  if (shaftSlide.t >= 1) shaftSlide = null;
+}
+
+function getShaftW(s) { return layout.shaftWidths[s]; }
+function getShaftX(s) {
+  let x = layout.lobbyW + SHAFT_MARGIN;
+  for (let i = 0; i < s; i++) x += layout.shaftWidths[i];
+  return x;
+}
+// Шахта під пальцем або -1. Смужка зачиненої шахти приймає дотик аж до краю екрана
+function getShaftAt(x) {
+  for (let s = 0; s < NUM_SHAFTS; s++) {
+    const left = getShaftX(s), width = getShaftW(s);
+    if (width >= 1 && x >= left && (x < left + width || state.shafts[s].locked)) return s;
+  }
+  return -1;
 }
 
 function getScoreMult(combo) {
@@ -114,11 +194,13 @@ function updateInfoStrip() {
   const titleEl = document.getElementById('infoStripTitle');
   const subEl = document.getElementById('infoStripSub');
   const rightEl = document.getElementById('infoStripRight');
+  // Спокійна смуга світла вдень і темна ввечері, як решта панелей. Подія й дуель завжди на темному, щоб колір було видно
+  inner.classList.toggle('strip-loud', Boolean(state && !state.isDemo && (state.activeEvent || state.duel)));
   if (!state || state.isDemo) {
-    inner.style.borderColor = 'rgba(255,255,255,0.10)';
+    inner.style.borderColor = '';
     iconEl.innerHTML = '';
     titleEl.textContent = 'Демо-режим ОСББ';
-    titleEl.style.color = '#94a3b8';
+    titleEl.style.color = '';
     subEl.textContent = 'Тисніть у потрібну шахту або тягніть кабіну';
     rightEl.innerHTML = '';
     return;
@@ -160,10 +242,10 @@ function updateInfoStrip() {
   }
 
   const ph = getCurrentPhase();
-  inner.style.borderColor = 'rgba(255,255,255,0.10)';
+  inner.style.borderColor = '';
   iconEl.innerHTML = '';
   titleEl.textContent = ph.name;
-  titleEl.style.color = '#e2e8f0';
+  titleEl.style.color = '';
   subEl.textContent = state.mode === 'career' ? `День ${state.day} • #${state.seed}` : `Зміна #${state.seed}`;
   rightEl.innerHTML = '';
 }

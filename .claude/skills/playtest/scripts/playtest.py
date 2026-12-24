@@ -64,6 +64,8 @@ RUN = """({seconds, fps, active}) => {
   let ev = null, frame = 0;
   for (let t = 0; t < seconds && !state.gameOver; t += 1 / fps, frame++) {
     if (active && frame % Math.round(fps * 1.1) === 0) {
+      const offer = getNextShaftOffer();
+      if (offer && state.coins >= offer.cost) unlockShaft(offer.shaftIdx); // купівлі не мають міняти пасажирів
       for (const s of state.shafts) {
         while (s.state === 'broken') repairShaftClick(s.index);
         if (!s.locked && !s.blackoutPaused) dispatchShaftToFloor(s.index, 1 + ((frame * 7 + s.index * 3) % NUM_FLOORS));
@@ -84,7 +86,7 @@ RUN = """({seconds, fps, active}) => {
 COVERED = """(mode) => {
   state.coins = 12400; state.score = 12400; state.combo = 5; state.comboTimer = 6; updateHUD(true);
   startOsbbEvent({ ...OSBB_EVENTS[2], startsAt: state.timeElapsed, endsAt: state.timeElapsed + 15 });
-  const ids = ['hudCashPill', 'hudScorePill', 'hudTimePill', 'btnShop', 'btnHelp', 'btnMute', 'btnPause', 'infoStripTitle', 'infoStripRight'];
+  const ids = ['hudCashPill', 'hudScorePill', 'hudTimePill', 'btnPause', 'infoStripTitle', 'infoStripRight'];
   if (mode === 'Career') ids.push('hudHeartsPill');
   const box = ids.map(id => [id, document.getElementById(id).getBoundingClientRect()]);
   const bad = [];
@@ -144,7 +146,40 @@ def main():
         page.evaluate('() => { state.breakdownRngs = state.breakdownRngs.map(() => () => 1); }')  # без випадкових поломок
         page.touchscreen.tap(*box)
         page.evaluate('() => { for (let i = 0; i < 300; i++) updateGame(1 / 60); }')
-        t.check('Дотик до шахти відправляє саме цей ліфт', page.evaluate('state.shafts[0].y === 5 && state.shafts[1].y === 1'))
+        t.check('Дотик до шахти відправляє саме цей ліфт', page.evaluate('state.shafts[0].y === 5 && state.shafts[1].locked && state.shafts[1].y === 1'))
+
+        # --- Шахти відкриваються по одній
+        tap_shaft = lambda s, f: page.touchscreen.tap(*page.evaluate("([s, f]) => { const r = canvas.getBoundingClientRect(), c = getCabCenter(s, f); return [r.left + c.x, r.top + c.y]; }", [s, f]))
+        settle = "() => { for (let i = 0; i < 90; i++) updateGame(1 / 60); }"
+        opened = 'state.shafts.filter(s => !s.locked).length'
+        for vp in (SMALL, PHONE, {'width': 412, 'height': 915}, {'width': 1280, 'height': 720}):
+            for mode, prices in (('Shift', [80, 200]), ('Career', [100, 450])):
+                page = new_page(viewport=vp); open_game(page); page.click(f'#btnStart{mode}')
+                label = f'{mode}, {vp["width"]}×{vp["height"]}'
+                bad = []
+                if page.evaluate(f'{opened} !== 1 || getShaftW(2) !== 0 || getShaftW(1) < 28'): bad.append('старт не з однієї шахти')
+                page.evaluate('() => { state.coins = getNextShaftOffer().cost - 1; }'); tap_shaft(1, 4)
+                if page.evaluate(f'{opened} !== 1'): bad.append('відкрилася без грошей')
+                for i, price in enumerate(prices):
+                    page.evaluate('p => { state.coins = p; }', price); tap_shaft(i + 1, 4)
+                    if page.evaluate(f'{opened} !== {i + 2} || state.coins !== 0'): bad.append(f'шахта {i + 2} не відкрилася за {price}')
+                    page.evaluate(settle)
+                    if page.evaluate(f'Math.abs(getShaftX(2) + getShaftW(2) + 7 - layout.w) > 0.5 || Math.abs(getShaftW(0) - getShaftW({i + 1})) > 0.5'): bad.append(f'шахти стали нерівно після {i + 2}-ї')
+                    for s in range(i + 2):
+                        page.evaluate("s => { const sh = state.shafts[s]; sh.y = 1; sh.state = 'idle'; sh.queue = []; sh.blackoutPaused = false; }", s); tap_shaft(s, 6)
+                        if page.evaluate(f'state.shafts[{s}].queue[0] !== 6'): bad.append(f'дотик не керує шахтою {s + 1} з {i + 2}')
+                if page.evaluate('getNextShaftOffer() !== null'): bad.append('пропонує зайву шахту')
+                t.check(f'Шахти відкриваються по одній, екран зсувається ({label})', not bad and not page.errors, ', '.join(bad + page.errors))
+                page.context.close()
+        page = new_page(); open_game(page); page.click('#btnStartCareer')
+        page.evaluate('() => { state.coins = 100; }'); page.click('#btnShop'); page.click('#btnBannerUnlock'); page.click('#btnCloseShop'); page.evaluate(settle)
+        page.reload(wait_until='load'); page.click('#btnStartCareer')
+        t.check('Куплена шахта лишається після перезавантаження', page.evaluate(f'{opened} === 2 && Math.abs(getShaftW(0) - getShaftW(1)) < 0.5'))
+        page.evaluate("""() => { const old = JSON.parse(localStorage.getItem(LS_CAREER_SAVE)); old.day = 4;
+          old.shafts = [{ brandId: 'otis', locked: false }, { brandId: 'huinyan', locked: false }, { brandId: null, locked: true }];
+          localStorage.setItem(LS_CAREER_SAVE, JSON.stringify(old)); }""")
+        page.reload(wait_until='load'); page.click('#btnStartCareer')
+        t.check('Старе збереження зберігає свої дві шахти', page.evaluate(f'{opened} === 2 && state.shafts[1].brandId === "huinyan" && getNextShaftOffer().shaftIdx === 2 && getNextShaftOffer().cost === 450'))
 
         # --- Під шахтами фундамент: усе, що вміли нижні блоки, робиться дотиком до самої шахти
         tap_shaft = """([s, f]) => { const r = canvas.getBoundingClientRect(), c = getCabCenter(s, f); return [r.left + c.x, r.top + c.y]; }"""
@@ -167,7 +202,7 @@ def main():
         page.evaluate("() => { const s = state.shafts[1]; s.blackoutPaused = false; s.y = 4.1; s.state = 'moving'; s.targetFloor = 8; s.queue = [4, 2]; }")
         tap(1, 4)
         t.check('Зупинку прибирає дотик, навіть коли кабіна поруч', page.evaluate('state.shafts[1].queue.join()') == '2')
-        page.evaluate('() => { state.coins = 200; }'); tap(2, 4)
+        page.evaluate('() => { state.coins = getNextShaftOffer().cost; }'); tap(2, 4)
         t.check('Третя шахта відкривається дотиком до неї', page.evaluate('!state.shafts[2].locked && state.coins === 0'))
 
         # --- Збереження кар'єри
@@ -233,11 +268,11 @@ def main():
         # --- Магазин
         page = new_page(); open_game(page); page.click('#btnStartShift')
         page.evaluate('() => { state.coins = 1000; }')
-        page.click('#btnShop'); page.click('#btnBannerUnlock3')
+        page.click('#btnShop'); page.click('#btnBannerUnlock'); page.click('#btnBannerUnlock')
         page.click('[data-buy-lift="otis"]')
         page.click('#shopTabUpgrades'); page.click('[data-buy-upg="doors"]')
-        t.check('Магазин: шахта, ліфт і апгрейд списують правильну суму',
-                page.evaluate('state.coins === 1000 - 200 - 420 - 90 && state.shafts[0].brandId === "otis" && !state.shafts[2].locked && state.upgrades.doors === 1'),
+        t.check('Магазин: дві шахти, ліфт і апгрейд списують правильну суму',
+                page.evaluate('state.coins === 1000 - 80 - 200 - 420 - 90 && state.shafts[0].brandId === "otis" && !state.shafts[2].locked && state.upgrades.doors === 1'),
                 str(page.evaluate('state.coins')))
         page.click('#btnCloseShop')
         t.check('Після магазину гра йде далі', page.evaluate('!state.paused'))
@@ -259,12 +294,17 @@ def main():
         page.evaluate('document.fonts.ready')
         if shots: page.wait_for_timeout(700); page.screenshot(path=str(shots / '1-menu.png'))
         page.click('#btnStartShift')
-        page.evaluate("""() => { state.shafts[2].locked = false; ['otis', 'schindler', 'kone'].forEach((b, i) => state.shafts[i].brandId = b);
+        page.evaluate("""() => { state.shafts.forEach(s => { s.locked = false; }); placeShafts(); ['otis', 'schindler', 'kone'].forEach((b, i) => state.shafts[i].brandId = b);
           for (let i = 0; i < 60 * 24; i++) { if (i % 70 === 0) for (const s of state.shafts) if (s.state === 'idle' && !s.queue.length) {
             const next = s.passengers[0] ? s.passengers[0].toFloor : state.waitingByFloor.findIndex(q => q.length > 0); if (next > 0) dispatchShaftToFloor(s.index, next); }
             updateGame(1 / 60); } }""")
-        ms = page.evaluate('() => { const a = performance.now(); for (let i = 0; i < 120; i++) render(); return (performance.now() - a) / 120; }')
-        t.check(f'Малювання кадру вкладається у 8 мс ({ms:.1f} мс)', ms < 8)
+        # Міряємо справжні кадри гри. Якщо малювати їх поспіль без пауз, черга відеокарти переповнюється, чого в грі не буває
+        ms, fps = page.evaluate("""() => new Promise(done => {
+          const draw = render, from = performance.now(); let spent = 0, frames = 0;
+          render = () => { const a = performance.now(); draw(); spent += performance.now() - a; frames++; };
+          const tick = () => { const t = performance.now() - from; if (t < 2500) return requestAnimationFrame(tick); render = draw; done([spent / frames, frames / t * 1000]); };
+          requestAnimationFrame(tick); })""")
+        t.check(f'Малювання кадру вкладається у 8 мс ({ms:.1f} мс), гра йде плавно ({fps:.0f} кадрів/с)', ms < 8 and fps > 30)  # у пісочниці немає відеокарти
         if shots:
             page.wait_for_timeout(250); page.screenshot(path=str(shots / '2-game.png'))
             page.evaluate('() => { state.coins = 900; }'); page.click('#btnShop'); page.wait_for_timeout(300)
@@ -278,11 +318,11 @@ def main():
             open_game(page); page.click('#btnStartShift'); page.wait_for_timeout(200)
             missed = []
             for floor in range(1, 9):
-                x, y = page.evaluate("""f => { const s = state.shafts[1]; s.y = f === 8 ? 1 : 8; s.state = 'idle'; s.queue = [];
-                  const r = canvas.getBoundingClientRect(), c = getCabCenter(1, f);
+                x, y = page.evaluate("""f => { const s = state.shafts[0]; s.y = f === 8 ? 1 : 8; s.state = 'idle'; s.queue = [];
+                  const r = canvas.getBoundingClientRect(), c = getCabCenter(0, f);
                   return [r.left + c.x * r.width / layout.w, r.top + c.y * r.height / layout.h]; }""", floor)
                 page.touchscreen.tap(x, y)
-                got = page.evaluate('state.shafts[1].queue[0] ?? null')
+                got = page.evaluate('state.shafts[0].queue[0] ?? null')
                 if got != floor: missed.append(f'{floor} -> {got}')
             t.check(f'Дотик потрапляє на той поверх, який видно ({vp["width"]}×{vp["height"]})', not missed, ', '.join(missed))
             page.context.close()

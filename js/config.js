@@ -1,7 +1,7 @@
 // =========================================================================
 // 0. CLOUD LEADERBOARD CONFIG (Optional Firebase Realtime DB REST URL)
 // =========================================================================
-const GAME_VERSION = '6.3.0';
+const GAME_VERSION = '6.5.0';
 const PUBLIC_URL = 'https://alex013p.github.io/lifter/';
 const FIREBASE_DB_URL = ''; // Вставте URL Firebase Realtime DB (напр. https://your-app-default-rtdb.europe-west1.firebasedatabase.app)
 
@@ -125,7 +125,9 @@ const BRAND_MAP = Object.fromEntries(ELEVATOR_BRANDS.map(b => [b.id, b]));
 function getBrandName(b) { return safeNamesMode ? b.safeName : b.name; }
 function getBrandShort(b) { return safeNamesMode ? b.safeShort : b.short; }
 function getBrandCost(brand, mode) { return mode === 'career' ? brand.costCareer : brand.costShift; }
-function getShaft3Cost(mode) { return mode === 'career' ? 450 : 200; }
+// Гра починається з однією шахтою, решту відкривають по черзі. Перше число - для стартової шахти
+const SHAFT_COSTS = { shift: [0, 80, 200], career: [0, 100, 450] };
+function getShaftCost(mode, shaftIdx) { return SHAFT_COSTS[mode === 'career' ? 'career' : 'shift'][shaftIdx]; }
 
 const TRADE_IN_RATE = 0.25;
 function getTradeIn(brand, mode) { return Math.floor(getBrandCost(brand, mode) * TRADE_IN_RATE); }
@@ -165,7 +167,12 @@ const ARCHETYPES = {
 };
 const REGULAR_ARCH_KEYS = ['manager', 'grandma', 'student', 'courier', 'fashionista', 'builder'];
 
+// Спокійний початок: одна шахта має встигати за пасажирами, доки гравець збирає на другу.
+// Залежить лише від часу, а не від покупок, тому однаковий для всіх гравців
+const CAREER_WARMUP = { until: CAREER_DAY_DURATION, interval: 3.80 }; // увесь перший день
+
 const SHIFT_PHASES = [
+  { end: 25,  name: 'Перші сусіди',   interval: 3.40, bias: 'morning', vip: 0.12 },
   { end: 45,  name: 'Ранковий виїзд', interval: 2.35, bias: 'morning', vip: 0.12 },
   { end: 95,  name: 'Денний рух',     interval: 1.95, bias: 'mixed',   vip: 0.18 },
   { end: 140, name: 'Вечірній наплив',interval: 1.70, bias: 'evening', vip: 0.24 },
@@ -181,7 +188,7 @@ const OSBB_EVENTS = [
 const TUTORIAL_STEPS = [
   {
     iconKey: 'tutTouch', title: 'Ручне керування шахтами',
-    desc: 'Тисни на будь-який поверх усередині Шахти 1, 2 або 3, щоб послати саме ЦЕЙ ліфт (до 3 зупинок у черзі). Або потягни кабіну пальцем вгору-вниз по її шахті!',
+    desc: 'Тисни на будь-який поверх усередині шахти, щоб послати туди її ліфт (до 3 зупинок у черзі). Або потягни кабіну пальцем вгору-вниз по шахті!',
     btn: 'ОК, далі →', highlightShop: false
   },
   {
@@ -196,7 +203,7 @@ const TUTORIAL_STEPS = [
   },
   {
     iconKey: 'tutShop', title: 'Магазин і прокачка',
-    desc: 'Заробляй чайові ₴, відкривай 3-тю шахту та апгрейдь ліфти аж до KONE DX! Зайву зупинку з черги прибирає ще один дотик до того самого поверху.',
+    desc: 'Заробляй чайові ₴, відкривай нові шахти та апгрейдь ліфти аж до KONE DX! Зайву зупинку з черги прибирає ще один дотик до того самого поверху.',
     btn: 'Поїхали!', highlightShop: true
   }
 ];

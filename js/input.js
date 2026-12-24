@@ -27,11 +27,11 @@ canvas.addEventListener('pointerdown', (e) => {
     return;
   }
 
-  const shaftIdx = Math.floor((x - layout.lobbyW - 7) / layout.shaftW);
-  if (shaftIdx < 0 || shaftIdx >= NUM_SHAFTS) return;
+  const shaftIdx = getShaftAt(x);
+  if (shaftIdx < 0) return;
 
   const shaft = state.shafts[shaftIdx];
-  if (shaft.locked) { unlockShaft3(false); return; }
+  if (shaft.locked) { unlockShaft(shaftIdx); return; }
   // Лагодити можна й під час блекауту, тому поломка йде першою
   if (shaft.state === 'broken') { repairShaftClick(shaftIdx); return; }
   if (shaft.blackoutPaused) { showToast('Блекаут! Працює лише ліфт на генераторі.'); return; }

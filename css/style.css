@@ -22,7 +22,7 @@ html, body {
   touch-action: none;
   padding-top: env(safe-area-inset-top);
   padding-bottom: env(safe-area-inset-bottom);
-  background: radial-gradient(circle at 50% 0%, #17274a 0%, #090e1c 65%, #050811 100%);
+  background: var(--sky-top, #0c1330);
   color: #f8fafc;
   font-family: 'Manrope', system-ui, -apple-system, sans-serif;
 }
@@ -184,8 +184,69 @@ canvas#fxCanvas {
 ::-webkit-scrollbar-track { background: rgba(15, 23, 42, 0.35); }
 ::-webkit-scrollbar-thumb { background: rgba(148, 163, 184, 0.45); border-radius: 999px; }
 
-/* Смуга статусу лежить над тінню верхньої панелі, інакше час і події виглядають тьмяними */
+/* Верхня панель: світле скло вдень, темне ввечері й уночі. Клас sky-light ставить js/scene.js */
+body {
+  --cell-top: rgba(48, 62, 104, 0.92); --cell-bottom: rgba(16, 23, 46, 0.94);
+  --cell-edge: rgba(255, 255, 255, 0.34); --cell-rim: rgba(255, 255, 255, 0.14); --cell-shadow: rgba(3, 6, 20, 0.45);
+  --cell-text: #ffffff; --cell-sub: #c3cdea; --cell-track: rgba(255, 255, 255, 0.18);
+}
+body.sky-light {
+  --cell-top: rgba(255, 255, 255, 0.97); --cell-bottom: rgba(232, 240, 252, 0.94);
+  --cell-edge: #ffffff; --cell-rim: rgba(60, 90, 150, 0.16); --cell-shadow: rgba(40, 70, 130, 0.24);
+  --cell-text: #15203c; --cell-sub: #4a5878; --cell-track: rgba(30, 50, 100, 0.16);
+}
+.hud-row { display: flex; align-items: stretch; gap: 8px; height: 48px; }
+.hud-cell, .hud-shop { position: relative; min-width: 0; border-radius: 16px; font-variant-numeric: tabular-nums; line-height: 1.1; }
+.hud-cell, #infoStripInner {
+  color: var(--cell-text);
+  background: linear-gradient(180deg, var(--cell-top), var(--cell-bottom));
+  box-shadow: inset 0 1px 0 var(--cell-edge), inset 0 0 0 1px var(--cell-rim), 0 4px 12px var(--cell-shadow);
+}
+.hud-cell { display: flex; flex-direction: column; justify-content: center; gap: 7px; padding: 0 12px; }
+.hud-time { flex: 1; }
+.hud-value { display: flex; align-items: center; justify-content: center; gap: 5px; font-weight: 800; font-size: 17px; white-space: nowrap; }
+#hudCombo { font-size: 13px; color: var(--cell-sub); }
+#hudSkyIcon { display: flex; width: 17px; height: 17px; }
+#hudSkyIcon svg { width: 100%; height: 100%; }
+.sky-light #hudSkyIcon { filter: brightness(0.72) saturate(1.5); }
+.hud-bar { display: block; height: 4px; border-radius: 2px; overflow: hidden; background: var(--cell-track); }
+.hud-bar > span { display: block; height: 100%; border-radius: 2px; background: #3f9cff; }
+.hud-bar-combo > span { background: linear-gradient(90deg, #ff9f1c, #ff5470); }
+.hud-pause { width: 48px; flex: none; align-items: center; padding: 0; }
+
+.hud-shop {
+  flex: none; display: flex; align-items: center; gap: 7px; padding: 0 12px 0 8px; overflow: hidden; text-align: left; color: #3d2300;
+  background: linear-gradient(180deg, #ffe48a 0%, #ffc83f 46%, #f7a81b 100%);
+  box-shadow: inset 0 1px 0 #fff6d0, inset 0 -2px 0 rgba(150, 80, 0, 0.32), 0 4px 12px rgba(230, 140, 10, 0.36);
+}
+.hud-shop::before {
+  content: ''; position: absolute; inset: 2px 3px 52%; border-radius: 13px 13px 20px 20px;
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.72), rgba(255, 255, 255, 0.08));
+}
+.hud-shop > * { position: relative; flex: none; }
+.hud-shop:active, .hud-pause:active { transform: translateY(1px) scale(0.98); }
+.hud-shop-text { display: flex; flex-direction: column; align-items: flex-start; }
+#hudCashPill { font-weight: 800; font-size: 17px; }
+.hud-label { font-weight: 800; font-size: 12px; }
+.hud-shop .hud-shop-goal { position: absolute; left: 0; right: 0; bottom: 0; height: 4px; background: rgba(110, 55, 0, 0.28); }
+.hud-shop-goal > span { display: block; height: 100%; background: #0f9d6b; }
+.hud-shop #shopBadge {
+  position: absolute; top: 4px; right: 4px; width: 16px; height: 16px; border-radius: 50%;
+  background: #e11d48; color: #ffffff; font-size: 11px; font-weight: 800; line-height: 16px; text-align: center;
+}
+@media (max-width: 379px) {
+  .hud-row { gap: 6px; }
+  .hud-cell { padding: 0 9px; }
+  .hud-pause { width: 44px; padding: 0; }
+}
+
+/* Смуга статусу лежить над тінню верхньої панелі, інакше події виглядають тьмяними */
 #infoStripBar { z-index: 31; }
-#infoStripInner { box-shadow: inset 0 1px 0 var(--glass-highlight), 0 4px 12px rgba(0, 0, 0, 0.35); }
-/* Час і серця у смузі статусу на телефоні: без власної рамки */
-#infoStripStats .gloss-pill { background: none; border: 0; box-shadow: none; backdrop-filter: none; -webkit-backdrop-filter: none; padding: 0; }
+#infoStripInner {
+  display: flex; align-items: center; justify-content: space-between; gap: 8px; height: 26px; padding: 0 10px;
+  border-radius: 13px; border: 1px solid transparent; font-size: 12px; font-weight: 700; overflow: hidden;
+}
+#infoStripTitle { font-weight: 800; }
+#infoStripSub { color: var(--cell-sub); }
+#infoStripInner.strip-loud { --cell-sub: #c3cdea; color: #ffffff; background: linear-gradient(180deg, #26345e, #111a36); }
+#infoStripIcon:empty { display: none; }

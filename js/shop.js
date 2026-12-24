@@ -41,28 +41,31 @@ function renderShop() {
     tUpg.className = 'btn-3d btn-slate py-2 rounded-xl font-display font-bold text-xs';
     shaftTabs.classList.remove('hidden');
 
-    if (state.shafts[2].locked) {
-      const cost = getShaft3Cost(state.mode);
+    const offer = getNextShaftOffer();
+    if (offer) {
+      const { cost, shaftIdx } = offer;
       const can = state.coins >= cost;
       banner.classList.remove('hidden');
       banner.innerHTML = `
         <div class="hazard-bg rounded-2xl p-3 border ${can ? 'border-emerald-400' : 'border-amber-400/40'} flex items-center justify-between gap-3">
           <div>
-            <div class="font-display font-extrabold text-xs sm:text-sm text-amber-300">ВІДКРИТИ 3-ТЮ ШАХТУ</div>
+            <div class="font-display font-extrabold text-xs sm:text-sm text-amber-300">ВІДКРИТИ ${shaftIdx === 1 ? '2-ГУ' : '3-ТЮ'} ШАХТУ</div>
             <div class="text-xs text-slate-200">+1 активний ліфт у будинку одразу!</div>
           </div>
-          <button id="btnBannerUnlock3" ${can ? '' : 'disabled'} class="btn-3d ${can ? 'btn-emerald' : 'btn-slate opacity-50 cursor-not-allowed'} px-4 py-2 rounded-xl font-display font-extrabold text-xs shrink-0 flex items-center gap-1.5">
+          <button id="btnBannerUnlock" ${can ? '' : 'disabled'} class="btn-3d ${can ? 'btn-emerald' : 'btn-slate opacity-50 cursor-not-allowed'} px-4 py-2 rounded-xl font-display font-extrabold text-xs shrink-0 flex items-center gap-1.5">
             ${SVG_ICONS.lock}<span>${cost} ₴</span>
           </button>
         </div>
       `;
-      const bBtn = document.getElementById('btnBannerUnlock3');
-      if (bBtn) bBtn.addEventListener('click', () => { unlockShaft3(true); renderShop(); });
+      const bBtn = document.getElementById('btnBannerUnlock');
+      if (bBtn) bBtn.addEventListener('click', () => { unlockShaft(shaftIdx, true); renderShop(); });
     } else {
       banner.classList.add('hidden');
     }
 
-    shaftTabs.innerHTML = state.shafts.map((sh, i) => {
+    const visible = state.shafts.filter(sh => !sh.locked || sh.index === offer.shaftIdx);
+    shaftTabs.style.gridTemplateColumns = `repeat(${visible.length}, minmax(0, 1fr))`;
+    shaftTabs.innerHTML = visible.map((sh, i) => {
       const act = i === shopSelectedShaft;
       const lbl = sh.locked ? 'Закрито' : getBrandShort(BRAND_MAP[sh.brandId]);
       const cls = act ? 'bg-sky-500/25 border-sky-400 text-white' : 'bg-slate-950/70 border-white/10 text-slate-400';
@@ -79,7 +82,7 @@ function renderShop() {
 
     const curShaft = state.shafts[shopSelectedShaft];
     if (curShaft.locked) {
-      body.innerHTML = '<div class="p-6 text-center text-sm text-slate-300">Спочатку розблокуйте 3-тю шахту за допомогою банера вище.</div>';
+      body.innerHTML = '<div class="p-6 text-center text-sm text-slate-300">Щоб поставити сюди ліфт, спершу відкрийте шахту кнопкою вище.</div>';
       return;
     }
 

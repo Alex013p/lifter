@@ -4,7 +4,8 @@
 function getNextCheapestGoal() {
   if (!state || state.isDemo) return { minCost: 9999, canAfford: false };
   let minCost = Infinity;
-  if (state.shafts[2].locked) minCost = Math.min(minCost, getShaft3Cost(state.mode));
+  const offer = getNextShaftOffer();
+  if (offer) minCost = Math.min(minCost, offer.cost);
   for (const s of state.shafts) {
     if (s.locked || !s.brandId) continue;
     const ci = ELEVATOR_BRANDS.findIndex(b => b.id === s.brandId);
@@ -18,15 +19,6 @@ function getNextCheapestGoal() {
     if (lvl < u.maxLvl) minCost = Math.min(minCost, getUpgradeCost(u, lvl, state.mode));
   }
   return { minCost, canAfford: state.coins >= minCost };
-}
-
-// На телефоні час і серця не вміщуються поруч із кнопками, тому живуть у смузі під ними
-function placeHudStats() {
-  const home = document.getElementById(window.innerWidth < 640 ? 'infoStripStats' : 'hudStats');
-  for (const id of ['hudTimePill', 'hudHeartsPill']) {
-    const pill = document.getElementById(id);
-    if (pill.parentElement !== home) home.appendChild(pill);
-  }
 }
 
 function updateHUD(force = false) {
@@ -54,11 +46,17 @@ function updateHUD(force = false) {
 
   const secs = Math.max(0, Math.ceil(state.timeLeft));
   const timerTxt = state.mode === 'career'
-    ? `Д${state.day}`
+    ? `День ${state.day}`
     : `${String(Math.floor(secs / 60)).padStart(2, '0')}:${String(secs % 60).padStart(2, '0')}`;
   if (hudCache.timerTxt !== timerTxt) {
     hudCache.timerTxt = timerTxt;
     document.getElementById('hudTimer').textContent = timerTxt;
+  }
+  const duration = state.mode === 'career' ? CAREER_DAY_DURATION : SHIFT_DURATION;
+  const timePct = Math.round(Math.min(1, Math.max(0, 1 - state.timeLeft / duration)) * 100);
+  if (hudCache.timePct !== timePct) {
+    hudCache.timePct = timePct;
+    document.getElementById('hudTimeBar').style.width = `${timePct}%`;
   }
 
   const ph = getCurrentPhase();

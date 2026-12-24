@@ -56,6 +56,7 @@ for (const skill of skills) for (const plan of plans) {
   };
   const when = id => { const l = sorted(rows, r => r.bought[id]); return `${share(rows, r => id in r.bought)}%${l.length ? ` (${mode === 'career' ? `день ${pct(l, 0.5)}` : `${Math.round(pct(l, 0.5))} с`})` : ''}`; };
   if (mode === 'career') row['днів (медіана)'] = pct(sorted(rows, r => r.day), 0.5);
+  row['шахта 2'] = when('shaft2');
   row['шахта 3'] = when('shaft3');
   row['KONE DX'] = when('kone');
   if (mode === 'shift') row['ранги S/A/B/C, %'] = [[5500, 1e9], [3500, 5500], [1800, 3500], [-1, 1800]].map(([a, b]) => share(rows, r => r.score >= a && r.score < b)).join('/');
