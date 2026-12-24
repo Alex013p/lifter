@@ -214,6 +214,48 @@ def main():
         t.check('У тексті виклику немає довгого тире', '—' not in text)
         t.check('Жодної помилки в консолі за сесію', not page.errors, '; '.join(page.errors))
 
+        page = new_page(viewport=SMALL); open_game(page)
+        own = page.evaluate('''async () => { const isNew = await LeaderboardService.submit({ nickname: 'Олександр', mode: 'shift', seed: 'AB23',
+          score: 1000, bestLift: 'KONE DX', delivered: 40, cleanTrips: 10, day: 1 });
+          return isNew && (await LeaderboardService.fetchRecords('shift')).some(r => r.score === 1000); }''')
+        t.check('Тезка вигаданого гравця бачить свій результат і рекорд', own)
+
+        # --- Спільний рейтинг: замість Firebase відповідає тест
+        cloud, asked, cors = {'shift': {}, 'career': {}}, [], {'Access-Control-Allow-Origin': '*'}
+        def fake_firebase(route):
+            req = route.request
+            mode = req.url.split('/scores/')[1].split('.json')[0]
+            if req.method == 'POST':
+                cloud[mode][f'id{len(cloud[mode])}'] = json.loads(req.post_data)
+                return route.fulfill(json={'name': 'id'}, headers=cors)
+            asked.append(req.url)
+            route.fulfill(content_type='application/json', body=json.dumps(cloud[mode] or None), headers=cors)
+        config = re.sub(r"FIREBASE_DB_URL = '[^']*'", "FIREBASE_DB_URL = 'https://lifter.test'", (ROOT / 'js/config.js').read_text())
+        def cloud_page(handler):
+            page = new_page(viewport=SMALL)
+            page.route('**/js/config.js*', lambda r: r.fulfill(content_type='text/javascript', body=config))
+            page.route('https://lifter.test/**', handler)
+            open_game(page)
+            return page
+        def board(page):
+            page.evaluate("openLeaderboard('shift')")
+            page.wait_for_function("!document.getElementById('leaderboardList').textContent.includes('Завантаження')", timeout=10000, polling=100)
+            return page.inner_text('#leaderboardList'), page.inner_text('#lbStorageBadge')
+        first, second = cloud_page(fake_firebase), cloud_page(fake_firebase)
+        text, badge = board(first)
+        t.check('Спільний рейтинг: порожня база не показує вигаданих гравців', 'Олександр' not in text and badge == 'Хмара', text)
+        first.evaluate('''async () => { for (const score of [900, 1500, 1200]) await LeaderboardService.submit({ nickname: 'Аня', mode: 'shift', seed: 'AB23',
+          score, bestLift: 'KONE DX', delivered: 40, cleanTrips: 10, day: 1 }); await LeaderboardService.pendingSubmit; }''')
+        text, _ = board(second)
+        t.check('Спільний рейтинг: другий телефон бачить найкращий результат одним рядком', text.count('Аня') == 1 and '1500' in text, text)
+        t.check('Спільний рейтинг: завантажуються лише найкращі записи', all('orderBy=' in u and 'limitToLast=' in u for u in asked), str(asked))
+        t.check('Спільний рейтинг: час запису ставить сервер', all(r['ts'] == {'.sv': 'timestamp'} for r in cloud['shift'].values()))
+        if shots: second.screenshot(path=str(shots / '5-leaderboard.png'))
+        offline = cloud_page(lambda r: r.abort())
+        text, badge = board(offline)
+        t.check("Спільний рейтинг: без зв'язку гра це каже й працює далі", badge == 'Офлайн' and 'Олександр' not in text and not offline.errors, text)
+        if shots: offline.screenshot(path=str(shots / '6-leaderboard-offline.png'))
+
         # --- Вигляд і швидкодія зі справжнім циклом анімації
         page = new_page(manual=False); open_game(page, '#shift=ABCD')
         page.evaluate('document.fonts.ready')
