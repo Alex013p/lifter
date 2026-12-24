@@ -28,5 +28,5 @@ python3 .claude/skills/playtest/scripts/playtest.py --shots .cache/shots
 - стан гри доступний у `page.evaluate` за назвою `state`.
 
 ## Якщо не запускається
-- Немає Playwright: `pip install playwright --break-system-packages && playwright install chromium`.
+- Немає Playwright: `pip install playwright --break-system-packages`. У хмарі браузер уже є, скрипт знайде його сам. На власному комп'ютері ще потрібно `playwright install chromium`.
 - «Стилі не зібрано»: немає доступу до npm. Логіку перевірено, а вигляд - ні, так і напиши.
