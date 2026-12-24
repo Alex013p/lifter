@@ -25,7 +25,7 @@ let shownManualHint = false;
 let lastEndSummary = null;
 let hudCache = {};
 
-let layout = { w: 800, h: 600, roofH: 48, lobbyW: 250, shaftW: 160, floorH: 64 };
+let layout = { w: 800, h: 600, roofH: 48, lobbyW: 250, shaftW: 160, floorH: 64, baseH: 42 };
 
 const SKYLINE = Array.from({ length: 18 }, (_, i) => ({
   xFrac: i / 18,
@@ -199,7 +199,6 @@ function startOsbbEvent(ev) {
   state.activeEvent = { ...ev, timeLeft: ev.endsAt - state.timeElapsed, genShaftIdx };
   sfx.eventChime();
   updateInfoStrip();
-  renderDock();
 }
 
 function clearActiveEvent() {
@@ -207,7 +206,6 @@ function clearActiveEvent() {
   for (const s of state.shafts) s.blackoutPaused = false;
   state.activeEvent = null;
   updateInfoStrip();
-  renderDock();
 }
 
 // Події йдуть за розкладом зміни, а не за таймером, тому однакові для всіх гравців

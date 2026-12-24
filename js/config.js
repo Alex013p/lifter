@@ -1,7 +1,7 @@
 // =========================================================================
 // 0. CLOUD LEADERBOARD CONFIG (Optional Firebase Realtime DB REST URL)
 // =========================================================================
-const GAME_VERSION = '6.2.2';
+const GAME_VERSION = '6.3.0';
 const PUBLIC_URL = 'https://alex013p.github.io/lifter/';
 const FIREBASE_DB_URL = ''; // Вставте URL Firebase Realtime DB (напр. https://your-app-default-rtdb.europe-west1.firebasedatabase.app)
 
@@ -202,12 +202,12 @@ const TUTORIAL_STEPS = [
   },
   {
     iconKey: 'tutWrench', title: 'Поломки та події ОСББ',
-    desc: 'Старі ліфти іноді іскрять - тапай по кабіні або кнопці Ремонт знизу. Також стеж за подіями: міні-блекаут, VIP-делегація та година доставок!',
+    desc: 'Старі ліфти іноді іскрять - тапай по кабіні, доки не полагодиш. Також стеж за подіями: міні-блекаут, VIP-делегація та година доставок!',
     btn: 'ОК, далі →', highlightShop: false
   },
   {
     iconKey: 'tutShop', title: 'Магазин і прокачка',
-    desc: 'Заробляй чайові ₴, відкривай 3-тю шахту та апгрейдь ліфти аж до KONE DX! А в нижньому доці можна в один тап очистити чергу зупинок.',
+    desc: 'Заробляй чайові ₴, відкривай 3-тю шахту та апгрейдь ліфти аж до KONE DX! Зайву зупинку з черги прибирає ще один дотик до того самого поверху.',
     btn: 'Поїхали!', highlightShop: true
   }
 ];

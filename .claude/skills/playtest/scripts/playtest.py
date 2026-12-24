@@ -158,6 +158,30 @@ def main():
         page.evaluate('() => { for (let i = 0; i < 300; i++) updateGame(1 / 60); }')
         t.check('Дотик до шахти відправляє саме цей ліфт', page.evaluate('state.shafts[0].y === 5 && state.shafts[1].y === 1'))
 
+        # --- Під шахтами фундамент: усе, що вміли нижні блоки, робиться дотиком до самої шахти
+        tap_shaft = """([s, f]) => { const r = canvas.getBoundingClientRect(), c = getCabCenter(s, f); return [r.left + c.x, r.top + c.y]; }"""
+        def tap(s, f): page.touchscreen.tap(*page.evaluate(tap_shaft, [s, f]))
+        gap = page.evaluate('() => innerHeight - canvas.getBoundingClientRect().bottom')
+        t.check('Під будинком немає блоків, поле гри сягає низу екрана', gap < 16, str(gap))
+        page.evaluate("() => { const s = state.shafts[1]; s.y = 1; s.state = 'moving'; s.targetFloor = 8; s.queue = []; }")
+        tap(1, 4); tap(1, 6); queued = page.evaluate('state.shafts[1].queue.join()'); tap(1, 4)
+        t.check('Повторний дотик до поверху прибирає зупинку з черги', queued == '4,6' and page.evaluate('state.shafts[1].queue.join()') == '6', queued)
+        page.evaluate("() => { const s = state.shafts[1]; s.y = 8; s.state = 'idle'; s.targetFloor = null; s.queue = []; }")
+        base = page.evaluate('() => { const r = canvas.getBoundingClientRect(); return [r.left + getCabCenter(1, 1).x, r.bottom - 8]; }')
+        page.touchscreen.tap(*base)
+        t.check('Дотик до фундаменту не відправляє ліфт', page.evaluate("state.shafts[1].state === 'idle' && !state.shafts[1].queue.length"))
+        page.evaluate('() => triggerBreakdown(state.shafts[1])')
+        for _ in range(4): tap(1, 8)
+        t.check('Зламаний ліфт лагодиться дотиками до кабіни', page.evaluate("state.shafts[1].state === 'idle'"))
+        page.evaluate('() => { triggerBreakdown(state.shafts[1]); state.shafts[1].blackoutPaused = true; }')
+        for _ in range(4): tap(1, 8)
+        t.check('Ремонт працює і під час блекауту', page.evaluate("state.shafts[1].state === 'idle'"))
+        page.evaluate("() => { const s = state.shafts[1]; s.blackoutPaused = false; s.y = 4.1; s.state = 'moving'; s.targetFloor = 8; s.queue = [4, 2]; }")
+        tap(1, 4)
+        t.check('Зупинку прибирає дотик, навіть коли кабіна поруч', page.evaluate('state.shafts[1].queue.join()') == '2')
+        page.evaluate('() => { state.coins = 200; }'); tap(2, 4)
+        t.check('Третя шахта відкривається дотиком до неї', page.evaluate('!state.shafts[2].locked && state.coins === 0'))
+
         # --- Нікнейм: без нього не пускає, збережений удруге не питає
         refused = 'state.isDemo && document.getElementById("nicknameInput") === document.activeElement'
         let_in = []

@@ -162,17 +162,6 @@ html, body {
 }
 #nicknameInput.nick-missing { border-color: #fb7185; animation: nickShake 0.16s ease-in-out 2; }
 
-.led-dot { width: 9px; height: 9px; border-radius: 999px; display: inline-block; flex-shrink: 0; }
-.led-ok { background: #34d399; box-shadow: 0 0 10px #10b981; }
-.led-busy { background: #fbbf24; box-shadow: 0 0 10px #f59e0b; }
-.led-err { background: #fb7185; box-shadow: 0 0 12px #f43f5e; animation: pulseErr 0.65s infinite; }
-.led-lock { background: #facc15; box-shadow: 0 0 8px rgba(250, 204, 21, 0.65); }
-.led-gen { background: #f59e0b; box-shadow: 0 0 10px #f59e0b; animation: pulseErr 0.9s infinite; }
-@keyframes pulseErr {
-  0%, 100% { opacity: 1; transform: scale(1); }
-  50% { opacity: 0.4; transform: scale(1.3); }
-}
-
 .hazard-bg {
   background-image: repeating-linear-gradient(
     -45deg,
