@@ -120,8 +120,8 @@ function drawShaftLight(shaft, light, now) {
   ctx.save();
   ctx.beginPath(); ctx.rect(x + 3.5, roofH, w - 7, shaftH + layout.baseH); ctx.clip();
   ctx.globalCompositeOperation = 'color-dodge'; // проявляє цеглу, а не затягує її туманом
-  ctx.globalAlpha = Math.min(1, 0.78 * light.glow * power);
-  ctx.drawImage(glowSprite(color), x - w * 0.35, cabY - floorH * 2.4, w * 1.7, floorH * 4.8);
+  ctx.globalAlpha = Math.min(1, 0.95 * light.glow * power);
+  ctx.drawImage(glowSprite(darken(color, 0.42)), x - w * 0.35, cabY - floorH * 2.4, w * 1.7, floorH * 4.8);
   ctx.globalCompositeOperation = 'lighter'; ctx.globalAlpha = Math.min(1, 0.16 * light.glow * power);
   ctx.drawImage(glowSprite(color), x - w * 0.35, cabY - floorH * 1.8, w * 1.7, floorH * 3.6);
   for (const tr of shaft.trail) { // шлейф швидкого ліфта

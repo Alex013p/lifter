@@ -10,13 +10,13 @@ description: Покроково додати в гру «Ліфтер» нови
 ## Ліфт
 1. `js/config.js`, `ELEVATOR_BRANDS`: додай об'єкт у кінець списку. `tier` дорівнює місцю в списку, `id` новий і назавжди: він потрапляє у збереження.
 2. Заповни обидві ціни (`costShift`, `costCareer`), відсотки для смужок (`speedPct`, `capPct`, `relPct`, `tipPct`), `safeName` і `safeShort` для режиму «Цензура назв».
-3. `js/actors.js`, `CAB_LOOKS`: кольори кабіни, дверей, рамки й світла за `brandId`. Без цього запису гра зупиниться з помилкою.
+3. Вигляд: опиши кабіну, раму й двері в `tools/look/lifts.py`, прорахуй за `tools/look/README.md`, додай `id` у `LOOK_BRANDS` (`js/scene.js`) і колір світла в `CAB_LOOKS` (`js/actors.js`). Без запису в `CAB_LOOKS` гра зупиниться з помилкою.
 4. `js/audio.js`, `brandChime`: сигнал прибуття.
 5. Тексти, де найкращий ліфт названо прямо: `index.html` (картка спринту), `js/save.js` (картка кар'єри), `TUTORIAL_STEPS`.
 
 ## Тип пасажира
 1. `js/config.js`: `ARCHETYPES` (вага, терпіння, швидкість посадки, чайові) і `REGULAR_ARCH_KEYS`, якщо він з'являється у звичайному потоці.
-2. `js/actors.js`, `drawPersonShape`: одяг, голова і значок за `arch`.
+2. Вигляд: опиши людину в таблиці `A` у `tools/look/people.py`, прорахуй кадри за `tools/look/README.md`. Значок біля номера поверху - `drawPassengerBadge` у `js/actors.js`.
 3. Вага понад 2 потребує перевірки: у СовЛіфта лише 4 місця.
 
 ## Подія ОСББ

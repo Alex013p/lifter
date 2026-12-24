@@ -249,8 +249,8 @@ body.sky-light {
   display: flex; align-items: center; justify-content: space-between; gap: 8px; height: 26px; padding: 0 10px;
   border-radius: 13px; border: 1px solid transparent; font-size: 12px; font-weight: 700; overflow: hidden;
 }
-#infoStripTitle { font-weight: 800; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; flex: 0 1 auto; }
-#infoStripSub { color: var(--cell-sub); flex: 0 1000 auto; }
+#infoStripTitle { font-weight: 800; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; flex: none; max-width: calc(100% - 20px); }
+#infoStripSub { color: var(--cell-sub); }
 /* Телефон боком: пауза має вміститися вся */
 @media (max-height: 460px) {
   #pauseOverlay .gloss-panel { padding: 12px 20px; }

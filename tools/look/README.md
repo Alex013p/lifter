@@ -1,0 +1,29 @@
+# Звідки картинки в img/look
+
+Під'їзд, кабіни й пасажирів описано кодом і прораховано в Blender. Гра цих скриптів не використовує, їй потрібні лише готові файли `img/look/*.webp`.
+
+| Файл | Що робить |
+|---|---|
+| `human.py` | Людина з відкритої моделі: статура, поза |
+| `people.py` | Одяг, зачіски й речі семи пасажирів: таблиця `A`, пози - `armpose` |
+| `figures.py` | Кадри пасажирів: спокійний, годинник, злий, шість кроків. Окремо світло справа |
+| `rooms.py` | Коридори восьми поверхів: рівне світло й окремі шари лампи, ліфта, низького та високого сонця |
+| `lifts.py` | Кабіни, рами й двері п'яти ліфтів, шахта, підвал, приямок |
+| `pack.py` | Зменшує все й складає в `img/look` |
+
+## Як перерахувати
+
+```bash
+python3 -m venv .cache/look/env && .cache/look/env/bin/pip install bpy pillow
+pip download anny==0.6.2 --no-deps -d .cache/look && unzip -q .cache/look/anny-*.whl -d .cache/look
+cd tools/look
+P=../../.cache/look/env/bin/python
+$P figures.py manager,grandma,student,courier,fashionista,builder,vip   # близько 2 хвилин
+$P rooms.py 1,2,3,4,5,6,7,8 amb,lamp,side,low,high 24                    # близько 4 хвилин
+$P lifts.py sovlift,huinyan,otis,schindler,kone,shaft,base              # близько хвилини
+$P pack.py
+```
+
+Можна рахувати лише те, що змінилося: `$P figures.py vip idle,angry`.
+
+Модель людини - MakeHuman / MPFB2, ліцензія CC0: її можна вільно використовувати й змінювати. Решту сцени зроблено для цієї гри.
