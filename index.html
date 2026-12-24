@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
-  <title>ГОДИНА ПІК: ЛІФТЕР v6</title>
+  <title>ГОДИНА ПІК: ЛІФТЕР</title>
   <script src="https://cdn.tailwindcss.com"></script>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -371,7 +371,7 @@
           </div>
         </div>
         <div>
-          <h1 class="font-display text-lg sm:text-2xl font-extrabold tracking-tight text-white leading-tight">ГОДИНА ПІК: ЛІФТЕР <span class="text-amber-300 text-sm">v6</span></h1>
+          <h1 class="font-display text-lg sm:text-2xl font-extrabold tracking-tight text-white leading-tight">ГОДИНА ПІК: ЛІФТЕР <span id="gameVersion" class="text-amber-300 text-sm">v6</span></h1>
           <p class="text-xs text-sky-300 font-semibold mt-0.5">2.5D Діорама • Ручні шахти • Дуелі та ОСББ</p>
         </div>
       </div>
@@ -540,7 +540,7 @@
         </div>
         <div class="p-2.5 rounded-xl bg-slate-950/75 border border-white/10">
           <div class="text-[10px] text-slate-400 uppercase font-bold">MVP Ліфт</div>
-          <div id="endMvpLift" class="text-xs font-extrabold text-amber-300 truncate mt-1">—</div>
+          <div id="endMvpLift" class="text-xs font-extrabold text-amber-300 truncate mt-1">-</div>
         </div>
       </div>
 
@@ -570,6 +570,8 @@
     // =========================================================================
     // 0. CLOUD LEADERBOARD CONFIG (Optional Firebase Realtime DB REST URL)
     // =========================================================================
+    const GAME_VERSION = '6.1.0';
+    const PUBLIC_URL = 'https://alex013p.github.io/lifter/';
     const FIREBASE_DB_URL = ''; // Вставте URL Firebase Realtime DB (напр. https://your-app-default-rtdb.europe-west1.firebasedatabase.app)
 
     // =========================================================================
@@ -585,6 +587,8 @@
     const LS_NICK = 'liftrush_nick_v6';
     const LS_LB = 'liftrush_lb_v6_s2';
     const LS_CAREER_SAVE = 'liftrush_career_save_v6';
+    const LS_CAREER_CHALLENGE_SAVE = 'liftrush_career_challenge_v6'; // кар'єра з виклику друга, окремо від власної
+    const LS_OWN_HASH = 'liftrush_own_hash_v6'; // код останньої власної зміни, щоб не плутати його з викликом
     const LS_MUTE = 'liftrush_mute_v6';
     const LS_SAFE = 'liftrush_safe_v6';
 
@@ -752,7 +756,7 @@
       },
       {
         iconKey: 'tutWrench', title: 'Поломки та події ОСББ',
-        desc: 'Старі ліфти іноді іскрять — тапай по кабіні або кнопці Ремонт знизу. Також стеж за подіями: міні-блекаут, VIP-делегація та година доставок!',
+        desc: 'Старі ліфти іноді іскрять - тапай по кабіні або кнопці Ремонт знизу. Також стеж за подіями: міні-блекаут, VIP-делегація та година доставок!',
         btn: 'ОК, далі →', highlightShop: false
       },
       {
@@ -763,7 +767,106 @@
     ];
 
     // =========================================================================
-    // 2. PROCEDURAL CACHED TEXTURES (Offscreen Canvas — Zero External Assets)
+    // 1b. SHIFT TIMELINE: PHASES, EVENTS & PASSENGERS (SAME FOR EVERY PLAYER WITH THE SAME CODE)
+    // =========================================================================
+    // Розклад зміни. Пасажири, події та поломки беруть випадкові числа з окремих потоків,
+    // а розклад рахується за ігровим часом. Тому за однакового коду зміни всі гравці
+    // отримують тих самих пасажирів у ті самі секунди, хоч би як вони керували ліфтами.
+    const FIRST_PASSENGER_AT = 0.6;
+    const FIRST_EVENT_AT = 45;
+    const EVENT_GAP_MIN = 46;
+    const EVENT_GAP_SPREAD = 10;
+
+    // Фаза за ігровим часом t (секунди від початку зміни або від дня 1 кар'єри)
+    function getPhaseAt(mode, t) {
+      if (mode === 'demo') {
+        return { name: 'Демо', interval: 2.0, bias: 'mixed', vip: 0.25, sky: (Math.sin(t * 0.16) + 1) * 0.45 };
+      }
+      if (mode === 'career') {
+        const day = Math.floor(t / CAREER_DAY_DURATION) + 1;
+        const prog = (t % CAREER_DAY_DURATION) / CAREER_DAY_DURATION;
+        const isPause = prog > 0.46 && prog < 0.54;
+        const baseInt = Math.max(1.15, 2.55 - (day - 1) * 0.20);
+        const bias = prog < 0.46 ? 'morning' : prog > 0.54 ? 'evening' : 'mixed';
+        const name = isPause ? 'Перерва' : bias === 'morning' ? 'Ранковий виїзд' : 'Вечірній наплив';
+        return { name, interval: isPause ? 5.5 : baseInt, bias, vip: Math.min(0.35, 0.12 + (day - 1) * 0.045), sky: prog };
+      }
+      const ph = SHIFT_PHASES.find(p => t < p.end) || SHIFT_PHASES[SHIFT_PHASES.length - 1];
+      return { ...ph, sky: Math.min(1, t / SHIFT_DURATION) };
+    }
+
+    function createEventTimeline(seedKey) {
+      const rng = createMulberry32(`${seedKey}-events`);
+      const list = [];
+      let nextAt = FIRST_EVENT_AT;
+      return {
+        // Подія, яка триває в момент t, або null
+        at(t) {
+          while (nextAt <= t) {
+            const ev = OSBB_EVENTS[Math.floor(rng() * OSBB_EVENTS.length)];
+            list.push({ ...ev, startsAt: nextAt, endsAt: nextAt + ev.dur });
+            nextAt += ev.dur + EVENT_GAP_MIN + rng() * EVENT_GAP_SPREAD;
+          }
+          return list.find(ev => t >= ev.startsAt && t < ev.endsAt) || null;
+        }
+      };
+    }
+
+    function createPassengerTimeline(mode, seedKey, eventAt) {
+      const rng = createMulberry32(`${seedKey}-passengers`);
+      let nextAt = FIRST_PASSENGER_AT;
+
+      function roll(t, r) {
+        const ph = getPhaseAt(mode, t);
+        const ev = eventAt(t);
+        const evId = ev ? ev.id : null;
+        let fromFloor, toFloor, arch = null;
+
+        if (evId === 'vip_wave' && r() < 0.65) {
+          fromFloor = 1;
+          toFloor = 5 + Math.floor(r() * 4);
+          arch = 'vip';
+        } else if (evId === 'delivery' && r() < 0.72) {
+          fromFloor = 1;
+          toFloor = 2 + Math.floor(r() * (NUM_FLOORS - 1));
+          arch = 'courier';
+        } else if (ph.bias === 'morning' && r() < 0.72) {
+          fromFloor = 2 + Math.floor(r() * (NUM_FLOORS - 1));
+          toFloor = 1;
+        } else if (ph.bias === 'evening' && r() < 0.70) {
+          fromFloor = 1;
+          toFloor = 2 + Math.floor(r() * (NUM_FLOORS - 1));
+        } else {
+          fromFloor = 1 + Math.floor(r() * NUM_FLOORS);
+          do { toFloor = 1 + Math.floor(r() * NUM_FLOORS); } while (toFloor === fromFloor);
+        }
+        if (!arch) arch = r() < ph.vip ? 'vip' : REGULAR_ARCH_KEYS[Math.floor(r() * REGULAR_ARCH_KEYS.length)];
+        return { at: t, fromFloor, toFloor, arch, bobPhase: r() * Math.PI * 2 };
+      }
+
+      return {
+        // Хто вже чекає на старті. Окремий потік, щоб не зсувати основний розклад
+        opening(count, t) {
+          const r = createMulberry32(`${seedKey}-opening-${t}`);
+          return Array.from({ length: count }, () => roll(t, r));
+        },
+        // Усі нові пасажири до моменту t включно
+        takeUntil(t) {
+          const out = [];
+          while (nextAt <= t) {
+            out.push(roll(nextAt, rng));
+            if (rng() < 0.22 && nextAt > 60) out.push(roll(nextAt, rng));
+            const ev = eventAt(nextAt);
+            const evMult = (ev && (ev.id === 'vip_wave' || ev.id === 'delivery')) ? 0.78 : 1.0;
+            nextAt += getPhaseAt(mode, nextAt).interval * evMult * (0.78 + rng() * 0.44);
+          }
+          return out;
+        }
+      };
+    }
+
+    // =========================================================================
+    // 2. PROCEDURAL CACHED TEXTURES (Offscreen Canvas - Zero External Assets)
     // =========================================================================
     const TEXTURES = { concrete: null, metal: null, wood: null };
 
@@ -1033,7 +1136,7 @@
       const badgeEl = document.getElementById('lbStorageBadge');
       badgeEl.textContent = LeaderboardService.isCloud ? 'Хмара' : 'Локально';
 
-      const activeSeed = (state && !state.isDemo) ? state.seed : (incomingHashSeed || null);
+      const activeSeed = (state && !state.isDemo) ? state.seed : (incomingChallenge ? incomingChallenge.seed : null);
       const seedBtn = document.getElementById('lbScopeSeed');
       seedBtn.textContent = activeSeed ? `Зміна #${activeSeed}` : 'Ця зміна';
 
@@ -1071,7 +1174,7 @@
 
     function getShareUrl(hash) {
       if (window.location.protocol === 'file:' || window.location.origin === 'null') {
-        return `lifter-v6.html${hash}`;
+        return `${PUBLIC_URL}${hash}`;
       }
       return `${window.location.origin}${window.location.pathname}${hash}`;
     }
@@ -1098,16 +1201,22 @@
     }
 
     // Career Auto-Save Helpers
-    function loadCareerSave() {
+    // Два окремі збереження: 'main' - власна кар'єра, 'challenge' - кар'єра з виклику друга.
+    // Виклик ніколи не пише у 'main', тому не може затерти власний прогрес гравця.
+    const CAREER_SLOTS = { main: LS_CAREER_SAVE, challenge: LS_CAREER_CHALLENGE_SAVE };
+
+    function loadCareerSave(slot = 'main') {
       try {
-        const raw = localStorage.getItem(LS_CAREER_SAVE);
-        return raw ? JSON.parse(raw) : null;
+        const raw = localStorage.getItem(CAREER_SLOTS[slot]);
+        const save = raw ? JSON.parse(raw) : null;
+        return save && save.hearts > 0 ? save : null;
       } catch { return null; }
     }
     function saveCareerProgress() {
       if (!state || state.isDemo || state.mode !== 'career' || state.gameOver) return;
       const payload = {
         seed: state.seed,
+        duel: state.duel ? { nick: state.duel.nick, score: state.duel.score } : null,
         day: state.day,
         hearts: state.hearts,
         coins: state.coins,
@@ -1119,24 +1228,37 @@
         upgrades: { ...state.upgrades },
         shafts: state.shafts.map(s => ({ brandId: s.brandId, locked: s.locked, totalCarried: s.totalCarried }))
       };
-      lsSet(LS_CAREER_SAVE, JSON.stringify(payload));
+      lsSet(CAREER_SLOTS[state.careerSlot], JSON.stringify(payload));
     }
-    function clearCareerSave() {
-      try { localStorage.removeItem(LS_CAREER_SAVE); } catch {}
+    function clearCareerSave(slot = 'main') {
+      try { localStorage.removeItem(CAREER_SLOTS[slot]); } catch {}
+    }
+
+    // Що запустить кнопка «Кар'єра»: власний прогрес, прогрес у виклику чи нову гру
+    function getCareerStartPlan() {
+      const challenge = incomingChallenge && incomingChallenge.mode === 'career' ? incomingChallenge : null;
+      if (!challenge) return { careerSlot: 'main', challenge: null, save: loadCareerSave('main') };
+      const save = loadCareerSave('challenge');
+      return { careerSlot: 'challenge', challenge, save: save && save.seed === challenge.seed ? save : null };
     }
     function refreshStartCareerCard() {
-      const save = loadCareerSave();
+      const { challenge, save } = getCareerStartPlan();
       const titleEl = document.getElementById('careerCardTitle');
       const descEl = document.getElementById('careerCardDesc');
       const resetBtn = document.getElementById('btnResetCareerSave');
-      if (save && save.hearts > 0) {
-        titleEl.textContent = `▶ ПРОДОВЖИТИ (ДЕНЬ ${save.day})`;
+      resetBtn.classList.toggle('hidden', !save);
+      if (save) {
+        titleEl.textContent = challenge ? `▶ ПРОДОВЖИТИ ВИКЛИК (ДЕНЬ ${save.day})` : `▶ ПРОДОВЖИТИ (ДЕНЬ ${save.day})`;
         descEl.textContent = `День ${save.day} • Сердець: ${save.hearts} • ${save.coins} ₴ • Рахунок ${save.score}`;
-        resetBtn.classList.remove('hidden');
+      } else if (challenge) {
+        const own = loadCareerSave('main');
+        titleEl.textContent = "КАР'ЄРА: ВИКЛИК ДРУГА";
+        descEl.textContent = own
+          ? `Окрема гра з дня 1. Власний прогрес (день ${own.day}) не зміниться.`
+          : 'Та сама кар’єра, що в друга: день 1, 5 сердець ОСББ.';
       } else {
         titleEl.textContent = "КАР'ЄРА";
         descEl.textContent = 'Нескінченні дні, 5 сердець ОСББ. Поступово збери елітний парк KONE DX!';
-        resetBtn.classList.add('hidden');
       }
     }
 
@@ -1161,8 +1283,7 @@
     let tutActive = false;
     let cameraShake = 0;
     let lastTime = 0;
-    let incomingHashSeed = null;
-    let incomingDuel = null;
+    let incomingChallenge = null; // виклик з адреси сторінки: { mode, seed, duel }
     let shaftHintTimer = 0;
     let shownManualHint = false;
     let lastEndSummary = null;
@@ -1205,20 +1326,25 @@
       };
     }
 
-    function createState(mode, isDemo = false, seedCode = null, duel = null) {
-      const seed = seedCode || generateSeedCode();
+    function createState(mode, { isDemo = false, seed = generateSeedCode(), duel = null, day = 1, careerSlot = 'main' } = {}) {
+      const seedKey = `${mode}-${seed}`;
+      const startsAt = (day - 1) * CAREER_DAY_DURATION;
+      const eventTimeline = createEventTimeline(seedKey);
+      const passengerTimeline = createPassengerTimeline(isDemo ? 'demo' : mode, seedKey, t => isDemo ? null : eventTimeline.at(t));
+      passengerTimeline.takeUntil(startsAt); // продовження кар'єри: попередні дні вже минули
       return {
         mode, isDemo, seed,
         duel: duel ? { ...duel, beaten: false } : null,
-        rng: createMulberry32(`${mode}-${seed}`),
+        careerSlot, eventTimeline, passengerTimeline,
+        breakdownRngs: Array.from({ length: NUM_SHAFTS }, (_, i) => createMulberry32(`${seedKey}-breakdown-${i}`)),
         running: true, paused: false, gameOver: false,
-        timeElapsed: 0,
+        timeElapsed: startsAt,
         timeLeft: mode === 'career' ? CAREER_DAY_DURATION : SHIFT_DURATION,
-        day: 1, hearts: 5, maxHearts: 5,
+        day, hearts: 5, maxHearts: 5,
         score: 0, coins: 0, totalEarned: 0,
         combo: 1, comboTimer: 0, maxCombo: 1,
         delivered: 0, cleanTrips: 0,
-        spawnTimer: 0.6, passengerIdSeq: 1,
+        passengerIdSeq: 1,
         upgrades: { doors: 0, coffee: 0, toolkit: 0 },
         waitingByFloor: Array.from({ length: NUM_FLOORS + 1 }, () => []),
         walkers: [],
@@ -1227,7 +1353,6 @@
           ? [createShaft(0, 'otis', false), createShaft(1, 'schindler', false), createShaft(2, 'kone', false)]
           : [createShaft(0, 'sovlift', false), createShaft(1, 'sovlift', false), createShaft(2, null, true)],
         activeEvent: null,
-        nextEventIn: 45,
         particles: [], popups: []
       };
     }
@@ -1243,26 +1368,8 @@
     }
 
     function getCurrentPhase() {
-      if (!state) return { name: 'Ранковий виїзд', interval: 2.3, bias: 'morning', vip: 0.12, sky: 0.1 };
-      if (state.isDemo) {
-        return { name: 'Демо', interval: 2.0, bias: 'mixed', vip: 0.25, sky: (Math.sin(state.timeElapsed * 0.16) + 1) * 0.45 };
-      }
-      if (state.mode === 'shift') {
-        const t = state.timeElapsed;
-        const sky = Math.min(1, t / SHIFT_DURATION);
-        for (const ph of SHIFT_PHASES) {
-          if (t < ph.end) return { ...ph, sky };
-        }
-        return { ...SHIFT_PHASES[SHIFT_PHASES.length - 1], sky: 1 };
-      } else {
-        const d = state.day;
-        const prog = 1 - (state.timeLeft / CAREER_DAY_DURATION);
-        const isPause = prog > 0.46 && prog < 0.54;
-        const baseInt = Math.max(1.15, 2.55 - (d - 1) * 0.20);
-        const bias = prog < 0.46 ? 'morning' : prog > 0.54 ? 'evening' : 'mixed';
-        const name = isPause ? 'Перерва' : bias === 'morning' ? 'Ранковий виїзд' : 'Вечірній наплив';
-        return { name, interval: isPause ? 5.5 : baseInt, bias, vip: Math.min(0.35, 0.12 + (d - 1) * 0.045), sky: prog };
-      }
+      if (!state) return getPhaseAt('shift', 0);
+      return getPhaseAt(state.isDemo ? 'demo' : state.mode, state.timeElapsed);
     }
 
     function updateInfoStrip() {
@@ -1337,8 +1444,7 @@
       }
     }
 
-    function triggerRandomOsbbEvent() {
-      const ev = OSBB_EVENTS[Math.floor(state.rng() * OSBB_EVENTS.length)];
+    function startOsbbEvent(ev) {
       let genShaftIdx = 0;
       if (ev.id === 'blackout') {
         let bestTier = -1;
@@ -1353,7 +1459,7 @@
         }
         selectedShaftIdx = genShaftIdx;
       }
-      state.activeEvent = { ...ev, timeLeft: ev.dur, genShaftIdx };
+      state.activeEvent = { ...ev, timeLeft: ev.endsAt - state.timeElapsed, genShaftIdx };
       sfx.eventChime();
       updateInfoStrip();
       renderDock();
@@ -1367,56 +1473,43 @@
       renderDock();
     }
 
-    function spawnPassenger() {
-      const ph = getCurrentPhase();
-      const r = state.rng;
-      const evId = state.activeEvent ? state.activeEvent.id : null;
-
-      let fromFloor, toFloor, forceArch = null;
-
-      if (evId === 'vip_wave' && r() < 0.65) {
-        fromFloor = 1;
-        toFloor = 5 + Math.floor(r() * 4);
-        forceArch = 'vip';
-      } else if (evId === 'delivery' && r() < 0.72) {
-        fromFloor = 1;
-        toFloor = 2 + Math.floor(r() * (NUM_FLOORS - 1));
-        forceArch = 'courier';
-      } else if (ph.bias === 'morning' && r() < 0.72) {
-        fromFloor = 2 + Math.floor(r() * (NUM_FLOORS - 1));
-        toFloor = 1;
-      } else if (ph.bias === 'evening' && r() < 0.70) {
-        fromFloor = 1;
-        toFloor = 2 + Math.floor(r() * (NUM_FLOORS - 1));
-      } else {
-        fromFloor = 1 + Math.floor(r() * NUM_FLOORS);
-        do { toFloor = 1 + Math.floor(r() * NUM_FLOORS); } while (toFloor === fromFloor);
+    // Події йдуть за розкладом зміни, а не за таймером, тому однакові для всіх гравців
+    function syncOsbbEvent() {
+      const due = state.eventTimeline.at(state.timeElapsed);
+      if (state.activeEvent && (!due || due.startsAt !== state.activeEvent.startsAt)) clearActiveEvent();
+      if (due && !state.activeEvent) startOsbbEvent(due);
+      if (state.activeEvent) {
+        state.activeEvent.timeLeft = state.activeEvent.endsAt - state.timeElapsed;
+        updateInfoStrip();
       }
+    }
 
-      if (state.waitingByFloor[fromFloor].length >= 6) return;
-
-      const isVip = forceArch === 'vip' || (!forceArch && r() < ph.vip);
-      const arch = forceArch || (isVip ? 'vip' : REGULAR_ARCH_KEYS[Math.floor(r() * REGULAR_ARCH_KEYS.length)]);
-      const spec = ARCHETYPES[arch];
-      const maxPatience = spec.patience * (1 + state.upgrades.coffee * 0.15);
+    function spawnPassenger(spec) {
+      const waiting = state.waitingByFloor[spec.fromFloor];
+      if (waiting.length >= 6) return;
+      const maxPatience = ARCHETYPES[spec.arch].patience * (1 + state.upgrades.coffee * 0.15);
 
       const p = {
         id: state.passengerIdSeq++,
-        arch, isVip: arch === 'vip', fromFloor, toFloor,
+        arch: spec.arch, isVip: spec.arch === 'vip', fromFloor: spec.fromFloor, toFloor: spec.toFloor,
         patience: maxPatience, maxPatience,
-        bobPhase: r() * Math.PI * 2,
+        bobPhase: spec.bobPhase,
         warnedRed: false
       };
-      state.waitingByFloor[fromFloor].push(p);
+      waiting.push(p);
 
-      if (fromFloor === 1) {
+      if (p.fromFloor === 1) {
         state.walkingIds.add(p.id);
         state.walkers.push({
           passenger: p, floor: 1, x: 14, startX: 14,
-          targetX: layout.lobbyW - 22 - (state.waitingByFloor[1].length - 1) * 22,
+          targetX: layout.lobbyW - 22 - (waiting.length - 1) * 22,
           dir: 1, speed: 165, walkPhase: 0, isBoarding: false
         });
       }
+    }
+
+    function spawnOpeningPassengers(count) {
+      for (const spec of state.passengerTimeline.opening(count, state.timeElapsed)) spawnPassenger(spec);
     }
 
     function addPopup(x, y, text, color = '#34d399') {
@@ -1769,23 +1862,14 @@
       }
 
       if (!state.isDemo) {
-        state.timeLeft -= dt;
+        const endsAt = state.mode === 'career' ? state.day * CAREER_DAY_DURATION : SHIFT_DURATION;
+        state.timeLeft = endsAt - state.timeElapsed;
         if (state.combo > 1) {
           state.comboTimer -= dt;
           if (state.comboTimer <= 0) state.combo = 1;
         }
 
-        if (state.activeEvent) {
-          state.activeEvent.timeLeft -= dt;
-          if (state.activeEvent.timeLeft <= 0) clearActiveEvent();
-          else updateInfoStrip();
-        } else {
-          state.nextEventIn -= dt;
-          if (state.nextEventIn <= 0) {
-            triggerRandomOsbbEvent();
-            state.nextEventIn = 46 + state.rng() * 10;
-          }
-        }
+        syncOsbbEvent();
 
         if (state.timeLeft <= 0) {
           if (state.mode === 'shift') {
@@ -1794,7 +1878,7 @@
             return;
           } else {
             state.day++;
-            state.timeLeft = CAREER_DAY_DURATION;
+            state.timeLeft = state.day * CAREER_DAY_DURATION - state.timeElapsed;
             state.hearts = Math.min(state.maxHearts, state.hearts + 1);
             state.score += 250;
             checkDuelBeaten();
@@ -1805,14 +1889,7 @@
         }
       }
 
-      const ph = getCurrentPhase();
-      state.spawnTimer -= dt;
-      if (state.spawnTimer <= 0) {
-        spawnPassenger();
-        if (state.rng() < 0.22 && (state.timeElapsed > 60 || state.day >= 2)) spawnPassenger();
-        const evMult = (state.activeEvent && (state.activeEvent.id === 'vip_wave' || state.activeEvent.id === 'delivery')) ? 0.78 : 1.0;
-        state.spawnTimer = ph.interval * evMult * (0.78 + state.rng() * 0.44);
-      }
+      for (const spec of state.passengerTimeline.takeUntil(state.timeElapsed)) spawnPassenger(spec);
 
       if (state.isDemo) updateDemoAI();
 
@@ -1935,10 +2012,10 @@
             shaft.trail.push({ y: shaft.y, alpha: 0.62 });
           }
 
-          // 100% deterministic breakdown check via state.rng()
+          // Кожна шахта має власний потік поломок: він не впливає на пасажирів
           if (!state.isDemo && shaft.travelAccum >= 1.0) {
             shaft.travelAccum -= 1.0;
-            if (state.rng() < brand.breakdownRate) {
+            if (state.breakdownRngs[shaft.index]() < brand.breakdownRate) {
               triggerBreakdown(shaft);
               continue;
             }
@@ -3358,6 +3435,8 @@
     // =========================================================================
     // 11. URL HASH PARSING (SEED + DUEL), GAME FLOW, END REPORT & EVENTS
     // =========================================================================
+    function safeDecode(s) { try { return decodeURIComponent(s); } catch { return s; } }
+
     function parseUrlHash() {
       const raw = (window.location.hash || '').replace('#', '').trim();
       if (!raw) return { mode: null, seed: null, duel: null };
@@ -3371,7 +3450,7 @@
           const val = parts[i].slice(5);
           const sep = val.lastIndexOf(':');
           if (sep > 0) {
-            const nick = decodeURIComponent(val.slice(0, sep)).slice(0, 16);
+            const nick = safeDecode(val.slice(0, sep)).slice(0, 16);
             const score = parseInt(val.slice(sep + 1), 10);
             if (nick && Number.isFinite(score) && score > 0) duel = { nick, score };
           }
@@ -3380,26 +3459,56 @@
       return { mode, seed, duel };
     }
 
-    function applyIncomingHash() {
-      const parsed = parseUrlHash();
-      if (parsed.seed) {
-        incomingHashSeed = parsed.seed;
-        incomingDuel = parsed.duel;
-        const modeLbl = parsed.mode || 'shift';
-        const txtEl = document.getElementById('seedChallengeText');
-        if (parsed.duel) {
-          txtEl.innerHTML = `Дуель проти <b>${escapeHtml(parsed.duel.nick)}</b>: побий <span class="font-mono-led text-amber-300 font-extrabold">${parsed.duel.score}</span> у <span class="font-mono-led text-amber-300">#${modeLbl}=${parsed.seed}</span>`;
-        } else {
-          txtEl.innerHTML = `Виклик друга: код зміни <span class="font-mono-led font-extrabold text-amber-300">#${modeLbl}=${parsed.seed}</span>`;
-        }
-        document.getElementById('seedChallengeBanner').classList.remove('hidden');
+    function isPageReload() {
+      const nav = performance.getEntriesByType ? performance.getEntriesByType('navigation')[0] : null;
+      return Boolean(nav && (nav.type === 'reload' || nav.type === 'back_forward'));
+    }
+
+    // Після старту зміни її код лишається в адресі сторінки. Коли гравець перезавантажує сторінку,
+    // це його власна зміна, а не виклик друга.
+    function isOwnHash({ mode, seed, duel }, isBoot) {
+      if (duel) return false;
+      if (mode === 'career') {
+        const save = loadCareerSave('main');
+        if (save && save.seed === seed) return true;
       }
+      return isBoot && isPageReload() && lsGet(LS_OWN_HASH, '') === window.location.hash;
+    }
+
+    function clearUrlHash() {
+      try { history.replaceState(null, '', window.location.pathname + window.location.search); } catch {}
+    }
+
+    function applyIncomingHash(isBoot = false) {
+      const parsed = parseUrlHash();
+      const challenge = parsed.seed ? { mode: parsed.mode || 'shift', seed: parsed.seed, duel: parsed.duel } : null;
+      if (challenge && isOwnHash(challenge, isBoot)) {
+        clearUrlHash();
+        setIncomingChallenge(null);
+      } else {
+        setIncomingChallenge(challenge);
+      }
+    }
+
+    function setIncomingChallenge(challenge) {
+      incomingChallenge = challenge;
+      document.getElementById('seedChallengeBanner').classList.toggle('hidden', !challenge);
+      if (challenge) {
+        const { mode, seed, duel } = challenge;
+        const txtEl = document.getElementById('seedChallengeText');
+        if (duel) {
+          txtEl.innerHTML = `Дуель проти <b>${escapeHtml(duel.nick)}</b>: побий <span class="font-mono-led text-amber-300 font-extrabold">${duel.score}</span> у <span class="font-mono-led text-amber-300">#${mode}=${seed}</span>`;
+        } else {
+          txtEl.innerHTML = `Виклик друга: код зміни <span class="font-mono-led font-extrabold text-amber-300">#${mode}=${seed}</span>`;
+        }
+      }
+      refreshStartCareerCard();
     }
 
     let scoreAnimRaf = null;
     let toastTimer = null;
 
-    function startGame(mode, customSeed = null, customDuel = undefined, useCareerSave = false) {
+    function startGame(mode, { seed = null, duel = null, save = null, careerSlot = 'main' } = {}) {
       if (scoreAnimRaf) { cancelAnimationFrame(scoreAnimRaf); scoreAnimRaf = null; }
       flyingCoins = [];
       cameraShake = 0;
@@ -3408,29 +3517,26 @@
       if (nick) { playerNickname = nick; lsSet(LS_NICK, nick); }
       else if (!playerNickname) playerNickname = 'Диспетчер';
 
-      const careerSave = (mode === 'career' && useCareerSave) ? loadCareerSave() : null;
-      const seedToUse = careerSave ? careerSave.seed : (customSeed || incomingHashSeed || generateSeedCode());
-      const duelToUse = customDuel !== undefined ? customDuel : incomingDuel;
-      incomingHashSeed = null;
-      incomingDuel = null;
-      document.getElementById('seedChallengeBanner').classList.add('hidden');
+      const isOwnRandomCode = !seed && !save;
+      const seedToUse = save ? save.seed : (seed || generateSeedCode());
+      setIncomingChallenge(null);
 
       const hashBase = `#${mode}=${seedToUse}`;
-      try { window.location.hash = duelToUse ? `${hashBase}&beat=${encodeURIComponent(duelToUse.nick)}:${duelToUse.score}` : hashBase; } catch {}
+      try { window.location.hash = duel ? `${hashBase}&beat=${encodeURIComponent(duel.nick)}:${duel.score}` : hashBase; } catch {}
+      if (isOwnRandomCode) lsSet(LS_OWN_HASH, hashBase);
 
-      state = createState(mode, false, seedToUse, duelToUse);
+      state = createState(mode, { seed: seedToUse, duel, day: save ? save.day : 1, careerSlot });
 
-      if (careerSave) {
-        state.day = careerSave.day;
-        state.hearts = careerSave.hearts;
-        state.coins = careerSave.coins;
-        state.totalEarned = careerSave.totalEarned;
-        state.score = careerSave.score;
-        state.maxCombo = careerSave.maxCombo;
-        state.delivered = careerSave.delivered;
-        state.cleanTrips = careerSave.cleanTrips;
-        state.upgrades = { ...careerSave.upgrades };
-        careerSave.shafts.forEach((sv, idx) => {
+      if (save) {
+        state.hearts = save.hearts;
+        state.coins = save.coins;
+        state.totalEarned = save.totalEarned;
+        state.score = save.score;
+        state.maxCombo = save.maxCombo;
+        state.delivered = save.delivered;
+        state.cleanTrips = save.cleanTrips;
+        state.upgrades = { ...save.upgrades };
+        save.shafts.forEach((sv, idx) => {
           if (state.shafts[idx]) {
             state.shafts[idx].brandId = sv.brandId;
             state.shafts[idx].locked = sv.locked;
@@ -3450,9 +3556,7 @@
       shopPreviews = [];
       updateInfoStrip();
 
-      spawnPassenger();
-      spawnPassenger();
-      spawnPassenger();
+      spawnOpeningPassengers(3);
       updateHUD(true);
       renderDock();
 
@@ -3464,7 +3568,7 @@
       state.gameOver = true;
       state.running = false;
       clearActiveEvent();
-      if (state.mode === 'career') clearCareerSave();
+      if (state.mode === 'career') clearCareerSave(state.careerSlot);
 
       let grade = 'C';
       if (state.mode === 'shift') {
@@ -3636,7 +3740,7 @@
       const url = getShareUrl(hash);
       const modeName = s.mode === 'career' ? `Кар'єра (День ${s.day})` : 'Спринт 3:00';
       const text = [
-        `ГОДИНА ПІК: ЛІФТЕР v6 — ${modeName}`,
+        `ГОДИНА ПІК: ЛІФТЕР - ${modeName}`,
         `Ранг: ${s.grade} | Рахунок: ${s.score} | Пасажирів: ${s.delivered}`,
         `Найкращий ліфт: ${s.bestLift}`,
         `Побий мій результат у тій самій зміні #${s.seed}:`,
@@ -3650,8 +3754,10 @@
         cancelAnimationFrame(scoreAnimRaf);
         scoreAnimRaf = null;
       }
+      let unfinishedChallenge = null;
       if (state && !state.isDemo && state.mode === 'career' && !state.gameOver && state.hearts > 0) {
         saveCareerProgress();
+        if (state.careerSlot === 'challenge') unfinishedChallenge = { mode: 'career', seed: state.seed, duel: state.duel };
       }
       document.getElementById('pauseOverlay').classList.add('hidden');
       document.getElementById('gameOverModal').classList.add('hidden');
@@ -3665,12 +3771,11 @@
       cameraShake = 0;
       dragState = { active: false, dragging: false, shaftIdx: -1, startX: 0, startY: 0, targetFloor: null };
 
-      state = createState('shift', true);
-      spawnPassenger();
-      spawnPassenger();
+      state = createState('shift', { isDemo: true });
+      spawnOpeningPassengers(2);
       updateInfoStrip();
       renderDock();
-      refreshStartCareerCard();
+      setIncomingChallenge(unfinishedChallenge);
       document.getElementById('startModal').classList.remove('hidden');
     }
 
@@ -3679,29 +3784,31 @@
     // =========================================================================
     document.getElementById('btnStartShift').addEventListener('click', () => {
       sfx.init(); sfx.click();
-      startGame('shift', null, undefined, false);
+      const challenge = incomingChallenge && incomingChallenge.mode === 'shift' ? incomingChallenge : null;
+      startGame('shift', challenge ? { seed: challenge.seed, duel: challenge.duel } : {});
     });
 
     document.getElementById('btnStartCareer').addEventListener('click', () => {
       sfx.init(); sfx.click();
-      const save = loadCareerSave();
-      const resumeSave = Boolean(save && save.hearts > 0 && !incomingHashSeed);
-      startGame('career', null, undefined, resumeSave);
+      const { careerSlot, challenge, save } = getCareerStartPlan();
+      startGame('career', {
+        seed: challenge ? challenge.seed : null,
+        duel: (challenge && challenge.duel) || (save && save.duel) || null,
+        save, careerSlot
+      });
     });
 
     document.getElementById('btnResetCareerSave').addEventListener('click', () => {
       sfx.init(); sfx.click();
-      clearCareerSave();
+      clearCareerSave(getCareerStartPlan().careerSlot);
       refreshStartCareerCard();
       showToast("Прогрес Кар'єри скинуто");
     });
 
     document.getElementById('btnClearSeed').addEventListener('click', () => {
       sfx.click();
-      incomingHashSeed = null;
-      incomingDuel = null;
-      document.getElementById('seedChallengeBanner').classList.add('hidden');
-      try { history.replaceState(null, '', window.location.pathname + window.location.search); } catch {}
+      setIncomingChallenge(null);
+      clearUrlHash();
     });
 
     document.getElementById('chkSafeNames').addEventListener('change', (e) => {
@@ -3731,7 +3838,7 @@
     document.getElementById('btnResume').addEventListener('click', () => togglePause());
     document.getElementById('btnRestartFromPause').addEventListener('click', () => {
       sfx.click();
-      if (state) startGame(state.mode, state.seed, state.duel, false);
+      if (state) startGame(state.mode, { seed: state.seed, duel: state.duel, careerSlot: state.careerSlot });
     });
     document.getElementById('btnMenuFromPause').addEventListener('click', () => { sfx.click(); returnToMenu(); });
 
@@ -3744,7 +3851,7 @@
     document.getElementById('lbScopeSeed').addEventListener('click', () => { sfx.click(); currentLbScope = 'seed'; updateLbTabStyles(); renderLeaderboardModal(); });
     document.getElementById('btnCopyShareLb').addEventListener('click', () => {
       sfx.click();
-      const seed = (state && !state.isDemo) ? state.seed : (incomingHashSeed || generateSeedCode());
+      const seed = (state && !state.isDemo) ? state.seed : (incomingChallenge ? incomingChallenge.seed : generateSeedCode());
       const hash = `#${currentLbTab}=${seed}`;
       copyTextToClipboard(getShareUrl(hash), `Посилання ${hash} скопійовано!`);
     });
@@ -3752,11 +3859,12 @@
     document.getElementById('btnShareChallenge').addEventListener('click', () => { sfx.click(); shareChallenge(); });
     document.getElementById('btnReplaySameSeed').addEventListener('click', () => {
       sfx.click();
-      if (state) startGame(state.mode, state.seed, state.duel, false);
+      if (state) startGame(state.mode, { seed: state.seed, duel: state.duel, careerSlot: state.careerSlot });
     });
     document.getElementById('btnPlayNewSeed').addEventListener('click', () => {
       sfx.click();
-      if (state) startGame(state.mode, null, null, false);
+      // Після виклику друга «Нова зміна» повертає до власної кар'єри, а не починає її заново
+      if (state) startGame(state.mode, { save: state.mode === 'career' ? loadCareerSave('main') : null });
     });
     document.getElementById('btnEndMenu').addEventListener('click', () => { sfx.click(); returnToMenu(); });
 
@@ -3784,12 +3892,11 @@
     updateMuteUI();
     initTextures();
     resizeCanvas();
-    refreshStartCareerCard();
-    applyIncomingHash();
+    document.getElementById('gameVersion').textContent = `v${GAME_VERSION.replace(/\.0$/, '')}`;
+    applyIncomingHash(true);
 
-    state = createState('shift', true);
-    spawnPassenger();
-    spawnPassenger();
+    state = createState('shift', { isDemo: true });
+    spawnOpeningPassengers(2);
     updateInfoStrip();
     renderDock();
     requestAnimationFrame(loop);
