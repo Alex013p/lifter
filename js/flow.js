@@ -61,37 +61,70 @@ function setIncomingChallenge(challenge) {
   document.getElementById('seedChallengeBanner').classList.toggle('hidden', !challenge);
   if (challenge) {
     const { mode, seed, duel } = challenge;
+    const isDaily = mode === 'shift' && seed === getDailyCode();
     const txtEl = document.getElementById('seedChallengeText');
     if (duel) {
-      txtEl.innerHTML = `Дуель проти <b>${escapeHtml(duel.nick)}</b>: побий <span class="font-mono-led text-amber-300 font-extrabold">${duel.score}</span> у <span class="font-mono-led text-amber-300">#${mode}=${seed}</span>`;
+      txtEl.innerHTML = `Дуель проти <b>${escapeHtml(duel.nick)}</b>: побий <span class="font-mono-led text-amber-300 font-extrabold">${duel.score}</span> у ${mode === 'career' ? "кар'єрі" : isDaily ? 'зміні дня' : 'спринті'}`;
+    } else if (isDaily) {
+      txtEl.textContent = 'Виклик друга: зміна дня';
     } else {
-      txtEl.innerHTML = `Виклик друга: код зміни <span class="font-mono-led font-extrabold text-amber-300">#${mode}=${seed}</span>`;
+      txtEl.textContent = `Виклик друга: ${mode === 'career' ? "кар'єра з тими самими" : 'спринт із тими самими'} пасажирами`;
     }
   }
   refreshStartCareerCard();
+  refreshDailyCard();
 }
 
 let scoreAnimRaf = null;
 let toastTimer = null;
 
+// Нікнейм обов'язковий: без нього не починається жодна гра, зокрема й за посиланням друга
+function readNickname() {
+  const nick = document.getElementById('nicknameInput').value.trim();
+  const visible = nick.replace(/[\u115F\u1160\u2800\u3164\uFFA0]/g, ''); // «порожні» літери з сайтів невидимих ніків
+  return /[\p{L}\p{N}\p{P}\p{S}]/u.test(visible) ? nick : '';
+}
+
+function showNicknameError(show) {
+  const input = document.getElementById('nicknameInput');
+  document.getElementById('nicknameError').classList.toggle('hidden', !show);
+  input.classList.toggle('nick-missing', show);
+  input.setAttribute('aria-invalid', String(show));
+}
+
+function takeNickname() {
+  const nick = readNickname();
+  showNicknameError(!nick);
+  if (!nick) {
+    document.getElementById('nicknameInput').focus();
+    return false;
+  }
+  playerNickname = nick;
+  lsSet(LS_NICK, nick);
+  return true;
+}
+
 function startGame(mode, { seed = null, duel = null, save = null, careerSlot = 'main' } = {}) {
+  if (!takeNickname()) return;
   if (scoreAnimRaf) { cancelAnimationFrame(scoreAnimRaf); scoreAnimRaf = null; }
   flyingCoins = [];
   cameraShake = 0;
   sfx.init();
-  const nick = document.getElementById('nicknameInput').value.trim();
-  if (nick) { playerNickname = nick; lsSet(LS_NICK, nick); }
-  else if (!playerNickname) playerNickname = 'Диспетчер';
-
   const isOwnGame = !seed; // код друга завжди приходить у seed, власна кар'єра продовжується без нього
   const seedToUse = save ? save.seed : (seed || generateSeedCode());
   setIncomingChallenge(null);
 
+  // Зміною дня її робить сам код, тому працюють і картка в меню, і посилання друга, і повторна гра.
+  // День запам'ятовуємо на старті: зміна може закінчитися вже після півночі
+  const today = getDailyDay();
+  const dailyDay = mode === 'shift' && seedToUse === getDailyCode(today) ? today : null;
+
   const hashBase = `#${mode}=${seedToUse}`;
   try { window.location.hash = duel ? `${hashBase}&beat=${encodeURIComponent(duel.nick)}:${duel.score}` : hashBase; } catch {}
-  if (isOwnGame) lsSet(LS_OWN_HASH, hashBase);
+  if (isOwnGame || (dailyDay && !duel)) lsSet(LS_OWN_HASH, hashBase);
 
   state = createState(mode, { seed: seedToUse, duel, day: save ? save.day : 1, careerSlot });
+  state.dailyDay = dailyDay;
 
   if (save) {
     state.hearts = save.hearts;
@@ -118,16 +151,15 @@ function startGame(mode, { seed = null, duel = null, save = null, careerSlot = '
   document.getElementById('gameOverModal').classList.add('hidden');
   document.getElementById('pauseOverlay').classList.add('hidden');
   document.getElementById('shopModal').classList.add('hidden');
-  document.getElementById('pauseSeedInfo').textContent = `Код зміни: ${hashBase}`;
+  document.getElementById('pauseSeedInfo').textContent = `Код зміни: ${seedToUse}`;
   shopPreviews = [];
   updateInfoStrip();
 
   spawnOpeningPassengers(3);
   updateHUD(true);
-  renderDock();
 
-  if (mode === 'career') saveCareerProgress();
-  if (!lsGet(LS_TUT, '')) startTutorial();
+  if (mode === 'career') { commitCareerCheckpoint(); saveCareerProgress(); }
+  startCoach();
 }
 
 function endGame() {
@@ -159,7 +191,7 @@ function endGame() {
   const mvpLabel = `${getBrandShort(mvpBrand)} (${mvpShaft.totalCarried || 0})`;
 
   const multStr = getScoreMult(state.maxCombo).toFixed(2).replace(/\.00$/, '.0').replace(/(\.\d)0$/, '$1');
-  document.getElementById('endModeBadge').textContent = `#${state.mode}=${state.seed}`;
+  document.getElementById('endModeBadge').textContent = state.dailyDay ? `Зміна дня, ${getDailyDate(state.dailyDay)}` : state.mode === 'career' ? "Кар'єра" : 'Спринт';
   document.getElementById('endSubtitle').textContent = state.mode === 'career'
     ? `Кар'єра завершена • Пройдено днів: ${state.day}`
     : (state.duel
@@ -182,6 +214,13 @@ function endGame() {
   document.getElementById('endNewRecord').classList.add('hidden');
   document.getElementById('endScoreAnim').textContent = '0';
 
+  const daily = state.dailyDay ? recordDaily(state.dailyDay, state.score) : null;
+  const dailyEl = document.getElementById('endDaily');
+  dailyEl.classList.toggle('hidden', !daily);
+  if (daily) {
+    dailyEl.textContent = `Рекорд дня: ${daily.best}${streakSuffix(daily.streak)}`;
+  }
+
   lastEndSummary = {
     mode: state.mode,
     seed: state.seed,
@@ -189,12 +228,14 @@ function endGame() {
     grade,
     delivered: state.delivered,
     bestLift: getBrandName(bestTierBrand),
-    day: state.day
+    day: state.day,
+    dailyDay: state.dailyDay,
+    streak: daily ? daily.streak : 0
   };
 
   const endScoreSnapshot = state.score;
   LeaderboardService.submit({
-    nickname: playerNickname || 'Диспетчер',
+    nickname: playerNickname,
     mode: state.mode,
     seed: state.seed,
     score: endScoreSnapshot,
@@ -234,6 +275,7 @@ function endGame() {
   }
   scoreAnimRaf = requestAnimationFrame(stepScore);
   refreshStartCareerCard();
+  refreshDailyCard();
 }
 
 // «Почати спочатку» в кар'єрі стирає прогрес, тому просить другого натискання.
@@ -290,7 +332,7 @@ function updateMuteUI() {
 }
 
 function openLeaderboard(tab = null, scope = 'global') {
-  const typedNick = document.getElementById('nicknameInput').value.trim();
+  const typedNick = readNickname();
   if (typedNick) {
     playerNickname = typedNick;
     lsSet(LS_NICK, typedNick);
@@ -324,15 +366,15 @@ function updateLbTabStyles() {
 function shareChallenge() {
   if (!lastEndSummary) return;
   const s = lastEndSummary;
-  const nick = (playerNickname || 'Диспетчер').trim();
-  const hash = `#${s.mode}=${s.seed}&beat=${encodeURIComponent(nick)}:${s.score}`;
+  const hash = `#${s.mode}=${s.seed}&beat=${encodeURIComponent(playerNickname)}:${s.score}`;
   const url = getShareUrl(hash);
-  const modeName = s.mode === 'career' ? `Кар'єра (День ${s.day})` : 'Спринт 3:00';
+  const modeName = s.dailyDay ? `Зміна дня, ${getDailyDate(s.dailyDay)}` : s.mode === 'career' ? `Кар'єра (День ${s.day})` : 'Спринт 3:00';
   const text = [
     `ГОДИНА ПІК: ЛІФТЕР - ${modeName}`,
     `Ранг: ${s.grade} | Рахунок: ${s.score} | Пасажирів: ${s.delivered}`,
     `Найкращий ліфт: ${s.bestLift}`,
-    `Побий мій результат у тій самій зміні #${s.seed}:`,
+    ...(s.streak > 1 ? [`Граю ${formatDays(s.streak)} поспіль`] : []),
+    s.dailyDay ? 'Ця зміна однакова для всіх. Побий мій результат:' : 'Побий мій результат у тій самій зміні:',
     url
   ].join('\n');
   copyTextToClipboard(text, 'Виклик скопійовано! Надішліть у Telegram.');
@@ -344,8 +386,8 @@ function returnToMenu() {
     scoreAnimRaf = null;
   }
   let unfinishedChallenge = null;
+  // Недограний день не зберігаємо: у слоті вже лежить знімок початку цього дня
   if (state && !state.isDemo && state.mode === 'career' && !state.gameOver && state.hearts > 0) {
-    saveCareerProgress();
     if (state.careerSlot === 'challenge') unfinishedChallenge = { mode: 'career', seed: state.seed, duel: state.duel };
   }
   document.getElementById('pauseOverlay').classList.add('hidden');
@@ -353,17 +395,16 @@ function returnToMenu() {
   document.getElementById('shopModal').classList.add('hidden');
   document.getElementById('tutorialOverlay').classList.add('hidden');
   document.getElementById('leaderboardModal').classList.add('hidden');
-  document.getElementById('btnShop').classList.remove('tut-highlight');
   tutActive = false;
   shopPreviews = [];
   flyingCoins = [];
   cameraShake = 0;
   dragState = { active: false, dragging: false, shaftIdx: -1, startX: 0, startY: 0, targetFloor: null };
 
+  stopCoach();
   state = createState('shift', { isDemo: true });
   spawnOpeningPassengers(2);
   updateInfoStrip();
-  renderDock();
   setIncomingChallenge(unfinishedChallenge);
   document.getElementById('startModal').classList.remove('hidden');
 }

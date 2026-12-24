@@ -46,7 +46,7 @@ if (isMainThread) {
   for (const f of ['config', 'timeline', 'save', 'state', 'engine']) load(path.join(root, 'js', `${f}.js`));
   vm.runInContext(`
     getCabCenter = () => ({ x: 0, y: 0 }); floorToY = () => 0;
-    renderDock = updateHUD = showToast = updateInfoStrip = launchFlyingCoins = spawnSparks = spawnSmoke = addPopup = saveCareerProgress = () => {};
+    updateHUD = showToast = updateInfoStrip = launchFlyingCoins = spawnSparks = spawnSmoke = addPopup = saveCareerProgress = () => {};
     { const lost = handleLostPassenger; handleLostPassenger = (x, y) => { botHooks.lost(); lost(x, y); }; }
     { const spawn = spawnPassenger; spawnPassenger = spec => { if (state.waitingByFloor[spec.fromFloor].length >= 6) botHooks.turnedAway(); spawn(spec); }; }
   `, context);
