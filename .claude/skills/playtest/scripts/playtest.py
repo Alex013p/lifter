@@ -63,15 +63,16 @@ RUN = """({seconds, fps, active}) => {
   const log = [], events = [], seen = new Set();
   let ev = null, frame = 0;
   for (let t = 0; t < seconds && !state.gameOver; t += 1 / fps, frame++) {
+    // Черга на поверсі обмежена шістьма: звільняємо її, щоб бачити весь потік.
+    // Записуємо до команд ліфтам: кабіна на тому самому поверсі забирає людину одразу
+    for (const q of state.waitingByFloor) for (const p of q) {
+      if (!seen.has(p.id)) { seen.add(p.id); log.push(`${p.arch}:${p.fromFloor}>${p.toFloor}`); }
+    }
     if (active && frame % Math.round(fps * 1.1) === 0) {
       for (const s of state.shafts) {
         while (s.state === 'broken') repairShaftClick(s.index);
         if (!s.locked && !s.blackoutPaused) dispatchShaftToFloor(s.index, 1 + ((frame * 7 + s.index * 3) % NUM_FLOORS));
       }
-    }
-    // Черга на поверсі обмежена шістьма: звільняємо її, щоб бачити весь потік
-    for (const q of state.waitingByFloor) for (const p of q) {
-      if (!seen.has(p.id)) { seen.add(p.id); log.push(`${p.arch}:${p.fromFloor}>${p.toFloor}`); }
     }
     for (const q of state.waitingByFloor) if (q.length > 3) q.splice(0, 2);
     updateGame(1 / fps);
@@ -232,6 +233,35 @@ def main():
             same = all(r == runs[0] for r in runs)
             t.check(f'Однаковий код - однакові пасажири й події ({mode}, {len(runs[0]["log"])} пасажирів)', same,
                     str([(len(r['log']), r['events']) for r in runs]))
+
+        # --- Пізня кар'єра: після дня 8 складність росте далі, а перші дні лишаються як були
+        page = new_page(); open_game(page)
+        late = page.evaluate("""() => {
+          const D = CAREER_DAY_DURATION, days = [8, 9, 15, 25, 40];
+          const ev = createEventTimeline('career', 'career-LATE'), starts = new Set();
+          for (let t = 0; t < 40 * D; t += 0.5) { const e = ev.at(t); if (e) starts.add(e.startsAt); }
+          const perDay = (a, b) => [...starts].filter(s => s >= (a - 1) * D && s < b * D).length / (b - a + 1);
+          state = createState('career', { seed: 'LATE' });
+          return {
+            interval: days.map(d => getPhaseAt('career', (d - 1) * D + 1).interval),
+            wear: days.map(d => { state.day = d; return getBreakdownRate(BRAND_MAP.kone); }),
+            early: perDay(1, 8), late: perDay(10, 40)
+          };
+        }""")
+        t.check('Перші 8 днів кар’єри без додаткового зносу', late['interval'][0] == 1.15 and late['wear'][0] == 0.0005, str(late))
+        t.check('Після дня 8 поломок щодня більше', late['wear'] == sorted(set(late['wear'])), str(late['wear']))
+        t.check('Після дня 8 пасажири йдуть частіше, але не частіше за межу',
+                late['interval'][1] < 1.15 and late['interval'] == sorted(late['interval'], reverse=True) and late['interval'][-1] == 0.7, str(late['interval']))
+        t.check('Після дня 8 близько двох подій за день', 1.8 <= late['late'] <= 2.2 and late['early'] < 1.5, f"{late['early']:.2f} / {late['late']:.2f}")
+        runs = []
+        for fps, active in ((60, False), (30, True)):
+            page = new_page(); open_game(page, '#career=DUEL'); page.click('#btnStartCareer')
+            page.evaluate('() => { state.day = 10; state.timeElapsed = 9 * CAREER_DAY_DURATION; commitCareerCheckpoint(); saveCareerProgress(); }')
+            page.reload(wait_until='load'); page.click('#btnStartCareer')
+            page.evaluate('() => { state.hearts = state.maxHearts = 9999; }')
+            runs.append(page.evaluate(RUN, {'seconds': 150, 'fps': fps, 'active': active}))
+            page.context.close()
+        t.check('У пізній кар’єрі однаковий код теж дає однакових пасажирів', runs[0] == runs[1] and len(runs[0]['log']) > 100, str([len(r['log']) for r in runs]))
 
         # --- Посилання
         page = new_page(); open_game(page, '#shift=ABCD&beat=100%:500')

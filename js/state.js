@@ -65,7 +65,7 @@ function createShaft(index, brandId, locked = false) {
 function createState(mode, { isDemo = false, seed = generateSeedCode(), duel = null, day = 1, careerSlot = 'main' } = {}) {
   const seedKey = `${mode}-${seed}`;
   const startsAt = (day - 1) * CAREER_DAY_DURATION;
-  const eventTimeline = createEventTimeline(seedKey);
+  const eventTimeline = createEventTimeline(mode, seedKey);
   const passengerTimeline = createPassengerTimeline(isDemo ? 'demo' : mode, seedKey, t => isDemo ? null : eventTimeline.at(t));
   passengerTimeline.takeUntil(startsAt); // продовження кар'єри: попередні дні вже минули
   return {
@@ -164,7 +164,8 @@ function updateInfoStrip() {
   iconEl.innerHTML = '';
   titleEl.textContent = ph.name;
   titleEl.style.color = '#e2e8f0';
-  subEl.textContent = state.mode === 'career' ? `День ${state.day} • #${state.seed}` : `Зміна #${state.seed}`;
+  subEl.textContent = state.mode !== 'career' ? `Зміна #${state.seed}`
+    : getLateDays(state.day) > 0 ? 'Знос росте' : `День ${state.day} • #${state.seed}`;
   rightEl.innerHTML = '';
 }
 
