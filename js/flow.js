@@ -134,6 +134,7 @@ function startGame(mode, { seed = null, duel = null, save = null, careerSlot = '
     state.maxCombo = save.maxCombo;
     state.delivered = save.delivered;
     state.cleanTrips = save.cleanTrips;
+    state.lost = save.lost ?? null;
     state.upgrades = { ...state.upgrades, ...save.upgrades }; // новий апгрейд у старому збереженні має рівень 0
     save.shafts.forEach((sv, idx) => {
       if (state.shafts[idx]) {
@@ -166,22 +167,36 @@ function startGame(mode, { seed = null, duel = null, save = null, careerSlot = '
   if (mode === 'career' && state.day > 1) offerDayCards();
 }
 
+function pointsWord(n) { return n % 10 === 1 && n % 100 !== 11 ? 'очка' : 'очок'; } // «забракло 1 очка, 5 очок»
+
+// Скільки забракло до наступного рангу та до власного рекорду
+function renderEndGoals(mode, score, ownBest) {
+  const next = getNextRank(mode, score);
+  const from = getRank(mode, score).from;
+  document.getElementById('endRankText').textContent = next
+    ? `До рангу ${next.id} забракло ${next.from - score} ${pointsWord(next.from - score)}`
+    : 'Найвищий ранг!';
+  const fill = document.getElementById('endRankFill');
+  fill.style.width = '0%';
+  void fill.offsetWidth; // щоб смужка щоразу росла від нуля
+  fill.style.width = `${next ? Math.round(100 * (score - from) / (next.from - from)) : 100}%`;
+
+  const bestEl = document.getElementById('endBestText');
+  bestEl.classList.toggle('hidden', ownBest === null);
+  if (ownBest !== null) {
+    bestEl.textContent = score > ownBest ? `Попередній рекорд: ${ownBest}`
+      : score === ownBest ? `Власний рекорд ${ownBest} повторено`
+      : `До власного рекорду ${ownBest} забракло ${ownBest - score} ${pointsWord(ownBest - score)}`;
+  }
+}
+
 function endGame() {
   state.gameOver = true;
   state.running = false;
   clearActiveEvent();
   if (state.mode === 'career') clearCareerSave(state.careerSlot);
 
-  let grade = 'C';
-  if (state.mode === 'shift') {
-    if (state.score >= 5500) grade = 'S';
-    else if (state.score >= 3500) grade = 'A';
-    else if (state.score >= 1800) grade = 'B';
-  } else {
-    if (state.score >= 12000) grade = 'S';
-    else if (state.score >= 7500) grade = 'A';
-    else if (state.score >= 3500) grade = 'B';
-  }
+  const grade = getRank(state.mode, state.score).id;
 
   const activeShafts = state.shafts.filter(s => !s.locked && s.brandId);
   let mvpShaft = activeShafts[0] || state.shafts[0];
@@ -212,10 +227,10 @@ function endGame() {
   );
 
   document.getElementById('endDelivered').textContent = state.delivered;
+  document.getElementById('endLost').textContent = state.lost ?? '-';
   document.getElementById('endEarned').textContent = `${state.totalEarned} ₴`;
   document.getElementById('endComboClean').textContent = `×${multStr} • ${state.cleanTrips}`;
   document.getElementById('endMvpLift').textContent = mvpLabel;
-  document.getElementById('endNewRecord').classList.add('hidden');
   document.getElementById('endScoreAnim').textContent = '0';
 
   const daily = state.dailyDay ? recordDaily(state.dailyDay, state.score) : null;
@@ -238,6 +253,9 @@ function endGame() {
   };
 
   const endScoreSnapshot = state.score;
+  // Рекорд читаємо до запису цього результату, інакше порівнювали б його із самим собою
+  const ownBest = getOwnBest(state.mode, playerNickname);
+  document.getElementById('endNewRecord').classList.toggle('hidden', endScoreSnapshot <= (ownBest || 0));
   LeaderboardService.submit({
     nickname: playerNickname,
     mode: state.mode,
@@ -247,15 +265,12 @@ function endGame() {
     delivered: state.delivered,
     cleanTrips: state.cleanTrips,
     day: state.day
-  }).then((isNew) => {
-    if (isNew && endScoreSnapshot > 0) {
-      document.getElementById('endNewRecord').classList.remove('hidden');
-    }
   });
 
   document.getElementById('shopModal').classList.add('hidden');
   document.getElementById('pauseOverlay').classList.add('hidden');
   document.getElementById('gameOverModal').classList.remove('hidden');
+  renderEndGoals(state.mode, endScoreSnapshot, ownBest);
 
   if (scoreAnimRaf) cancelAnimationFrame(scoreAnimRaf);
   const animStart = performance.now();
@@ -367,13 +382,11 @@ function updateLbTabStyles() {
     : 'btn-3d btn-slate py-1.5 rounded-xl font-bold text-[11px]';
 }
 
-function shareChallenge() {
-  if (!lastEndSummary) return;
-  const s = lastEndSummary;
+function buildChallengeText(s) {
   const hash = `#${s.mode}=${s.seed}&beat=${encodeURIComponent(playerNickname)}:${s.score}`;
   const url = getShareUrl(hash);
   const modeName = s.dailyDay ? `Зміна дня, ${getDailyDate(s.dailyDay)}` : s.mode === 'career' ? `Кар'єра (День ${s.day})` : 'Спринт 3:00';
-  const text = [
+  return [
     `ГОДИНА ПІК: ЛІФТЕР - ${modeName}`,
     `Ранг: ${s.grade} | Рахунок: ${s.score} | Пасажирів: ${s.delivered}`,
     `Найкращий ліфт: ${s.bestLift}`,
@@ -381,7 +394,11 @@ function shareChallenge() {
     s.dailyDay ? 'Ця зміна однакова для всіх. Побий мій результат:' : 'Побий мій результат у тій самій зміні:',
     url
   ].join('\n');
-  copyTextToClipboard(text, 'Виклик скопійовано! Надішліть у Telegram.');
+}
+
+function shareChallenge() {
+  if (!lastEndSummary) return;
+  shareText(buildChallengeText(lastEndSummary), 'Виклик скопійовано! Тепер його можна вставити в чат.');
 }
 
 function returnToMenu() {

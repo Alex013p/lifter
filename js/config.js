@@ -1,7 +1,7 @@
 // =========================================================================
 // 0. CLOUD LEADERBOARD CONFIG (Optional Firebase Realtime DB REST URL)
 // =========================================================================
-const GAME_VERSION = '6.6.0';
+const GAME_VERSION = '6.7.0';
 const PUBLIC_URL = 'https://alex013p.github.io/lifter/';
 const FIREBASE_DB_URL = ''; // Вставте URL Firebase Realtime DB (напр. https://your-app-default-rtdb.europe-west1.firebasedatabase.app)
 
@@ -155,6 +155,14 @@ function getUpgradeCost(upg, lvl, mode) {
   const mult = mode === 'career' ? upg.multCareer : upg.multShift;
   return Math.round((base * Math.pow(mult, lvl)) / 10) * 10;
 }
+
+// Ранги у звіті: від найвищого до найнижчого, from - найменший рахунок для рангу
+const RANKS = {
+  shift:  [{ id: 'S', from: 5500 },  { id: 'A', from: 3500 }, { id: 'B', from: 1800 }, { id: 'C', from: 0 }],
+  career: [{ id: 'S', from: 12000 }, { id: 'A', from: 7500 }, { id: 'B', from: 3500 }, { id: 'C', from: 0 }]
+};
+function getRank(mode, score) { return RANKS[mode].find(r => score >= r.from); }
+function getNextRank(mode, score) { return RANKS[mode].filter(r => r.from > score).pop() || null; }
 
 const ARCHETYPES = {
   manager:     { label: 'Менеджер',    weight: 1, patience: 27, boardMult: 1.0,  tipMult: 1.15 },
