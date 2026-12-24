@@ -4,7 +4,8 @@
 function getNextCheapestGoal() {
   if (!state || state.isDemo) return { minCost: 9999, canAfford: false };
   let minCost = Infinity;
-  if (state.shafts[2].locked) minCost = Math.min(minCost, getShaft3Cost(state.mode));
+  const offer = getNextShaftOffer();
+  if (offer) minCost = Math.min(minCost, offer.cost);
   for (const s of state.shafts) {
     if (s.locked || !s.brandId) continue;
     const ci = ELEVATOR_BRANDS.findIndex(b => b.id === s.brandId);
@@ -100,9 +101,10 @@ function updateHUD(force = false) {
     document.getElementById('btnShop').classList.toggle('shop-shimmer', canAfford);
   }
 
-  const canUnlock3 = state.shafts[2].locked && state.coins >= getShaft3Cost(state.mode);
-  if (hudCache.canUnlock3 !== canUnlock3) {
-    hudCache.canUnlock3 = canUnlock3;
+  const offer = getNextShaftOffer();
+  const canUnlockShaft = Boolean(offer) && state.coins >= offer.cost;
+  if (hudCache.canUnlockShaft !== canUnlockShaft) {
+    hudCache.canUnlockShaft = canUnlockShaft;
     renderDock();
   }
 }
@@ -111,19 +113,23 @@ function renderDock() {
   const dock = document.getElementById('dispatcherDock');
   if (!dock || !state) return;
 
-  dock.innerHTML = state.shafts.map((sh, i) => {
+  // Шахт, до яких ще не дійшла черга, не показуємо
+  const offer = getNextShaftOffer();
+  const visible = state.shafts.filter(sh => !sh.locked || sh.index === offer.shaftIdx);
+  dock.style.gridTemplateColumns = `repeat(${visible.length}, minmax(0, 1fr))`;
+  dock.innerHTML = visible.map((sh, i) => {
     const isSel = i === selectedShaftIdx && !state.isDemo;
     if (sh.locked) {
-      const cost = getShaft3Cost(state.mode);
+      const { cost } = offer;
       const canUnlock = state.coins >= cost;
       const borderCls = canUnlock ? 'border-emerald-400 shadow-[0_0_16px_rgba(52,211,153,0.3)]' : 'border-amber-400/40';
       const priceCls = canUnlock ? 'bg-emerald-400 text-slate-950' : 'bg-slate-950/85 text-amber-300';
       return `
-        <button data-dock-unlock="1" class="btn-3d hazard-bg min-h-[54px] rounded-2xl p-2 sm:px-3.5 border ${borderCls} flex items-center justify-between gap-1.5 text-left">
+        <button data-dock-unlock="${i}" class="btn-3d hazard-bg min-h-[54px] rounded-2xl p-2 sm:px-3.5 border ${borderCls} flex items-center justify-between gap-1.5 text-left">
           <div class="min-w-0">
             <div class="flex items-center gap-1.5">
               <span class="led-dot led-lock"></span>
-              <span class="font-display text-[10px] sm:text-xs font-extrabold text-amber-300 truncate">ШАХТА 3</span>
+              <span class="font-display text-[10px] sm:text-xs font-extrabold text-amber-300 truncate">ШАХТА ${i + 1}</span>
             </div>
             <div class="text-[10px] sm:text-xs font-bold text-slate-300 flex items-center gap-1 mt-0.5">${SVG_ICONS.lock}<span>Відкрити</span></div>
           </div>
@@ -185,5 +191,5 @@ function renderDock() {
     });
   });
   const uBtn = dock.querySelector('[data-dock-unlock]');
-  if (uBtn) uBtn.addEventListener('click', () => unlockShaft3(false));
+  if (uBtn) uBtn.addEventListener('click', () => unlockShaft(parseInt(uBtn.dataset.dockUnlock, 10)));
 }

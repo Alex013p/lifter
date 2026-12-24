@@ -15,18 +15,14 @@ function resizeCanvas() {
   layout.w = rect.width;
   layout.h = rect.height;
   layout.roofH = rect.width < 520 ? 40 : 50;
-  layout.lobbyW = rect.width < 560
-    ? Math.max(108, Math.min(160, rect.width * 0.30))
-    : Math.max(140, Math.min(285, rect.width * 0.34));
-  layout.shaftW = (rect.width - layout.lobbyW - 14) / NUM_SHAFTS;
   layout.floorH = (rect.height - layout.roofH - 6) / NUM_FLOORS;
+  placeShafts();
 }
 
 function floorToY(f) { return layout.roofH + (NUM_FLOORS - f) * layout.floorH + layout.floorH * 0.5; }
-function getShaftX(s) { return layout.lobbyW + 7 + s * layout.shaftW; }
 function getCabCenter(s, f) {
   return {
-    x: getShaftX(s) + layout.shaftW * 0.5,
+    x: getShaftX(s) + getShaftW(s) * 0.5,
     y: layout.roofH + (NUM_FLOORS - f) * layout.floorH + layout.floorH * 0.5
   };
 }
@@ -65,7 +61,7 @@ function drawBloomGlow(c, x, y, r, rgbaCenter) {
 }
 
 function render() {
-  const { w, h, roofH, lobbyW, shaftW, floorH } = layout;
+  const { w, h, roofH, lobbyW, floorH } = layout;
   ctx.clearRect(0, 0, w, h);
   if (!state) return;
 
@@ -107,7 +103,7 @@ function render() {
   }
 
   // 2. Rooftop Machine Room
-  drawRoofMachineRoom(ctx, now, roofH, shaftW);
+  drawRoofMachineRoom(ctx, now, roofH);
 
   // 3. Building Cutaway Background
   ctx.fillStyle = '#090f1d';
@@ -234,7 +230,9 @@ function render() {
   const shaftH = h - roofH;
   for (let s = 0; s < NUM_SHAFTS; s++) {
     const shaft = state.shafts[s];
-    const sx = getShaftX(s);
+    const sx = getShaftX(s), shaftW = getShaftW(s);
+    if (shaftW < 12) continue;
+    if (shaft.locked) { drawShaftPeek(ctx, s, now, shaftH); continue; }
     const innerX = sx + 3, innerW = shaftW - 6;
 
     // Deep 2.5D Recessed Shaft Wall + Side Bevels
@@ -259,42 +257,11 @@ function render() {
       ctx.fillRect(innerX + 3, sy, innerW - 6, 3);
     }
 
-    if (shaft.locked) {
-      const cost = getShaft3Cost(state.mode);
-      const canUnlock = state.coins >= cost;
-      ctx.save();
-      ctx.beginPath(); ctx.rect(innerX, roofH, innerW, shaftH); ctx.clip();
-      ctx.fillStyle = 'rgba(10, 16, 30, 0.90)';
-      ctx.fillRect(innerX, roofH, innerW, shaftH);
-
-      const off = (now * 26) % 28;
-      ctx.strokeStyle = 'rgba(250, 204, 21, 0.24)';
-      ctx.lineWidth = 10;
-      for (let y = roofH - 40; y < h + shaftW; y += 28) {
-        ctx.beginPath(); ctx.moveTo(sx, y + off); ctx.lineTo(sx + shaftW, y - shaftW * 0.6 + off); ctx.stroke();
-      }
-
-      const midY = roofH + shaftH * 0.5;
-      ctx.fillStyle = '#0f172a';
-      ctx.beginPath(); ctx.roundRect(sx + 8, midY - 36, shaftW - 16, 72, 12); ctx.fill();
-      ctx.strokeStyle = canUnlock ? '#34d399' : '#facc15';
-      ctx.lineWidth = canUnlock ? 2.5 : 1.8; ctx.stroke();
-      ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-      ctx.fillStyle = '#facc15';
-      ctx.font = '800 10px "Unbounded", sans-serif';
-      ctx.fillText('ШАХТА 3', sx + shaftW * 0.5, midY - 14);
-      ctx.fillStyle = canUnlock ? '#34d399' : '#f8fafc';
-      ctx.font = '800 13px "JetBrains Mono", monospace';
-      ctx.fillText(`${cost} ₴`, sx + shaftW * 0.5, midY + 12);
-      ctx.restore();
-      continue;
-    }
-
     const brand = BRAND_MAP[shaft.brandId];
     const cabC = getCabCenter(s, shaft.y);
     const springPx = shaft.springOffset * 10;
     const cabY = cabC.y + springPx;
-    const cabW = Math.min(shaftW - 16, 118);
+    const cabW = Math.min(shaftW - 16, layout.cabMax);
     const cabH = Math.max(34, floorH - 8);
 
     // Volumetric Light Cones cast UP and DOWN the shaft from the cabin
@@ -487,7 +454,51 @@ function render() {
   ctx.restore();
 }
 
-function drawRoofMachineRoom(c, now, roofH, shaftW) {
+// Край наступної шахти: глуха стіна з табличкою ціни. Натискання відкриває шахту
+function drawShaftPeek(c, s, now, wallH) {
+  const { roofH, floorH } = layout;
+  const x = getShaftX(s) + 2, width = getShaftW(s) - 2;
+  const { cost } = getNextShaftOffer();
+  const canUnlock = state.coins >= cost;
+  const cx = x + width * 0.5, cy = roofH + wallH * 0.5;
+
+  c.save();
+  c.beginPath(); c.rect(x, roofH, width, wallH); c.clip();
+  c.fillStyle = TEXTURES.concrete || '#1e293b';
+  c.fillRect(x, roofH, width, wallH);
+  c.fillStyle = 'rgba(9, 14, 28, 0.62)';
+  c.fillRect(x, roofH, width, wallH);
+  c.fillStyle = 'rgba(148, 163, 184, 0.14)';
+  for (let f = 1; f < NUM_FLOORS; f++) c.fillRect(x, roofH + f * floorH - 6, width, 2);
+  const shade = c.createLinearGradient(x, 0, x + Math.min(width, 26), 0);
+  shade.addColorStop(0, 'rgba(0, 0, 0, 0.6)'); shade.addColorStop(1, 'rgba(0, 0, 0, 0)');
+  c.fillStyle = shade; c.fillRect(x, roofH, width, wallH);
+
+  const plateW = Math.min(width - 2, 112), plateH = Math.min(150, wallH * 0.36);
+  const color = canUnlock ? '#34d399' : '#facc15';
+  if (canUnlock) drawBloomGlow(c, cx, cy, plateH * 0.75, `rgba(52, 211, 153, ${0.34 + Math.sin(now * 4) * 0.14})`);
+  c.fillStyle = canUnlock ? '#064e3b' : '#0f172a';
+  c.beginPath(); c.roundRect(cx - plateW / 2, cy - plateH / 2, plateW, plateH, 9); c.fill();
+  c.strokeStyle = color; c.lineWidth = canUnlock ? 2.2 : 1.4; c.stroke();
+
+  // Плюс, назва вздовж таблички й ціна
+  c.strokeStyle = color; c.lineWidth = 3; c.lineCap = 'round';
+  const py = cy - plateH / 2 + 16;
+  c.beginPath(); c.moveTo(cx - 6, py); c.lineTo(cx + 6, py); c.moveTo(cx, py - 6); c.lineTo(cx, py + 6); c.stroke();
+  c.textAlign = 'center'; c.textBaseline = 'middle';
+  c.fillStyle = '#e2e8f0';
+  c.font = '800 10px "Unbounded", sans-serif';
+  if (width < 90) {
+    c.save(); c.translate(cx, cy + 1); c.rotate(-Math.PI / 2); c.fillText(`ШАХТА ${s + 1}`, 0, 0); c.restore();
+  } else c.fillText(`ШАХТА ${s + 1}`, cx, cy);
+  c.fillStyle = canUnlock ? '#6ee7b7' : '#fde68a';
+  c.font = '800 11px "JetBrains Mono", monospace';
+  c.fillText(String(cost), cx, cy + plateH / 2 - 21);
+  c.fillText('₴', cx, cy + plateH / 2 - 9);
+  c.restore();
+}
+
+function drawRoofMachineRoom(c, now, roofH) {
   const slab = c.createLinearGradient(0, roofH - 7, 0, roofH);
   slab.addColorStop(0, '#334155'); slab.addColorStop(1, '#0f172a');
   c.fillStyle = slab; c.fillRect(0, roofH - 7, layout.w, 7);
@@ -499,7 +510,8 @@ function drawRoofMachineRoom(c, now, roofH, shaftW) {
 
   for (let s = 0; s < NUM_SHAFTS; s++) {
     const sh = state.shafts[s];
-    const sx = getShaftX(s);
+    const sx = getShaftX(s), shaftW = getShaftW(s);
+    if (shaftW < 12) continue;
     c.fillStyle = 'rgba(15, 23, 42, 0.84)';
     c.beginPath(); c.roundRect(sx + 4, 5, shaftW - 8, roofH - 11, 8); c.fill();
     c.strokeStyle = 'rgba(255,255,255,0.18)'; c.lineWidth = 1.2; c.stroke();

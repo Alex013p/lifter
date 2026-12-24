@@ -18,7 +18,7 @@ function getPhaseAt(mode, t) {
     const day = Math.floor(t / CAREER_DAY_DURATION) + 1;
     const prog = (t % CAREER_DAY_DURATION) / CAREER_DAY_DURATION;
     const isPause = prog > 0.46 && prog < 0.54;
-    const baseInt = Math.max(1.15, 2.55 - (day - 1) * 0.20);
+    const baseInt = t < CAREER_WARMUP.until ? CAREER_WARMUP.interval : Math.max(1.15, 2.55 - (day - 1) * 0.20);
     const bias = prog < 0.46 ? 'morning' : prog > 0.54 ? 'evening' : 'mixed';
     const name = isPause ? 'Перерва' : bias === 'morning' ? 'Ранковий виїзд' : 'Вечірній наплив';
     return { name, interval: isPause ? 5.5 : baseInt, bias, vip: Math.min(0.35, 0.12 + (day - 1) * 0.045), sky: prog };

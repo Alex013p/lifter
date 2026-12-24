@@ -113,6 +113,7 @@ function startGame(mode, { seed = null, duel = null, save = null, careerSlot = '
 
   selectedShaftIdx = 0;
   pendingInstallFx = [];
+  placeShafts();
 
   document.getElementById('startModal').classList.add('hidden');
   document.getElementById('gameOverModal').classList.add('hidden');
@@ -361,6 +362,7 @@ function returnToMenu() {
   dragState = { active: false, dragging: false, shaftIdx: -1, startX: 0, startY: 0, targetFloor: null };
 
   state = createState('shift', { isDemo: true });
+  placeShafts();
   spawnOpeningPassengers(2);
   updateInfoStrip();
   renderDock();
