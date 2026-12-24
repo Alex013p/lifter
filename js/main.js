@@ -100,8 +100,10 @@ function loop(ts) {
   const dt = Math.min(0.05, Math.max(0, (ts - lastTime) / 1000));
   lastTime = ts;
 
-  updateGame(dt);
+  if (!lessonHoldsTime()) updateGame(dt);
+  updateCoach(dt);
   render();
+  drawCoachTarget(ctx);
   updateAndRenderFlyingCoins(dt);
   renderShopPreviews(ts / 1000);
 

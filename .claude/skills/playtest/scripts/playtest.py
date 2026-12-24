@@ -126,6 +126,7 @@ def main():
         def new_page(viewport=PHONE, manual=True, ctx=None):
             ctx = ctx or browser.new_context(viewport=viewport, device_scale_factor=2, is_mobile=True, has_touch=True, locale='uk-UA')
             page = ctx.new_page()
+            page.set_default_timeout(8000)  # зламана кнопка має впасти швидко, а не за пів хвилини
             page.errors = []
             page.on('pageerror', lambda e: page.errors.append(str(e)))
             page.route('https://cdn.tailwindcss.com/**', lambda r: r.fulfill(
@@ -148,8 +149,8 @@ def main():
         tags = re.findall(r'(?:src|href)="(?:js|css)/[^"]+\?v=([^"]+)"', (ROOT / 'index.html').read_text())
         t.check('Версія файлів збігається з GAME_VERSION', tags and set(tags) == {version}, f'{version} / {set(tags)}')
         page.fill('#nicknameInput', 'Гравець'); page.click('#btnStartShift')
-        for _ in range(4): page.click('#btnTutNext')
-        t.check('Навчання проходиться і гра стартує', page.evaluate('!tutActive && !state.paused && !state.isDemo'))
+        t.check('Урок починається без вікон, гра не на паузі', page.evaluate('Boolean(coach.lesson) && !tutActive && !state.paused && !state.isDemo'))
+        page.click('#btnCoachClose')  # «Пропустити»
 
         # --- Дотики: шахта 1, поверх 5
         box = page.evaluate("""() => { const r = canvas.getBoundingClientRect(), c = getCabCenter(0, 5); return [r.left + c.x, r.top + c.y]; }""")
@@ -214,6 +215,50 @@ def main():
             page.evaluate('() => { closeLeaderboard(); returnToMenu(); }')
         tech = sorted(set(re.findall(r'#(?:shift|career|[A-Z0-9]{4})\S*|2\.5D|Trade\S*|\bLED\b|\bMVP\b|\bMAX\b|eView|Локально|Хмара|Демо\S*|undefined|NaN|\bnull\b', '\n'.join(seen))))
         t.check('На екранах немає технічних підписів', not tech, ', '.join(tech))
+
+        # --- Урок і підказки: __frame - один кадр справжнього циклу, час рухає тест
+        page = new_page(); page.goto(url + '#shift=ABCD', wait_until='load')
+        page.fill('#nicknameInput', 'Новачок')
+        page.click('#btnStartShift')
+        page.evaluate("""() => {
+          window.play = sec => { for (let i = 0; i < sec * 60; i++) window.__frame((window.__ts = (window.__ts || performance.now()) + 1000 / 60)); };
+          window.spot = () => { const g = coach.target, r = canvas.getBoundingClientRect(), c = getCabCenter(g.shaftIdx, g.floor); return [r.left + c.x, r.top + c.y]; };
+          state.breakdownRngs = state.breakdownRngs.map(() => () => 1); play(5); }""")
+        t.check('Урок: час стоїть, доки гравець не зробив хід', page.evaluate('state.timeElapsed < 0.1 && Boolean(coach.target)'), str(page.evaluate('state.timeElapsed')))
+        for _ in range(8):  # перший пасажир: забрати й відвезти, завжди торкаючись підсвіченого місця
+            if page.evaluate('!coach.lesson'): break
+            if page.evaluate('Boolean(coach.target)'): page.touchscreen.tap(*page.evaluate('spot()'))
+            page.evaluate('play(3)')
+        t.check('Урок: дотики до підсвіченого привозять першого пасажира', page.evaluate('!coach.lesson && state.delivered > 0 && lsGet(LS_TUT, "") === "1"'))
+        page.evaluate('() => { state.coins = 0; coach.gap = 0; coach.note = null; coach.hint = null; state.waitingByFloor.forEach(q => q.splice(0)); state.coins = 5000; play(0.1); }')
+        t.check('Підказка: вистачає на нову шахту', page.inner_text('#coachTitle') == 'Вистачає на нову шахту', page.inner_text('#coachTitle'))
+        opened = page.evaluate('state.shafts.filter(s => !s.locked).length')
+        page.click('#btnCoachAction')
+        t.check('Кнопка підказки відкриває шахту', page.evaluate('state.shafts.filter(s => !s.locked).length') == opened + 1)
+        page.evaluate('() => { state.shafts.forEach(s => { if (s.locked) { s.locked = false; s.brandId = "sovlift"; } }); state.waitingByFloor.forEach(q => q.splice(0)); coach.gap = 0; play(0.1); }')
+        t.check('Підказка: вистачає на кращий ліфт', page.inner_text('#coachTitle') == 'Вистачає на кращий ліфт', page.inner_text('#coachTitle'))
+        page.click('#btnCoachAction')
+        t.check('Кнопка підказки відкриває магазин', page.is_visible('#shopModal'))
+        page.click('[data-buy-lift="huinyan"]'); page.click('#btnCloseShop')
+        page.evaluate('() => { coach.gap = 0; state.waitingByFloor.forEach(q => q.splice(0)); play(0.1); }')
+        t.check('Після покупки підказка про ліфт більше не з’являється', page.evaluate('coach.hints.lift === HINT_MAX_SHOWS && !(coach.hint && coach.hint.id === "lift")'))
+        page.evaluate('() => { coach.hints = {}; coach.shownNow.clear(); coach.hint = null; coach.gap = 0; state.shafts[0].y = 4.5; triggerBreakdown(state.shafts[0]); play(0.1); }')
+        t.check('Підказка: ліфт зламався', page.inner_text('#coachTitle') == 'Ліфт зламався', page.inner_text('#coachTitle'))
+        cab = page.evaluate('() => { const r = canvas.getBoundingClientRect(), c = getCabCenter(0, 4.4); return [r.left + c.x, r.top + c.y]; }')
+        for _ in range(page.evaluate('state.shafts[0].brokenClicksNeeded') + 2): page.touchscreen.tap(*cab)
+        t.check('Зайві дотики одразу після ремонту не відправляють ліфт', page.evaluate('state.shafts[0].state === "idle" && !state.shafts[0].queue.length'))
+        page.wait_for_timeout(700); page.touchscreen.tap(*cab)
+        t.check('Дотик до кабіни, що застрягла між поверхами, рушає її', page.evaluate('state.shafts[0].queue[0] === 4'), str(page.evaluate('[state.shafts[0].state, state.shafts[0].queue]')))
+        page.click('#btnPause'); page.click('#btnRestartFromPause')
+        t.check('Нова зміна починається без старої підказки', not page.is_visible('#coachCard'))
+        page = new_page(); open_game(page); page.click('#btnStartShift')
+        page.evaluate('() => { for (let i = 0; i < 1200; i++) window.__frame((window.__ts = (window.__ts || performance.now()) + 1000 / 60)); }')
+        t.check('Хто вже вчився раніше, не бачить ні уроку, ні підказок', page.evaluate('state.timeElapsed > 10') and not page.is_visible('#coachCard'))
+        page.evaluate("""() => { const s = state.shafts[0]; s.state = 'idle'; s.queue = []; s.y = 3; state.waitingByFloor[3] = [{ id: 9999, arch: 'manager', fromFloor: 3, toFloor: 5, patience: 20, maxPatience: 27, bobPhase: 0 }]; }""")
+        page.touchscreen.tap(*page.evaluate('() => { const r = canvas.getBoundingClientRect(), c = getCabCenter(0, 3); return [r.left + c.x, r.top + c.y]; }'))
+        t.check('Дотик до кабіни, що стоїть, відчиняє двері', page.evaluate('state.shafts[0].passengers.some(p => p.id === 9999)'))
+        page.click('#btnHelp'); page.click('#btnHelpLesson')
+        t.check('Урок можна пройти ще раз зі шпаргалки', page.evaluate('Boolean(coach.lesson) && !state.paused'))
 
         # --- Збереження кар'єри
         page = new_page(); open_game(page)
