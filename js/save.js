@@ -10,9 +10,11 @@ function loadCareerSave(slot = 'main') {
     return save && save.hearts > 0 ? save : null;
   } catch { return null; }
 }
-function saveCareerProgress() {
-  if (!state || state.isDemo || state.mode !== 'career' || state.gameOver) return;
-  const payload = {
+// Знімок кар'єри на початок дня. Продовження починає день заново, тому зберігаємо лише цей знімок:
+// інакше заробіток недограного дня лишався б, і той самий день можна було б грати без кінця.
+function commitCareerCheckpoint() {
+  if (!state || state.isDemo || state.mode !== 'career') return;
+  state.checkpoint = {
     seed: state.seed,
     duel: state.duel ? { nick: state.duel.nick, score: state.duel.score } : null,
     day: state.day,
@@ -26,7 +28,11 @@ function saveCareerProgress() {
     upgrades: { ...state.upgrades },
     shafts: state.shafts.map(s => ({ brandId: s.brandId, locked: s.locked, totalCarried: s.totalCarried }))
   };
-  lsSet(CAREER_SLOTS[state.careerSlot], JSON.stringify(payload));
+}
+// Записує знімок, а не поточний стан гри
+function saveCareerProgress() {
+  if (!state || state.isDemo || state.mode !== 'career' || state.gameOver || !state.checkpoint) return;
+  lsSet(CAREER_SLOTS[state.careerSlot], JSON.stringify(state.checkpoint));
 }
 function clearCareerSave(slot = 'main') {
   try { localStorage.removeItem(CAREER_SLOTS[slot]); } catch {}
