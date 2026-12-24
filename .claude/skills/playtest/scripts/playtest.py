@@ -97,6 +97,16 @@ COVERED = """(mode) => {
 }"""
 
 
+def launch(p):
+    """У хмарі браузер уже встановлено, але його версія може не збігатися з версією Playwright."""
+    try:
+        return p.chromium.launch()
+    except Exception:
+        ready = Path('/opt/pw-browsers/chromium')
+        if not ready.exists(): raise
+        return p.chromium.launch(executable_path=str(ready))
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument('--shots', help='тека для знімків екрана')
@@ -110,7 +120,7 @@ def main():
     if shots: shots.mkdir(parents=True, exist_ok=True)
 
     with sync_playwright() as p:
-        browser = p.chromium.launch()
+        browser = launch(p)
 
         def new_page(viewport=PHONE, manual=True, ctx=None):
             ctx = ctx or browser.new_context(viewport=viewport, device_scale_factor=2, is_mobile=True, has_touch=True, locale='uk-UA')
