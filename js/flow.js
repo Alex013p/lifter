@@ -77,7 +77,8 @@ let toastTimer = null;
 // Нікнейм обов'язковий: без нього не починається жодна гра, зокрема й за посиланням друга
 function readNickname() {
   const nick = document.getElementById('nicknameInput').value.trim();
-  return /[\p{L}\p{N}\p{P}\p{S}]/u.test(nick) ? nick : ''; // самі невидимі символи - це не нікнейм
+  const visible = nick.replace(/[\u115F\u1160\u2800\u3164\uFFA0]/g, ''); // «порожні» літери з сайтів невидимих ніків
+  return /[\p{L}\p{N}\p{P}\p{S}]/u.test(visible) ? nick : '';
 }
 
 function showNicknameError(show) {

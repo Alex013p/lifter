@@ -87,7 +87,6 @@ function escapeHtml(s) {
 
 async function renderLeaderboardModal() {
   const listEl = document.getElementById('leaderboardList');
-  document.getElementById('lbSourceNote').textContent = LeaderboardService.isCloud ? 'Найкращі диспетчери ОСББ' : 'Найкращі результати на цьому пристрої';
 
   const activeSeed = (state && !state.isDemo) ? state.seed : (incomingChallenge ? incomingChallenge.seed : null);
 

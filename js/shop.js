@@ -169,7 +169,7 @@ function renderShop() {
       const cost = isMax ? 0 : getUpgradeCost(up, lvl, state.mode);
       const can = !isMax && state.coins >= cost;
       const rightHtml = isMax
-        ? '<span class="px-3 py-1.5 rounded-xl bg-emerald-500/20 text-emerald-300 font-display font-bold text-[10px]">Максимум</span>'
+        ? '<span class="px-3 py-1.5 rounded-xl bg-emerald-500/20 text-emerald-300 font-display font-bold text-[10px]">Макс.</span>'
         : `<button data-buy-upg="${up.id}" ${can ? '' : 'disabled'} class="btn-3d ${can ? 'btn-gold' : 'btn-slate opacity-50 cursor-not-allowed'} px-4 py-2 rounded-xl font-display font-extrabold text-xs">${cost} ₴</button>`;
 
       return `

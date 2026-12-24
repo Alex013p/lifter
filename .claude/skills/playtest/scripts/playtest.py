@@ -152,7 +152,7 @@ def main():
         let_in = []
         for hash_, btn in (('', 'Shift'), ('', 'Career'), ('#shift=ABCD&beat=Олег:900', 'Shift'), ('#career=ABCD', 'Career')):
             page = new_page(); page.goto(url + hash_, wait_until='load')
-            for nick in ('', '   ', '\u200b\u2060'):
+            for nick in ('', '   ', '\u200b\u2060', '\u3164\u2800'):
                 page.fill('#nicknameInput', nick); page.click(f'#btnStart{btn}')
                 if not (page.evaluate(refused) and page.is_visible('#nicknameError')): let_in.append(f'{hash_ or "меню"} {btn} {nick!r}'); break
         t.check('Без нікнейма гра не починається, навіть за посиланням друга', not let_in, ', '.join(let_in))
