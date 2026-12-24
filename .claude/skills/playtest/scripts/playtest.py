@@ -230,6 +230,12 @@ def main():
         t.check('У тексті виклику немає довгого тире', '—' not in text)
         t.check('Жодної помилки в консолі за сесію', not page.errors, '; '.join(page.errors))
 
+        # --- Ранги: межа кожного порога в обох режимах
+        page = new_page(); open_game(page)
+        ranks = page.evaluate("""() => ['shift', 'career'].map(mode => (mode === 'shift' ? [8500, 6000, 3000] : [50000, 20000, 5000])
+          .flatMap(at => [at, at - 1]).map(score => { startGame(mode); state.score = score; endGame(); return document.getElementById('endGradeStamp').textContent; }).join(''))""")
+        t.check('Ранги S, A і B починаються рівно зі своїх порогів', ranks == ['SAABBC', 'SAABBC'], str(ranks))
+
         # --- Вигляд і швидкодія зі справжнім циклом анімації
         page = new_page(manual=False); open_game(page, '#shift=ABCD')
         page.evaluate('document.fonts.ready')

@@ -13,6 +13,16 @@ node .claude/skills/balance-sim/scripts/sim.mjs --skill average --plan steady   
 
 Параметри: `--games` кількість ігор, `--skill novice|average|master`, `--plan none|cheap|steady|rush|otis`, `--days` межа кар'єри, `--json`.
 
+Чи немає у грі моментів, які неможливо пройти:
+
+```bash
+node .claude/skills/balance-sim/scripts/passable.mjs --games 1000        # спринт, миттєві команди, до 10 с
+node .claude/skills/balance-sim/scripts/passable.mjs --gap 1 --games 500 # людський темп: одна команда на секунду
+node .claude/skills/balance-sim/scripts/passable.mjs --mode career --from 30 --park kone,kone,kone --upgrades 3 --gap 1
+```
+
+Скрипт шукає гру без жодної втрати на кожному коді зміни. Після зміни фаз, терпіння, подій чи цін обидва перші рядки мають лишитися близько 100%. Якщо гри не знайдено, збільш `--tries`, перш ніж казати «неможливо».
+
 ## Як користуватися
 1. Запусти до зміни й збережи таблицю.
 2. Зміни числа в `js/config.js`.

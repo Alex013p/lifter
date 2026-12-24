@@ -58,7 +58,7 @@ for (const skill of skills) for (const plan of plans) {
   if (mode === 'career') row['днів (медіана)'] = pct(sorted(rows, r => r.day), 0.5);
   row['шахта 3'] = when('shaft3');
   row['KONE DX'] = when('kone');
-  if (mode === 'shift') row['ранги S/A/B/C, %'] = [[5500, 1e9], [3500, 5500], [1800, 3500], [-1, 1800]].map(([a, b]) => share(rows, r => r.score >= a && r.score < b)).join('/');
+  if (mode === 'shift') row['ранги S/A/B/C, %'] = [[8500, 1e9], [6000, 8500], [3000, 6000], [-1, 3000]].map(([a, b]) => share(rows, r => r.score >= a && r.score < b)).join('/');
   report.push(row);
 }
 if (process.argv.includes('--json')) console.log(JSON.stringify(report, null, 1));

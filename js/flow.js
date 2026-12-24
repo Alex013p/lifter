@@ -138,13 +138,13 @@ function endGame() {
 
   let grade = 'C';
   if (state.mode === 'shift') {
-    if (state.score >= 5500) grade = 'S';
-    else if (state.score >= 3500) grade = 'A';
-    else if (state.score >= 1800) grade = 'B';
+    if (state.score >= 8500) grade = 'S';
+    else if (state.score >= 6000) grade = 'A';
+    else if (state.score >= 3000) grade = 'B';
   } else {
-    if (state.score >= 12000) grade = 'S';
-    else if (state.score >= 7500) grade = 'A';
-    else if (state.score >= 3500) grade = 'B';
+    if (state.score >= 50000) grade = 'S';
+    else if (state.score >= 20000) grade = 'A';
+    else if (state.score >= 5000) grade = 'B';
   }
 
   const activeShafts = state.shafts.filter(s => !s.locked && s.brandId);
