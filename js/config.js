@@ -1,7 +1,7 @@
 // =========================================================================
 // 0. CLOUD LEADERBOARD CONFIG (Optional Firebase Realtime DB REST URL)
 // =========================================================================
-const GAME_VERSION = '7.3.1';
+const GAME_VERSION = '7.4.1';
 const PUBLIC_URL = 'https://alex013p.github.io/lifter/';
 // Адреса не секретна: базу захищають правила docs/firebase.rules.json.
 // На своєму комп'ютері рейтинг вимкнено, щоб перевірки не засмічували таблицю гравців.

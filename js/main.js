@@ -16,6 +16,8 @@ document.getElementById('btnStartDaily').addEventListener('click', () => {
 // Гру могли лишити відкритою до наступного дня
 document.addEventListener('visibilitychange', () => { if (!document.hidden) refreshDailyCard(); });
 setInterval(refreshDailyCard, 60000);
+// У згорнутій грі кадри не йдуть, тому двигуни треба спинити окремо
+document.addEventListener('visibilitychange', updateMotorSounds);
 
 document.getElementById('btnStartCareer').addEventListener('click', () => {
   sfx.init(); sfx.click();
@@ -106,6 +108,7 @@ function loop(ts) {
 
   if (!lessonHoldsTime()) updateGame(dt);
   else if (!state.paused) updateEffects(dt);
+  updateMotorSounds();
   updateCoach(dt);
   render();
   drawCoachTarget(ctx);

@@ -1,12 +1,113 @@
 // =========================================================================
 // 3. PROCEDURAL WEB AUDIO ENGINE (Compressor + Stereo Panning + Haptics)
 // =========================================================================
+// Звук руху: у кожного ліфта свій. Гра сама складає короткий відрізок і крутить його по колу, доки кабіна їде.
+// Усі тони з одного ладу (до, ре, мі, соль, ля), тому три різні ліфти разом не фальшивлять.
+// level - гучність (підібрано так, щоб на слух усі були схожі, а перші ліфти, які чути найдовше, трохи тихіші), spin - за скільки секунд двигун розганяється,
+// from - з якої частки тону починає, fade - як швидко стихає після зупинки.
+const MOTOR_SECONDS = 4;
+const MOTOR_RATE = 22050;
+const MOTOR_SAMPLES = MOTOR_SECONDS * MOTOR_RATE;
+
+const MOTOR_SOUNDS = {
+  // Старий двигун бурчить, а кабіна стукає на стиках рейок
+  sovlift: { level: 0.028, spin: 0.16, from: 0.72, fade: 0.06, build(out) {
+    const growl = loopWave(25);
+    [[130.8, 0.7], [261.6, 0.8], [392, 0.6], [523.3, 0.4], [784, 0.2]].forEach(([hz, vol], n) => {
+      const tone = loopWave(hz, n * 0.16);
+      addSound(out, i => vol * tone(i) * (0.72 + 0.28 * growl(i)));
+    });
+    for (let at = 0.1; at < MOTOR_SECONDS; at += 0.8) {
+      addKnock(out, at, 196, 2.2, 0.035);
+      addKnock(out, at + 0.11, 165, 1.5, 0.035);
+    }
+  } },
+  // Дешевий моторчик дзижчить, тон плаває, шестерня дрібно цокає
+  huinyan: { level: 0.021, spin: 0.05, from: 0.85, fade: 0.05, build(out) {
+    const wobble = loopWave(5.5);
+    [[196, 1], [392, 0.3], [588, 0.42], [980, 0.2], [1372, 0.09]].forEach(([hz, vol]) => {
+      const tone = loopWave(hz);
+      addSound(out, i => vol * tone(i + 7.7 * wobble(i))); // зсув у відліках: тон гуляє приблизно на 1%
+    });
+    for (let k = 0; k < MOTOR_SECONDS * 10; k++) addKnock(out, k / 10, 1568, k % 2 ? 0.4 : 0.6, 0.007);
+  } },
+  // М'який подих повітря, що накочується хвилями
+  otis: { level: 0.015, spin: 0.10, from: 0.80, fade: 0.11, build(out) {
+    const wave = loopWave(0.5, 0.75), tone = loopWave(329.6);
+    const air = loopNoise(i => 620 + 280 * wave(i));
+    addSound(out, i => air[i] * (0.82 + 0.18 * wave(i)) + 0.2 * tone(i));
+  } },
+  // Низьке рівне муркотіння дорогого авто
+  schindler: { level: 0.032, spin: 0.14, from: 0.78, fade: 0.10, build(out) {
+    const purr = loopWave(20), swell = loopWave(0.5);
+    [[110, 0.4], [220, 0.9], [330, 0.7], [440, 0.45], [660, 0.18]].forEach(([hz, vol], n) => {
+      const tone = loopWave(hz, n * 0.11);
+      addSound(out, i => vol * tone(i) * (0.6 + 0.4 * purr(i)) * (0.88 + 0.12 * swell(i)));
+    });
+  } },
+  // Скляне мерехтіння: тихий акорд і розсип дзвіночків
+  kone: { level: 0.015, spin: 0.04, from: 0.94, fade: 0.20, build(out) {
+    [[440, 1], [659.3, 0.7], [880, 0.35]].forEach(([hz, vol], n) => {
+      const a = loopWave(hz), b = loopWave(hz + 0.75), breath = loopWave(0.25 * (n + 1), n * 0.3);
+      addSound(out, i => vol * 0.5 * (a(i) + b(i)) * (0.75 + 0.25 * breath(i)));
+    });
+    [1318.5, 1760, 1568, 2093, 1318.5, 2349.3, 1760, 1568, 2093, 1760]
+      .forEach((hz, k) => addKnock(out, k * 0.4, hz, k % 3 ? 0.5 : 0.8, 0.13));
+  } }
+};
+
+function addSound(out, fn) { for (let i = 0; i < MOTOR_SAMPLES; i++) out[i] += fn(i); }
+
+// Синусоїда з цілою кількістю коливань на відрізок, щоб на стику кола не клацало. phase - частка коливання.
+// Береться з готової таблиці: рахувати синус для кожного відліку на телефоні задовго
+let sineTable = null;
+function loopWave(hz, phase = 0) {
+  if (!sineTable) sineTable = Float32Array.from({ length: MOTOR_SAMPLES }, (_, i) => Math.sin(Math.PI * 2 * i / MOTOR_SAMPLES));
+  const table = sineTable, turns = Math.round(hz * MOTOR_SECONDS), shift = (1 + phase) * MOTOR_SAMPLES;
+  return i => table[Math.floor(turns * i + shift) % MOTOR_SAMPLES];
+}
+
+// Короткий удар, що згасає: стук, цокання або дзвіночок. Хвіст переходить через стик кола на початок
+function addKnock(out, at, hz, vol, decay) {
+  const from = Math.round(at * MOTOR_RATE);
+  for (let k = 0; k < decay * 8 * MOTOR_RATE; k++) {
+    const t = k / MOTOR_RATE;
+    out[(from + k) % MOTOR_SAMPLES] += vol * Math.min(1, t / 0.002) * Math.exp(-t / decay) * Math.sin(Math.PI * 2 * hz * t);
+  }
+}
+
+// Шум, з якого лишили смугу навколо centerHz. Два проходи по колу, щоб кінець плавно переходив у початок
+function loopNoise(centerHz) {
+  const out = new Float32Array(MOTOR_SAMPLES), rnd = createMulberry32('motor-air');
+  const white = Float32Array.from(out, () => rnd() * 2 - 1);
+  let low1 = 0, band1 = 0, low2 = 0, band2 = 0;
+  for (let k = 0; k < MOTOR_SAMPLES * 2; k++) {
+    const i = k % MOTOR_SAMPLES, f = 2 * Math.PI * centerHz(i) / MOTOR_RATE;
+    low1 += f * band1;
+    band1 += f * (white[i] - low1 - 0.7 * band1);
+    low2 += f * band2;
+    band2 += f * (band1 - low2 - 0.7 * band2);
+    out[i] = band2;
+  }
+  return out;
+}
+
+// Готовий відрізок однакової середньої гучності для кожного ліфта
+function buildMotorLoop(brandId) {
+  const data = new Float32Array(MOTOR_SAMPLES);
+  MOTOR_SOUNDS[brandId].build(data);
+  const rms = Math.sqrt(data.reduce((sum, v) => sum + v * v, 0) / data.length);
+  return data.map(v => v / rms);
+}
+
 class SoundEngine {
   constructor() {
     this.ctx = null;
     this.master = null;
     this.muted = lsGet(LS_MUTE, '0') === '1';
     this.lastUrgentAt = 0;
+    this.motors = [];       // що зараз гуде: { brandId, src, gain } за номером шахти
+    this.motorBuffers = {}; // готові відрізки за id ліфта
   }
   init() {
     if (!this.ctx) {
@@ -24,6 +125,9 @@ class SoundEngine {
         this.master.gain.setValueAtTime(0.85, this.ctx.currentTime);
         this.master.connect(comp);
         comp.connect(this.ctx.destination);
+
+        this.motorBus = this.ctx.createGain();
+        this.motorBus.connect(this.master);
       }
     }
     if (this.ctx && this.ctx.state === 'suspended') this.ctx.resume().catch(() => {});
@@ -60,6 +164,65 @@ class SoundEngine {
     }
     osc.start(t);
     osc.stop(t + dur + 0.02);
+  }
+  // Хто зараз їде: id ліфта або null за номером шахти. Однаковий стан можна передавати щокадру
+  setMotors(brandIds) {
+    if (!this.ctx || !this.master) return;
+    const canPlay = !this.muted && this.ctx.state === 'running';
+    let changed = false;
+    for (let i = 0; i < NUM_SHAFTS; i++) {
+      const want = (canPlay && brandIds[i]) || null;
+      const cur = this.motors[i];
+      if ((cur ? cur.brandId : null) === want) continue;
+      if (cur) this.stopMotor(cur);
+      this.motors[i] = want ? this.startMotor(want, i) : null;
+      changed = true;
+    }
+    // Кілька ліфтів разом не мають гудіти втричі гучніше
+    const count = this.motors.filter(Boolean).length;
+    if (changed && count) this.motorBus.gain.setTargetAtTime(1 / Math.sqrt(count), this.ctx.currentTime, 0.08);
+  }
+  // Складання відрізка на слабкому телефоні помітне оку, тому робимо його заздалегідь і не більше одного за кадр
+  prepareMotors(brandIds) {
+    const id = brandIds.find(b => b && !this.motorBuffers[b]);
+    if (!id || !this.ctx || this.muted) return;
+    const buffer = this.ctx.createBuffer(1, MOTOR_SAMPLES, MOTOR_RATE);
+    buffer.getChannelData(0).set(buildMotorLoop(id));
+    this.motorBuffers[id] = buffer;
+  }
+  startMotor(brandId, shaftIdx) {
+    const m = MOTOR_SOUNDS[brandId];
+    const t = this.ctx.currentTime;
+    this.prepareMotors([brandId]);
+    const src = this.ctx.createBufferSource();
+    src.buffer = this.motorBuffers[brandId];
+    src.loop = true;
+    // Однакові ліфти в сусідніх шахтах ледь відрізняються тоном, щоб не зливалися в один гучний
+    const pitch = 1 + (shaftIdx - 1) * 0.004;
+    src.playbackRate.setValueAtTime(m.from * pitch, t);
+    src.playbackRate.setTargetAtTime(pitch, t, m.spin);
+    const gain = this.ctx.createGain();
+    gain.gain.value = 0; // без цього перший відлік інколи встигає пролунати на повну гучність і клацає
+    gain.gain.setValueAtTime(0, t);
+    gain.gain.setTargetAtTime(m.level, t, 0.05);
+    src.connect(gain);
+    let out = gain;
+    if (typeof this.ctx.createStereoPanner === 'function') {
+      out = this.ctx.createStereoPanner();
+      out.pan.setValueAtTime(this.shaftPan(shaftIdx), t);
+      gain.connect(out);
+    }
+    out.connect(this.motorBus);
+    src.onended = () => out.disconnect();
+    src.start(t, Math.random() * MOTOR_SECONDS);
+    return { brandId, src, gain };
+  }
+  stopMotor({ brandId, src, gain }) {
+    const { from, fade } = MOTOR_SOUNDS[brandId];
+    const t = this.ctx.currentTime;
+    gain.gain.setTargetAtTime(0, t, fade);
+    src.playbackRate.setTargetAtTime(from, t, fade * 2);
+    src.stop(t + fade * 7);
   }
   doorOpen(shaftIdx = 1) { this.tone(240, 'sine', 0.08, 0.028, 340, 0, this.shaftPan(shaftIdx)); }
   urgentTick() {
@@ -130,3 +293,10 @@ class SoundEngine {
   }
 }
 const sfx = new SoundEngine();
+
+// Щокадру: гуде лише той ліфт, який справді їде
+function updateMotorSounds() {
+  if (state && !state.isDemo) sfx.prepareMotors(state.shafts.map(s => s.brandId)); // новий ліфт - ще в магазині
+  const live = state && !state.isDemo && state.running && !state.paused && !state.gameOver && !document.hidden;
+  sfx.setMotors(live ? state.shafts.map(s => (s.state === 'moving' && !s.locked && !s.blackoutPaused ? s.brandId : null)) : []);
+}

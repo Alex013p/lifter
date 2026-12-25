@@ -159,6 +159,32 @@ def main():
         page.evaluate('() => { for (let i = 0; i < 300; i++) updateGame(1 / 60); }')
         t.check('Дотик до шахти відправляє саме цей ліфт', page.evaluate('state.shafts[0].y === 5 && state.shafts[1].locked && state.shafts[1].y === 1'))
 
+        # --- Звук руху: свій для кожного ліфта, лунає лише тоді, коли кабіна їде
+        page = new_page(); open_game(page); page.click('#btnStartShift')
+        page.wait_for_function("sfx.ctx && sfx.ctx.state === 'running'")
+        bad = page.evaluate("""() => {
+          const bad = [], sh = state.shafts[0], hum = () => { updateMotorSounds(); return sfx.motors[0] ? sfx.motors[0].brandId : null; };
+          const go = () => { sh.state = 'moving'; sh.targetFloor = 8; };
+          const loops = ELEVATOR_BRANDS.map(b => MOTOR_SOUNDS[b.id] ? buildMotorLoop(b.id) : bad.push(`${b.id}: немає звуку`));
+          if (bad.length) return bad;
+          loops.forEach((l, i) => {
+            const steps = l.map((v, k) => Math.abs(v - l[(k + 1) % l.length])), seam = steps[l.length - 1];
+            if (!l.every(Number.isFinite) || seam > Math.max(...steps.subarray(0, l.length - 1))) bad.push(`${ELEVATOR_BRANDS[i].id}: клацає на стику`);
+            loops.slice(0, i).forEach((q, j) => { if (Math.abs(l.reduce((sum, v, k) => sum + v * q[k], 0) / l.length) > 0.6) bad.push(`${ELEVATOR_BRANDS[i].id} схожий на ${ELEVATOR_BRANDS[j].id}`); });
+          });
+          if (hum()) bad.push('гуде на місці');
+          for (const b of ELEVATOR_BRANDS) { sh.brandId = b.id; go(); if (hum() !== b.id) bad.push(`${b.id} мовчить`); }
+          state.paused = true; if (hum()) bad.push('гуде на паузі'); state.paused = false;
+          sh.blackoutPaused = true; if (hum()) bad.push('гуде в блекаут'); sh.blackoutPaused = false;
+          sfx.muted = true; if (hum()) bad.push('гуде без звуку'); sfx.muted = false;
+          if (!hum()) bad.push('мовчить після паузи');
+          triggerBreakdown(sh); if (hum()) bad.push('гуде зламаний');
+          go(); hum(); returnToMenu(); if (hum()) bad.push('гуде в меню');
+          return bad;
+        }""")
+        t.check('Кожен ліфт гуде по-своєму і лише в русі', not bad and not page.errors, ', '.join(bad + page.errors))
+        page.context.close()
+
         # --- Шахти відкриваються по одній
         tap_shaft = lambda s, f: page.touchscreen.tap(*page.evaluate("([s, f]) => { const r = canvas.getBoundingClientRect(), c = getCabCenter(s, f); return [r.left + c.x, r.top + c.y]; }", [s, f]))
         settle = "() => { for (let i = 0; i < 90; i++) updateGame(1 / 60); }"
