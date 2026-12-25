@@ -50,7 +50,6 @@ function getCareerStartPlan() {
 function refreshStartCareerCard() {
   const { challenge, save } = getCareerStartPlan();
   document.getElementById('careerCardDay').textContent = save ? save.day : 1;
-  resetCareerAsk(!save);
 
   // Записка під викликом: що буде з власною кар'єрою
   const own = loadCareerSave('main'), note = document.getElementById('challengeNote');
@@ -71,14 +70,14 @@ function resetCareerAsk(hide) {
   clearTimeout(careerResetTimer);
   btn.classList.toggle('hidden', hide);
   btn.classList.remove('is-asking');
-  btn.textContent = 'Заново';
+  btn.textContent = "Почати кар'єру заново";
 }
 function confirmCareerReset() {
   if (careerResetAskedAt) return performance.now() - careerResetAskedAt > 500;
   const btn = document.getElementById('btnResetCareerSave');
   careerResetAskedAt = performance.now();
   btn.classList.add('is-asking');
-  btn.textContent = 'Стерти?';
+  btn.textContent = 'Стерти прогрес? Тисни ще раз';
   careerResetTimer = setTimeout(() => resetCareerAsk(false), 4000);
   return false;
 }

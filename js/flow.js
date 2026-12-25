@@ -46,6 +46,7 @@ function clearUrlHash() {
 }
 
 function applyIncomingHash(isBoot = false) {
+  closeModeInfo(); // нове посилання змінює те, що запустить режим
   const invite = parseLeagueInvite();
   if (invite) {
     const mine = loadLeague(), isMine = mine && mine.code === invite.code;

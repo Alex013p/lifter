@@ -16,9 +16,9 @@ function startCareer() {
     save, careerSlot
   });
 }
-document.getElementById('btnStartShift').addEventListener('click', () => { sfx.init(); sfx.click(); startSprint(); });
+document.getElementById('btnStartShift').addEventListener('click', () => { sfx.init(); sfx.click(); openModeInfo('shift'); });
 document.getElementById('btnStartBlitz').addEventListener('click', () => { sfx.init(); sfx.click(); startBlitz(); });
-document.getElementById('btnStartCareer').addEventListener('click', () => { sfx.init(); sfx.click(); startCareer(); });
+document.getElementById('btnStartCareer').addEventListener('click', () => { sfx.init(); sfx.click(); openModeInfo('career'); });
 document.getElementById('btnStartDaily').addEventListener('click', () => {
   sfx.init(); sfx.click();
   ({ daily: startDailyShift, shift: startSprint, blitz: startBlitz, career: startCareer, league: startLeagueInvite })[getMainStart()]();
@@ -35,7 +35,16 @@ document.getElementById('btnResetCareerSave').addEventListener('click', () => {
   if (!confirmCareerReset()) return;
   clearCareerSave(getCareerStartPlan().careerSlot);
   refreshMenu();
+  renderModeInfo();
   showToast("Прогрес кар'єри скинуто");
+});
+
+document.getElementById('btnModeClose').addEventListener('click', () => { if (takeWindowTap()) closeModeInfo(); });
+document.getElementById('btnModeGo').addEventListener('click', () => {
+  if (!takeWindowTap()) return;
+  const mode = shownMode;
+  closeModeInfo();
+  if (mode === 'career') startCareer(); else startTimed(mode);
 });
 
 document.getElementById('btnClearSeed').addEventListener('click', () => {

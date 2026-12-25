@@ -218,7 +218,6 @@ body:not(.sky-light) :is(#hudPanel, #liftBar) { --metal-hi: #a9afba; --metal: #8
 .dial-pair .key-round { width: 60px; height: 60px; font-size: 15px; }
 .dial-pair .dial-label { margin-top: 5px; }
 .dial-pair .dial-label + .key-round { margin-top: 7px; }
-.dial-side .link { margin-bottom: -22px; min-height: 44px; padding: 0 4px; white-space: nowrap; }
 #btnResetCareerSave.is-asking { color: #a3141f; }
 #nicknameError { margin-bottom: 6px; font-weight: 800; font-size: 14px; color: #a3141f; }
 /* Поле нікнейма - бейдж диспетчера */
@@ -236,7 +235,6 @@ body:not(.sky-light) :is(#hudPanel, #liftBar) { --metal-hi: #a9afba; --metal: #8
   .menu-dial { grid-template-columns: 78px 124px 78px; margin: 12px 0 8px; }
   .is-first .menu-dial { grid-template-columns: 124px; }
   .dial-side { padding-top: 16px; }
-  .dial-side .link { margin-bottom: -14px; }
   .dial-side .key-round { font-size: 14px; }
   .dial-pair { padding-top: 0; }
   .dial-pair .key-round { width: 50px; height: 50px; font-size: 13px; }
@@ -274,6 +272,19 @@ body:not(.sky-light) :is(#hudPanel, #liftBar) { --metal-hi: #a9afba; --metal: #8
   .console:not(.menu-console) { padding-top: 10px; border-radius: 18px; max-width: 560px; }
   #pauseOverlay .led { display: none; }
   #pauseOverlay .flex-col { display: grid; grid-template-columns: 1fr 1fr; }
+}
+
+/* ---------- Пояснення режиму ---------- */
+.mode-head { flex-wrap: wrap; margin-bottom: 0; }
+.mode-head > .panel-title { flex: 1; }
+.mode-head > .led { order: 1; flex: 1 0 100%; margin: 0; }
+.mode-lines { display: flex; flex-direction: column; gap: 9px; margin: 12px 0; padding: 14px 14px 14px 34px; border-radius: 4px; list-style: disc; font-weight: 600; font-size: 15px; line-height: 1.35; }
+.mode-lines b { font-weight: 800; }
+.mode-lines li::marker { color: var(--stamp); }
+@media (max-height: 460px) {
+  .mode-head > .panel-title { flex: none; }
+  .mode-head > .led { order: 0; flex: 1; }
+  .mode-lines { gap: 3px; margin: 8px 0; padding: 8px 10px 8px 28px; font-size: 13px; line-height: 1.3; }
 }
 
 /* ---------- Урок і підказки ---------- */
