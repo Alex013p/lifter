@@ -55,9 +55,33 @@ function createEventTimeline(mode, seedKey) {
   };
 }
 
-function createPassengerTimeline(mode, seedKey, eventAt) {
+// День, на який припадає код зміни дня: 241226 -> номер дня від 01.01.1970. Для звичайних кодів - null
+function getDayOfDailyCode(code) {
+  const m = /^(\d\d)(\d\d)(\d\d)$/.exec(code);
+  if (!m) return null;
+  const day = Date.UTC(2000 + Number(m[3]), m[2] - 1, Number(m[1]));
+  return new Date(day).getUTCDate() === Number(m[1]) ? day / 864e5 : null; // 310226 - такого дня немає
+}
+
+// Рідкісний сусід залежить лише від коду зміни, тому в усіх гравців він той самий і в ту саму мить.
+// Повертає { at, arch, fromFloor, toFloor, bobPhase } або null: тихий день чи звичайна зміна.
+// Випадкові числа беремо з окремих потоків, щоб не зсунути решту пасажирів
+function getRareGuest(code) {
+  const day = getDayOfDailyCode(code);
+  if (day === null) return null;
+  const { cycleDays, from, spread } = RARE_GUEST;
+  const week = Math.floor(day / cycleDays), order = createMulberry32(`rare-week-${week}`);
+  const plan = Array.from({ length: cycleDays }, (_, i) => ({ arch: RARE_ARCH_KEYS[i] || null, r: order() })).sort((a, b) => a.r - b.r);
+  const { arch } = plan[day - week * cycleDays];
+  if (!arch) return null;
+  const r = createMulberry32(`rare-${code}`), home = RESIDENTS.find(q => q.arch === arch).floor, goesHome = r() < 0.5;
+  return { at: from + r() * spread, fromFloor: goesHome ? 1 : home, toFloor: goesHome ? home : 1, arch, bobPhase: r() * Math.PI * 2 };
+}
+
+function createPassengerTimeline(mode, seedKey, eventAt, rareGuest = null) {
   const rng = createMulberry32(`${seedKey}-passengers`);
   let nextAt = FIRST_PASSENGER_AT;
+  let rare = rareGuest;
 
   function roll(t, r) {
     const ph = getPhaseAt(mode, t);
@@ -96,13 +120,16 @@ function createPassengerTimeline(mode, seedKey, eventAt) {
     // Усі нові пасажири до моменту t включно
     takeUntil(t) {
       const out = [];
+      const takeRare = until => { if (rare && rare.at <= until) { out.push(rare); rare = null; } };
       while (nextAt <= t) {
+        takeRare(nextAt);
         out.push(roll(nextAt, rng));
         if (rng() < 0.22 && nextAt > 60) out.push(roll(nextAt, rng));
         const ev = eventAt(nextAt);
         const evMult = (ev && (ev.id === 'vip_wave' || ev.id === 'delivery')) ? 0.78 : 1.0;
         nextAt += getPhaseAt(mode, nextAt).interval * evMult * (0.78 + rng() * 0.44);
       }
+      takeRare(t);
       return out;
     }
   };

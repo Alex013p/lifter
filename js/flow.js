@@ -125,6 +125,8 @@ function startGame(mode, { seed = null, duel = null, save = null, careerSlot = '
 
   state = createState(mode, { seed: seedToUse, duel, day: save ? save.day : 1, careerSlot });
   state.dailyDay = dailyDay;
+  const rareGuest = mode === 'shift' ? getRareGuest(seedToUse) : null;
+  if (rareGuest) loadRareLook(rareGuest.arch);
 
   if (save) {
     state.hearts = save.hearts;
@@ -272,6 +274,7 @@ function endGame() {
   document.getElementById('pauseOverlay').classList.add('hidden');
   document.getElementById('gameOverModal').classList.remove('hidden');
   renderEndGoals(state.mode, endScoreSnapshot, ownBest);
+  renderEndAlbum();
 
   if (scoreAnimRaf) cancelAnimationFrame(scoreAnimRaf);
   const animStart = performance.now();
@@ -338,9 +341,11 @@ function togglePause() {
   sfx.click();
 }
 
-function showToast(msg) {
+// high - напис на даху будинку: унизу він закрив би чергу на першому поверсі
+function showToast(msg, high = false) {
   const container = document.getElementById('toastContainer');
   if (!container) return;
+  container.classList.toggle('toast-high', high);
   container.innerHTML = `<div class="gloss-panel px-4 py-2 rounded-2xl border border-amber-400/45 text-xs sm:text-sm font-bold text-white shadow-2xl text-center">${escapeHtml(msg)}</div>`;
   if (toastTimer) clearTimeout(toastTimer);
   toastTimer = setTimeout(() => { container.innerHTML = ''; }, 2600);
@@ -419,6 +424,7 @@ function returnToMenu() {
   document.getElementById('tutorialOverlay').classList.add('hidden');
   hideCardPicker();
   document.getElementById('leaderboardModal').classList.add('hidden');
+  closeAlbum();
   tutActive = false;
   shopPreviews = [];
   flyingCoins = [];

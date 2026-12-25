@@ -68,4 +68,11 @@ function refreshDailyCard() {
   else if (streak > 1) desc = `Уже ${formatDays(streak)} поспіль. Сьогоднішня зміна чекає!`;
   else if (streak === 1) desc = 'Вчорашню зміну пройдено, сьогоднішня вже чекає!';
   document.getElementById('dailyCardDesc').textContent = desc;
+  refreshAlbumButton();
+}
+
+function startDailyShift() {
+  const seed = getDailyCode();
+  const challenge = incomingChallenge && incomingChallenge.mode === 'shift' && incomingChallenge.seed === seed ? incomingChallenge : null;
+  startGame('shift', { seed, duel: challenge ? challenge.duel : null });
 }

@@ -58,7 +58,8 @@ function createState(mode, { isDemo = false, seed = generateSeedCode(), duel = n
   const seedKey = `${mode}-${seed}`;
   const startsAt = (day - 1) * CAREER_DAY_DURATION;
   const eventTimeline = createEventTimeline(mode, seedKey);
-  const passengerTimeline = createPassengerTimeline(isDemo ? 'demo' : mode, seedKey, t => isDemo ? null : eventTimeline.at(t));
+  const passengerTimeline = createPassengerTimeline(isDemo ? 'demo' : mode, seedKey, t => isDemo ? null : eventTimeline.at(t),
+    !isDemo && mode === 'shift' ? getRareGuest(seed) : null);
   passengerTimeline.takeUntil(startsAt); // продовження кар'єри: попередні дні вже минули
   return {
     mode, isDemo, seed,
@@ -70,6 +71,7 @@ function createState(mode, { isDemo = false, seed = generateSeedCode(), duel = n
     timeLeft: mode === 'career' ? CAREER_DAY_DURATION : SHIFT_DURATION,
     day, hearts: 5, maxHearts: 5,
     card: null, cardOffer: null, shield: 0, // картка дня, три картки на вибір і невикористана страховка
+    newResidents: [], // чиї картки з'явилися в альбомі за цю гру
     openingCount: 0, // скільки людей уже чекатимуть, коли гравець вибере картку в продовженій кар'єрі
     score: 0, coins: 0, totalEarned: 0,
     combo: 1, comboTimer: 0, maxCombo: 1,
@@ -324,7 +326,8 @@ function syncOsbbEvent() {
 
 function spawnPassenger(spec) {
   const waiting = state.waitingByFloor[spec.fromFloor];
-  if (waiting.length >= 6) return;
+  const { rare } = ARCHETYPES[spec.arch];
+  if (waiting.length >= 6 && !rare) return; // рідкісний сусід приїздить раз на зміну, тому місце йому знайдеться завжди
   const maxPatience = ARCHETYPES[spec.arch].patience * (1 + state.upgrades.coffee * 0.15) * getCardFx('patience');
 
   const p = {
@@ -335,6 +338,7 @@ function spawnPassenger(spec) {
     warnedRed: false
   };
   waiting.push(p);
+  if (rare) announceRareGuest(p);
 
   if (p.fromFloor === 1) {
     state.walkingIds.add(p.id);
