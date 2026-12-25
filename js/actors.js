@@ -3,7 +3,7 @@
 // =========================================================================
 // Кадри в img/look/<хто>-body.webp: спокійний, дивиться на годинник, злий і шість кадрів ходьби.
 // Кадр - це 1.32 на 2 метри, ступні за 3 см від низу. Файл -rim - те саме, освітлене лише кабіною справа.
-const PERSON_CELL_W = 88, PERSON_CELL_H = 132, PERSON_TALL = 1.8;
+const PERSON_CELL_W = 88, PERSON_CELL_H = 132;
 const MOOD_COLORS = ['#1fb978', '#f0a010', '#f0435a']; // спокійний, нервує, злий
 
 // tone: 0 - звичайне світло, далі темніше
@@ -33,13 +33,11 @@ function personRimSprite(arch, frame, color) {
 }
 function getMood(p) { const r = p.patience / p.maxPatience; return r > 0.5 ? 0 : r > 0.25 ? 1 : 2; }
 
-// opts: isWalking, walkPhase, jumpH, alpha, flip - іде ліворуч, tone і lit - найяскравіша кабіна поруч { power, color, dy }
-function drawPassenger(c, x, floor, p, now, { isWalking = false, walkPhase = 0, jumpH = 0, alpha = 1, flip = false, tone = 0, lit = null, shadow = 0 } = {}) {
+// Людина на ходу. flip - іде ліворуч, tone - наскільки темно, lit - найяскравіша кабіна поруч { power, color, dy }
+function drawPassenger(c, x, floor, p, { walkPhase = 0, jumpH = 0, alpha = 1, flip = false, tone = 0, lit = null, shadow = 0 } = {}) {
   const topY = layout.roofH + (NUM_FLOORS - floor) * layout.floorH, corridorH = layout.floorH - SLAB_H, bottomY = topY + corridorH;
-  const meter = corridorH / 2.55 * 1.05, w = 1.32 * meter, h = 2 * meter, mood = getMood(p), still = reducedMotion.matches;
-  const frame = isWalking ? 3 + Math.floor(((walkPhase / (Math.PI * 2)) % 1 + 1) % 1 * 6) : mood === 0 ? 0 : mood === 1 ? 1 : 2;
-  const bob = isWalking ? -jumpH : mood === 2 && !still ? Math.sin(now * 9 + p.bobPhase) * 0.5 : 0;
-  const power = lit ? lit.power : 0, footY = bottomY + 0.03 * meter - 1;
+  const meter = corridorH / 2.55 * 1.05, w = 1.32 * meter, h = 2 * meter;
+  const frame = 3 + Math.floor(((walkPhase / (Math.PI * 2)) % 1 + 1) % 1 * 6), power = lit ? lit.power : 0, footY = bottomY + 0.03 * meter - 1;
 
   if (shadow > 0.03 && x < getShaftX(0)) { // тінь на стіні рухається разом із кабіною
     c.save();
@@ -52,7 +50,7 @@ function drawPassenger(c, x, floor, p, now, { isWalking = false, walkPhase = 0, 
   c.globalAlpha = alpha;
 
   c.save();
-  c.translate(x, footY + bob); if (flip) c.scale(-1, 1);
+  c.translate(x, footY - jumpH); if (flip) c.scale(-1, 1);
   c.drawImage(personSprite(p.arch, frame, tone), -w / 2, -h, w, h);
   const rim = power > 0.05 && !flip && personRimSprite(p.arch, frame, lit.color);
   if (rim) { c.globalCompositeOperation = 'screen'; c.globalAlpha = Math.min(1, power * 1.15) * alpha; c.drawImage(rim, -w / 2, -h, w, h); }
@@ -60,34 +58,62 @@ function drawPassenger(c, x, floor, p, now, { isWalking = false, walkPhase = 0, 
   c.globalAlpha = 1;
 }
 
-function getBadgeY(floor) {
-  const topY = layout.roofH + (NUM_FLOORS - floor) * layout.floorH, corridorH = layout.floorH - SLAB_H, meter = corridorH / 2.55 * 1.05;
-  return Math.max(topY + 11.5, topY + corridorH + 0.03 * meter - 12 - PERSON_TALL * meter);
-}
+// ---------- Портрети в черзі ----------
+// img/look/<хто>-face.webp: голова й плечі, три настрої в ряд. Під обличчям - смужка терпіння й номер поверху
+const FACE_CELL_W = 96, FACE_CELL_H = 100, FACE_CENTER = 0.44, FACE_CHIN = 0.72; // де на кадрі середина голови й підборіддя
+const FACE_BACKS = ['#d9e6f5', '#ffe2ad', '#ffb3bd'];
 
-// Куди їде й скільки ще чекатиме. Настрій видно і з кільця, і з пози
-function drawPassengerBadge(c, x, y, p) {
-  const r = 9.5, left = clampNum(p.patience / p.maxPatience, 0, 1), mood = getMood(p), angry = mood === 2; // хто скоро піде, той увесь червоний
-  fillDot(c, x, y, r + 1.6, 'rgba(8,12,32,0.3)'); fillDot(c, x, y, r, angry ? '#e0243f' : '#ffffff');
-  c.lineWidth = 2.6; c.lineCap = 'butt';
-  c.strokeStyle = angry ? '#8f1029' : '#d5dbe8'; c.beginPath(); c.arc(x, y, r - 0.8, 0, Math.PI * 2); c.stroke();
-  c.strokeStyle = angry ? '#ffffff' : MOOD_COLORS[mood]; c.beginPath(); c.arc(x, y, r - 0.8, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * left); c.stroke();
-  c.fillStyle = angry ? '#ffffff' : '#141c36'; c.font = '800 12px Manrope, sans-serif'; c.textAlign = 'center'; c.textBaseline = 'middle';
-  c.fillText(String(p.toFloor), x, y + 0.7);
+// Нерухома частина портрета: тло за настроєм, обличчя, поле для номера
+function queueTileSprite(p, mood, w, h, side) {
+  const face = lookPics.get(`${p.arch}-face`), numH = getTileNumH(h);
+  return getSprite(`tile-${p.arch}-${mood}-${w}-${h}${face ? '' : '-draft'}`, w, h, 2, c => {
+    const fw = side ? Math.round(w * 0.58) : w, fh = side ? h : h - numH;
+    c.beginPath(); c.roundRect(0, 0, w, h, 5); c.clip();
+    c.fillStyle = mood === 2 ? '#e0243f' : p.isVip ? '#ffcf4a' : '#ffffff'; c.fillRect(0, 0, w, h);
+    c.fillStyle = p.isVip && mood === 0 ? '#fff0bd' : FACE_BACKS[mood]; c.fillRect(0, 0, fw, fh);
+    c.beginPath(); c.rect(0, 0, fw, fh); c.clip();
+    if (face) {
+      // Обличчя видно цілим, а плечі не обриваються раніше, ніж край портрета
+      const k = Math.max(fw / (FACE_CELL_W * FACE_CENTER * 2), fh / FACE_CELL_H, Math.min(fh / (FACE_CELL_H * FACE_CHIN), fw / (FACE_CELL_W * 0.5)));
+      c.imageSmoothingQuality = 'high';
+      c.drawImage(face, mood * FACE_CELL_W, 0, FACE_CELL_W, FACE_CELL_H, fw / 2 - FACE_CELL_W * k * FACE_CENTER, 0, FACE_CELL_W * k, FACE_CELL_H * k);
+    } else { // доки картинка вантажиться
+      const r = Math.min(fw, fh) * 0.26;
+      fillDot(c, fw / 2, fh * 0.42, r, '#5c6474'); fillDot(c, fw / 2, fh * 0.42 + r * 2.9, r * 1.8, '#5c6474');
+    }
+  });
 }
-// Корона VIP, два місця, більша платня. up - позначка вище кружечка, щоб не закрити сусіда в нижньому ряду
-function drawPassengerTag(c, x, y, p, up) {
+function getTileNumH(h) { return Math.round(clampNum(h * 0.42, 15, 22)); }
+
+// Куди їде й скільки ще чекатиме. Настрій видно з обличчя, тла і смужки
+function drawPassengerBadge(c, x, y, p, tile, now) {
+  const { w, h, side } = tile, mood = getMood(p), angry = mood === 2, left = clampNum(p.patience / p.maxPatience, 0, 1);
+  if (angry && !reducedMotion.matches) x += Math.sin(now * 22 + p.bobPhase) * 0.6; // хто скоро піде, той тупцює
+  fillRound(c, x - 1, y - 1, w + 2, h + 2, 6, 'rgba(8,12,32,0.55)');
+  c.drawImage(queueTileSprite(p, mood, w, h, side), x, y, w, h);
+
+  const numH = getTileNumH(h), faceW = Math.round(w * 0.58), barW = side ? faceW : w, barY = side ? y + h - 3 : y + h - numH - 1.5;
+  c.fillStyle = angry ? '#7d0d24' : '#8d97ad'; c.fillRect(x, barY, barW, 3);
+  c.fillStyle = angry ? '#ffffff' : MOOD_COLORS[mood]; c.fillRect(x, barY, barW * left, 3);
+  c.fillStyle = angry ? '#ffffff' : '#141c36'; c.textAlign = 'center'; c.textBaseline = 'middle';
+  c.font = `800 ${side ? 16 : Math.min(numH - 1, w)}px Manrope, sans-serif`;
+  c.fillText(String(p.toFloor), side ? x + (faceW + w) / 2 : x + w / 2, side ? y + h / 2 + 1 : y + h - numH / 2 + 1.6);
+}
+// Корона VIP, зірочка рідкісного сусіда, скільки місць займає, більша платня
+function drawPassengerTag(c, x, y, p, tile) {
+  const info = ARCHETYPES[p.arch], right = x + (tile.side ? Math.round(tile.w * 0.58) : tile.w);
   c.textAlign = 'center'; c.textBaseline = 'middle';
-  if (up) y -= 14;
-  if (p.isVip) { // корона
-    c.fillStyle = '#ffcf4a'; c.strokeStyle = '#5a3a00'; c.lineWidth = 0.8;
-    c.beginPath(); [[-6, 0], [-7, -7], [-3, -4], [0, -8.5], [3, -4], [7, -7], [6, 0]].forEach(([dx, dy]) => c.lineTo(x + 9 + dx * 0.75, y + 11 + dy * 0.85)); c.closePath(); c.fill(); c.stroke();
+  if (p.isVip || info.rare) {
+    const cx = !tile.tight ? (x + right) / 2 : info.weight > 1 && x > 14 ? x + 3 : right - 4, points = p.isVip ? [[-6, 0], [-7, -7], [-3, -4], [0, -8.5], [3, -4], [7, -7], [6, 0]]
+      : Array.from({ length: 10 }, (_, i) => { const a = -Math.PI / 2 + i * Math.PI / 5, r = i % 2 ? 2.6 : 6; return [Math.cos(a) * r, Math.sin(a) * r - 3.5]; });
+    c.fillStyle = '#ffcf4a'; c.strokeStyle = '#5a3a00'; c.lineWidth = 0.9; c.lineJoin = 'round';
+    c.beginPath(); points.forEach(([dx, dy]) => c.lineTo(cx + dx * 0.85, y + 2.5 + dy * 0.85)); c.closePath(); c.fill(); c.stroke();
   }
-  const tag = p.arch === 'builder' ? '×2' : p.arch === 'courier' ? '₴' : ''; // займає два місця, платить більше
+  const tag = info.weight > 1 ? `×${info.weight}` : p.arch === 'courier' ? '₴' : '';
   if (!tag) return;
-  const tw = tag.length > 1 ? 15 : 11;
-  fillRound(c, x + 6, y + 2.5, tw, 11, 4, '#ffcf4a');
-  c.fillStyle = '#3d2300'; c.font = '800 9px Manrope, sans-serif'; c.fillText(tag, x + 6 + tw / 2, y + 8.5);
+  const tw = tag.length > 1 ? 12 : 10, tx = right - tw + (tile.tight ? 5 : 3); // у тісній черзі не закриває номера поверху
+  fillRound(c, tx - 0.8, y - 5.8, tw + 1.6, 12.6, 4.6, '#3d2300'); fillRound(c, tx, y - 5, tw, 11, 4, '#ffcf4a');
+  c.fillStyle = '#3d2300'; c.font = '800 8.5px Manrope, sans-serif'; c.fillText(tag, tx + tw / 2, y + 1);
 }
 
 // ---------- Кабіни ----------
