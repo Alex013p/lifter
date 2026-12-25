@@ -796,14 +796,20 @@ def main():
             if not ok: bad.append(f"{name}: {page.evaluate('JSON.stringify([history.state, history.length, location.hash, state.isDemo, state.paused])')}")
         for button, modal in (('#btnStartShift', '#modeModal'), ('#btnStartLb', '#leaderboardModal'), ('#btnStartAlbum', '#albumModal')):
             page.wait_for_timeout(450); page.tap(button); opened = page.is_visible(modal); page.wait_for_timeout(50); go_back()
-            want(modal, opened and not page.is_visible(modal) and page.evaluate("history.state.lift === 'base'"))
+            want(modal, opened and not page.is_visible(modal) and page.evaluate("history.state.backDepth === 0"))
         entries = page.evaluate('history.length')
         for _ in range(3):
             page.wait_for_timeout(450); page.click('#btnStartShift'); go_back(); want('пауза', page.is_visible('#pauseOverlay') and page.evaluate('state.paused'))
             page.click('#btnHelp'); go_back(); want('шпаргалка', not page.is_visible('#tutorialOverlay') and page.is_visible('#pauseOverlay'))
             go_back(); want('знову гра', not page.is_visible('#pauseOverlay') and not page.evaluate('state.paused'))
             page.click('#btnPause'); page.click('#btnMenuFromPause'); page.wait_for_timeout(200)
-            want('меню', page.evaluate("history.state.lift === 'base' && !incomingChallenge") and page.evaluate('history.length') == entries)
+            want('меню', page.evaluate("history.state.backDepth === 0 && !incomingChallenge") and page.evaluate('history.length') == entries)
+        # Chrome пропускає записи історії, додані без дотику, тож «Назад» сам нічого не додає
+        page.wait_for_timeout(450); page.click('#btnStartShift'); page.wait_for_timeout(50)
+        page.evaluate('() => { window.__pushes = 0; const push = history.pushState; history.pushState = function (...a) { window.__pushes++; return push.apply(this, a); }; }')
+        for paused in (True, False, True): go_back(); want('«Назад» поспіль', page.is_visible('#pauseOverlay') == paused and page.evaluate('window.__pushes === 0'))
+        page.click('#btnResume'); page.wait_for_timeout(50); want('дотик повертає запас', page.evaluate('history.state.backDepth === BACK_DEPTH'))
+        page.click('#btnPause'); page.click('#btnMenuFromPause'); page.wait_for_timeout(200)
         t.check('«Назад» закриває вікно або ставить паузу, а в меню зайвих кроків не лишається', not bad, '; '.join(bad)); bad = []
         page.wait_for_timeout(450); page.click('#btnStartShift'); page.evaluate('() => { endGame(); }'); go_back(); page.wait_for_timeout(200)
         want('звіт', page.evaluate('state.isDemo') and not page.is_visible('#gameOverModal') and not page.is_visible('#seedChallengeBanner'))

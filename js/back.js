@@ -2,12 +2,17 @@
 // 11c. BACK BUTTON & AUTO PAUSE
 // =========================================================================
 // Кнопка (або жест) «Назад» закриває те, що відкрите: вікно, магазин, звіт. Під час гри вона ставить паузу.
-// Браузер каже нам про «Назад», лише коли в історії є наш запис, тому доки є що закривати,
-// над звичайним записом сторінки (base) лежить ще один (guard). У меню без вікон його знято, і «Назад» виходить із гри.
-let backPopping = false; // guard знімаємо ми самі, це не гравець натиснув «Назад»
-let pageUrl = window.location.href; // адреса, яка має лишитися після «Назад»: у base може бути давніша
+// Браузер каже нам про «Назад», лише коли в історії є наші записи, тому доки є що закривати, над записом
+// сторінки (глибина 0) лежать ще BACK_DEPTH запасних. У меню без вікон їх знято, і «Назад» виходить із гри.
+// Запасні додаємо лише після дотику. Записи, додані без дотику, Chrome пропускає, і другий «Назад» поспіль закрив би гру:
+// https://chromium.googlesource.com/chromium/src/+/main/docs/history_manipulation_intervention.md
+const BACK_DEPTH = 3;
+let backPopping = false; // запасні записи знімаємо ми самі, це не гравець натиснув «Назад»
+let backLeaving = false; // гравець виходить із меню, але під ним ще лежать запасні
+let backDepth = getBackDepth() || 0;
+let pageUrl = window.location.href; // адреса, яка має лишитися після «Назад»: у нижніх записах може бути давніша
 
-function getBackEntry() { return history.state && history.state.lift; }
+function getBackDepth() { return history.state ? history.state.backDepth : undefined; }
 
 // Код зміни в адресі міняємо без нового запису в історії
 function setPageUrl(url) {
@@ -27,42 +32,44 @@ function getBackAction() {
   return state.gameOver || state.cardOffer ? returnToMenu : togglePause; // togglePause закриває й магазин
 }
 
-function syncBackGuard() {
+function popBackEntries() {
+  if (!backDepth) return;
+  backPopping = true;
+  history.go(-backDepth);
+}
+
+function syncBackEntries() {
   if (backPopping) return;
-  const needed = Boolean(getBackAction()), onGuard = getBackEntry() === 'guard';
+  if (!getBackAction()) { popBackEntries(); return; }
   try {
-    if (needed && !onGuard) {
-      history.replaceState({ lift: 'base' }, '');
-      history.pushState({ lift: 'guard' }, '');
-    } else if (!needed && onGuard) {
-      backPopping = true;
-      history.back();
-    }
-  } catch { backPopping = false; }
+    if (!backDepth) history.replaceState({ backDepth: 0 }, '');
+    while (backDepth < BACK_DEPTH) { history.pushState({ backDepth: backDepth + 1 }, ''); backDepth++; }
+  } catch {}
 }
 
 window.addEventListener('popstate', () => {
-  const entry = getBackEntry();
-  if (!entry) return; // гравець відкрив нове посилання, його прочитає hashchange
-  if (window.location.href !== pageUrl) setPageUrl(pageUrl);
-  const isPlayerBack = entry === 'base' && !backPopping;
+  const depth = getBackDepth(), isPlayerBack = !backPopping && depth < backDepth;
+  backDepth = depth || 0;
   backPopping = false;
-  if (isPlayerBack) {
-    const action = getBackAction();
-    if (!action) { history.back(); return; } // після перезавантаження сторінки в меню лишався зайвий запис
-    action();
+  if (depth === undefined) return; // гравець відкрив нове посилання, його прочитає hashchange
+  if (window.location.href !== pageUrl) setPageUrl(pageUrl);
+  if (backLeaving) { backLeaving = false; history.back(); return; }
+  const action = getBackAction();
+  if (isPlayerBack && action) action();
+  else if (isPlayerBack) { // після перезавантаження сторінки в меню лишалися запасні
+    if (depth) backLeaving = true; else history.back();
   }
-  syncBackGuard();
+  if (!getBackAction()) popBackEntries();
 });
 
 window.addEventListener('hashchange', () => {
-  if (getBackEntry()) return; // це «Назад» між нашими записами
+  if (getBackDepth() !== undefined) return; // це «Назад» між нашими записами
   pageUrl = window.location.href;
   if (!state || state.isDemo) applyIncomingHash();
 });
 
 // Усі вікна відкривають і закривають дотиком або клавішею, тож історію звіряємо після них
-for (const type of ['click', 'keydown']) document.addEventListener(type, () => setTimeout(syncBackGuard), true);
+for (const type of ['click', 'keydown']) document.addEventListener(type, () => setTimeout(syncBackEntries), true);
 
 // Дзвінок чи інший застосунок: гра чекає на паузі, а не біжить одразу після повернення
 function pauseIfHidden() {
