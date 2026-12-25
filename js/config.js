@@ -1,11 +1,13 @@
 // =========================================================================
 // 0. CLOUD LEADERBOARD CONFIG (Optional Firebase Realtime DB REST URL)
 // =========================================================================
-const GAME_VERSION = '7.10.0';
+const GAME_VERSION = '7.11.0';
 const PUBLIC_URL = 'https://alex013p.github.io/lifter/';
 // Адреса не секретна: базу захищають правила docs/firebase.rules.json.
 // На своєму комп'ютері рейтинг вимкнено, щоб перевірки не засмічували таблицю гравців.
 const FIREBASE_DB_URL = ['localhost', '127.0.0.1'].includes(window.location.hostname) ? '' : 'https://lifter-rate-default-rtdb.europe-west1.firebasedatabase.app';
+// Лічильник гравців працює лише на сайті гри: пробні версії й автоматичні перевірки псували б числа.
+const STATS_DB_URL = window.location.href.startsWith(PUBLIC_URL) && !navigator.webdriver ? FIREBASE_DB_URL : '';
 
 // =========================================================================
 // 1. CONSTANTS, INLINE VECTOR SVG ICONS, DETERMINISTIC PRNG & CONFIG
@@ -25,6 +27,7 @@ const LS_CAREER_SAVE = 'liftrush_career_save_v6';
 const LS_CAREER_CHALLENGE_SAVE = 'liftrush_career_challenge_v6'; // кар'єра з виклику друга, окремо від власної
 const LS_OWN_HASH = 'liftrush_own_hash_v6'; // код останньої власної зміни, щоб не плутати його з викликом
 const LS_DAILY = 'liftrush_daily_v6'; // зміна дня: останній день, рекорд за нього, дні поспіль
+const LS_STATS = 'liftrush_stats_v6'; // що лічильник гравців сьогодні вже порахував на цьому телефоні
 const LS_ALBUM = 'liftrush_album_v1'; // альбом мешканців: чиї фото вже є й скільки разів кого возили
 const LS_MUTE = 'liftrush_mute_v6';
 const LS_MUSIC = 'liftrush_music_v6'; // '0' - гравець вимкнув лише музику
