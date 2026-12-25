@@ -130,7 +130,7 @@ async function refreshDailyTop() {
 function startDailyShift() {
   const seed = getDailyCode();
   const challenge = incomingChallenge && incomingChallenge.mode === 'shift' && incomingChallenge.seed === seed ? incomingChallenge : null;
-  // Сьогоднішню дуель щойно дограно: суперник лишається й тоді, коли грають ще раз з альбому
+  // Сьогоднішню дуель щойно дограно: суперник лишається й тоді, коли зміну дня починають ще раз
   const played = state && state.gameOver && state.dailyDay && state.seed === seed ? state.duel : null;
   startGame('shift', { seed, duel: challenge ? challenge.duel : played });
 }
