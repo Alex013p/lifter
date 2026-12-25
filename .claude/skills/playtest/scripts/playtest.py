@@ -468,7 +468,7 @@ def main():
         t.check('Перші 8 днів кар’єри без додаткового зносу', late['interval'][0] == 1.15 and late['wear'][0] == 0.0005, str(late))
         t.check('Після дня 8 поломок щодня більше', late['wear'] == sorted(set(late['wear'])), str(late['wear']))
         t.check('Після дня 8 пасажири йдуть частіше, але не частіше за межу',
-                late['interval'][1] < 1.15 and late['interval'] == sorted(late['interval'], reverse=True) and late['interval'][-1] == 0.7, str(late['interval']))
+                late['interval'][1] < 1.15 and late['interval'] == sorted(late['interval'], reverse=True) and late['interval'][-1] == 1, str(late['interval']))
         t.check('Після дня 8 близько двох подій за день', 1.8 <= late['late'] <= 2.2 and late['early'] < 1.5, f"{late['early']:.2f} / {late['late']:.2f}")
         runs = []
         for fps, active in ((60, False), (30, True)):
@@ -493,9 +493,9 @@ def main():
         t.check('Паузою чи магазином вибір не обійти', page.evaluate('state.paused && Boolean(state.cardOffer)') and page.is_visible('#cardsModal'))
         page.wait_for_timeout(650)
         box = page.locator(f'[data-day-card="{offer[2]}"]').bounding_box()
-        for _ in range(2): page.touchscreen.tap(box['x'] + box['width'] - 20, box['y'] + 20); page.wait_for_timeout(150)
+        for _ in range(2): page.touchscreen.tap(box['x'] + box['width'] - 20, box['y'] + 20); page.wait_for_timeout(50)
         page.wait_for_selector('#cardsModal', state='hidden')
-        t.check('Подвійний дотик по картці не купує шахту й не відправляє ліфт', page.evaluate('state.shafts[1].locked && state.shafts.every(s => !s.queue.length && s.state !== "moving")'))
+        t.check('Подвійний дотик по картці не купує шахту й не відправляє ліфт', page.evaluate('state.shafts[1].locked && state.shafts.every(s => !s.queue.length && s.state !== "moving")'), page.evaluate('JSON.stringify([state.coins, state.shafts.map(s => [s.locked, s.state, s.queue])])'))
         t.check('Платна картка списує свою ціну й запускає день',
                 page.evaluate('id => state.card === id && !state.paused && state.coins === 5000 - getCardPrice(CARD_MAP[id], 2)', offer[2]) and not page.is_visible('#cardsModal'))
         page.reload(wait_until='load'); page.click('#btnStartCareer')
