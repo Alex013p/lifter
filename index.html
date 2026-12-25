@@ -131,6 +131,24 @@
     </div>
   </div>
 
+  <!-- CAREER DAY CARDS -->
+  <div id="cardsModal" class="hidden fixed inset-0 bg-slate-950/75 backdrop-blur-md z-40 flex items-center justify-center p-3 overflow-y-auto">
+    <div class="gloss-panel rounded-3xl max-w-md w-full p-4 sm:p-5 my-auto">
+      <div class="flex items-start justify-between gap-2 mb-3">
+        <div class="min-w-0">
+          <h2 id="cardsTitle" class="font-display text-sm sm:text-base font-extrabold text-white leading-tight"></h2>
+          <p id="cardsInfo" class="text-xs text-slate-300 mt-1 leading-snug"></p>
+        </div>
+        <div class="flex flex-col items-end gap-1 shrink-0 font-mono-led font-extrabold text-xs">
+          <div class="gloss-pill px-2.5 py-1 rounded-xl text-amber-300"><span id="cardsCoins">0</span> ₴</div>
+          <div class="gloss-pill px-2.5 py-1 rounded-xl text-rose-300"><span id="cardsHearts">5</span> ♥</div>
+        </div>
+      </div>
+      <div id="cardsList" class="flex flex-col gap-2.5 mb-3"></div>
+      <button id="btnMenuFromCards" class="btn-3d btn-slate w-full py-2.5 rounded-xl font-bold text-xs text-slate-300">Перерва: до меню</button>
+    </div>
+  </div>
+
   <!-- START SCREEN MODAL -->
   <div id="startModal" class="fixed inset-0 bg-slate-950/45 backdrop-blur-[3px] z-40 flex items-center justify-center p-3 overflow-y-auto">
     <div class="gloss-panel rounded-3xl max-w-xl w-full p-5 sm:p-6 my-auto">
@@ -371,6 +389,7 @@
   <script src="js/save.js?v=7.0.0"></script>
   <script src="js/daily.js?v=7.0.0"></script>
   <script src="js/state.js?v=7.0.0"></script>
+  <script src="js/cards.js?v=7.0.0"></script>
   <script src="js/engine.js?v=7.0.0"></script>
   <script src="js/scene.js?v=7.0.0"></script>
   <script src="js/actors.js?v=7.0.0"></script>

@@ -11,7 +11,17 @@ node .claude/skills/balance-sim/scripts/sim.mjs --mode career --games 60        
 node .claude/skills/balance-sim/scripts/sim.mjs --skill average --plan steady    # один рядок, кілька секунд
 ```
 
-Параметри: `--games` кількість ігор, `--skill novice|average|master`, `--plan none|cheap|steady|rush|otis`, `--days` межа кар'єри, `--json`.
+Параметри: `--games` кількість ігор, `--skill novice|average|master`, `--plan none|cheap|steady|rush|otis`, `--days` межа кар'єри, `--cards mixed|none|risk|calm|paid` як бот вибирає картку дня, `--json`.
+
+Чи немає у грі моментів, які неможливо пройти:
+
+```bash
+node .claude/skills/balance-sim/scripts/passable.mjs --games 1000        # спринт, миттєві команди, до 10 с
+node .claude/skills/balance-sim/scripts/passable.mjs --gap 1 --games 500 # людський темп: одна команда на секунду
+node .claude/skills/balance-sim/scripts/passable.mjs --mode career --from 30 --park kone,kone,kone --upgrades 3 --gap 1
+```
+
+Скрипт шукає гру без жодної втрати на кожному коді зміни. Втратою вважає і того, хто не прийшов, бо на поверсі вже шестеро: гра за це не карає, але це теж перевантаження. Після зміни фаз, терпіння, подій чи цін обидва перші рядки мають лишитися близько 100%. Якщо гри не знайдено, збільш `--tries`, перш ніж казати «неможливо».
 
 ## Як користуватися
 1. Запусти до зміни й збережи таблицю.
@@ -29,4 +39,4 @@ node .claude/skills/balance-sim/scripts/sim.mjs --skill average --plan steady   
 ## Межі
 Бот бачить усе поле й не втомлюється, тому його рахунок вищий за людський. Порівнюй версії між собою, а не бота з людиною. Чи цікаво грати, він не скаже.
 
-Бот лежить у `scripts/bot.js`: рівні гри в `BOT_SKILLS`, стратегії купівель у `BOT_PLANS`. Він завантажує `config`, `timeline`, `save`, `state` та `engine` без інтерфейсу, тому нова логіка гри в цих файлах потрапляє в симуляцію сама.
+Бот лежить у `scripts/bot.js`: рівні гри в `BOT_SKILLS`, стратегії купівель у `BOT_PLANS`. Він завантажує `config`, `timeline`, `save`, `state`, `cards` та `engine` без інтерфейсу, тому нова логіка гри в цих файлах потрапляє в симуляцію сама.

@@ -44,6 +44,23 @@ function cheapestGoal() {
   return [shaftGoal(), upgradeGoal(), ...lifts].filter(Boolean).sort((a, b) => a.cost - b.cost)[0] || null;
 }
 
+// Стратегії вибору картки дня. pick отримує картки груп: { risk, calm, paid }
+const BOT_CARDS = {
+  none: { label: 'без карток', pick: () => null },
+  risk: { label: 'завжди ризик', pick: o => o.risk },
+  calm: { label: 'завжди спокій', pick: o => o.calm },
+  paid: { label: 'платна, щойно вистачає', pick: o => o.paid || o.calm },
+  // Як розважливий гравець: платить, коли купувати вже нічого, ризикує з повними серцями, інакше береже себе
+  mixed: { label: 'за обставинами', pick: (o, goal) => (!goal && o.paid) || (state.hearts >= 4 ? o.risk : o.calm) }
+};
+function botPickCard(strategy, goal) {
+  const [risk, calm, paid] = state.cardOffer;
+  const id = strategy.pick({ risk, calm, paid: state.coins >= getCardPrice(CARD_MAP[paid], state.day) ? paid : null }, goal);
+  if (id && pickDayCard(id)) return id;
+  state.cardOffer = null; state.paused = false;
+  return null;
+}
+
 // Поверхи, куди варто їхати, від найвигіднішого: скільки людей обслужимо за секунду дороги, з увагою до терпіння
 function rankFloors(shaft) {
   const brand = BRAND_MAP[shaft.brandId];
@@ -63,11 +80,11 @@ function rankFloors(shaft) {
   return options.sort((a, b) => b.score - a.score).map(o => o.f);
 }
 
-function playGame({ mode, seed, skill, plan, maxDays }) {
+function playGame({ mode, seed, skill, plan, maxDays, cards = 'mixed' }) {
   const cfg = BOT_SKILLS[skill], strategy = BOT_PLANS[plan];
   state = createState(mode, { seed });
   spawnOpeningPassengers(3);
-  const res = { lost: 0, bought: {}, incomeByMinute: [0, 0, 0] };
+  const res = { lost: 0, bought: {}, cards: {}, cardSpend: 0, incomeByMinute: [0, 0, 0] };
   botHooks.lost = () => { res.lost++; };
   const luck = createMulberry32(`${seed}-bot`); // помилки бота теж відтворювані
   let think = 0, tap = 0;
@@ -77,6 +94,12 @@ function playGame({ mode, seed, skill, plan, maxDays }) {
     updateGame(dt);
     if (mode === 'shift') res.incomeByMinute[Math.min(2, Math.floor(state.timeElapsed / 60))] += state.totalEarned - before;
     if (state.gameOver) break;
+    if (state.cardOffer) {
+      if (state.day > maxDays) break;
+      const had = state.coins, id = botPickCard(BOT_CARDS[cards], strategy.next());
+      if (id) res.cards[id] = (res.cards[id] || 0) + 1;
+      res.cardSpend += had - state.coins;
+    }
 
     for (let goal = strategy.next(); goal && state.coins >= goal.cost; goal = strategy.next()) {
       goal.buy();
@@ -99,7 +122,7 @@ function playGame({ mode, seed, skill, plan, maxDays }) {
     }
   }
   return {
-    ...res, score: state.score, delivered: state.delivered, earned: state.totalEarned, cleanTrips: state.cleanTrips,
+    ...res, coins: state.coins, score: state.score, delivered: state.delivered, earned: state.totalEarned, cleanTrips: state.cleanTrips,
     maxCombo: state.maxCombo, day: state.day, topTier: Math.max(...state.shafts.map(s => s.brandId ? BRAND_MAP[s.brandId].tier : 0))
   };
 }

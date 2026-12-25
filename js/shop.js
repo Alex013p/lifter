@@ -1,5 +1,5 @@
 function openShop(tab = 'lifts', shaftIdx = 0) {
-  if (!state || state.isDemo || state.gameOver) return;
+  if (!state || state.isDemo || state.gameOver || state.cardOffer) return;
   shopTab = tab;
   shopSelectedShaft = shaftIdx;
   state.paused = true;

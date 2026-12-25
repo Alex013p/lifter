@@ -59,15 +59,16 @@ class Suite:
 
 # Керована гра: цикл анімації зупинено, час рухає тест
 MANUAL_CLOCK = "window.requestAnimationFrame = cb => { window.__frame = cb; return 1; };"
-RUN = """({seconds, fps, active}) => {
-  const log = [], events = [], seen = new Set();
+RUN = """({seconds, fps, active, card = 0}) => {
+  const log = [], events = [];
   let ev = null, frame = 0;
+  // Записуємо кожного в мить появи: кабіна на тому самому поверсі може забрати людину в тому ж кадрі
+  const note = p => log.push(`${p.arch}:${p.fromFloor}>${p.toFloor}`);
+  for (const q of state.waitingByFloor) q.forEach(note);
+  const spawn = spawnPassenger;
+  spawnPassenger = spec => { note(spec); spawn(spec); };
   for (let t = 0; t < seconds && !state.gameOver; t += 1 / fps, frame++) {
-    // Черга на поверсі обмежена шістьма: звільняємо її, щоб бачити весь потік.
-    // Записуємо до команд ліфтам: кабіна на тому самому поверсі забирає людину одразу
-    for (const q of state.waitingByFloor) for (const p of q) {
-      if (!seen.has(p.id)) { seen.add(p.id); log.push(`${p.arch}:${p.fromFloor}>${p.toFloor}`); }
-    }
+    if (state.cardOffer) { state.coins += 99999; pickDayCard(state.cardOffer[card]); }
     if (active && frame % Math.round(fps * 1.1) === 0) {
       const offer = getNextShaftOffer();
       if (offer) buyShaft(offer.shaftIdx); // купівлі не мають міняти пасажирів
@@ -76,10 +77,10 @@ RUN = """({seconds, fps, active}) => {
         if (!s.locked && !s.blackoutPaused) dispatchShaftToFloor(s.index, 1 + ((frame * 7 + s.index * 3) % NUM_FLOORS));
       }
     }
-    for (const q of state.waitingByFloor) if (q.length > 3) q.splice(0, 2);
     updateGame(1 / fps);
     if (state.activeEvent && state.activeEvent.startsAt !== ev) { ev = state.activeEvent.startsAt; events.push(`${state.activeEvent.id}@${ev.toFixed(1)}`); }
   }
+  spawnPassenger = spawn;
   return { log, events };
 }"""
 
@@ -216,6 +217,7 @@ def main():
         # --- Під шахтами фундамент: усе, що вміли нижні блоки, робиться дотиком до самої шахти
         tap_shaft = """([s, f]) => { const r = canvas.getBoundingClientRect(), c = getCabCenter(s, f); return [r.left + c.x, r.top + c.y]; }"""
         def tap(s, f): page.touchscreen.tap(*page.evaluate(tap_shaft, [s, f]))
+        page.evaluate('() => { pickDayCard(state.cardOffer[1]); state.breakdownRngs = state.breakdownRngs.map(() => () => 1); }')
         gap = page.evaluate('() => innerHeight - canvas.getBoundingClientRect().bottom')
         t.check('Під будинком немає блоків, поле гри сягає низу екрана', gap < 16, str(gap))
         page.evaluate("() => { const s = state.shafts[1]; s.y = 1; s.state = 'moving'; s.targetFloor = 8; s.queue = []; }")
@@ -361,7 +363,7 @@ def main():
         page.click('#btnStartCareer')
         t.check('Покупка й перезавантаження посеред дня теж не зберігають заробіток',
                 page.evaluate('state.coins === 300 && state.score === 1000 && state.shafts[1].locked'))
-        page.evaluate("() => { state.breakdownRngs = state.breakdownRngs.map(() => () => 1); state.coins = 2000; buyUpgrade('coffee'); window.__coins = state.coins; state.timeElapsed = state.day * CAREER_DAY_DURATION - 0.01; state.timeLeft = 0.01; updateGame(0.02); }")
+        page.evaluate("() => { pickDayCard(state.cardOffer[1]); state.breakdownRngs = state.breakdownRngs.map(() => () => 1); state.coins = 2000; buyUpgrade('coffee'); window.__coins = state.coins; state.timeElapsed = state.day * CAREER_DAY_DURATION - 0.01; state.timeLeft = 0.01; updateGame(0.02); }")
         t.check('Кінець дня зберігає прогрес: наступний день, гроші, бали й покупки',
                 page.evaluate('(() => { const s = loadCareerSave("main"); return s.day === 5 && s.coins === window.__coins && s.score === 1250 && s.upgrades.coffee === 1; })()'),
                 page.evaluate('JSON.stringify(loadCareerSave("main"))'))
@@ -385,11 +387,11 @@ def main():
         # --- Чесність дуелей
         for mode, seconds in (('shift', 179), ('career', 300)):
             runs = []
-            for fps, active in ((60, False), (60, True), (30, True), (120, False)):
+            for card, (fps, active) in enumerate(((60, False), (60, True), (30, True), (120, False))):
                 page = new_page(); open_game(page, f'#{mode}=DUEL')
                 page.click('#btnStartShift' if mode == 'shift' else '#btnStartCareer')
                 if mode == 'career': page.evaluate('() => { state.hearts = state.maxHearts = 9999; }')
-                runs.append(page.evaluate(RUN, {'seconds': seconds, 'fps': fps, 'active': active}))
+                runs.append(page.evaluate(RUN, {'seconds': seconds, 'fps': fps, 'active': active, 'card': card % 3}))
                 page.context.close()
             same = all(r == runs[0] for r in runs)
             t.check(f'Однаковий код - однакові пасажири й події ({mode}, {len(runs[0]["log"])} пасажирів)', same,
@@ -466,7 +468,7 @@ def main():
         t.check('Перші 8 днів кар’єри без додаткового зносу', late['interval'][0] == 1.15 and late['wear'][0] == 0.0005, str(late))
         t.check('Після дня 8 поломок щодня більше', late['wear'] == sorted(set(late['wear'])), str(late['wear']))
         t.check('Після дня 8 пасажири йдуть частіше, але не частіше за межу',
-                late['interval'][1] < 1.15 and late['interval'] == sorted(late['interval'], reverse=True) and late['interval'][-1] == 0.7, str(late['interval']))
+                late['interval'][1] < 1.15 and late['interval'] == sorted(late['interval'], reverse=True) and late['interval'][-1] == 1, str(late['interval']))
         t.check('Після дня 8 близько двох подій за день', 1.8 <= late['late'] <= 2.2 and late['early'] < 1.5, f"{late['early']:.2f} / {late['late']:.2f}")
         runs = []
         for fps, active in ((60, False), (30, True)):
@@ -474,9 +476,58 @@ def main():
             page.evaluate('() => { state.day = 10; state.timeElapsed = 9 * CAREER_DAY_DURATION; commitCareerCheckpoint(); saveCareerProgress(); }')
             page.reload(wait_until='load'); page.click('#btnStartCareer')
             page.evaluate('() => { state.hearts = state.maxHearts = 9999; }')
-            runs.append(page.evaluate(RUN, {'seconds': 150, 'fps': fps, 'active': active}))
+            runs.append(page.evaluate(RUN, {'seconds': 150, 'fps': fps, 'active': active, 'card': int(active)}))
             page.context.close()
         t.check('У пізній кар’єрі однаковий код теж дає однакових пасажирів', runs[0] == runs[1] and len(runs[0]['log']) > 100, str([len(r['log']) for r in runs]))
+
+        # --- Картка дня
+        DAY_END = '() => { state.timeElapsed = state.day * CAREER_DAY_DURATION - 0.01; updateGame(0.05); }'
+        page = new_page(); open_game(page, '#career=CARD'); page.click('#btnStartCareer')
+        t.check('Перший день кар’єри починається без карток', page.evaluate('!state.cardOffer && !state.paused') and not page.is_visible('#cardsModal'))
+        page.evaluate('() => { state.coins = 5000; }'); page.evaluate(DAY_END)
+        offer = page.evaluate('state.cardOffer')
+        t.check('Після дня гра чекає на вибір однієї з трьох карток', page.evaluate('state.day === 2 && state.paused') and page.locator('[data-day-card]:visible').count() == 3)
+        page.click(f'[data-day-card="{offer[0]}"]')
+        t.check('Дотик, призначений ліфту, не вибирає картку', page.evaluate('state.card === null'))
+        page.keyboard.press('Escape'); page.keyboard.press('b'); page.keyboard.press('b')
+        t.check('Паузою чи магазином вибір не обійти', page.evaluate('state.paused && Boolean(state.cardOffer)') and page.is_visible('#cardsModal'))
+        page.wait_for_timeout(650)
+        box = page.locator(f'[data-day-card="{offer[2]}"]').bounding_box()
+        for _ in range(2): page.touchscreen.tap(box['x'] + box['width'] - 20, box['y'] + 20); page.wait_for_timeout(50)
+        page.wait_for_selector('#cardsModal', state='hidden')
+        t.check('Подвійний дотик по картці не купує шахту й не відправляє ліфт', page.evaluate('state.shafts[1].locked && state.shafts.every(s => !s.queue.length && s.state !== "moving")'), page.evaluate('JSON.stringify([state.coins, state.shafts.map(s => [s.locked, s.state, s.queue])])'))
+        t.check('Платна картка списує свою ціну й запускає день',
+                page.evaluate('id => state.card === id && !state.paused && state.coins === 5000 - getCardPrice(CARD_MAP[id], 2)', offer[2]) and not page.is_visible('#cardsModal'))
+        page.reload(wait_until='load'); page.click('#btnStartCareer')
+        t.check('Після перезавантаження той самий вибір і ранкові гроші', page.evaluate('state.cardOffer') == offer and page.evaluate('state.coins') == 5000)
+        opening = page.evaluate('() => { const s = state, before = s.waitingByFloor.flat().length; pickDayCard(s.cardOffer[1]); return [before, s.waitingByFloor.flat().length]; }')
+        t.check('Перші пасажири продовженої кар’єри приходять після вибору картки', opening == [0, 3], str(opening))
+        page.reload(wait_until='load'); page.click('#btnStartCareer')
+        page.evaluate('() => { state.coins = 0; showCardPicker(null); }')
+        t.check('Без грошей платна картка недоступна, безкоштовні лишаються',
+                page.is_disabled(f'[data-day-card="{offer[2]}"]') and page.is_enabled(f'[data-day-card="{offer[0]}"]') and not page.evaluate('id => pickDayCard(id)', offer[2]))
+        page.wait_for_timeout(650); page.click('#btnMenuFromCards'); page.wait_for_selector('#cardsModal', state='hidden')
+        t.check('З екрана карток можна вийти в меню', page.is_visible('#startModal') and not page.is_visible('#cardsModal'))
+        fx = page.evaluate("""() => {
+          state = createState('career', { seed: 'FX', day: 5 });
+          const lose = card => { state.card = card; state.shield = getCardFx('shield'); state.hearts = 5; for (let i = 0; i < 3; i++) handleLostPassenger(0, 0); return state.hearts; };
+          const hearts = [null, 'inspection', 'insurance'].map(lose); state.gameOver = false; state.running = true;
+          const stop = (card, brand, doors) => { state.card = card; state.upgrades.doors = doors; const s = state.shafts[0]; s.brandId = brand; s.passengers = []; state.waitingByFloor[4] = []; arriveAtFloor(s, 4); return s.doorTimer; };
+          const doors = [['sovlift', 0], ['kone', 3]].map(([b, d]) => [stop('polite', b, d) / stop(null, b, d), stop('sticky', b, d) / stop(null, b, d)].map(x => +x.toFixed(2)));
+          state.card = 'treat'; state.duel = { nick: 'Оля', score: 9e6 }; updateInfoStrip(); const duelSub = document.getElementById('duelCardLabel').textContent; state.duel = null;
+          state.card = 'insurance'; state.shield = 0; updateInfoStrip(); const spent = document.getElementById('infoStripSub').textContent;
+          const rate = card => { state.card = card; return getBreakdownRate(BRAND_MAP.sovlift); };
+          const patience = card => { state.card = card; state.waitingByFloor[3] = []; spawnPassenger({ fromFloor: 3, toFloor: 1, arch: 'manager', bobPhase: 0 }); return state.waitingByFloor[3][0].maxPatience; };
+          return { hearts, doors, duelSub, spent, crew: rate('crew'), worse: rate('savings') > rate(null), patience: [patience('rush') < 27, patience(null) === 27, patience('treat') > 27] };
+        }""")
+        t.check('Картки змінюють серця, двері, поломки, терпіння й підпис у смузі', fx == {'hearts': [2, 0, 4], 'doors': [[0.65, 1.3]] * 2, 'duelSub': 'Кава всім', 'spent': 'Захист: 0', 'crew': 0, 'worse': True, 'patience': [True, True, True]}, str(fx))
+        offers = page.evaluate("""() => { const bad = []; for (let s = 0; s < 200; s++) for (let d = 2; d < 40; d++) {
+          const a = getCardOffer('career-S' + s, d), b = getCardOffer('career-S' + s, d + 1);
+          if (a.some(id => b.includes(id))) bad.push(`${s}/${d} повтор`);
+          if (d < 4 && a.some(id => CARD_MAP[id].hard)) bad.push(`${s}/${d} важка`);
+        } return bad; }""")
+        t.check('Картки не повторюються два дні поспіль, а перші дні без найважчих', not offers, str(offers[:3]))
+        t.check('Екран карток без помилок у консолі', not page.errors, '; '.join(page.errors))
 
         # --- Посилання
         page = new_page(); open_game(page, '#shift=ABCD&beat=100%:500')
@@ -502,7 +553,7 @@ def main():
         page.wait_for_function('LeaderboardService.getLocal().some(r => r.nickname === "Тест" && r.score === 1234)', timeout=3000)
         t.check('Результат потрапляє в таблицю лідерів', True)
         t.check('Звіт показує, скільки забракло до наступного рангу',
-                page.inner_text('#endRankText') == 'До рангу B забракло 566 очок', page.inner_text('#endRankText'))
+                page.inner_text('#endRankText') == 'До рангу B забракло 1766 очок', page.inner_text('#endRankText'))
         page.evaluate('() => { window.__copied = ""; delete Navigator.prototype.share; copyTextToClipboard = text => { window.__copied = text; }; }')
         page.click('#btnShareChallenge')
         text = page.evaluate('window.__copied')
@@ -526,12 +577,13 @@ def main():
         }"""
         # «Ілля» - ще й вигаданий гравець із рахунком 4280: чужий результат не має стати рекордом тезки
         for name, args, want in (
-            ('перша гра', ['shift', 'AAAA', 3000, 2], 'До рангу A забракло 500 очок |  | рекорд | 2'),
-            ('гірше за рекорд', ['shift', 'BBBB', 1799, 0], 'До рангу B забракло 1 очка | До власного рекорду 3000 забракло 1201 очка |  | 0'),
-            ('краще лише в цій зміні', ['shift', 'BBBB', 2000, 0], 'До рангу A забракло 1500 очок | До власного рекорду 3000 забракло 1000 очок |  | 0'),
-            ('рекорд повторено', ['shift', 'CCCC', 3000, 0], 'До рангу A забракло 500 очок | Власний рекорд 3000 повторено |  | 0'),
-            ('новий рекорд', ['shift', 'CCCC', 5500, 0], 'Найвищий ранг! | Попередній рекорд: 3000 | рекорд | 0'),
-            ('кар’єра рахує рекорд окремо', ['career', 'AAAA', 0, 5], 'До рангу B забракло 3500 очок |  |  | 5')):
+            ('перша гра', ['shift', 'AAAA', 3000, 2], 'До рангу A забракло 3000 очок |  | рекорд | 2'),
+            ('гірше за рекорд', ['shift', 'BBBB', 1799, 0], 'До рангу B забракло 1201 очка | До власного рекорду 3000 забракло 1201 очка |  | 0'),
+            ('краще лише в цій зміні', ['shift', 'BBBB', 2000, 0], 'До рангу B забракло 1000 очок | До власного рекорду 3000 забракло 1000 очок |  | 0'),
+            ('рекорд повторено', ['shift', 'CCCC', 3000, 0], 'До рангу A забракло 3000 очок | Власний рекорд 3000 повторено |  | 0'),
+            ('новий рекорд', ['shift', 'CCCC', 8500, 0], 'Найвищий ранг! | Попередній рекорд: 3000 | рекорд | 0'),
+            ('за крок до рангу', ['shift', 'DDDD', 8499, 0], 'До рангу S забракло 1 очка | До власного рекорду 8500 забракло 1 очка |  | 0'),
+            ('кар’єра рахує рекорд окремо', ['career', 'AAAA', 0, 5], 'До рангу B забракло 5000 очок |  |  | 5')):
             page.evaluate('() => { LeaderboardService.isRealistic = () => true; }')
             got = page.evaluate(report, args)
             t.check(f'Звіт: {name}', got == want, got)
@@ -665,6 +717,42 @@ def main():
                 got = page.evaluate('state.shafts[0].queue[0] ?? null')
                 if got != floor: missed.append(f'{floor} -> {got}')
             t.check(f'Дотик потрапляє на той поверх, який видно ({vp["width"]}×{vp["height"]})', not missed, ', '.join(missed))
+            page.context.close()
+        # Кожна картка вміщується на екран, а її коротка назва - у смугу статусу
+        for vp in (SMALL, PHONE, {'width': 412, 'height': 915}):
+            page = new_page(viewport=vp); open_game(page); page.click('#btnStartCareer'); page.evaluate('document.fonts.ready')
+            bad = page.evaluate("""() => {
+              const bad = [], groups = CARD_GROUPS.map(g => g.cards.map(c => c.id));
+              state.day = 20; state.coins = 123456;
+              for (let i = 0; i < 5; i++) {
+                state.cardOffer = groups.map(g => g[i % g.length]);
+                for (const coins of [123456, 0]) {
+                  state.coins = coins; showCardPicker({ day: 8, healed: true });
+                  for (const el of document.querySelectorAll('#cardsModal button, #cardsTitle')) {
+                    const r = el.getBoundingClientRect();
+                    if (r.left < 0 || r.right > innerWidth || r.top < 0 || r.bottom > innerHeight || el.scrollWidth > el.clientWidth + 1) bad.push(`${el.dataset.dayCard || el.id} ${Math.round(r.top)}-${Math.round(r.bottom)}`);
+                  }
+                }
+              }
+              state.cardOffer = null; hideCardPicker(); state.timeElapsed = 60;
+              for (const id of Object.keys(CARD_MAP)) {
+                state.card = id; state.shield = getCardFx('shield'); updateInfoStrip();
+                const el = document.getElementById('infoStripSub');
+                if (el.scrollWidth > el.clientWidth + 1) bad.push(`смуга: ${el.textContent} ${el.scrollWidth}>${el.clientWidth}`);
+                state.duel = { nick: 'Оля', score: 12000 }; updateInfoStrip();
+                const label = document.getElementById('duelCardLabel'), r = label.getBoundingClientRect(), box = document.getElementById('infoStripInner').getBoundingClientRect();
+                const title = document.getElementById('infoStripTitle').getBoundingClientRect(), stats = document.getElementById('hudHeartsPill').getBoundingClientRect();
+                if (label.scrollWidth > label.clientWidth + 1 || r.left < title.right || r.right > stats.left || r.top < box.top || r.bottom > box.bottom) bad.push(`дуель: ${label.textContent} ${label.scrollWidth}>${label.clientWidth}`);
+                state.duel = null;
+              }
+              return bad;
+            }""")
+            t.check(f'Картки й підпис дня видно повністю ({vp["width"]}×{vp["height"]})', not bad, ', '.join(bad))
+            if shots:
+                page.evaluate("() => { state.day = 8; state.coins = 2400; state.hearts = 3; state.timeElapsed = 8 * CAREER_DAY_DURATION - 0.01; state.paused = false; state.card = null; state.shield = 0; updateGame(0.05); }")
+                page.wait_for_timeout(300); page.screenshot(path=str(shots / f'5-cards-{vp["width"]}.png'))
+                page.evaluate("() => { pickDayCard(state.cardOffer[1]); state.duel = { nick: 'Оля', score: 12000 }; updateHUD(true); updateInfoStrip(); render(); }")
+                page.screenshot(path=str(shots / f'6-card-duel-{vp["width"]}.png'), clip={'x': 0, 'y': 0, 'width': vp['width'], 'height': 110})
             page.context.close()
         for vp in (SMALL, PHONE, {'width': 412, 'height': 915}, {'width': 1280, 'height': 720}):
             covered = []
