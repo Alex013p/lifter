@@ -45,7 +45,8 @@ function searchStyle(rnd, plans) {
 }
 
 // Одна спроба. gap - пауза між командами в секундах, 0 - команди миттєві. Повертає моменти втрат.
-// Втрата - це і той, хто не дочекався, і той, хто не прийшов, бо на поверсі вже шестеро: у грі за нього не карають, але це теж перевантаження
+// Втрата - це і той, хто не дочекався, і той, хто не прийшов, бо на поверсі вже шестеро: у грі за нього не карають, але це теж перевантаження.
+// У хардкорі тіснота задумана, тому там рахуємо лише втрачені серця
 function searchTry({ mode, seed, fromDay, days, park, upgrades, gap }, style, rnd, limit) {
   const start = mode === 'career' ? (fromDay - 1) * CAREER_DAY_DURATION : 0;
   const end = mode === 'career' ? start + days * CAREER_DAY_DURATION : SHIFT_DURATION;
@@ -59,7 +60,8 @@ function searchTry({ mode, seed, fromDay, days, park, upgrades, gap }, style, rn
   timeline.takeUntil(start);
   const coming = timeline.takeUntil(end + 10);
   const lostAt = [], strategy = style.plan && BOT_PLANS[style.plan], dt = 1 / 30;
-  botHooks.lost = botHooks.turnedAway = () => lostAt.push(Math.round(state.timeElapsed - start));
+  botHooks.lost = () => lostAt.push(Math.round(state.timeElapsed - start));
+  botHooks.turnedAway = mode === 'hardcore' ? () => {} : botHooks.lost;
   spawnOpeningPassengers(3);
   let pause = 0;
   while (!state.gameOver && state.timeElapsed < end - 2 * dt && lostAt.length < limit) {

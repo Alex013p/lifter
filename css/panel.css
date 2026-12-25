@@ -171,7 +171,7 @@ body:not(.sky-light) :is(#hudPanel, #liftBar) { --metal-hi: #a9afba; --metal: #8
 .buy.is-done .buy-goal { visibility: hidden; }
 @keyframes buyHint { 50% { box-shadow: 0 0 0 5px var(--amber), 0 0 22px 6px rgba(255, 176, 46, 0.95); } }
 .buy.is-hinted { animation: buyHint 1s ease-in-out infinite; }
-.in-menu #liftBar { display: none; }
+.in-menu #liftBar, .no-shop #liftBar { display: none; }
 @media (min-width: 640px) { #liftBar { margin-top: 8px; border-radius: 16px; } }
 @media (min-height: 740px) { #liftBar { height: 94px; } .buy.is-ready .buy-up { display: block; } }
 /* Телефон боком: усе в один рядок, а смуга статусу стає поруч із часом, щоб поверхам лишилася висота */
@@ -280,6 +280,7 @@ body:not(.sky-light) :is(#hudPanel, #liftBar) { --metal-hi: #a9afba; --metal: #8
 .mode-head { flex-wrap: wrap; margin-bottom: 0; }
 .mode-head > .panel-title { flex: 1; }
 .mode-head > .led { order: 1; flex: 1 0 100%; margin: 0; }
+.mode-kinds { margin-top: 12px; }
 .mode-lines { display: flex; flex-direction: column; gap: 9px; margin: 12px 0; padding: 14px 14px 14px 34px; border-radius: 4px; list-style: disc; font-weight: 600; font-size: 15px; line-height: 1.35; }
 .mode-lines b { font-weight: 800; }
 .mode-lines li::marker { color: var(--stamp); }

@@ -216,7 +216,7 @@ function arriveAtFloor(shaft, floor) {
         floorScore += Math.round((fast ? 30 : 15) * vipScoreMult * scoreMult * getCardFx('score'));
 
         const comboTipMult = 1 + (state.combo - 1) * 0.10;
-        const modeBoost = state.mode === 'shift' ? 1.25 : 1.0;
+        const modeBoost = !hasShop() ? 0 : state.mode === 'shift' ? 1.25 : 1.0;
         const baseTip = (fast ? 18 : 11) * spec.tipMult * modeBoost * evTipMult * getCardFx('tips');
         floorTips += Math.round(baseTip * comboTipMult * brand.tipMult);
       }
@@ -243,7 +243,7 @@ function arriveAtFloor(shaft, floor) {
     if (hadVip) {
       addPopup(pos.x, pos.y - 36, 'VIP ×2!', '#fde047');
     }
-    addPopup(pos.x, pos.y - 16, `+${floorScore}  +${floorTips} ₴`, hadVip ? '#fbbf24' : '#34d399');
+    addPopup(pos.x, pos.y - 16, `+${floorScore}${floorTips ? `  +${floorTips} ₴` : ''}`, hadVip ? '#fbbf24' : '#34d399');
 
     if (shaft.cleanRunDelivered >= 3) {
       shaft.cleanRunDelivered = 0;
@@ -312,9 +312,10 @@ function arriveAtFloor(shaft, floor) {
 
 }
 
-function handleLostPassenger(x, y) {
+function handleLostPassenger(x, y, passenger) {
   if (state.isDemo) return;
   if (state.lost !== null) state.lost++;
+  state.lastLost = passenger; // хто забрав останнє серце, каже звіт хардкору
   noteTrouble(TRACK_LOST);
   state.combo = 1;
   state.comboTimer = 0;
@@ -395,7 +396,7 @@ function updateGame(dt) {
     syncOsbbEvent();
 
     if (state.timeLeft <= 0) {
-      if (state.mode === 'shift') {
+      if (state.mode !== 'career') {
         state.timeLeft = 0;
         endGame();
         return;
@@ -436,7 +437,7 @@ function updateGame(dt) {
       if (p.patience <= 0) {
         list.splice(i, 1);
         state.walkingIds.delete(p.id);
-        handleLostPassenger(layout.lobbyW * 0.55, floorToY(f));
+        handleLostPassenger(layout.lobbyW * 0.55, floorToY(f), p);
         if (state.gameOver) return;
       }
     }
@@ -493,7 +494,7 @@ function updateGame(dt) {
           shaft.passengers.splice(i, 1);
           state.walkingIds.delete(p.id);
           const pos = getCabCenter(shaft.index, shaft.y);
-          handleLostPassenger(pos.x, pos.y);
+          handleLostPassenger(pos.x, pos.y, p);
           if (state.gameOver) return;
         }
       }

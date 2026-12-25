@@ -21,7 +21,7 @@ if (isMainThread) {
   const mode = arg('mode', 'shift'), games = Number(arg('games', 200)), park = arg('park'), level = Number(arg('upgrades', 0));
   const job = {
     mode, gap: Number(arg('gap', 0)), tries: Number(arg('tries', 60)), fromDay: Number(arg('from', 1)), days: Number(arg('days', 1)),
-    plans: arg('plans', park ? 'none' : 'steady,cheap,otis').split(','),
+    plans: arg('plans', park || mode === 'hardcore' ? 'none' : 'steady,cheap,otis').split(','),
     park: park ? park.split(',').map(id => id === '-' ? null : id) : null,
     upgrades: { doors: level, coffee: level, toolkit: level }
   };
@@ -31,8 +31,9 @@ if (isMainThread) {
       .on('message', r => results.push(r)).on('error', reject).on('exit', code => code ? reject(new Error(`код ${code}`)) : resolve());
   })));
   const hard = results.filter(r => r.lost.length).sort((a, b) => b.lost.length - a.lost.length);
-  const what = mode === 'career' ? `Кар'єра, дні ${job.fromDay}-${job.fromDay + job.days - 1}` : 'Спринт';
+  const what = mode === 'career' ? `Кар'єра, дні ${job.fromDay}-${job.fromDay + job.days - 1}` : mode === 'hardcore' ? 'Хардкор' : 'Спринт';
   console.log(`${what}, ${job.gap ? `пауза між командами ${job.gap} с` : 'миттєві команди'}: без жодної втрати ${games - hard.length} з ${games}`);
+  if (mode === 'hardcore') console.log(`Дійти до кінця, втративши не більше двох сердець: ${results.filter(r => r.lost.length <= 2).length} з ${games}`);
   if (hard.length) console.log(`Втрат у найкращій знайденій грі: у середньому ${(hard.reduce((s, r) => s + r.lost.length, 0) / games).toFixed(2)}, найбільше ${hard[0].lost.length}`);
   for (const r of hard.slice(0, 10)) console.log(`  ${r.seed}: на ${r.lost.join(', ')} с`);
 } else {

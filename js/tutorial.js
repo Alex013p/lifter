@@ -39,7 +39,7 @@ function startLesson() {
 
 function finishLesson(skipped) {
   coach.lesson = null;
-  coach.note = skipped ? null : { ...LESSON_TEXTS.done(), ttl: 5 };
+  coach.note = skipped ? null : { ...LESSON_TEXTS.done(hasShop()), ttl: 5 };
   coach.gap = HINT_GAP;
   lessonPassed = true;
   lsSet(LS_TUT, '1');
@@ -63,7 +63,7 @@ function getLessonStep() {
   const loaded = active.find(s => s.passengers.length > 0);
   if (loaded) {
     const going = loaded.passengers.find(p => isHeadingTo(loaded, p.toFloor));
-    if (going) return { text: LESSON_TEXTS.riding(), target: null };
+    if (going) return { text: LESSON_TEXTS.riding(hasShop()), target: null };
     const floor = loaded.passengers[0].toFloor;
     return { text: LESSON_TEXTS.deliver(floor), target: { shaftIdx: loaded.index, floor } };
   }
@@ -253,6 +253,7 @@ function openHelp() {
   if (!state || state.isDemo || state.gameOver) return;
   tutActive = true;
   state.paused = true;
+  renderHelpRows();
   document.getElementById('tutorialOverlay').classList.remove('hidden');
 }
 
@@ -264,12 +265,15 @@ function closeHelp() {
   }
 }
 
-document.getElementById('helpRows').innerHTML = HELP_ROWS.map(r => `
-  <div class="flex items-start gap-3">
-    <span class="w-7 h-7 shrink-0 flex items-center justify-center">${SVG_ICONS[r.iconKey]}</span>
-    <p>${r.text}</p>
-  </div>
-`).join('');
+// У хардкорі магазину немає, тож і рядка про нього теж
+function renderHelpRows() {
+  document.getElementById('helpRows').innerHTML = HELP_ROWS.filter(r => hasShop() || !r.shop).map(r => `
+    <div class="flex items-start gap-3">
+      <span class="w-7 h-7 shrink-0 flex items-center justify-center">${SVG_ICONS[r.iconKey]}</span>
+      <p>${r.text}</p>
+    </div>
+  `).join('');
+}
 
 document.getElementById('btnHelp').addEventListener('click', () => { sfx.click(); openHelp(); });
 document.getElementById('btnHelpClose').addEventListener('click', () => { sfx.click(); closeHelp(); });

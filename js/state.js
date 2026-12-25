@@ -58,6 +58,7 @@ function createShaft(index, brandId, locked = false) {
 function createState(mode, { isDemo = false, seed = generateSeedCode(), duel = null, day = 1, careerSlot = 'main' } = {}) {
   const seedKey = `${mode}-${seed}`;
   const startsAt = (day - 1) * CAREER_DAY_DURATION;
+  const maxHearts = mode === 'hardcore' ? HARDCORE.hearts : 5;
   const eventTimeline = createEventTimeline(mode, seedKey);
   const passengerTimeline = createPassengerTimeline(isDemo ? 'demo' : mode, seedKey, t => isDemo ? null : eventTimeline.at(t),
     !isDemo && mode === 'shift' ? getRareGuest(seed) : null);
@@ -70,7 +71,7 @@ function createState(mode, { isDemo = false, seed = generateSeedCode(), duel = n
     running: true, paused: false, gameOver: false,
     timeElapsed: startsAt,
     timeLeft: mode === 'career' ? CAREER_DAY_DURATION : SHIFT_DURATION,
-    day, hearts: 5, maxHearts: 5,
+    day, hearts: maxHearts, maxHearts,
     card: null, cardOffer: null, shield: 0, // картка дня, три картки на вибір і невикористана страховка
     newResidents: [], // чиї картки з'явилися в альбомі за цю гру
     openingCount: 0, // скільки людей уже чекатимуть, коли гравець вибере картку в продовженій кар'єрі
@@ -86,7 +87,7 @@ function createState(mode, { isDemo = false, seed = generateSeedCode(), duel = n
     walkingIds: new Set(),
     shafts: isDemo
       ? ['otis', 'schindler', 'kone'].map((brandId, i) => ({ ...createShaft(i, brandId), y: 5 + i }))
-      : [createShaft(0, 'sovlift', false), createShaft(1, null, true), createShaft(2, null, true)],
+      : (mode === 'hardcore' ? HARDCORE.lifts : ['sovlift', null, null]).map((brandId, i) => createShaft(i, brandId, !brandId)),
     activeEvent: null,
     particles: [], popups: []
   };
@@ -222,6 +223,9 @@ function getScoreMult(combo) {
   return 1 + (combo - 1) * 0.25;
 }
 
+// У хардкорі магазин зачинено: ні чайових, ні купівель
+function hasShop() { return state.mode !== 'hardcore'; }
+
 function getShaftWeight(shaft) {
   let w = 0;
   for (const p of shaft.passengers) w += ARCHETYPES[p.arch].weight;
@@ -256,7 +260,7 @@ function updateInfoStrip() {
     iconEl.style.color = ev.color;
     titleEl.textContent = ev.title;
     titleEl.style.color = ev.color;
-    subEl.textContent = ev.sub;
+    subEl.textContent = hasShop() ? ev.sub : ev.noTips || ev.sub;
     rightEl.innerHTML = `<span class="font-mono-led font-extrabold text-sm" style="color:${ev.color}">${Math.ceil(ev.timeLeft)}с</span>`;
     return;
   }
@@ -294,7 +298,8 @@ function updateInfoStrip() {
   iconEl.innerHTML = '';
   titleEl.textContent = ph.name;
   titleEl.style.color = '';
-  subEl.textContent = state.mode !== 'career' ? (state.dailyDay ? 'Зміна дня' : '')
+  subEl.textContent = state.mode === 'hardcore' ? (state.hearts > 1 ? 'Хардкор' : 'Останнє серце!')
+    : state.mode !== 'career' ? (state.dailyDay ? 'Зміна дня' : '')
     : getDayCardLabel() || (getLateDays(state.day) > 0 ? 'Знос росте' : `День ${state.day}`);
   rightEl.innerHTML = '';
 }
