@@ -11,6 +11,8 @@ const REPAIR_TAP_GUARD_MS = 600;
 let lastRepairTapAt = -Infinity;
 // Так само зайвий дотик після купівлі шахти не має відправляти щойно встановлений ліфт
 const NEW_LIFT_TAP_GUARD_MS = 500;
+// Запізнілий дотик після вибору картки дня не має купувати шахту. Ліфтами керувати можна одразу
+const CARD_PICK_TAP_GUARD_MS = 500;
 
 canvas.addEventListener('pointerdown', (e) => {
   if (!state || state.isDemo || !state.running || state.paused || state.gameOver) return;
@@ -37,7 +39,10 @@ canvas.addEventListener('pointerdown', (e) => {
   if (shaftIdx < 0) return;
 
   const shaft = state.shafts[shaftIdx];
-  if (shaft.locked) { unlockShaft(shaftIdx); return; }
+  if (shaft.locked) {
+    if (performance.now() - cardPickedAt >= CARD_PICK_TAP_GUARD_MS) unlockShaft(shaftIdx);
+    return;
+  }
   const next = state.shafts[shaftIdx + 1];
   if ((!next || next.locked) && performance.now() - shaftUnlockedAt < NEW_LIFT_TAP_GUARD_MS) return;
   // Лагодити можна й під час блекауту, тому поломка йде першою
