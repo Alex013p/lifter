@@ -16,9 +16,9 @@
   <meta name="twitter:card" content="summary_large_image" />
   <link rel="preload" href="fonts/unbounded-cyrillic.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="preload" href="fonts/manrope-cyrillic.woff2" as="font" type="font/woff2" crossorigin>
-  <link rel="stylesheet" href="css/style.css?v=7.18.0">
-  <link rel="stylesheet" href="css/tailwind.css?v=7.18.0">
-  <link rel="stylesheet" href="css/panel.css?v=7.18.0">
+  <link rel="stylesheet" href="css/style.css?v=7.19.0">
+  <link rel="stylesheet" href="css/tailwind.css?v=7.19.0">
+  <link rel="stylesheet" href="css/panel.css?v=7.19.0">
 </head>
 <body class="in-menu flex flex-col h-[100dvh] w-screen overflow-hidden select-none">
 
@@ -198,7 +198,6 @@
         <div class="dial-side">
           <button id="btnStartCareer" class="key key-round" aria-labelledby="careerCardLabel"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2.5" y="7" width="19" height="13" rx="2.5"/><path d="M8.5 7V5.5a2 2 0 0 1 2-2h3a2 2 0 0 1 2 2V7M2.5 12.5h19M12 11.2v2.6"/></svg></button>
           <span id="careerCardLabel" class="dial-label">Кар'єра</span>
-          <button id="btnResetCareerSave" class="hidden link"></button>
         </div>
       </div>
       <p id="nicknameError" role="alert" class="hidden">Щоб почати гру, потрібен нікнейм</p>
@@ -213,6 +212,20 @@
         </button>
       </div>
       <p id="gameVersion" class="fine-print"></p>
+    </div>
+  </div>
+
+  <!-- Що це за режим: відкривають «Спринт» і «Кар'єра» в меню, гру починає лише «Їдемо» (js/modes.js) -->
+  <div id="modeModal" class="hidden window">
+    <div class="metal console">
+      <div class="window-head mode-head">
+        <h2 id="modeTitle" class="panel-title"></h2>
+        <div class="led led-line"><span id="modeLed" class="flex-1 truncate text-center"></span></div>
+        <button id="btnModeClose" class="key key-close" aria-label="Назад до меню">✕</button>
+      </div>
+      <ul id="modeLines" class="paper mode-lines"></ul>
+      <button id="btnModeGo" class="key key-main key-big w-full"></button>
+      <button id="btnResetCareerSave" class="hidden link"></button>
     </div>
   </div>
 
@@ -355,30 +368,31 @@
   <!-- TOAST -->
   <div id="toastContainer" class="fixed bottom-24 left-1/2 -translate-x-1/2 z-[70] pointer-events-none"></div>
 
-  <script src="js/config.js?v=7.18.0"></script>
-  <script src="js/timeline.js?v=7.18.0"></script>
-  <script src="js/audio.js?v=7.18.0"></script>
-  <script src="js/music.js?v=7.18.0"></script>
-  <script src="js/leaderboard.js?v=7.18.0"></script>
-  <script src="js/save.js?v=7.18.0"></script>
-  <script src="js/daily.js?v=7.18.0"></script>
-  <script src="js/league.js?v=7.18.0"></script>
-  <script src="js/album.js?v=7.18.0"></script>
-  <script src="js/stats.js?v=7.18.0"></script>
-  <script src="js/state.js?v=7.18.0"></script>
-  <script src="js/cards.js?v=7.18.0"></script>
-  <script src="js/engine.js?v=7.18.0"></script>
-  <script src="js/newyear.js?v=7.18.0"></script>
-  <script src="js/scene.js?v=7.18.0"></script>
-  <script src="js/actors.js?v=7.18.0"></script>
-  <script src="js/render.js?v=7.18.0"></script>
-  <script src="js/input.js?v=7.18.0"></script>
-  <script src="js/hud.js?v=7.18.0"></script>
-  <script src="js/liftbar.js?v=7.18.0"></script>
-  <script src="js/shop.js?v=7.18.0"></script>
-  <script src="js/tutorial.js?v=7.18.0"></script>
-  <script src="js/protocol.js?v=7.18.0"></script>
-  <script src="js/flow.js?v=7.18.0"></script>
-  <script src="js/main.js?v=7.18.0"></script>
+  <script src="js/config.js?v=7.19.0"></script>
+  <script src="js/timeline.js?v=7.19.0"></script>
+  <script src="js/audio.js?v=7.19.0"></script>
+  <script src="js/music.js?v=7.19.0"></script>
+  <script src="js/leaderboard.js?v=7.19.0"></script>
+  <script src="js/save.js?v=7.19.0"></script>
+  <script src="js/daily.js?v=7.19.0"></script>
+  <script src="js/league.js?v=7.19.0"></script>
+  <script src="js/album.js?v=7.19.0"></script>
+  <script src="js/stats.js?v=7.19.0"></script>
+  <script src="js/state.js?v=7.19.0"></script>
+  <script src="js/cards.js?v=7.19.0"></script>
+  <script src="js/engine.js?v=7.19.0"></script>
+  <script src="js/newyear.js?v=7.19.0"></script>
+  <script src="js/scene.js?v=7.19.0"></script>
+  <script src="js/actors.js?v=7.19.0"></script>
+  <script src="js/render.js?v=7.19.0"></script>
+  <script src="js/input.js?v=7.19.0"></script>
+  <script src="js/hud.js?v=7.19.0"></script>
+  <script src="js/liftbar.js?v=7.19.0"></script>
+  <script src="js/shop.js?v=7.19.0"></script>
+  <script src="js/tutorial.js?v=7.19.0"></script>
+  <script src="js/protocol.js?v=7.19.0"></script>
+  <script src="js/flow.js?v=7.19.0"></script>
+  <script src="js/modes.js?v=7.19.0"></script>
+  <script src="js/main.js?v=7.19.0"></script>
 </body>
 </html>
