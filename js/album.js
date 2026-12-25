@@ -108,7 +108,7 @@ function renderAlbum(album) {
   grid.innerHTML = RESIDENTS.map((r, i) => {
     const locked = !album.photos.includes(r.id), { rare } = ARCHETYPES[r.arch];
     return `
-    <button class="album-card${rare ? ' is-rare' : ''}" data-resident="${i}">
+    <button class="photo-card album-card${rare ? ' is-rare' : ''}" data-resident="${i}">
       ${residentPhoto(r, i, locked)}
       ${locked ? `<span class="album-left">${rare ? '★' : `${Math.min(r.need - 1, album.rides[r.id] || 0)} із ${r.need}`}</span>` : ''}
       <span class="album-name">${r.title}</span>
@@ -147,6 +147,9 @@ function closeResident() { document.getElementById('residentView').classList.add
 // Меню: скільки зібрано, чи є нові картки й чи їде сьогодні хтось рідкісний
 function refreshAlbumButton() {
   const album = loadAlbum(), { have, total } = getAlbumCount(album);
+  // На стіні меню висить останнє зібране фото, а доки їх немає - силует першого сусіда
+  const last = RESIDENTS.find(r => r.id === album.photos.filter(id => RESIDENTS.some(q => q.id === id)).pop());
+  document.getElementById('albumBtnPhoto').innerHTML = residentPhoto(last || RESIDENTS[0], RESIDENTS.indexOf(last || RESIDENTS[0]), !last);
   document.getElementById('albumBtnCount').textContent = `${have} із ${total}`;
   document.getElementById('albumBtnNew').classList.toggle('hidden', !hasNewResidents());
   document.getElementById('dailyRareNote').classList.toggle('hidden', !getMissingRare(getDailyCode(), album));

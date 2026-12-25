@@ -16,15 +16,18 @@
   <meta name="twitter:card" content="summary_large_image" />
   <link rel="preload" href="fonts/unbounded-cyrillic.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="preload" href="fonts/manrope-cyrillic.woff2" as="font" type="font/woff2" crossorigin>
-  <link rel="stylesheet" href="css/style.css?v=7.9.0">
-  <link rel="stylesheet" href="css/tailwind.css?v=7.9.0">
+  <link rel="stylesheet" href="css/style.css?v=7.10.0">
+  <link rel="stylesheet" href="css/tailwind.css?v=7.10.0">
+  <link rel="stylesheet" href="css/panel.css?v=7.10.0">
 </head>
-<body class="flex flex-col h-[100dvh] w-screen overflow-hidden select-none">
+<body class="in-menu flex flex-col h-[100dvh] w-screen overflow-hidden select-none">
 
-  <!-- Верхня панель: гроші й магазин однією кнопкою, час, рахунок, пауза -->
-  <header class="shrink-0 w-full px-2 sm:px-3 pt-1.5 pb-1 z-30">
+  <!-- Металева панель над будинком. У меню її не видно, на її місці назва гри -->
+  <div id="hudPanel" class="metal shrink-0 w-full">
+  <!-- Гроші й магазин однією кнопкою, час, рахунок, пауза -->
+  <header class="w-full px-2 sm:px-3 pt-1.5 pb-1.5">
     <div class="hud-row max-w-6xl mx-auto">
-      <button id="btnShop" class="hud-shop" aria-label="Магазин">
+      <button id="btnShop" class="key hud-shop" aria-label="Магазин">
         <svg width="28" height="28" viewBox="0 0 30 30" aria-hidden="true">
           <defs><linearGradient id="coinGrad" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#fff3b8"/><stop offset=".5" stop-color="#ffc21f"/><stop offset="1" stop-color="#d97a00"/></linearGradient></defs>
           <circle cx="15" cy="15" r="13.5" fill="url(#coinGrad)" stroke="#a35a00" stroke-width="1.4"/>
@@ -39,25 +42,25 @@
         <span id="shopBadge" class="hidden">!</span>
       </button>
 
-      <div id="hudTimePill" class="hud-cell hud-time">
+      <div id="hudTimePill" class="led hud-cell hud-time">
         <span class="hud-value"><span id="hudSkyIcon"></span><span id="hudTimer">03:00</span></span>
         <span class="hud-bar"><span id="hudTimeBar" style="width:0%"></span></span>
       </div>
 
-      <div id="hudScorePill" class="hud-cell">
+      <div id="hudScorePill" class="led hud-cell">
         <span class="hud-value"><span id="hudScore">0</span><span id="hudCombo">×1.0</span></span>
         <span class="hud-bar hud-bar-combo"><span id="hudComboBar" style="width:0%"></span></span>
       </div>
 
-      <button id="btnPause" class="hud-cell hud-pause" title="Пауза (P)" aria-label="Пауза">
+      <button id="btnPause" class="key hud-pause" title="Пауза (P)" aria-label="Пауза">
         <svg width="18" height="18" viewBox="0 0 18 18" fill="currentColor" aria-hidden="true"><rect x="2.5" y="1.5" width="4.6" height="15" rx="2"/><rect x="10.9" y="1.5" width="4.6" height="15" rx="2"/></svg>
       </button>
     </div>
   </header>
 
   <!-- Смуга статусу: фаза зміни, подія або дуель, а в кар'єрі ще й серця -->
-  <div id="infoStripBar" class="shrink-0 w-full px-2 sm:px-3 pb-1 z-20">
-    <div id="infoStripInner" class="max-w-6xl mx-auto">
+  <div id="infoStripBar" class="w-full px-2 sm:px-3 pb-1.5">
+    <div id="infoStripInner" class="led max-w-6xl mx-auto">
       <div class="flex items-center gap-1.5 min-w-0">
         <span id="infoStripIcon" class="w-3.5 h-3.5 shrink-0 flex items-center justify-center"></span>
         <span id="infoStripTitle"></span>
@@ -70,49 +73,47 @@
     </div>
   </div>
 
+  </div>
+
   <!-- CENTER STAGE: HI-DPI 2.5D DIORAMA BUILDING CANVAS -->
   <main class="relative flex-1 w-full sm:max-w-[73.5rem] mx-auto sm:px-3 sm:pb-3 min-h-0 flex flex-col">
     <div id="canvasWrapper" class="relative flex-1 w-full sm:rounded-3xl overflow-hidden">
       <canvas id="gameCanvas"></canvas>
       <div id="finalGlow" aria-hidden="true"></div>
 
-      <!-- Урок і підказки: одна картка на даху, вікон немає -->
+      <!-- Урок і підказки: одна записка на даху, вікон немає -->
       <div id="coachCard" class="hidden absolute top-0.5 inset-x-1 z-20 flex justify-center" aria-live="polite">
-        <div class="max-w-md w-full rounded-xl px-2.5 py-1 bg-slate-950/95 border border-amber-400/60 flex items-center gap-2">
+        <div class="paper coach">
           <div class="flex-1 min-w-0">
-            <div id="coachTitle" class="text-xs font-extrabold text-amber-300 leading-tight"></div>
-            <div id="coachDesc" class="text-[11px] font-semibold text-slate-100 leading-tight mt-0.5"></div>
+            <div id="coachTitle"></div>
+            <div id="coachDesc"></div>
           </div>
-          <button id="btnCoachAction" class="hidden btn-3d btn-gold min-h-[34px] px-3 rounded-lg font-display font-extrabold text-[10px] shrink-0"></button>
-          <button id="btnCoachClose" class="min-h-[34px] px-1.5 text-[11px] font-bold text-slate-300 shrink-0"></button>
+          <button id="btnCoachAction" class="hidden key key-main"></button>
+          <button id="btnCoachClose" class="link"></button>
         </div>
       </div>
 
-      <!-- Pause Overlay -->
-      <div id="pauseOverlay" class="hidden absolute inset-0 bg-slate-950/70 backdrop-blur-md z-30 flex items-center justify-center p-4">
-        <div class="gloss-panel rounded-3xl p-6 max-w-sm w-full text-center">
-          <div class="w-12 h-12 mx-auto mb-3 rounded-2xl bg-sky-500/20 border border-sky-400/40 flex items-center justify-center text-sky-300">
-            <svg class="w-6 h-6" viewBox="0 0 24 24" fill="currentColor"><rect x="6" y="4" width="4" height="16" rx="1.5"/><rect x="14" y="4" width="4" height="16" rx="1.5"/></svg>
-          </div>
-          <h2 class="font-display text-lg font-extrabold text-white mb-1">ПАУЗА</h2>
-          <p class="text-xs text-slate-300 mb-1">Ліфти на гальмах. Пасажири терпляче чекають.</p>
-          <p id="pauseSeedInfo" class="text-[11px] text-slate-500 font-semibold mb-4"></p>
+      <!-- Пауза -->
+      <div id="pauseOverlay" class="hidden window !absolute !z-30">
+        <div class="metal console">
+          <div class="led led-line mb-3"><h2>ПАУЗА</h2><span class="truncate">Пасажири чекають</span></div>
           <div class="flex flex-col gap-2.5">
-            <button id="btnResume" class="btn-3d btn-emerald w-full py-2.5 rounded-xl font-display font-extrabold text-xs">▶ ПРОДОВЖИТИ</button>
-            <button id="btnRestartFromPause" class="btn-3d btn-slate w-full py-2.5 rounded-xl font-bold text-xs">↺ Почати спочатку</button>
+            <button id="btnResume" class="key key-main key-big">Продовжити</button>
+            <button id="btnRestartFromPause" class="key">↺ Почати спочатку</button>
             <div class="grid grid-cols-2 gap-2.5">
-              <button id="btnHelp" class="btn-3d btn-slate py-2.5 rounded-xl font-bold text-xs flex items-center justify-center gap-1.5">
-                <svg class="w-4 h-4 text-sky-300" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><path d="M9.1 9a3 3 0 0 1 5.8 1c0 2-3 3-3 3"/><path d="M12 17h.01"/></svg>
+              <button id="btnHelp" class="key">
+                <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><path d="M9.1 9a3 3 0 0 1 5.8 1c0 2-3 3-3 3"/><path d="M12 17h.01"/></svg>
                 <span>Як грати</span>
               </button>
-              <button id="btnMute" class="btn-3d btn-slate py-2.5 rounded-xl font-bold text-xs flex items-center justify-center gap-1.5">
-                <svg id="iconSoundOn" class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><path d="M15.54 8.46a5 5 0 0 1 0 7.07"/><path d="M19.07 4.93a10 10 0 0 1 0 14.14"/></svg>
-                <svg id="iconSoundOff" class="hidden w-4 h-4 text-rose-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><line x1="23" y1="9" x2="17" y2="15"/><line x1="17" y1="9" x2="23" y2="15"/></svg>
+              <button id="btnMute" class="key">
+                <svg id="iconSoundOn" class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><path d="M15.54 8.46a5 5 0 0 1 0 7.07"/><path d="M19.07 4.93a10 10 0 0 1 0 14.14"/></svg>
+                <svg id="iconSoundOff" class="hidden w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><line x1="23" y1="9" x2="17" y2="15"/><line x1="17" y1="9" x2="23" y2="15"/></svg>
                 <span id="muteLabel">Звук є</span>
               </button>
             </div>
-            <button id="btnMenuFromPause" class="btn-3d btn-slate w-full py-2.5 rounded-xl font-bold text-xs text-slate-300">Головне меню</button>
+            <button id="btnMenuFromPause" class="key">Головне меню</button>
           </div>
+          <p id="pauseSeedInfo" class="fine-print"></p>
         </div>
       </div>
     </div>
@@ -121,261 +122,189 @@
   <!-- FULL-SCREEN FX OVERLAY FOR FLYING SPINNING GOLD COINS -->
   <canvas id="fxCanvas"></canvas>
 
-  <!-- HELP CHEAT SHEET (кнопка «Як грати» на паузі) -->
-  <div id="tutorialOverlay" class="hidden fixed inset-0 bg-slate-950/60 backdrop-blur-[2px] z-50 flex items-center justify-center p-3 overflow-y-auto">
-    <div class="gloss-panel rounded-3xl max-w-md w-full p-5 sm:p-6 my-auto">
-      <h3 class="font-display text-base sm:text-lg font-extrabold text-white mb-3">Шпаргалка</h3>
-      <div id="helpRows" class="space-y-3 mb-5"></div>
-      <button id="btnHelpClose" class="btn-3d btn-cyan w-full py-3 rounded-2xl font-display font-extrabold text-xs sm:text-sm">Зрозуміло</button>
-      <button id="btnHelpLesson" class="w-full mt-2 py-2.5 text-xs font-bold text-slate-300">Пройти навчання ще раз</button>
+  <!-- Шпаргалка (кнопка «Як грати» на паузі) -->
+  <div id="tutorialOverlay" class="hidden window window-center">
+    <div class="paper taped sheet p-5">
+      <h3 class="paper-title mb-3">Правила користування ліфтом</h3>
+      <div id="helpRows" class="space-y-3 mb-4"></div>
+      <button id="btnHelpClose" class="key key-main key-big w-full">Зрозуміло</button>
+      <button id="btnHelpLesson" class="link w-full mt-1">Пройти навчання ще раз</button>
     </div>
   </div>
 
-  <!-- CAREER DAY CARDS -->
-  <div id="cardsModal" class="hidden fixed inset-0 bg-slate-950/75 backdrop-blur-md z-40 flex items-center justify-center p-3 overflow-y-auto">
-    <div class="gloss-panel rounded-3xl max-w-md w-full p-4 sm:p-5 my-auto">
-      <div class="flex items-start justify-between gap-2 mb-3">
+  <!-- Картки дня: оголошення на дошці ОСББ -->
+  <div id="cardsModal" class="hidden window window-center !z-40">
+    <div class="board sheet p-4">
+      <div class="flex items-start justify-between gap-3 mb-3">
         <div class="min-w-0">
-          <h2 id="cardsTitle" class="font-display text-sm sm:text-base font-extrabold text-white leading-tight"></h2>
-          <p id="cardsInfo" class="text-xs text-slate-300 mt-1 leading-snug"></p>
+          <h2 id="cardsTitle"></h2>
+          <p id="cardsInfo"></p>
         </div>
-        <div class="flex flex-col items-end gap-1 shrink-0 font-mono-led font-extrabold text-xs">
-          <div class="gloss-pill px-2.5 py-1 rounded-xl text-amber-300"><span id="cardsCoins">0</span> ₴</div>
-          <div class="gloss-pill px-2.5 py-1 rounded-xl text-rose-300"><span id="cardsHearts">5</span> ♥</div>
+        <div class="led cards-stats">
+          <div><span id="cardsCoins">0</span> ₴</div>
+          <div class="led-red"><span id="cardsHearts">5</span> ♥</div>
         </div>
       </div>
-      <div id="cardsList" class="flex flex-col gap-2.5 mb-3"></div>
-      <button id="btnMenuFromCards" class="btn-3d btn-slate w-full py-2.5 rounded-xl font-bold text-xs text-slate-300">Перерва: до меню</button>
+      <div id="cardsList" class="flex flex-col gap-3 mb-3"></div>
+      <button id="btnMenuFromCards" class="key w-full">Перерва: до меню</button>
     </div>
   </div>
 
-  <!-- START SCREEN MODAL -->
-  <div id="startModal" class="fixed inset-0 bg-slate-950/45 backdrop-blur-[3px] z-40 flex items-center justify-center p-3 overflow-y-auto">
-    <div class="gloss-panel rounded-3xl max-w-xl w-full p-5 sm:p-6 my-auto">
-      <div class="flex items-center gap-3.5 mb-4">
-        <div class="w-14 h-14 rounded-2xl bg-gradient-to-br from-amber-300 via-amber-500 to-orange-600 p-0.5 shadow-xl shadow-amber-500/30 shrink-0">
-          <div class="w-full h-full rounded-[14px] bg-slate-950/85 flex items-center justify-center">
-            <svg class="w-8 h-8" viewBox="0 0 36 36" fill="none">
-              <rect x="6" y="4" width="24" height="28" rx="4" stroke="#fbbf24" stroke-width="2.2" fill="#1e293b"/>
-              <line x1="18" y1="10" x2="18" y2="30" stroke="#38bdf8" stroke-width="1.8"/>
-              <rect x="11" y="6.5" width="14" height="3" rx="1.5" fill="#38bdf8"/>
-              <path d="M13 18l-2.5 3h5L13 18zm10 4l2.5-3h-5L23 22z" fill="#fbbf24"/>
-            </svg>
-          </div>
+  <!-- Меню: угорі справжній будинок, унизу пульт -->
+  <div id="startModal">
+    <header class="menu-title">
+      <h1>Година пік<span>Ліфтер</span></h1>
+    </header>
+    <div class="menu-wall">
+      <section class="paper taped menu-notice">
+        <h2 class="paper-title">Оголошення</h2>
+        <div id="dailyNotice">
+          <p>Зміна дня, <b id="dailyCardDate"></b></p>
+          <p id="dailyCardDesc"></p>
+          <p id="dailyRareNote" class="hidden">★ Їде рідкісний сусід</p>
+          <p id="dailyTop" class="red-ink hidden"></p>
         </div>
-        <div>
-          <h1 class="font-display text-lg sm:text-2xl font-extrabold tracking-tight text-white leading-tight">ГОДИНА ПІК: ЛІФТЕР</h1>
-          <p class="text-xs text-sky-300 font-semibold mt-0.5">Старі ліфти й нетерплячі сусіди</p>
+        <div id="seedChallengeBanner" class="hidden">
+          <p id="seedChallengeText"></p>
+          <p id="challengeNote" class="hidden"></p>
+          <button id="btnClearSeed" class="link">Відмовитися</button>
         </div>
-      </div>
-
-      <!-- Incoming Seed / Duel Challenge Banner -->
-      <div id="seedChallengeBanner" class="hidden mb-3.5 px-3.5 py-2.5 rounded-2xl bg-amber-500/18 border border-amber-400/50 flex items-center justify-between gap-2">
-        <div class="text-xs font-bold text-amber-200 flex items-center gap-2 min-w-0">
-          <svg class="w-4 h-4 text-amber-300 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="4"/><circle cx="12" cy="12" r="1" fill="currentColor"/></svg>
-          <span id="seedChallengeText" class="min-w-0 break-words leading-snug"></span>
-        </div>
-        <button id="btnClearSeed" class="text-[11px] font-bold text-slate-300 hover:text-white underline shrink-0">Скинути</button>
-      </div>
-
-      <!-- Nickname Pill -->
-      <div class="mb-4">
-        <label for="nicknameInput" class="block text-[11px] font-bold uppercase tracking-wider text-slate-300 mb-1.5">Твій нікнейм</label>
-        <input id="nicknameInput" type="text" maxlength="16" autocomplete="nickname" aria-describedby="nicknameError" placeholder="Наприклад: Олександр або Ілля"
-          class="w-full px-4 py-2.5 rounded-2xl bg-slate-950/85 border border-white/15 focus:border-amber-400 focus:outline-none text-white font-bold text-sm shadow-inner" />
-        <p id="nicknameError" role="alert" class="hidden mt-1.5 text-xs font-bold text-rose-300">Щоб почати гру, потрібен нікнейм</p>
-      </div>
-
-      <!-- Daily Shift Card -->
-      <button id="btnStartDaily" class="btn-3d btn-emerald w-full text-left p-4 rounded-2xl mb-3">
-        <div class="flex items-center justify-between gap-2 mb-1.5">
-          <span class="font-display font-extrabold text-xs sm:text-sm flex items-center gap-1.5">
-            <svg class="w-4 h-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="17" rx="3"/><path d="M8 2v4M16 2v4M3 10h18"/><path d="M9 15.5l2.2 2.2 4-4.2"/></svg>
-            <span>ЗМІНА ДНЯ</span>
-          </span>
-          <span id="dailyCardDate" class="text-[11px] font-extrabold px-2 py-0.5 rounded-lg bg-slate-950/20 whitespace-nowrap"></span>
-        </div>
-        <p id="dailyCardDesc" class="text-xs font-bold leading-snug"></p>
-        <p id="dailyRareNote" class="hidden mt-1 text-xs font-extrabold leading-snug">★ Сьогодні їде рідкісний сусід</p>
+      </section>
+      <button id="btnStartAlbum" class="photo-card menu-album">
+        <span id="albumBtnPhoto"></span>
+        <span class="album-name">Альбом</span>
+        <span id="albumBtnCount"></span>
+        <span id="albumBtnNew" class="album-new hidden">Нове!</span>
       </button>
-
-      <!-- 2 Glossy Mode Cards -->
-      <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 mb-4">
-        <button id="btnStartShift" class="btn-3d btn-gold text-left p-4 rounded-2xl">
-          <div class="flex items-center justify-between mb-1.5">
-            <span class="font-display font-extrabold text-xs sm:text-sm flex items-center gap-1.5">
-              <svg class="w-4 h-4 shrink-0" viewBox="0 0 24 24" fill="currentColor"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></svg>
-              <span>СПРИНТ 3:00</span>
-            </span>
-          </div>
-          <p class="text-xs font-bold text-slate-900/90 leading-snug">Три хвилини на все: відкривай нові шахти й устигни покерувати «Сяйвом Люкс»!</p>
+    </div>
+    <div class="metal console menu-console">
+      <div class="led led-line"><i class="led-arrow" aria-hidden="true"></i><span id="menuLed" class="flex-1 truncate text-center"></span></div>
+      <div class="menu-dial">
+        <div class="dial-side">
+          <button id="btnStartShift" class="key key-round" aria-label="Спринт, 3 хвилини">3:00</button>
+          <span class="dial-label">Спринт</span>
+        </div>
+        <div class="dial-main">
+          <button id="btnStartDaily" class="key key-round is-lit" aria-describedby="mainStartLabel">Їдемо</button>
+          <span id="mainStartLabel" class="dial-label"></span>
+        </div>
+        <div class="dial-side">
+          <button id="btnStartCareer" class="key key-round" aria-describedby="careerCardLabel"><small>День</small><span id="careerCardDay"></span></button>
+          <span id="careerCardLabel" class="dial-label">Кар'єра</span>
+          <button id="btnResetCareerSave" class="hidden link"></button>
+        </div>
+      </div>
+      <p id="nicknameError" role="alert" class="hidden">Щоб почати гру, потрібен нікнейм</p>
+      <div class="flex items-stretch gap-2.5">
+        <label class="badge">
+          <span>Твій нікнейм</span>
+          <input id="nicknameInput" type="text" maxlength="16" autocomplete="nickname" aria-describedby="nicknameError" placeholder="Впиши нікнейм" />
+        </label>
+        <button id="btnStartLb" class="key">
+          <svg class="w-5 h-5 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9H4.5a2.5 2.5 0 0 1 0-5H6"/><path d="M18 9h1.5a2.5 2.5 0 0 0 0-5H18"/><path d="M4 22h16"/><path d="M10 14.66V17c0 .55-.47.98-.97 1.21C7.85 18.75 7 20.24 7 22"/><path d="M14 14.66V17c0 .55.47.98.97 1.21C16.15 18.75 17 20.24 17 22"/><path d="M18 2H6v7a6 6 0 0 0 12 0V2Z"/></svg>
+          <span>Лідери</span>
         </button>
-
-        <div class="flex flex-col gap-1.5">
-          <button id="btnStartCareer" class="btn-3d btn-cyan text-left p-4 rounded-2xl flex-1">
-            <div class="flex items-center justify-between mb-1.5">
-              <span class="font-display font-extrabold text-xs sm:text-sm flex items-center gap-1.5">
-                <svg class="w-4 h-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="2" width="16" height="20" rx="2"/><line x1="9" y1="6" x2="9" y2="6.01"/><line x1="15" y1="6" x2="15" y2="6.01"/><line x1="9" y1="10" x2="9" y2="10.01"/><line x1="15" y1="10" x2="15" y2="10.01"/><line x1="9" y1="14" x2="9" y2="14.01"/><line x1="15" y1="14" x2="15" y2="14.01"/><path d="M9 22v-4h6v4"/></svg>
-                <span id="careerCardTitle">КАР'ЄРА</span>
-              </span>
-            </div>
-            <p id="careerCardDesc" class="text-xs font-semibold text-sky-50/95 leading-snug">Нескінченні дні, 5 сердець ОСББ. Поступово збери елітний парк ліфтів «Сяйво Люкс»!</p>
-          </button>
-          <button id="btnResetCareerSave" class="hidden btn-3d btn-slate py-1.5 px-3 rounded-xl font-bold text-[11px] text-slate-300 flex items-center justify-center gap-1.5">
-            <span>↺ Почати кар'єру заново</span>
-          </button>
-        </div>
       </div>
-
-      <div class="grid grid-cols-2 gap-3">
-      <button id="btnStartAlbum" class="btn-3d btn-slate py-2.5 px-2 rounded-2xl font-display font-bold text-xs flex items-center justify-center gap-2">
-        <svg class="w-4 h-4 text-amber-300 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="3" width="16" height="18" rx="2"/><rect x="7.5" y="6.5" width="9" height="8" rx="1"/><path d="M9 18h6"/></svg>
-        <span class="text-left leading-tight">Альбом<br><span id="albumBtnCount" class="text-[11px] text-slate-300"></span></span>
-        <span id="albumBtnNew" class="hidden text-[11px] font-extrabold text-amber-300">Нове!</span>
-      </button>
-      <button id="btnStartLb" class="btn-3d btn-slate py-2.5 px-2 rounded-2xl font-display font-bold text-xs flex items-center justify-center gap-2">
-        <svg class="w-4 h-4 text-amber-300" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9H4.5a2.5 2.5 0 0 1 0-5H6"/><path d="M18 9h1.5a2.5 2.5 0 0 0 0-5H18"/><path d="M4 22h16"/><path d="M10 14.66V17c0 .55-.47.98-.97 1.21C7.85 18.75 7 20.24 7 22"/><path d="M14 14.66V17c0 .55.47.98.97 1.21C16.15 18.75 17 20.24 17 22"/><path d="M18 2H6v7a6 6 0 0 0 12 0V2Z"/></svg>
-        <span class="text-left leading-tight">Таблиця лідерів</span>
-      </button>
-      </div>
-      <p id="gameVersion" class="mt-3 text-center text-[10px] font-semibold text-slate-500"></p>
+      <p id="gameVersion" class="fine-print"></p>
     </div>
   </div>
 
-  <!-- SHOP MODAL -->
-  <div id="shopModal" class="hidden fixed inset-0 bg-slate-950/75 backdrop-blur-md z-50 flex items-center justify-center p-2.5 sm:p-4 overflow-y-auto">
-    <div class="gloss-panel rounded-3xl max-w-3xl w-full p-4 sm:p-5 my-auto max-h-[92dvh] flex flex-col">
-      <div class="flex items-center justify-between gap-2 mb-3 shrink-0">
-        <div>
-          <h2 class="font-display text-base sm:text-lg font-extrabold text-white flex items-center gap-2">
-            <svg class="w-5 h-5 text-amber-300 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="9" cy="21" r="1"/><circle cx="20" cy="21" r="1"/><path d="M1 1h4l2.68 13.39a2 2 0 0 0 2 1.61h9.72a2 2 0 0 0 2-1.61L23 6H6"/></svg>
-            <span>МАГАЗИН</span>
-          </h2>
-          <p class="text-xs text-slate-300">Повертаємо 25% ціни старого ліфта</p>
+  <!-- Магазин -->
+  <div id="shopModal" class="hidden window">
+    <div class="metal console console-tall">
+      <div class="window-head">
+        <h2 class="panel-title">Магазин</h2>
+        <div class="led led-line"><span><span id="shopCoinsDisplay">0</span> ₴</span></div>
+        <button id="btnCloseShop" class="key key-close" aria-label="Закрити магазин">✕</button>
+      </div>
+      <div class="grid grid-cols-2 gap-2 mb-2.5 shrink-0">
+        <button id="shopTabLifts" class="key key-tab">Ліфти</button>
+        <button id="shopTabUpgrades" class="key key-tab">Апгрейди</button>
+      </div>
+      <div id="shopUnlockBanner" class="hidden mb-2.5 shrink-0"></div>
+      <div id="shopShaftTabs" class="grid gap-2 mb-2.5 shrink-0"></div>
+      <div id="shopBody" class="scroll-area space-y-2"></div>
+    </div>
+  </div>
+
+  <!-- Таблиця лідерів: табло -->
+  <div id="leaderboardModal" class="hidden window !z-[60]">
+    <div class="metal console console-tall">
+      <div class="window-head">
+        <h2 class="panel-title flex-1">Таблиця лідерів</h2>
+        <button id="btnCloseLeaderboard" class="key key-close" aria-label="Закрити таблицю">✕</button>
+      </div>
+      <div class="grid grid-cols-2 gap-2 mb-2 shrink-0">
+        <button id="lbTabShift" class="key key-tab">Спринт</button>
+        <button id="lbTabCareer" class="key key-tab">Кар'єра</button>
+        <button id="lbScopeGlobal" class="key key-tab">Зал слави</button>
+        <button id="lbScopeSeed" class="key key-tab">Ця зміна</button>
+      </div>
+      <div id="leaderboardList" class="led scroll-area min-h-[210px]"></div>
+      <div class="mt-3 flex items-center justify-between gap-3 shrink-0">
+        <span id="lbPlayerSummary" class="min-w-0 text-sm font-bold break-words"></span>
+        <button id="btnCopyShareLb" class="key shrink-0">Скопіювати посилання</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Звіт: картинка «Протокол зміни» на аркуші, під нею кнопки -->
+  <div id="gameOverModal" class="hidden window window-center">
+    <div class="sheet">
+      <div class="paper report">
+        <p id="endSubtitle" class="hidden red-ink truncate"></p>
+        <!-- Картинку малює js/protocol.js, її ж надсилає «Поділитися з друзями». Текст під нею - для читачів екрана -->
+        <canvas id="endPicture" aria-hidden="true"></canvas>
+        <div class="sr-only">
+          <h2>Протокол зміни</h2>
+          <p>Рахунок: <span id="endScoreAnim">0</span>, ранг <span id="endGrade"></span>. Перевезено: <span id="endDelivered">0</span>, втрачено: <span id="endLost">0</span>.</p>
+          <p id="endQuote"></p>
         </div>
+        <div class="report-bar"><div id="endRankFill"></div></div>
+        <div id="endRankText"></div>
         <div class="flex items-center gap-2">
-          <div class="gloss-pill px-3 py-1.5 rounded-xl border-amber-400/40 font-mono-led font-extrabold text-amber-300 text-sm whitespace-nowrap">
-            <span id="shopCoinsDisplay">0</span> ₴
-          </div>
-          <button id="btnCloseShop" class="btn-3d btn-slate w-9 h-9 rounded-xl font-black text-sm">✕</button>
+          <div id="endNewRecord" class="hidden red-ink shrink-0">Новий рекорд!</div>
+          <div id="endBestText"></div>
         </div>
-      </div>
-
-      <div class="grid grid-cols-2 gap-2 p-1 rounded-2xl bg-slate-950/75 border border-white/10 mb-3 shrink-0">
-        <button id="shopTabLifts" class="btn-3d btn-gold py-2 rounded-xl font-display font-extrabold text-xs">Ліфти</button>
-        <button id="shopTabUpgrades" class="btn-3d btn-slate py-2 rounded-xl font-display font-bold text-xs">Апгрейди будинку</button>
-      </div>
-
-      <div id="shopUnlockBanner" class="hidden mb-3 shrink-0"></div>
-      <div id="shopShaftTabs" class="grid grid-cols-3 gap-2 mb-3 shrink-0"></div>
-      <div id="shopBody" class="overflow-y-auto pr-1 space-y-2.5 flex-1"></div>
-    </div>
-  </div>
-
-  <!-- LEADERBOARD MODAL -->
-  <div id="leaderboardModal" class="hidden fixed inset-0 bg-slate-950/75 backdrop-blur-md z-[60] flex items-center justify-center p-3 overflow-y-auto">
-    <div class="gloss-panel rounded-3xl max-w-lg w-full p-4 sm:p-5 my-auto max-h-[88dvh] flex flex-col">
-      <div class="flex items-center justify-between mb-3 shrink-0">
-        <div>
-          <div class="flex items-center gap-2">
-            <h2 class="font-display text-base sm:text-lg font-extrabold text-white flex items-center gap-2">
-              <svg class="w-5 h-5 text-amber-300" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9H4.5a2.5 2.5 0 0 1 0-5H6"/><path d="M18 9h1.5a2.5 2.5 0 0 0 0-5H18"/><path d="M4 22h16"/><path d="M10 14.66V17c0 .55-.47.98-.97 1.21C7.85 18.75 7 20.24 7 22"/><path d="M14 14.66V17c0 .55.47.98.97 1.21C16.15 18.75 17 20.24 17 22"/><path d="M18 2H6v7a6 6 0 0 0 12 0V2Z"/></svg>
-              <span>ТАБЛИЦЯ ЛІДЕРІВ</span>
-            </h2>
-          </div>
-          <p class="text-xs text-slate-300">Найкращі диспетчери ОСББ</p>
-        </div>
-        <button id="btnCloseLeaderboard" class="btn-3d btn-slate w-9 h-9 rounded-xl font-black text-sm">✕</button>
-      </div>
-
-      <div class="grid grid-cols-2 gap-2 p-1 rounded-2xl bg-slate-950/75 border border-white/10 mb-2 shrink-0">
-        <button id="lbTabShift" class="btn-3d btn-gold py-2 rounded-xl font-display font-extrabold text-xs">Спринт</button>
-        <button id="lbTabCareer" class="btn-3d btn-slate py-2 rounded-xl font-display font-bold text-xs">Кар'єра</button>
-      </div>
-
-      <div class="grid grid-cols-2 gap-2 p-1 rounded-2xl bg-slate-950/60 border border-white/10 mb-3 shrink-0">
-        <button id="lbScopeGlobal" class="btn-3d btn-cyan py-1.5 rounded-xl font-bold text-[11px]">Зал слави</button>
-        <button id="lbScopeSeed" class="btn-3d btn-slate py-1.5 rounded-xl font-bold text-[11px]">Ця зміна</button>
-      </div>
-
-      <div id="leaderboardList" class="overflow-y-auto flex-1 space-y-1.5 pr-1 min-h-[210px]"></div>
-
-      <div class="mt-3 pt-2.5 border-t border-white/10 flex items-center justify-between text-xs text-slate-300 shrink-0">
-        <span id="lbPlayerSummary"></span>
-        <button id="btnCopyShareLb" class="btn-3d btn-slate px-3 py-1.5 rounded-xl text-sky-300 font-bold text-xs">Скопіювати посилання</button>
-      </div>
-    </div>
-  </div>
-
-  <!-- SHIFT REPORT MODAL -->
-  <div id="gameOverModal" class="hidden fixed inset-0 bg-slate-950/80 backdrop-blur-md z-50 flex items-center justify-center p-3 overflow-y-auto">
-    <div class="gloss-panel rounded-3xl max-w-lg w-full p-4 sm:p-6 my-auto relative overflow-hidden">
-      <p id="endSubtitle" class="hidden mb-2 text-sm font-extrabold text-amber-300 text-center truncate"></p>
-
-      <!-- Картинку малює js/protocol.js, її ж надсилає «Поділитися з друзями». Текст під нею - для читачів екрана -->
-      <canvas id="endPicture" class="block mx-auto rounded-2xl" aria-hidden="true"></canvas>
-      <div class="sr-only">
-        <h2>Протокол зміни</h2>
-        <p>Рахунок: <span id="endScoreAnim">0</span>, ранг <span id="endGrade"></span>. Перевезено: <span id="endDelivered">0</span>, втрачено: <span id="endLost">0</span>.</p>
-        <p id="endQuote"></p>
-      </div>
-
-      <div class="mt-2.5 mb-2.5">
-        <div class="h-2 rounded-full bg-white/10 overflow-hidden">
-          <div id="endRankFill" class="h-full rounded-full bg-gradient-to-r from-amber-500 to-amber-300 transition-[width] duration-1000 ease-out"></div>
-        </div>
-        <div id="endRankText" class="mt-1.5 text-sm font-extrabold text-amber-300"></div>
-        <div class="flex items-center gap-2">
-          <div id="endNewRecord" class="hidden shrink-0 px-2 rounded-lg bg-emerald-500/20 border border-emerald-400/45 text-emerald-300 font-bold text-xs">Новий рекорд!</div>
-          <div id="endBestText" class="text-xs font-semibold text-slate-300"></div>
-        </div>
-        <div id="endDaily" class="hidden text-xs font-bold text-emerald-300"></div>
-        <div id="endStats" class="mt-1 text-xs text-slate-400">
+        <div id="endDaily" class="hidden"></div>
+        <div id="endStats">
           <div class="truncate">Зароблено <span id="endEarned">0</span> • <span id="endComboClean"></span></div>
           <div class="truncate">Найбільше перевіз <span id="endMvpLift">-</span></div>
         </div>
+        <!-- Альбом: нові фото або рідкісний сусід, який не дочекався -->
+        <button id="btnEndAlbum" class="end-album hidden">
+          <span id="endAlbumPhotos" class="end-album-photos"></span>
+          <span class="end-album-text"><b id="endAlbumTitle"></b><span id="endAlbumText"></span></span>
+          <span class="end-album-go" aria-hidden="true">›</span>
+        </button>
       </div>
-
-      <!-- Альбом: нові фото або рідкісний сусід, який не дочекався -->
-      <button id="btnEndAlbum" class="end-album hidden mb-2.5">
-        <span id="endAlbumPhotos" class="end-album-photos"></span>
-        <span class="end-album-text"><b id="endAlbumTitle"></b><span id="endAlbumText"></span></span>
-        <span class="end-album-go" aria-hidden="true">›</span>
-      </button>
-
-      <!-- Viral Challenge Share CTA -->
-      <button id="btnShareChallenge" class="btn-3d btn-emerald w-full py-2.5 rounded-2xl font-display font-extrabold text-xs mb-2.5 flex items-center justify-center gap-2">
-        <svg class="w-4 h-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12v8a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-8"/><polyline points="16 6 12 2 8 6"/><line x1="12" y1="2" x2="12" y2="15"/></svg>
-        <span>Поділитися з друзями</span>
-      </button>
-
-      <!-- Replay Same Seed vs New Seed -->
-      <div class="grid grid-cols-2 gap-2 mb-2">
-        <button id="btnReplaySameSeed" class="btn-3d btn-gold py-2.5 rounded-xl font-display font-extrabold text-[11px] sm:text-xs">↺ Переграти</button>
-        <button id="btnPlayNewSeed" class="btn-3d btn-cyan py-2.5 rounded-xl font-display font-extrabold text-[11px] sm:text-xs">Нова зміна</button>
-      </div>
-
-      <div class="grid grid-cols-2 gap-2">
-        <button id="btnEndLb" class="btn-3d btn-slate py-2 rounded-xl font-display font-bold text-xs">Таблиця лідерів</button>
-        <button id="btnEndMenu" class="btn-3d btn-slate py-2 rounded-xl font-display font-bold text-xs">Головне меню</button>
+      <div class="metal report-keys">
+        <button id="btnShareChallenge" class="key key-main key-big">
+          <svg class="w-5 h-5 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12v8a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-8"/><polyline points="16 6 12 2 8 6"/><line x1="12" y1="2" x2="12" y2="15"/></svg>
+          <span>Поділитися з друзями</span>
+        </button>
+        <button id="btnReplaySameSeed" class="key">↺ Переграти</button>
+        <button id="btnPlayNewSeed" class="key">Нова зміна</button>
+        <button id="btnEndLb" class="key">Лідери</button>
+        <button id="btnEndMenu" class="key">Меню</button>
       </div>
     </div>
   </div>
 
-  <!-- АЛЬБОМ МЕШКАНЦІВ -->
-  <div id="albumModal" class="hidden fixed inset-0 z-[60]">
-    <div class="album-board">
+  <!-- Альбом мешканців: дошка зі світлинами й кнопка поверху під нею -->
+  <div id="albumModal" class="hidden window !z-[60]">
+    <div class="board album-board">
       <div class="album-head">
         <div class="album-head-row">
-          <h2>Мій під'їзд</h2>
-          <button id="btnCloseAlbum" class="album-close" aria-label="Закрити альбом">✕</button>
+          <h2 class="panel-title">Мій під'їзд</h2>
+          <button id="btnCloseAlbum" class="key key-close" aria-label="Закрити альбом">✕</button>
         </div>
         <p id="albumCount"></p>
         <div class="album-bar"><div id="albumFill"></div></div>
       </div>
       <div id="albumGrid" class="album-grid"></div>
-      <div class="album-foot">
-        <button id="btnAlbumDaily" class="album-go">Їдемо</button>
+      <div class="metal album-foot">
+        <button id="btnAlbumDaily" class="key key-round is-lit album-go">Їдемо</button>
         <p id="albumHint"></p>
       </div>
       <div id="residentView" class="resident-view hidden"><div id="residentCard" class="resident-card"></div></div>
@@ -385,26 +314,26 @@
   <!-- TOAST -->
   <div id="toastContainer" class="fixed bottom-24 left-1/2 -translate-x-1/2 z-[70] pointer-events-none"></div>
 
-  <script src="js/config.js?v=7.9.0"></script>
-  <script src="js/timeline.js?v=7.9.0"></script>
-  <script src="js/audio.js?v=7.9.0"></script>
-  <script src="js/music.js?v=7.9.0"></script>
-  <script src="js/leaderboard.js?v=7.9.0"></script>
-  <script src="js/save.js?v=7.9.0"></script>
-  <script src="js/daily.js?v=7.9.0"></script>
-  <script src="js/album.js?v=7.9.0"></script>
-  <script src="js/state.js?v=7.9.0"></script>
-  <script src="js/cards.js?v=7.9.0"></script>
-  <script src="js/engine.js?v=7.9.0"></script>
-  <script src="js/scene.js?v=7.9.0"></script>
-  <script src="js/actors.js?v=7.9.0"></script>
-  <script src="js/render.js?v=7.9.0"></script>
-  <script src="js/protocol.js?v=7.9.0"></script>
-  <script src="js/input.js?v=7.9.0"></script>
-  <script src="js/hud.js?v=7.9.0"></script>
-  <script src="js/shop.js?v=7.9.0"></script>
-  <script src="js/tutorial.js?v=7.9.0"></script>
-  <script src="js/flow.js?v=7.9.0"></script>
-  <script src="js/main.js?v=7.9.0"></script>
+  <script src="js/config.js?v=7.10.0"></script>
+  <script src="js/timeline.js?v=7.10.0"></script>
+  <script src="js/audio.js?v=7.10.0"></script>
+  <script src="js/music.js?v=7.10.0"></script>
+  <script src="js/leaderboard.js?v=7.10.0"></script>
+  <script src="js/save.js?v=7.10.0"></script>
+  <script src="js/daily.js?v=7.10.0"></script>
+  <script src="js/album.js?v=7.10.0"></script>
+  <script src="js/state.js?v=7.10.0"></script>
+  <script src="js/cards.js?v=7.10.0"></script>
+  <script src="js/engine.js?v=7.10.0"></script>
+  <script src="js/scene.js?v=7.10.0"></script>
+  <script src="js/actors.js?v=7.10.0"></script>
+  <script src="js/render.js?v=7.10.0"></script>
+  <script src="js/input.js?v=7.10.0"></script>
+  <script src="js/hud.js?v=7.10.0"></script>
+  <script src="js/shop.js?v=7.10.0"></script>
+  <script src="js/tutorial.js?v=7.10.0"></script>
+  <script src="js/protocol.js?v=7.10.0"></script>
+  <script src="js/flow.js?v=7.10.0"></script>
+  <script src="js/main.js?v=7.10.0"></script>
 </body>
 </html>
