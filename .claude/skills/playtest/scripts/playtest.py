@@ -136,6 +136,7 @@ def main():
                 tap_button(selector, **kw)
                 if selector in ('#btnStartShift', '#btnStartCareer') and page.is_visible('#modeModal'):
                     page.evaluate('() => { windowTapAt = -Infinity; }'); tap_button('#btnModeGo')
+                    page.wait_for_timeout(50)  # нова адреса сторінки доходить до гри трохи згодом
             page.click = click
             if not newcomer: page.add_init_script("addEventListener('DOMContentLoaded', () => { if (window.refreshMenu) { hasPlayed = true; refreshMenu(); } })")
             return page
@@ -472,10 +473,9 @@ def main():
         page.evaluate('() => { state.day = 6; state.timeElapsed = 5 * CAREER_DAY_DURATION; commitCareerCheckpoint(); saveCareerProgress(); returnToMenu(); }')
         page.tap('#btnStartCareer'); page.dblclick('#btnResetCareerSave')
         t.check('«Почати кар’єру заново» перепитує, подвійний дотик не стирає прогрес', page.evaluate('loadCareerSave().day === 6'))
-        go = page.locator('#btnModeGo').bounding_box(); x, y = go['x'] + go['width'] / 2, go['y'] + go['height']
-        for dy in (4, 30):  # одразу під «Їдемо» і по самому напису
-            for _ in range(6): page.touchscreen.tap(x, y + dy); page.wait_for_timeout(300)
-        t.check('Швидка серія дотиків під «Їдемо» не стирає кар’єру й не починає гру', page.evaluate('state.isDemo && loadCareerSave().day === 6'))
+        box = page.locator('#btnResetCareerSave').bounding_box(); x, y = box['x'] + box['width'] / 2, box['y'] + box['height'] / 2
+        for _ in range(8): page.touchscreen.tap(x, y); page.wait_for_timeout(250)
+        t.check('Швидка серія дотиків по «Почати кар’єру заново» не стирає кар’єру й не починає гру', page.evaluate('state.isDemo && loadCareerSave().day === 6'))
         page.wait_for_timeout(600); page.click('#btnResetCareerSave'); page.touchscreen.tap(x, y)
         t.check('Друге натискання стирає кар’єру й повертає в меню', page.evaluate('loadCareerSave() === null && state.isDemo') and not page.is_visible('#modeModal'))
         page.wait_for_timeout(450); page.tap('#btnStartCareer')
@@ -672,7 +672,7 @@ def main():
         page.evaluate('() => { state.day = 6; state.timeElapsed = 5 * CAREER_DAY_DURATION; state.coins = 2222; state.score = 5000; commitCareerCheckpoint(); saveCareerProgress(); }')
         page.reload(wait_until='load')
         t.check('Після перезавантаження власна кар’єра не вважається викликом', not page.is_visible('#seedChallengeBanner'))
-        t.check('Кнопка показує продовження кар’єри', page.inner_text('#careerCardDay') == '6')
+        t.check('Кнопка «Кар’єра» готова продовжити, а числа на пульт не виносить', page.evaluate('getCareerStartPlan().save.day === 6 && getMenuLedLines().includes("Кар\'єра чекає на тебе")') and not re.search(r'\d', page.inner_text('.menu-dial')), page.inner_text('.menu-dial'))
         page.click('#btnStartCareer')
         t.check('Кар’єра продовжується з того самого дня', page.evaluate('state.day === 6 && state.coins === 2222 && state.score === 5000'))
 
@@ -686,7 +686,7 @@ def main():
         page.evaluate('() => { state.day = 3; state.timeElapsed = 2 * CAREER_DAY_DURATION; commitCareerCheckpoint(); saveCareerProgress(); }')
         t.check('Виклик друга не затирає власну кар’єру', page.evaluate('localStorage.getItem(LS_CAREER_SAVE)') == save_before)
         page.reload(wait_until='load')
-        t.check('Виклик теж можна продовжити', page.inner_text('#careerCardDay') == '3')
+        t.check('Виклик теж можна продовжити', page.evaluate('getCareerStartPlan().save.day === 3'))
         page.click('#btnStartCareer')
         t.check('У продовженому виклику лишається суперник', page.evaluate('state.day === 3 && state.duel && state.duel.nick === "Олег"'))
         page.evaluate('() => { state.hearts = 1; handleLostPassenger(0, 0); }')
