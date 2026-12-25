@@ -38,6 +38,7 @@ function pickDayCard(id) {
   state.paused = false;
   if (state.openingCount) { spawnOpeningPassengers(state.openingCount); state.openingCount = 0; }
   hideCardPicker();
+  cardPickedAt = performance.now();
   return true;
 }
 
@@ -50,6 +51,7 @@ function getDayCardLabel() {
 const CARD_SHOW_GUARD = 600; // мс: екран з'являється посеред гри, тож дотик, призначений ліфту, не рахується
 const CARD_CLOSE_DELAY = 400; // мс: другий дотик подвійного має влучити в цей екран, а не в шахту під ним
 let cardsShownAt = 0;
+let cardPickedAt = -Infinity;
 let cardClosing = false;
 
 function closeCardsWith(btn, action) {
