@@ -70,7 +70,7 @@ function renderCard(id) {
   const short = Math.max(0, price - state.coins);
   const { id: kind, label } = card.group;
   return `
-    <button data-day-card="${id}" ${short ? 'disabled' : ''} class="paper day-card">
+    <button data-day-card="${id}" ${short ? 'disabled' : ''} class="day-card">
       <div class="flex items-center justify-between gap-2">
         <span class="day-card-kind kind-${kind}">${label}</span>
         ${price ? `<span class="day-card-price">${short ? `бракує ${short}` : price} ₴</span>` : ''}
@@ -85,7 +85,7 @@ function renderCard(id) {
 // finished - щойно пройдений день { day, healed } або null, якщо гравець продовжує збережену кар'єру
 function showCardPicker(finished) {
   cardsShownAt = performance.now();
-  document.getElementById('cardsTitle').textContent = `ДЕНЬ ${state.day}: ЯКИМ ВІН БУДЕ?`;
+  document.getElementById('cardsTitle').textContent = `День ${state.day}: яким він буде?`;
   const aging = getLateDays(state.day) === 1 ? ' Далі будинок старіє: поломок і подій більшає.' : '';
   document.getElementById('cardsInfo').textContent = finished
     ? `День ${finished.day} пройдено: +250 очок${finished.healed ? ' і +1 серце' : ''}.${aging}`

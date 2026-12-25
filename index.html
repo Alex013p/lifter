@@ -14,11 +14,11 @@
   <meta property="og:image:width" content="1200" />
   <meta property="og:image:height" content="630" />
   <meta name="twitter:card" content="summary_large_image" />
-  <link rel="preload" href="fonts/unbounded-cyrillic.woff2" as="font" type="font/woff2" crossorigin>
-  <link rel="preload" href="fonts/manrope-cyrillic.woff2" as="font" type="font/woff2" crossorigin>
-  <link rel="stylesheet" href="css/style.css?v=7.20.0">
-  <link rel="stylesheet" href="css/tailwind.css?v=7.20.0">
-  <link rel="stylesheet" href="css/panel.css?v=7.20.0">
+  <link rel="preload" href="fonts/golos-cyrillic.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="preload" href="fonts/golos-latin.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="css/style.css?v=7.22.0">
+  <link rel="stylesheet" href="css/tailwind.css?v=7.22.0">
+  <link rel="stylesheet" href="css/panel.css?v=7.22.0">
 </head>
 <body class="in-menu flex flex-col h-[100dvh] w-screen overflow-hidden select-none">
 
@@ -81,7 +81,7 @@
     <!-- Пауза -->
     <div id="pauseOverlay" class="hidden window !absolute !z-30">
       <div class="metal console">
-        <div class="led led-line mb-3"><h2>ПАУЗА</h2><span id="pauseNote" class="truncate"></span></div>
+        <div class="pause-head"><h2 class="panel-title">Пауза</h2><span id="pauseNote" class="truncate"></span></div>
         <div class="flex flex-col gap-2.5">
           <button id="btnResume" class="key key-main key-big">Продовжити</button>
           <button id="btnRestartFromPause" class="key">↺ Почати спочатку</button>
@@ -108,23 +108,23 @@
 
   <!-- Шпаргалка (кнопка «Як грати» на паузі) -->
   <div id="tutorialOverlay" class="hidden window window-center">
-    <div class="paper taped sheet p-5">
-      <h3 class="paper-title mb-3">Правила користування ліфтом</h3>
+    <div class="metal sheet p-5">
+      <h3 class="panel-title mb-4">Правила користування ліфтом</h3>
       <div id="helpRows" class="space-y-3 mb-4"></div>
       <button id="btnHelpClose" class="key key-main key-big w-full">Зрозуміло</button>
       <button id="btnHelpLesson" class="link w-full mt-1">Пройти навчання ще раз</button>
     </div>
   </div>
 
-  <!-- Картки дня: оголошення на дошці ОСББ -->
+  <!-- Картки дня -->
   <div id="cardsModal" class="hidden window window-center !z-40">
-    <div class="board sheet p-4">
+    <div class="metal sheet p-4">
       <div class="flex items-start justify-between gap-3 mb-3">
         <div class="min-w-0">
           <h2 id="cardsTitle"></h2>
           <p id="cardsInfo"></p>
         </div>
-        <div class="led cards-stats">
+        <div class="cards-stats">
           <div><span id="cardsCoins">0</span> ₴</div>
           <div class="led-red"><span id="cardsHearts">5</span> ♥</div>
         </div>
@@ -140,7 +140,7 @@
       <h1>Година пік<span>Ліфтер</span></h1>
     </header>
     <div class="menu-wall">
-      <section id="menuNotice" class="paper taped menu-notice hidden">
+      <section id="menuNotice" class="paper menu-notice hidden">
         <h2 class="paper-title">Оголошення</h2>
         <div id="dailyNotice">
           <p>Зміна дня, <b id="dailyCardDate"></b></p>
@@ -205,12 +205,12 @@
   <!-- Що це за режим: відкривають «Спринт» і «Кар'єра» в меню, гру починає лише «Їдемо» (js/modes.js) -->
   <div id="modeModal" class="hidden window">
     <div class="metal console">
-      <div class="window-head mode-head">
+      <div class="window-head">
         <h2 id="modeTitle" class="panel-title"></h2>
-        <div class="led led-line"><span id="modeLed" class="flex-1 truncate text-center"></span></div>
         <button id="btnModeClose" class="key key-close" aria-label="Назад до меню">✕</button>
       </div>
-      <ul id="modeLines" class="paper mode-lines"></ul>
+      <span id="modeLed" class="truncate"></span>
+      <ul id="modeLines" class="mode-lines"></ul>
       <button id="btnModeGo" class="key key-main key-big w-full"></button>
       <button id="btnResetCareerSave" class="hidden link"></button>
     </div>
@@ -234,7 +234,7 @@
     </div>
   </div>
 
-  <!-- Таблиця лідерів: табло -->
+  <!-- Таблиця лідерів -->
   <div id="leaderboardModal" class="hidden window !z-[60]">
     <div class="metal console console-tall">
       <div class="window-head">
@@ -288,11 +288,11 @@
     </div>
   </div>
 
-  <!-- Звіт: картинка «Протокол зміни» на аркуші, під нею кнопки -->
+  <!-- Звіт: картинка «Протокол зміни», під нею рядки й кнопки -->
   <div id="gameOverModal" class="hidden window window-center">
-    <div class="sheet">
-      <div class="paper report">
-        <p id="endSubtitle" class="hidden red-ink truncate"></p>
+    <div class="metal sheet">
+      <div class="report">
+        <p id="endSubtitle" class="hidden truncate"></p>
         <!-- Картинку малює js/protocol.js, її ж надсилає «Поділитися з друзями». Текст під нею - для читачів екрана -->
         <canvas id="endPicture" aria-hidden="true"></canvas>
         <div class="sr-only">
@@ -303,7 +303,7 @@
         <div class="report-bar"><div id="endRankFill"></div></div>
         <div id="endRankText"></div>
         <div class="flex items-center gap-2">
-          <div id="endNewRecord" class="hidden red-ink shrink-0">Новий рекорд!</div>
+          <div id="endNewRecord" class="hidden shrink-0">Новий рекорд!</div>
           <div id="endBestText"></div>
         </div>
         <div id="endDaily" class="hidden"></div>
@@ -319,7 +319,7 @@
           <span class="end-album-go" aria-hidden="true">›</span>
         </button>
       </div>
-      <div class="metal report-keys">
+      <div class="report-keys">
         <button id="btnShareChallenge" class="key key-main key-big">
           <svg class="w-5 h-5 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12v8a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-8"/><polyline points="16 6 12 2 8 6"/><line x1="12" y1="2" x2="12" y2="15"/></svg>
           <span>Поділитися з друзями</span>
@@ -332,9 +332,9 @@
     </div>
   </div>
 
-  <!-- Альбом мешканців: дошка зі світлинами й кнопка поверху під нею -->
+  <!-- Альбом мешканців -->
   <div id="albumModal" class="hidden window !z-[60]">
-    <div class="board album-board">
+    <div class="metal album-board">
       <div class="album-head">
         <div class="album-head-row">
           <h2 class="panel-title">Мій під'їзд</h2>
@@ -344,7 +344,7 @@
         <div class="album-bar"><div id="albumFill"></div></div>
       </div>
       <div id="albumGrid" class="album-grid"></div>
-      <div class="metal album-foot">
+      <div class="album-foot">
         <button id="btnAlbumDaily" class="key key-round is-lit album-go">Їдемо</button>
         <p id="albumHint"></p>
       </div>
@@ -355,31 +355,31 @@
   <!-- TOAST -->
   <div id="toastContainer" class="fixed bottom-24 left-1/2 -translate-x-1/2 z-[70] pointer-events-none"></div>
 
-  <script src="js/config.js?v=7.20.0"></script>
-  <script src="js/timeline.js?v=7.20.0"></script>
-  <script src="js/audio.js?v=7.20.0"></script>
-  <script src="js/music.js?v=7.20.0"></script>
-  <script src="js/leaderboard.js?v=7.20.0"></script>
-  <script src="js/save.js?v=7.20.0"></script>
-  <script src="js/daily.js?v=7.20.0"></script>
-  <script src="js/league.js?v=7.20.0"></script>
-  <script src="js/album.js?v=7.20.0"></script>
-  <script src="js/stats.js?v=7.20.0"></script>
-  <script src="js/state.js?v=7.20.0"></script>
-  <script src="js/cards.js?v=7.20.0"></script>
-  <script src="js/engine.js?v=7.20.0"></script>
-  <script src="js/newyear.js?v=7.20.0"></script>
-  <script src="js/scene.js?v=7.20.0"></script>
-  <script src="js/actors.js?v=7.20.0"></script>
-  <script src="js/render.js?v=7.20.0"></script>
-  <script src="js/input.js?v=7.20.0"></script>
-  <script src="js/hud.js?v=7.20.0"></script>
-  <script src="js/liftbar.js?v=7.20.0"></script>
-  <script src="js/shop.js?v=7.20.0"></script>
-  <script src="js/tutorial.js?v=7.20.0"></script>
-  <script src="js/protocol.js?v=7.20.0"></script>
-  <script src="js/flow.js?v=7.20.0"></script>
-  <script src="js/modes.js?v=7.20.0"></script>
-  <script src="js/main.js?v=7.20.0"></script>
+  <script src="js/config.js?v=7.22.0"></script>
+  <script src="js/timeline.js?v=7.22.0"></script>
+  <script src="js/audio.js?v=7.22.0"></script>
+  <script src="js/music.js?v=7.22.0"></script>
+  <script src="js/leaderboard.js?v=7.22.0"></script>
+  <script src="js/save.js?v=7.22.0"></script>
+  <script src="js/daily.js?v=7.22.0"></script>
+  <script src="js/league.js?v=7.22.0"></script>
+  <script src="js/album.js?v=7.22.0"></script>
+  <script src="js/stats.js?v=7.22.0"></script>
+  <script src="js/state.js?v=7.22.0"></script>
+  <script src="js/cards.js?v=7.22.0"></script>
+  <script src="js/engine.js?v=7.22.0"></script>
+  <script src="js/newyear.js?v=7.22.0"></script>
+  <script src="js/scene.js?v=7.22.0"></script>
+  <script src="js/actors.js?v=7.22.0"></script>
+  <script src="js/render.js?v=7.22.0"></script>
+  <script src="js/input.js?v=7.22.0"></script>
+  <script src="js/hud.js?v=7.22.0"></script>
+  <script src="js/liftbar.js?v=7.22.0"></script>
+  <script src="js/shop.js?v=7.22.0"></script>
+  <script src="js/tutorial.js?v=7.22.0"></script>
+  <script src="js/protocol.js?v=7.22.0"></script>
+  <script src="js/flow.js?v=7.22.0"></script>
+  <script src="js/modes.js?v=7.22.0"></script>
+  <script src="js/main.js?v=7.22.0"></script>
 </body>
 </html>

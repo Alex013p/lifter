@@ -13,6 +13,7 @@
 | `lifts.py` | Кабіни, рами й двері п'яти ліфтів, шахта, підвал, приямок |
 | `newyear.py` | Новорічні прикраси: ті самі коридори й підвал з ялинкою, вінками й гірляндами, ялинка на даху |
 | `album.py` | Світлини для альбому мешканців |
+| `report.py` | Під'їзд із прочиненою кабіною для картинки «Протокол зміни» |
 | `pack.py` | Зменшує все й складає в `img/look` |
 
 ## Як перерахувати
@@ -30,6 +31,7 @@ $P album.py manager,grandma,student,courier,fashionista,builder,vip,osbbhead,sof
 $P rooms.py 1,2,3,4,5,6,7,8 amb,lamp,side,low,high 24                    # близько 4 хвилин
 $P lifts.py sovlift,huinyan,otis,schindler,kone,shaft,base              # близько хвилини
 $P newyear.py 1,2,3,4,5,6,7,8,base,roof amb,lamp,side,low,high,gl0,gl1 24  # близько 8 хвилин, потрібно після зміни rooms.py
+$P report.py                                                            # близько хвилини
 $P pack.py
 ```
 
