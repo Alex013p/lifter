@@ -9,9 +9,7 @@ document.getElementById('btnStartShift').addEventListener('click', () => {
 
 document.getElementById('btnStartDaily').addEventListener('click', () => {
   sfx.init(); sfx.click();
-  const seed = getDailyCode();
-  const challenge = incomingChallenge && incomingChallenge.mode === 'shift' && incomingChallenge.seed === seed ? incomingChallenge : null;
-  startGame('shift', { seed, duel: challenge ? challenge.duel : null });
+  startDailyShift();
 });
 // Гру могли лишити відкритою до наступного дня
 document.addEventListener('visibilitychange', () => { if (!document.hidden) refreshDailyCard(); });
@@ -69,6 +67,11 @@ document.getElementById('btnMenuFromPause').addEventListener('click', () => { sf
 
 document.getElementById('btnStartLb').addEventListener('click', () => { sfx.init(); sfx.click(); openLeaderboard('shift', 'global'); });
 document.getElementById('btnEndLb').addEventListener('click', () => { sfx.click(); openLeaderboard(state ? state.mode : 'shift', state && state.dailyDay ? 'seed' : 'global'); });
+document.getElementById('btnStartAlbum').addEventListener('click', () => { sfx.init(); sfx.click(); openAlbum(); });
+document.getElementById('btnEndAlbum').addEventListener('click', () => { sfx.click(); openAlbum(); });
+document.getElementById('btnCloseAlbum').addEventListener('click', () => { if (takeAlbumTap()) closeAlbum(); });
+document.getElementById('residentView').addEventListener('click', () => { if (takeAlbumTap()) closeResident(); });
+document.getElementById('btnAlbumDaily').addEventListener('click', () => { if (takeAlbumTap()) { closeAlbum(); startDailyShift(); } });
 document.getElementById('btnCloseLeaderboard').addEventListener('click', () => { sfx.click(); closeLeaderboard(); });
 document.getElementById('lbTabShift').addEventListener('click', () => { sfx.click(); currentLbTab = 'shift'; updateLbTabStyles(); renderLeaderboardModal(); });
 document.getElementById('lbTabCareer').addEventListener('click', () => { sfx.click(); currentLbTab = 'career'; updateLbTabStyles(); renderLeaderboardModal(); });

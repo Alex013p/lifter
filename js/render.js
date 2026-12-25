@@ -80,6 +80,7 @@ function render() {
   for (let f = 1; f <= NUM_FLOORS; f++) drawCorridorLight(f, light, live, now);
   for (const shaft of live) drawShaftLight(shaft, light, now);
   drawEmergencyLight();
+  drawRareFloor(now);
   for (let f = 1; f <= NUM_FLOORS; f++) drawWaiting(f, light, now);
   for (const shaft of live) drawShaftCab(shaft, now);
   for (const shaft of state.shafts) if (shaft.locked && getShaftW(shaft.index) >= 12) drawShaftPeek(ctx, shaft.index, now, light.theme);
@@ -108,14 +109,30 @@ function drawCorridorLight(f, light, live, now) {
   ctx.globalAlpha = 1; ctx.globalCompositeOperation = 'source-over';
 }
 
-// Номер поверху на табличці: читається за будь-якого світла. У тісній черзі табличка маленька, щоб не закрити обличчя
+// Номер поверху на табличці: читається за будь-якого світла. У тісній черзі табличка маленька, щоб не закрити обличчя.
+// Золота з зіркою - тут чекає рідкісний сусід
 function drawFloorPlate(f, light, small) {
-  const top = layout.roofH + (NUM_FLOORS - f) * layout.floorH, pale = light.theme.light && blackoutLevel < 0.5;
+  const top = layout.roofH + (NUM_FLOORS - f) * layout.floorH, pale = light.theme.light && blackoutLevel < 0.5, rare = isRareWaiting(f);
   const x = small ? 0 : 7, y = small ? top - 5 : top + 6, w = small ? 12 : 22, h = small ? 14 : 22;
-  fillRound(ctx, x, y, w, h, small ? 5 : 7, pale ? 'rgba(255,255,255,0.94)' : 'rgba(14,20,46,0.9)');
-  if (!small) fillRound(ctx, x + 2, y + 1, 18, 9, 5, pale ? '#ffffff' : 'rgba(255,255,255,0.16)');
+  fillRound(ctx, x, y, w, h, small ? 5 : 7, rare ? '#ffcf4a' : pale ? 'rgba(255,255,255,0.94)' : 'rgba(14,20,46,0.9)');
+  if (!small && !rare) fillRound(ctx, x + 2, y + 1, 18, 9, 5, pale ? '#ffffff' : 'rgba(255,255,255,0.16)');
   ctx.font = `800 ${small ? 11 : 15}px Manrope, sans-serif`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-  ctx.fillStyle = pale ? '#24375f' : '#ffffff'; ctx.fillText(String(f), x + w / 2, y + h / 2 + 0.8);
+  ctx.fillStyle = rare ? '#3d2300' : pale ? '#24375f' : '#ffffff'; ctx.fillText(String(f), x + w / 2, y + h / 2 + 0.8);
+  if (!rare || small) return;
+  ctx.beginPath(); // зірка на розі таблички
+  for (let i = 0; i < 10; i++) { const a = -Math.PI / 2 + i * Math.PI / 5, r = i % 2 ? 3.8 : 8.5; ctx.lineTo(x + w + Math.cos(a) * r, y + 3 + Math.sin(a) * r); }
+  ctx.closePath(); ctx.fillStyle = '#fff3b0'; ctx.strokeStyle = '#7a4a00'; ctx.lineWidth = 1.4; ctx.lineJoin = 'round'; ctx.stroke(); ctx.fill();
+}
+
+// Золоте світло на поверсі, де чекає рідкісний сусід
+function isRareWaiting(f) { return state.waitingByFloor[f].some(p => ARCHETYPES[p.arch].rare); }
+function drawRareFloor(now) {
+  for (let f = 1; f <= NUM_FLOORS; f++) {
+    if (!isRareWaiting(f)) continue;
+    ctx.globalCompositeOperation = 'screen'; ctx.globalAlpha = reducedMotion.matches ? 0.4 : 0.34 + 0.16 * Math.sin(now * 4);
+    ctx.drawImage(sideLightSprite('#ffc53d'), 0, layout.roofH + (NUM_FLOORS - f) * layout.floorH, getShaftX(0), layout.floorH - SLAB_H);
+    ctx.globalCompositeOperation = 'source-over'; ctx.globalAlpha = 1;
+  }
 }
 
 function drawShaftLight(shaft, light, now) {

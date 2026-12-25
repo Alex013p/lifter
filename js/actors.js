@@ -104,7 +104,7 @@ function drawPassengerTag(c, x, y, p, tile) {
   const info = ARCHETYPES[p.arch], right = x + (tile.side ? Math.round(tile.w * 0.58) : tile.w);
   c.textAlign = 'center'; c.textBaseline = 'middle';
   if (p.isVip || info.rare) {
-    const cx = tile.tight ? right - 4 : (x + right) / 2, points = p.isVip ? [[-6, 0], [-7, -7], [-3, -4], [0, -8.5], [3, -4], [7, -7], [6, 0]]
+    const cx = !tile.tight ? (x + right) / 2 : info.weight > 1 && x > 14 ? x + 3 : right - 4, points = p.isVip ? [[-6, 0], [-7, -7], [-3, -4], [0, -8.5], [3, -4], [7, -7], [6, 0]]
       : Array.from({ length: 10 }, (_, i) => { const a = -Math.PI / 2 + i * Math.PI / 5, r = i % 2 ? 2.6 : 6; return [Math.cos(a) * r, Math.sin(a) * r - 3.5]; });
     c.fillStyle = '#ffcf4a'; c.strokeStyle = '#5a3a00'; c.lineWidth = 0.9; c.lineJoin = 'round';
     c.beginPath(); points.forEach(([dx, dy]) => c.lineTo(cx + dx * 0.85, y + 2.5 + dy * 0.85)); c.closePath(); c.fill(); c.stroke();

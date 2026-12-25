@@ -4,18 +4,27 @@ import os, glob, sys
 from paths import WORK, ROOT_DIR
 S=WORK+'out/'; O=ROOT_DIR+'img/look/'; os.makedirs(O,exist_ok=True)
 K=['idle','watch','angry']+[f'walk{i}' for i in range(6)]
-for a in 'manager grandma student courier fashionista builder vip'.split():
+PEOPLE='manager grandma student courier fashionista builder vip osbbhead sofa dogwalker plumber robe'.split()
+# Чого не прораховано, те лишається у грі таким, як було
+for a in PEOPLE:
+    if not os.path.exists(f'{S}people/{a}-idle-m.png'): continue
     cw,ch=88,132  # 1.32 x 2.0 м
     for l in 'ms':
         at=Image.new('RGBA',(cw*9,ch))
         for i,k in enumerate(K): at.paste(Image.open(f'{S}people/{a}-{k}-{l}.png').resize((cw,ch),Image.LANCZOS),(i*cw,0))
         if l=='m': at=Image.merge('RGBA',[*ImageEnhance.Contrast(at.convert('RGB').point(lambda v:min(255,int(255*(v/255)**.9*1.05)))).enhance(1.04).split(),at.getchannel('A')]); at=at.filter(ImageFilter.UnsharpMask(.8,45,1))
         at.save(f'{O}{a}-{"body" if l=="m" else "rim"}.webp',quality=86 if l=='m' else 70,method=6)
-for a in 'manager grandma student courier fashionista builder vip'.split():
+for a in PEOPLE:
+    if not os.path.exists(f'{S}faces/{a}-calm.png'): continue
     at=Image.new('RGBA',(96*3,100))  # портрети для черги: спокійний, нервує, злий
     for i,k in enumerate(('calm','worry','angry')): at.paste(Image.open(f'{S}faces/{a}-{k}.png').resize((96,100),Image.LANCZOS),(i*96,0))
     at=Image.merge('RGBA',[*ImageEnhance.Contrast(at.convert('RGB').point(lambda v:min(255,int(255*(v/255)**.85*1.06)))).enhance(1.08).split(),at.getchannel('A')]).filter(ImageFilter.UnsharpMask(1,60,1))
     at.save(f'{O}{a}-face.webp',quality=86,method=6)
+for a in PEOPLE:
+    p=f'{S}album/{a}.png'
+    if not os.path.exists(p): continue
+    im=Image.open(p); im=im.resize((round(im.width*.6),round(im.height*.6)),Image.LANCZOS)
+    Image.merge('RGBA',[*ImageEnhance.Contrast(im.convert('RGB').point(lambda v:min(255,int(255*(v/255)**.9*1.05)))).enhance(1.04).split(),im.getchannel('A')]).save(f'{O}{a}-photo.webp',quality=80,method=6)
 for f in range(1,9):
     for l in('amb','lamp','side','low','high'):
         p=f'{S}rooms/{f}-{l}.png'
@@ -25,11 +34,13 @@ for f in range(1,9):
         if l!='amb': im=im.resize((im.width*3//4,im.height*3//4),Image.LANCZOS)
         im.save(f'{O}floor{f}-{l}.webp',quality=80 if l=='amb' else 62,method=6)
 for b in 'sovlift huinyan otis schindler kone'.split():
+    if not os.path.exists(f'{S}lifts/{b}-door.png'): continue
     for i in range(3):
         Image.open(f'{S}lifts/{b}-in{i}.png').convert('RGB').save(f'{O}{b}-in{i}.webp',quality=80,method=6)
         Image.open(f'{S}lifts/{b}-fr{i}.png').save(f'{O}{b}-frame{i}.webp',quality=82,method=6)
     Image.open(f'{S}lifts/{b}-door.png').save(f'{O}{b}-door.webp',quality=84,method=6)
 for n in('shaft0','shaft1','shaft2','basement','pit'):
+    if not os.path.exists(f'{S}lifts/{n}.png'): continue
     im=Image.open(f'{S}lifts/{n}.png').convert('RGB')
     if n!='basement': im=im.point(lambda v:min(255,int(255*(v/255)**.72*1.12)))
     im.save(f'{O}{n}.webp',quality=76,method=6)

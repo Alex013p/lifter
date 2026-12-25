@@ -16,8 +16,8 @@
   <meta name="twitter:card" content="summary_large_image" />
   <link rel="preload" href="fonts/unbounded-cyrillic.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="preload" href="fonts/manrope-cyrillic.woff2" as="font" type="font/woff2" crossorigin>
-  <link rel="stylesheet" href="css/style.css?v=7.6.0">
-  <link rel="stylesheet" href="css/tailwind.css?v=7.6.0">
+  <link rel="stylesheet" href="css/style.css?v=7.7.0">
+  <link rel="stylesheet" href="css/tailwind.css?v=7.7.0">
 </head>
 <body class="flex flex-col h-[100dvh] w-screen overflow-hidden select-none">
 
@@ -195,6 +195,7 @@
           <span id="dailyCardDate" class="text-[11px] font-extrabold px-2 py-0.5 rounded-lg bg-slate-950/20 whitespace-nowrap"></span>
         </div>
         <p id="dailyCardDesc" class="text-xs font-bold leading-snug"></p>
+        <p id="dailyRareNote" class="hidden mt-1 text-xs font-extrabold leading-snug">★ Сьогодні їде рідкісний сусід</p>
       </button>
 
       <!-- 2 Glossy Mode Cards -->
@@ -225,10 +226,17 @@
         </div>
       </div>
 
-      <button id="btnStartLb" class="btn-3d btn-slate w-full py-2.5 rounded-2xl font-display font-bold text-xs flex items-center justify-center gap-2">
-        <svg class="w-4 h-4 text-amber-300" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9H4.5a2.5 2.5 0 0 1 0-5H6"/><path d="M18 9h1.5a2.5 2.5 0 0 0 0-5H18"/><path d="M4 22h16"/><path d="M10 14.66V17c0 .55-.47.98-.97 1.21C7.85 18.75 7 20.24 7 22"/><path d="M14 14.66V17c0 .55.47.98.97 1.21C16.15 18.75 17 20.24 17 22"/><path d="M18 2H6v7a6 6 0 0 0 12 0V2Z"/></svg>
-        <span>Таблиця лідерів</span>
+      <div class="grid grid-cols-2 gap-3">
+      <button id="btnStartAlbum" class="btn-3d btn-slate py-2.5 px-2 rounded-2xl font-display font-bold text-xs flex items-center justify-center gap-2">
+        <svg class="w-4 h-4 text-amber-300 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="3" width="16" height="18" rx="2"/><rect x="7.5" y="6.5" width="9" height="8" rx="1"/><path d="M9 18h6"/></svg>
+        <span class="text-left leading-tight">Альбом<br><span id="albumBtnCount" class="text-[11px] text-slate-300"></span></span>
+        <span id="albumBtnNew" class="hidden text-[11px] font-extrabold text-amber-300">Нове!</span>
       </button>
+      <button id="btnStartLb" class="btn-3d btn-slate py-2.5 px-2 rounded-2xl font-display font-bold text-xs flex items-center justify-center gap-2">
+        <svg class="w-4 h-4 text-amber-300" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9H4.5a2.5 2.5 0 0 1 0-5H6"/><path d="M18 9h1.5a2.5 2.5 0 0 0 0-5H18"/><path d="M4 22h16"/><path d="M10 14.66V17c0 .55-.47.98-.97 1.21C7.85 18.75 7 20.24 7 22"/><path d="M14 14.66V17c0 .55.47.98.97 1.21C16.15 18.75 17 20.24 17 22"/><path d="M18 2H6v7a6 6 0 0 0 12 0V2Z"/></svg>
+        <span class="text-left leading-tight">Таблиця лідерів</span>
+      </button>
+      </div>
       <p id="gameVersion" class="mt-3 text-center text-[10px] font-semibold text-slate-500"></p>
     </div>
   </div>
@@ -351,6 +359,13 @@
         </div>
       </div>
 
+      <!-- Альбом: нові фото або рідкісний сусід, який не дочекався -->
+      <button id="btnEndAlbum" class="end-album hidden mb-2.5">
+        <span id="endAlbumPhotos" class="end-album-photos"></span>
+        <span class="end-album-text"><b id="endAlbumTitle"></b><span id="endAlbumText"></span></span>
+        <span class="end-album-go" aria-hidden="true">›</span>
+      </button>
+
       <!-- Viral Challenge Share CTA -->
       <button id="btnShareChallenge" class="btn-3d btn-emerald w-full py-2.5 rounded-2xl font-display font-extrabold text-xs mb-2.5 flex items-center justify-center gap-2">
         <svg class="w-4 h-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12v8a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-8"/><polyline points="16 6 12 2 8 6"/><line x1="12" y1="2" x2="12" y2="15"/></svg>
@@ -370,26 +385,47 @@
     </div>
   </div>
 
+  <!-- АЛЬБОМ МЕШКАНЦІВ -->
+  <div id="albumModal" class="hidden fixed inset-0 z-[60]">
+    <div class="album-board">
+      <div class="album-head">
+        <div class="album-head-row">
+          <h2>Мій під'їзд</h2>
+          <button id="btnCloseAlbum" class="album-close" aria-label="Закрити альбом">✕</button>
+        </div>
+        <p id="albumCount"></p>
+        <div class="album-bar"><div id="albumFill"></div></div>
+      </div>
+      <div id="albumGrid" class="album-grid"></div>
+      <div class="album-foot">
+        <button id="btnAlbumDaily" class="album-go">Їдемо</button>
+        <p id="albumHint"></p>
+      </div>
+      <div id="residentView" class="resident-view hidden"><div id="residentCard" class="resident-card"></div></div>
+    </div>
+  </div>
+
   <!-- TOAST -->
   <div id="toastContainer" class="fixed bottom-24 left-1/2 -translate-x-1/2 z-[70] pointer-events-none"></div>
 
-  <script src="js/config.js?v=7.6.0"></script>
-  <script src="js/timeline.js?v=7.6.0"></script>
-  <script src="js/audio.js?v=7.6.0"></script>
-  <script src="js/leaderboard.js?v=7.6.0"></script>
-  <script src="js/save.js?v=7.6.0"></script>
-  <script src="js/daily.js?v=7.6.0"></script>
-  <script src="js/state.js?v=7.6.0"></script>
-  <script src="js/cards.js?v=7.6.0"></script>
-  <script src="js/engine.js?v=7.6.0"></script>
-  <script src="js/scene.js?v=7.6.0"></script>
-  <script src="js/actors.js?v=7.6.0"></script>
-  <script src="js/render.js?v=7.6.0"></script>
-  <script src="js/input.js?v=7.6.0"></script>
-  <script src="js/hud.js?v=7.6.0"></script>
-  <script src="js/shop.js?v=7.6.0"></script>
-  <script src="js/tutorial.js?v=7.6.0"></script>
-  <script src="js/flow.js?v=7.6.0"></script>
-  <script src="js/main.js?v=7.6.0"></script>
+  <script src="js/config.js?v=7.7.0"></script>
+  <script src="js/timeline.js?v=7.7.0"></script>
+  <script src="js/audio.js?v=7.7.0"></script>
+  <script src="js/leaderboard.js?v=7.7.0"></script>
+  <script src="js/save.js?v=7.7.0"></script>
+  <script src="js/daily.js?v=7.7.0"></script>
+  <script src="js/album.js?v=7.7.0"></script>
+  <script src="js/state.js?v=7.7.0"></script>
+  <script src="js/cards.js?v=7.7.0"></script>
+  <script src="js/engine.js?v=7.7.0"></script>
+  <script src="js/scene.js?v=7.7.0"></script>
+  <script src="js/actors.js?v=7.7.0"></script>
+  <script src="js/render.js?v=7.7.0"></script>
+  <script src="js/input.js?v=7.7.0"></script>
+  <script src="js/hud.js?v=7.7.0"></script>
+  <script src="js/shop.js?v=7.7.0"></script>
+  <script src="js/tutorial.js?v=7.7.0"></script>
+  <script src="js/flow.js?v=7.7.0"></script>
+  <script src="js/main.js?v=7.7.0"></script>
 </body>
 </html>

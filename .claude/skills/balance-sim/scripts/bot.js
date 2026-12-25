@@ -86,6 +86,9 @@ function playGame({ mode, seed, skill, plan, maxDays, cards = 'mixed' }) {
   spawnOpeningPassengers(3);
   const res = { lost: 0, bought: {}, cards: {}, cardSpend: 0, incomeByMinute: [0, 0, 0] };
   botHooks.lost = () => { res.lost++; };
+  const met = new Set(); // кого з мешканців альбому довезено
+  botHooks.met = p => { const who = RESIDENTS.find(r => r.arch === p.arch && (r.floor === p.fromFloor || r.floor === p.toFloor)); if (who) met.add(who.id); };
+  const guest = mode === 'shift' ? getRareGuest(seed) : null;
   const luck = createMulberry32(`${seed}-bot`); // помилки бота теж відтворювані
   let think = 0, tap = 0;
   const dt = 1 / 30;
@@ -122,7 +125,7 @@ function playGame({ mode, seed, skill, plan, maxDays, cards = 'mixed' }) {
     }
   }
   return {
-    ...res, coins: state.coins, score: state.score, delivered: state.delivered, earned: state.totalEarned, cleanTrips: state.cleanTrips,
+    ...res, rare: guest ? met.has(guest.arch) : null, met: RESIDENTS.filter(r => met.has(r.id) && !ARCHETYPES[r.arch].rare).length, coins: state.coins, score: state.score, delivered: state.delivered, earned: state.totalEarned, cleanTrips: state.cleanTrips,
     maxCombo: state.maxCombo, day: state.day, topTier: Math.max(...state.shafts.map(s => s.brandId ? BRAND_MAP[s.brandId].tier : 0))
   };
 }

@@ -36,15 +36,16 @@ const SKY_THEMES = [
 const LOOK_BRANDS = ['sovlift', 'huinyan', 'otis', 'schindler', 'kone'];
 // Порядок - це черга завантаження: спершу те, без чого будинок порожній, світло наприкінці
 const LOOK_FLOORS = [1, 2, 3, 4, 5, 6, 7, 8];
+const LOOK_PEOPLE = Object.keys(ARCHETYPES).filter(a => !ARCHETYPES[a].rare); // рідкісного сусіда вантажить loadRareLook
 const LOOK_NAMES = [
-  ...Object.keys(ARCHETYPES).map(a => `${a}-body`),
-  ...Object.keys(ARCHETYPES).map(a => `${a}-face`),
+  ...LOOK_PEOPLE.map(a => `${a}-body`),
+  ...LOOK_PEOPLE.map(a => `${a}-face`),
   ...LOOK_FLOORS.map(f => `floor${f}-amb`),
   'shaft0', 'shaft1', 'shaft2',
   ...LOOK_BRANDS.flatMap(b => ['in0', 'in1', 'in2', 'frame0', 'frame1', 'frame2', 'door'].map(p => `${b}-${p}`)),
   'basement', 'pit',
   ...['lamp', 'low', 'high', 'side'].flatMap(l => LOOK_FLOORS.map(f => `floor${f}-${l}`)),
-  ...Object.keys(ARCHETYPES).map(a => `${a}-rim`)
+  ...LOOK_PEOPLE.map(a => `${a}-rim`)
 ];
 const LOOK_REPAINT_MS = 700; // на повільній мережі тло оновлюється так часто, доки не довантажиться все
 const lookPics = new Map();
@@ -55,6 +56,16 @@ function loadLook() {
     const img = new Image();
     img.onload = () => { lookPics.set(name, img); lookWaiting--; backdrop.stale = true; };
     img.onerror = () => { lookWaiting--; }; // без картинки гра йде далі, лише простіша
+    img.src = `img/look/${name}.webp?v=${GAME_VERSION}`;
+  }
+}
+
+// Рідкісний сусід потрібен раз на кілька днів, тому його картинки вантажаться на початку саме його зміни
+function loadRareLook(arch) {
+  for (const name of [`${arch}-face`, `${arch}-body`, `${arch}-rim`]) {
+    if (lookPics.has(name)) continue;
+    const img = new Image();
+    img.onload = () => lookPics.set(name, img);
     img.src = `img/look/${name}.webp?v=${GAME_VERSION}`;
   }
 }
