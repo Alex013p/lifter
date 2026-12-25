@@ -303,7 +303,7 @@ function checkDuelBeaten() {
   if (!state || !state.duel || state.duel.beaten) return;
   if (state.score > state.duel.score) {
     state.duel.beaten = true;
-    sfx.fanfare();
+    sfx.fanfare('duel');
     sfx.vibrate([30, 40, 60]);
     spawnSparks(layout.w * 0.5, layout.h * 0.35, 34, '#fde047');
     showToast(`РЕКОРД ${state.duel.nick} (${state.duel.score}) ПОБИТО!`);
@@ -327,7 +327,7 @@ function startOsbbEvent(ev) {
     selectedShaftIdx = genShaftIdx;
   }
   state.activeEvent = { ...ev, timeLeft: ev.endsAt - state.timeElapsed, genShaftIdx };
-  sfx.eventChime();
+  sfx.eventChime(ev.id);
   updateInfoStrip();
 }
 

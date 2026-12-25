@@ -58,12 +58,12 @@ function meetResident(p) {
   saveAlbum(album);
   if (!isNew) return;
   state.newResidents.push(who.id);
-  sfx.fanfare();
+  sfx.fanfare('photo');
   showToast(`Нове фото в альбомі: ${who.title}`, true);
 }
 
 function announceRareGuest(p) {
-  sfx.eventChime();
+  sfx.eventChime('rare');
   sfx.vibrate([20, 40, 20]);
   showToast(`Рідкісний сусід на ${p.fromFloor}-му поверсі: ${ARCHETYPES[p.arch].label}`, true);
 }

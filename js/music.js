@@ -1,37 +1,81 @@
 // =========================================================================
 // 3b. МУЗИКА Й ФІНАЛ ЗМІНИ
 // =========================================================================
-// Легка «ліфтова» босанова. Гра складає її сама, нота за нотою, тому може плавно прискорювати, не міняючи висоти.
+// Легка «ліфтова» музика: три мелодії по 32 такти, тому за спринт майже нічого не повторюється.
+// Гра складає її сама, нота за нотою, тому може плавно прискорювати, не міняючи висоти.
 // Ноти ставимо трохи наперед за годинником звуку, щоб ритм не залежав від частоти кадрів.
 const MUSIC_LEVEL = 0.85;       // загальна гучність музики
 const MUSIC_AHEAD = 0.15;       // на скільки секунд наперед ставимо ноти
 const FINAL_SECONDS = 10;       // останні секунди спринту: пульс і біг угору
 const FINAL_RATE = 8;           // нот на секунду у фіналі, перша з кожних восьми збігається з ударом пульсу
-const MUSIC_BPM = { shift: [100, 164], career: [100, 132] }; // темп на початку й наприкінці зміни або дня
+const MUSIC_BPM = { shift: [96, 148], career: [96, 124] }; // темп на початку й наприкінці зміни або дня
 
 const MUSIC_NOTES = { C: 0, D: 2, E: 4, F: 5, G: 7, A: 9, B: 11 };
 function noteHz(name) { return 440 * Math.pow(2, (MUSIC_NOTES[name[0]] - 9) / 12 + Number(name[1]) - 4); }
 const parseNotes = text => text.split(' ').map(n => (n === '.' ? 0 : noteHz(n)));
 
-// 16 тактів по колу: бас (основа й п'ятий ступінь) та акорд. Усе до мажор без дієзів: так музика не сперечається з гулом ліфтів
-const MUSIC_CHORDS = [
-  'C3 G3 E4 A4 D5', 'A2 E3 E4 G4 C5', 'D3 A3 F4 A4 C5', 'G2 D3 D4 A4 B4',
-  'E3 B3 D4 G4 B4', 'A2 E3 E4 G4 C5', 'D3 A3 F4 A4 C5', 'G2 D3 D4 G4 B4',
-  'F3 C4 E4 A4 C5', 'E3 B3 D4 G4 B4', 'D3 A3 F4 A4 C5', 'C3 G3 E4 G4 D5',
-  'F3 C4 E4 A4 C5', 'E3 B3 D4 G4 B4', 'D3 A3 E4 F4 C5', 'G2 D3 D4 A4 B4'
-].map(parseNotes);
-// Наспів: вісім восьмих на такт, крапка - пауза
-const MUSIC_TUNE = [
-  'E5 . . G5 . . A5 .', 'G5 . E5 . . . . .', 'D5 . . E5 . . G5 .', 'E5 . D5 . . . . .',
-  'E5 . . G5 . . C6 .', 'A5 . G5 . . E5 . .', 'D5 . E5 . G5 . A5 .', 'G5 . . . . . . .',
-  'A5 . . A5 . G5 . A5', 'G5 . . E5 . . . .', 'D5 . . D5 . E5 . G5', 'E5 . . C5 . . . .',
-  'C6 . . A5 . G5 . A5', 'G5 . . E5 . D5 . E5', 'D5 . E5 . G5 . A5 .', 'G5 . . . D5 . G5 .'
-].flatMap(parseNotes);
-const MUSIC_CLAVE = [0, 3, 6, 10, 13]; // де вдаряє акорд у парі тактів: ритм босанови
+// Усе в до мажорі без дієзів, щоб музика не сперечалася з дзвінками й шурхотом ліфтів.
+// chords - 16 тактів: бас (основа й п'ятий ступінь) та акорд. tune - наспів, вісім восьмих на такт, крапка - пауза.
+// comp - де вдаряє акорд у парі тактів, compLen - скільки тягнеться. bass - [доля, 0 основа або 1 п'ятий ступінь, довжина].
+// lead - хто веде наспів у першій і в останній частині, swing - наскільки запізнюється кожна друга восьма.
+const MUSIC_SONGS = [
+  { // Босанова
+    lead: ['bell', 'flute'], swing: 0, comp: [0, 3, 6, 10, 13], compLen: 2.4,
+    bass: [[0, 0, 3.2], [3, 1, 1.1], [4, 1, 3.2], [7, 0, 1.1]], brush: [1, 3, 5, 7], conga: [2, 5, 6],
+    chords: [
+      'C3 G3 E4 A4 D5', 'A2 E3 E4 G4 C5', 'D3 A3 F4 A4 C5', 'G2 D3 D4 A4 B4',
+      'E3 B3 D4 G4 B4', 'A2 E3 E4 G4 C5', 'D3 A3 F4 A4 C5', 'G2 D3 D4 G4 B4',
+      'F3 C4 E4 A4 C5', 'E3 B3 D4 G4 B4', 'D3 A3 F4 A4 C5', 'C3 G3 E4 G4 D5',
+      'F3 C4 E4 A4 C5', 'E3 B3 D4 G4 B4', 'D3 A3 E4 F4 C5', 'G2 D3 D4 A4 B4'
+    ],
+    tune: [
+      'E5 . . G5 . . A5 .', 'G5 . E5 . . . . .', 'D5 . . E5 . . G5 .', 'E5 . D5 . . . . .',
+      'E5 . . G5 . . B5 .', 'A5 . G5 . . E5 . .', 'D5 . E5 . G5 . A5 .', 'G5 . . . . . . .',
+      'A5 . . A5 . G5 . A5', 'G5 . . E5 . . . .', 'D5 . . D5 . E5 . G5', 'E5 . . C5 . . . .',
+      'C6 . . A5 . G5 . A5', 'G5 . . E5 . D5 . E5', 'D5 . E5 . G5 . A5 .', 'G5 . . . D5 . G5 .'
+    ]
+  },
+  { // Вечірня, неквапна, з гойданням
+    lead: ['flute', 'bell'], swing: 0.16, comp: [0, 3, 8, 11], compLen: 3.6,
+    bass: [[0, 0, 4], [5, 1, 1.4], [7, 0, 0.9]], brush: [2, 6], conga: [4, 7],
+    chords: [
+      'A2 E3 E4 G4 C5', 'F2 C3 E4 A4 C5', 'C3 G3 E4 G4 D5', 'G2 D3 D4 G4 B4',
+      'A2 E3 E4 G4 C5', 'F2 C3 E4 A4 C5', 'D3 A3 F4 A4 C5', 'G2 D3 D4 A4 B4',
+      'D3 A3 F4 A4 C5', 'E3 B3 D4 G4 B4', 'F2 C3 F4 A4 C5', 'G2 D3 D4 G4 B4',
+      'D3 A3 F4 A4 C5', 'E3 B3 D4 G4 B4', 'A2 E3 E4 G4 C5', 'G2 D3 D4 A4 B4'
+    ],
+    tune: [
+      'E5 . . . G5 . E5 .', 'C5 . . . . . D5 .', 'E5 . . G5 . . E5 .', 'D5 . . . . . . .',
+      'E5 . . . G5 . A5 .', 'C6 . . A5 . . G5 .', 'A5 . G5 . E5 . D5 .', 'G5 . . . . . . .',
+      'A5 . . . F5 . . .', 'G5 . . . E5 . . .', 'A5 . G5 . A5 . C6 .', 'B5 . . . G5 . . .',
+      'A5 . . . F5 . A5 .', 'G5 . . E5 . . D5 .', 'C5 . D5 . E5 . G5 .', 'D5 . . . . . . .'
+    ]
+  },
+  { // Прогулянка: бас крокує, акорди підстрибують
+    lead: ['wood', 'wood'], swing: 0.1, comp: [2, 6, 10, 14], compLen: 0.9,
+    bass: [[0, 0, 1.5], [2, 1, 1.5], [4, 0, 1.5], [6, 1, 1.5]], brush: [2, 6], conga: [3, 7],
+    chords: [
+      'C3 G3 E4 G4 C5', 'A2 E3 E4 A4 C5', 'F2 C3 F4 A4 C5', 'G2 D3 D4 G4 B4',
+      'C3 G3 E4 G4 C5', 'E3 B3 E4 G4 B4', 'F2 C3 F4 A4 C5', 'G2 D3 D4 G4 B4',
+      'A2 E3 E4 A4 C5', 'E3 B3 E4 G4 B4', 'F2 C3 F4 A4 C5', 'C3 G3 E4 G4 C5',
+      'D3 A3 F4 A4 D5', 'E3 B3 E4 G4 B4', 'F2 C3 F4 A4 C5', 'G2 D3 D4 G4 B4'
+    ],
+    tune: [
+      'G5 . A5 G5 . E5 . .', 'C5 . . E5 . . . .', 'A5 . C6 A5 . F5 . .', 'G5 . . D5 . . . .',
+      'G5 . A5 G5 . C6 . .', 'B5 . . G5 . . E5 .', 'A5 . G5 F5 . C5 . .', 'D5 . . . . . G5 .',
+      'E5 E5 . E5 . . G5 .', 'B4 . . E5 . . . .', 'C5 C5 . C5 . . D5 .', 'E5 . . . . . . .',
+      'F5 . A5 . . F5 . .', 'G5 . B5 . . G5 . .', 'A5 . C6 . . A5 . .', 'G5 . . . D5 . . .'
+    ]
+  }
+].map(s => ({ ...s, chords: s.chords.map(parseNotes), tune: s.tune.flatMap(parseNotes) }));
+// Частини мелодії по 8 тактів: [яка половина, чи є наспів]. У третій наспів відпочиває, лише акорди розсипаються
+const MUSIC_FORM = [[0, 1], [1, 1], [0, 0], [1, 1]];
+const SONG_STEPS = MUSIC_FORM.length * 64;
+
 // Фінал: на кожну секунду свій акорд, щоразу вище. Останній просить розв'язки, вона звучить на сигналі кінця
 const FINAL_CHORDS = [
-  'A2 A4 C5 E5 A5', 'A2 A4 C5 E5 A5', 'F2 A4 C5 F5 A5', 'F2 A4 C5 F5 A5', 'C3 C5 E5 G5 C6',
-  'C3 C5 E5 G5 C6', 'D3 D5 F5 A5 D6', 'D3 D5 F5 A5 D6', 'G2 D5 G5 B5 D6', 'G2 G5 B5 D6 G6'
+  'A2 A3 C4 E4 A4', 'A2 A3 C4 E4 A4', 'F2 A3 C4 F4 A4', 'F2 A3 C4 F4 A4', 'C3 C4 E4 G4 C5',
+  'C3 C4 E4 G4 C5', 'D3 D4 F4 A4 D5', 'D3 D4 F4 A4 D5', 'G2 D4 G4 B4 D5', 'G2 G4 B4 D5 G5'
 ].map(parseNotes);
 const FINAL_RUN = [0, 1, 2, 3, 2, 1, 2, 3];
 
@@ -41,26 +85,32 @@ class MusicBox {
   constructor() {
     this.off = lsGet(LS_MUSIC, '1') === '0';
     this.game = null;     // для якої гри грає: нова гра починає мелодію спочатку
+    this.day = 0;
     this.playing = false;
-    this.step = 0;        // номер восьмої від початку гри
+    this.step = 0;        // номер восьмої. Кожні SONG_STEPS - наступна мелодія
+    this.intro = 0;       // з якої восьмої починається наспів
     this.finalNote = -1;  // остання зіграна нота фіналу
     this.nextAt = 0;      // коли прозвучить наступна нота за годинником звуку
   }
   setup() {
-    const { ctx } = sfx;
+    const { ctx } = sfx, soft = ctx.createBiquadFilter();
+    // Без різкого верху: музика стоїть позаду, а не біля самого вуха
+    soft.type = 'lowpass';
+    soft.frequency.value = 3400;
+    soft.Q.value = 0.5;
     this.bus = ctx.createGain();
     this.bus.gain.value = 0;
-    this.bus.connect(sfx.master);
-    const wave = parts => ctx.createPeriodicWave(new Float32Array(parts.length), Float32Array.from(parts));
-    // Динамік телефона не відтворює низів, тому в баса сильні верхні призвуки
-    this.waves = { bass: wave([0, 1, 0.75, 0.5, 0.3, 0.12]), pluck: wave([0, 1, 0.42, 0.2, 0.1, 0.04]), bell: wave([0, 1, 0.06, 0.02, 0.2]) };
-    this.noise = ctx.createBuffer(1, Math.round(ctx.sampleRate * 0.2), ctx.sampleRate);
-    const data = this.noise.getChannelData(0), rnd = createMulberry32('music-shaker');
-    for (let i = 0; i < data.length; i++) data[i] = rnd() * 2 - 1;
-    this.air = ctx.createBiquadFilter();
-    this.air.type = 'highpass';
-    this.air.frequency.value = 5200;
-    this.air.connect(this.bus);
+    this.bus.connect(soft);
+    soft.connect(sfx.bed);
+    const echo = ctx.createGain();
+    echo.gain.value = 0.14;
+    soft.connect(echo);
+    echo.connect(sfx.echo);
+    this.brushTone = ctx.createBiquadFilter();
+    this.brushTone.type = 'bandpass';
+    this.brushTone.frequency.value = 2600;
+    this.brushTone.Q.value = 0.6;
+    this.brushTone.connect(this.bus);
   }
   // Щокадру. Грає лише тоді, коли йде зміна: на паузі, у магазині, у меню й у згорнутій грі тихо
   update() {
@@ -74,7 +124,13 @@ class MusicBox {
       this.nextAt = ctx.currentTime + 0.06;
     }
     if (!live) return;
-    if (this.game !== state) { this.game = state; this.step = 0; }
+    // Нова гра й новий день починають свою мелодію. Яка перша, вирішує код зміни, далі вони йдуть по черзі
+    if (this.game !== state || this.day !== state.day) {
+      this.game = state;
+      this.day = state.day;
+      this.step = ((hashSeedStr(state.seed) + state.day) % MUSIC_SONGS.length) * SONG_STEPS;
+      this.intro = this.step + 32; // перші чотири такти - вступ
+    }
     this.schedule(ctx.currentTime);
   }
   schedule(now) {
@@ -104,72 +160,60 @@ class MusicBox {
       }
     }
   }
-  // Що ближче до кінця, то більше інструментів: спершу бас і акорди, далі наспів, шейкер, удари
+  // Що ближче до кінця, то більше інструментів: спершу бас і акорди, далі наспів, щіточки, барабанчики
   playStep(step, at, eighth, heat) {
-    const beat = step % 8, bar = Math.floor(step / 8) % 16, round = Math.floor(step / 128);
-    const [root, fifth, ...chord] = MUSIC_CHORDS[bar], power = 0.8 + 0.45 * heat;
-    if (beat === 0 || beat === 4) this.note(at, beat ? fifth : root, eighth * 3.2, 0.085 * power, 'bass');
-    if (beat === 3 || beat === 7) this.note(at, beat === 3 ? fifth : root, eighth * 1.1, 0.05 * power, 'bass');
-    if (MUSIC_CLAVE.includes(step % 16)) chord.forEach((hz, i) => this.note(at + i * 0.008, hz, eighth * 2.4, 0.026 * power, 'pluck', -0.25));
-    // Перші чотири такти - вступ. У кожному другому колі наспів відпочиває пів кола, щоб не набрид
-    const tune = MUSIC_TUNE[step % 128];
-    if (tune && step >= 32 && !(round % 2 && bar < 8)) {
-      this.note(at, tune, 0.5, 0.05 * power, 'bell', 0.2);
-      if (heat > 0.75) this.note(at, tune * 2, 0.3, 0.014, 'bell', 0.2);
+    const song = MUSIC_SONGS[Math.floor(step / SONG_STEPS) % MUSIC_SONGS.length];
+    const part = Math.floor(step / 64) % MUSIC_FORM.length, [half, sings] = MUSIC_FORM[part];
+    const beat = step % 8, place = half * 64 + step % 64, power = 0.85 + 0.35 * heat;
+    const [root, fifth, ...chord] = song.chords[place >> 3];
+    if (beat % 2) at += eighth * song.swing;
+    at += Math.random() * 0.006; // жива рука не влучає рівно в долю
+
+    for (const [on, which, len] of song.bass) if (on === beat) this.note(at, which ? fifth : root, eighth * len, (on ? 0.05 : 0.07) * power, 'bass');
+    if (song.comp.includes(step % 16)) chord.forEach((hz, i) => this.note(at + i * 0.012, hz, eighth * song.compLen, 0.027 * power, 'pluck', -0.25));
+    const tune = song.tune[place];
+    if (sings && tune && step >= this.intro) {
+      const lead = song.lead[part ? 1 : 0], loud = beat === 0 ? 1 : 0.86;
+      this.note(at, tune, lead === 'flute' ? eighth * 2.6 : 0.6, 0.054 * power * loud, lead, 0.2);
     }
-    if (step >= 16) this.shake(at, beat % 2 ? 0.022 : 0.034, 0.045);
-    if (heat > 0.5) this.shake(at + eighth / 2, 0.016, 0.03);
-    if (heat > 0.3 && beat % 4 === 0) this.knock(at, 0.09 * power);
-    if (heat > 0.65 && beat % 4 === 2) this.shake(at, 0.06, 0.09);
+    if (!sings && beat % 3 === 1) this.note(at, chord[(step + beat) % 3], 0.7, 0.032 * power, 'bell', 0.25);
+    if (heat > 0.12 && song.brush.includes(beat)) this.brush(at, (beat % 4 === 2 ? 0.05 : 0.03) * power, 0.07);
+    if (heat > 0.35 && beat % 4 === 0) this.knock(at, 0.08 * power, 210, 70);
+    if (heat > 0.55 && song.conga.includes(beat)) this.knock(at, 0.045 * power, beat % 2 ? 392 : 294, beat % 2 ? 349 : 262);
   }
   playFinal(k, at) {
     const sec = Math.floor(k / FINAL_RATE), pos = k % FINAL_RATE, [root, ...chord] = FINAL_CHORDS[sec], power = 0.95 + 0.08 * sec;
-    this.note(at, chord[FINAL_RUN[pos]], 0.2, 0.055 * power, 'pluck', pos % 2 ? 0.25 : -0.25);
+    this.note(at, chord[FINAL_RUN[pos]], 0.24, 0.055 * power, 'pluck', pos % 2 ? 0.25 : -0.25);
     if (pos % 2 === 0) this.note(at, root * (pos % 4 ? 2 : 1), 0.2, 0.075 * power, 'bass');
-    this.shake(at, (pos % 4 === 2 ? 0.05 : 0.024) * power, 0.035);
+    if (pos === 0) this.note(at, chord[3] * 2, 0.8, 0.03 * power, 'bell', 0.2);
+    if (pos % 4 === 2) this.brush(at, 0.05 * power, 0.06);
   }
   note(at, hz, dur, vol, wave, pan = 0) {
-    const { ctx } = sfx, osc = ctx.createOscillator(), g = ctx.createGain();
-    osc.setPeriodicWave(this.waves[wave]);
+    const { ctx } = sfx, osc = ctx.createOscillator(), attack = wave === 'flute' ? 0.03 : 0.006, g = sfx.shape(at, dur, vol, attack);
+    osc.setPeriodicWave(sfx.waves[wave]);
     osc.frequency.setValueAtTime(hz, at);
-    this.fade(g, at, dur, vol);
     osc.connect(g);
-    let out = g;
-    if (pan && typeof ctx.createStereoPanner === 'function') {
-      out = ctx.createStereoPanner();
-      out.pan.value = pan;
-      g.connect(out);
-    }
-    out.connect(this.bus);
+    sfx.pan(g, pan).connect(this.bus);
     osc.start(at);
-    osc.stop(at + dur + 0.02);
+    osc.stop(at + attack + dur + 0.02);
   }
-  fade(g, at, dur, vol) {
-    g.gain.value = 0;
-    g.gain.setValueAtTime(0, at);
-    g.gain.linearRampToValueAtTime(vol, at + 0.006);
-    g.gain.exponentialRampToValueAtTime(vol * 0.01, at + dur);
-    g.gain.linearRampToValueAtTime(0, at + dur + 0.015);
-  }
-  shake(at, vol, dur) {
-    const { ctx } = sfx, src = ctx.createBufferSource(), g = ctx.createGain();
-    src.buffer = this.noise;
-    this.fade(g, at, dur, vol);
+  brush(at, vol, dur) {
+    const { ctx } = sfx, src = ctx.createBufferSource(), g = sfx.shape(at, dur, vol, 0.012);
+    src.buffer = sfx.noise;
     src.connect(g);
-    g.connect(this.air);
-    src.start(at, Math.random() * 0.08);
-    src.stop(at + dur + 0.02);
+    g.connect(this.brushTone);
+    src.start(at, Math.random() * 0.4);
+    src.stop(at + dur + 0.03);
   }
-  knock(at, vol) {
-    const { ctx } = sfx, osc = ctx.createOscillator(), g = ctx.createGain();
+  knock(at, vol, from, to) {
+    const { ctx } = sfx, osc = ctx.createOscillator(), g = sfx.shape(at, 0.11, vol);
     osc.type = 'triangle';
-    osc.frequency.setValueAtTime(210, at);
-    osc.frequency.exponentialRampToValueAtTime(70, at + 0.09);
-    this.fade(g, at, 0.11, vol);
+    osc.frequency.setValueAtTime(from, at);
+    osc.frequency.exponentialRampToValueAtTime(to, at + 0.09);
     osc.connect(g);
     g.connect(this.bus);
     osc.start(at);
-    osc.stop(at + 0.13);
+    osc.stop(at + 0.14);
   }
 }
 const music = new MusicBox();

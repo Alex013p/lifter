@@ -29,7 +29,7 @@ function unlockShaft(shaftIdx, fromShop = false) {
     spawnSparks(pos.x, pos.y, 26, '#34d399');
     addPopup(pos.x, pos.y, label, '#34d399', shaftIdx);
   }
-  sfx.fanfare();
+  sfx.fanfare('shaft');
   sfx.vibrate(25);
   showToast(`${num === 2 ? '2-гу' : '3-тю'} шахту відкрито! Встановлено СовЛіфт-79.`);
   updateHUD();
@@ -181,7 +181,7 @@ function arriveAtFloor(shaft, floor) {
 
   const pos = getCabCenter(shaft.index, floor);
   if (!state.isDemo) {
-    sfx.brandChime(shaft.brandId, shaft.index);
+    sfx.brandChime(shaft.brandId, shaft.index, floor);
     sfx.doorOpen(shaft.index);
     if (brand.speed >= 2.0) spawnSparks(pos.x, pos.y - layout.floorH * 0.35, 5, brand.accent);
   }
@@ -237,7 +237,7 @@ function arriveAtFloor(shaft, floor) {
     state.score += floorScore;
     state.coins += floorTips;
     state.totalEarned += floorTips;
-    sfx.deliveryCombo(state.combo, shaft.index);
+    sfx.deliveryCombo(state.combo, shaft.index, hadVip);
     launchFlyingCoins(pos.x, pos.y - 8, floorTips);
     spawnSparks(pos.x, pos.y, hadVip ? 18 : 8, '#fde047');
     if (hadVip) {
@@ -249,7 +249,7 @@ function arriveAtFloor(shaft, floor) {
       shaft.cleanRunDelivered = 0;
       state.cleanTrips++;
       state.score += 60;
-      sfx.fanfare();
+      sfx.fanfare('clean');
       addPopup(pos.x, pos.y - 52, 'ЧИСТИЙ РЕЙС +60!', '#38bdf8');
     }
     checkDuelBeaten();
@@ -410,7 +410,7 @@ function updateGame(dt) {
         saveCareerProgress();
         countShiftEnd();
         hasPlayed = true; // повне меню відкрито, див. isNewcomer
-        sfx.fanfare();
+        sfx.fanfare('day');
         offerDayCards({ day: state.day - 1, healed });
         return;
       }
