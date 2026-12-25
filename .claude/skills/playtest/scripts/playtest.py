@@ -291,6 +291,7 @@ def main():
             page.click('#btnShop'); seen.append(page.inner_text('#shopModal'))
             page.click('#shopTabUpgrades'); seen.append(page.inner_text('#shopModal')); page.click('#btnCloseShop')
             page.evaluate('() => { state.score = 900; endGame(); }'); seen.append(page.inner_text('#gameOverModal'))
+            page.evaluate('openAlbum()'); seen.append(page.inner_text('#albumModal')); page.evaluate('closeAlbum()')
             page.click('#btnEndLb'); page.wait_for_selector('#leaderboardList .truncate'); seen.append(page.inner_text('#leaderboardModal'))
             page.evaluate('() => { closeLeaderboard(); returnToMenu(); }')
         tech = sorted(set(re.findall(r'#(?:shift|career|[A-Z0-9]{4})\S*|2\.5D|Trade\S*|\bLED\b|\bMVP\b|\bMAX\b|eView|Локально|Хмара|Демо\S*|undefined|NaN|\bnull\b', '\n'.join(seen))))
@@ -458,7 +459,7 @@ def main():
         page.click('#btnStartDaily'); finish(page, 2000)
         page.click('#btnReplaySameSeed'); finish(page, 1500)
         t.check('Зміна дня: повторна гра лишає кращий рахунок і не додає день', page.evaluate('(d => d.best === 2000 && d.streak === 1)(loadDaily())'))
-        page.evaluate('() => { copyTextToClipboard = text => { window.__copied = text; }; }'); page.click('#btnShareChallenge')
+        page.evaluate('async () => { await lastEndSummary.ready; copyTextToClipboard = text => { window.__copied = text; }; }'); page.click('#btnShareChallenge')
         text = page.evaluate('window.__copied')
         t.check('Зміна дня: у тексті для друга є дата й посилання', 'Зміна дня, 24 грудня' in text and '#shift=241226&beat=' in text and '—' not in text, text)
         at(page, '2026-12-25T10:00:00Z')
@@ -489,6 +490,86 @@ def main():
         t.check('Зі звіту зміни дня відкривається таблиця зміни дня', page.inner_text('#lbScopeSeed') == 'Зміна дня' and page.evaluate("currentLbScope === 'seed'"))
         page.click('#btnCloseLeaderboard')
         t.check('Зміна дня: без помилок у консолі', not page.errors, '; '.join(page.errors))
+
+        # --- Рідкісний сусід: лише від коду зміни дня
+        page = new_page(); open_game(page)
+        plan = page.evaluate('''() => {
+          const bad = [], first = getDailyDay(), start = first - first % RARE_GUEST.cycleDays;
+          for (let w = 0; w < 60; w++) {
+            const week = Array.from({ length: RARE_GUEST.cycleDays }, (_, i) => getRareGuest(getDailyCode(start + w * RARE_GUEST.cycleDays + i)));
+            const seen = week.filter(Boolean);
+            if (seen.map(g => g.arch).sort().join() !== [...RARE_ARCH_KEYS].sort().join()) bad.push(`тиждень ${w}: ${seen.map(g => g.arch)}`);
+            if (seen.some(g => g.at < 60 || g.at > 105 || g.fromFloor === g.toFloor)) bad.push(`тиждень ${w}: час або поверх`);
+          }
+          for (const code of ['ABCD', '310226', '001226', '999999', '24122', 'SIM1']) if (getRareGuest(code)) bad.push(`код ${code}`);
+          return bad; }''')
+        t.check('Рідкісний сусід: кожен раз на тиждень, у звичайних змінах нікого', not plan, ', '.join(plan[:4]))
+        same = page.evaluate('''() => {
+          const list = guest => createPassengerTimeline('shift', 'shift-271226', createEventTimeline('shift', 'shift-271226').at, guest).takeUntil(180);
+          const all = list(getRareGuest('271226')), plain = list(null), order = all.map(p => p.at);
+          return all.length === plain.length + 1 && JSON.stringify(all.filter(p => !ARCHETYPES[p.arch].rare)) === JSON.stringify(plain) && order.every((v, i) => !i || v >= order[i - 1]); }''')
+        t.check('Рідкісний сусід не змінює решти пасажирів', same)
+        for active, fps in ((True, 60), (False, 24)):
+            page = new_page(); open_game(page, '#shift=271226'); page.click('#btnStartShift')
+            log = page.evaluate(RUN, {'seconds': 100, 'fps': fps, 'active': active})['log']
+            t.check(f'Рідкісний сусід приїздить, хоч як грай ({fps} кадрів/с)', [q for q in log if q.startswith('dogwalker')] == ['dogwalker:1>5'], str(log[-6:]))
+            page.context.close()
+        page = new_page(); open_game(page, '#shift=241226'); page.click('#btnStartShift')
+        page.wait_for_function("lookPics.has('sofa-body') && lookPics.has('sofa-rim')", polling=100)  # кадрів тут немає, тому опитуємо за часом
+        t.check('Рідкісному сусідові є місце навіть у повній черзі, а диван влазить у порожній СовЛіфт', page.evaluate('''() => {
+          state.waitingByFloor[1] = Array.from({ length: 6 }, (_, i) => ({ id: 900 + i, arch: 'manager', fromFloor: 1, toFloor: 3, patience: 20, maxPatience: 27, bobPhase: 0 }));
+          spawnPassenger(getRareGuest('241226')); render();
+          const s = state.shafts[0]; s.y = 1; s.state = 'idle'; s.passengers = []; arriveAtFloor(s, 1);
+          return s.passengers.some(p => p.arch === 'sofa') && getShaftWeight(s) === 4; }'''))
+        missing = [f'{a}-{k}' for a in page.evaluate('RARE_ARCH_KEYS') for k in ('body', 'rim') if not (ROOT / f'img/look/{a}-{k}.webp').exists()]
+        missing += [f'{a}-photo' for a in page.evaluate('RESIDENTS.map(r => r.arch)') if not (ROOT / f'img/look/{a}-photo.webp').exists()]
+        t.check('У кожного сусіда є картинки', not missing, ', '.join(missing))
+        page.context.close()
+
+        # --- Альбом мешканців
+        ride = '''([id, n]) => { const r = RESIDENTS.find(q => q.id === id); for (let i = 0; i < n; i++) meetResident({ arch: r.arch, fromFloor: i % 2 ? 1 : r.floor, toFloor: i % 2 ? r.floor : 1 }); }'''
+        page = new_page(); open_game(page)
+        t.check('Альбом: у гравця без альбому він порожній', page.inner_text('#albumBtnCount') == '0 із 12' and not page.is_visible('#albumBtnNew'), page.inner_text('#albumBtnCount'))
+        page.click('#btnStartShift'); page.evaluate(ride, ['student', 4])
+        page.evaluate("() => { meetResident({ arch: 'student', fromFloor: 1, toFloor: 3 }); meetResident({ arch: 'grandma', fromFloor: 5, toFloor: 1 }); }")
+        t.check('Альбом: рахуються лише поїздки на поверх сусіда чи з нього', page.evaluate("loadAlbum().rides.student === 4 && getAlbumCount().have === 0"))
+        page.evaluate('''() => { const s = state.shafts[0]; s.y = 5; s.state = 'idle'; s.passengers = [{ id: 7001, arch: 'student', fromFloor: 1, toFloor: 5, patience: 20, maxPatience: 28, bobPhase: 0 }]; arriveAtFloor(s, 5); }''')
+        t.check('Альбом: остання потрібна поїздка дає фото', page.evaluate("loadAlbum().photos.join() === 'student' && state.newResidents.join() === 'student'"))
+        page.goto('about:blank'); page.goto(url, wait_until='load')
+        t.check('Альбом: фото лишається, навіть якщо гру закрили посеред зміни', page.inner_text('#albumBtnCount') == '1 із 12' and page.is_visible('#albumBtnNew'), page.inner_text('#albumBtnCount'))
+        page.click('#btnStartAlbum'); shown = page.inner_text('#albumModal'); page.wait_for_timeout(450); page.click('#btnCloseAlbum')
+        t.check('Альбом: нове фото позначено, доки його не переглянули', 'Нове!' in shown and not page.is_visible('#albumBtnNew') and not page.is_visible('#albumModal'))
+        page.click('#btnStartShift'); page.evaluate(ride, ['fashionista', 6]); page.evaluate('endGame()')
+        t.check('Альбом: звіт каже, кому лишилося найменше до фото', 'Модниця' in page.inner_text('#btnEndAlbum') and '1 поїздка' in page.inner_text('#btnEndAlbum'), page.inner_text('#btnEndAlbum'))
+        page.click('#btnReplaySameSeed'); page.evaluate(ride, ['fashionista', 1]); page.evaluate('endGame()')
+        t.check('Альбом: звіт показує нове фото', 'Нове фото: Модниця' in page.inner_text('#btnEndAlbum') and page.locator('#endAlbumPhotos img').count() == 1, page.inner_text('#btnEndAlbum'))
+        page.goto('about:blank'); open_game(page, '#shift=271226'); page.click('#btnStartShift'); page.evaluate('endGame()')
+        t.check('Альбом: звіт нагадує про рідкісного сусіда, якого не довезли', 'Сусідка з таксою' in page.inner_text('#btnEndAlbum'), page.inner_text('#btnEndAlbum'))
+        page.click('#btnEndAlbum'); page.wait_for_timeout(450); page.click('#btnAlbumDaily')
+        t.check('Альбом: «Їдемо» починає зміну дня', page.evaluate('!state.isDemo && !state.gameOver && state.dailyDay > 0') and not page.is_visible('#albumModal'))
+        page.evaluate("() => { state.duel = { nick: 'Оля', score: 1200, beaten: false }; endGame(); openAlbum(); }"); page.wait_for_timeout(450); page.click('#btnAlbumDaily')
+        t.check('Альбом: «Їдемо» після дуелі на зміну дня лишає суперника', page.evaluate("Boolean(state.duel) && state.duel.score === 1200 && !state.gameOver"))
+        page.context.close()
+        lost = []
+        for w, h in ((360, 640), (375, 667), (390, 664), (412, 732)):
+            page = new_page(viewport={'width': w, 'height': h}); open_game(page, '#career=ABCD&beat=Оля:900')
+            box = page.locator('#btnStartAlbum').bounding_box()
+            for dx in (0.15, 0.5, 0.85):
+                x, y = box['x'] + box['width'] * dx, box['y'] + box['height'] * 0.8
+                page.touchscreen.tap(x, y); page.touchscreen.tap(x, y)
+                if not page.evaluate("state.isDemo && Boolean(incomingChallenge) && !albumModal.classList.contains('hidden') && residentView.classList.contains('hidden')"): lost.append(f'{w}×{h}, {dx}'); break
+                page.evaluate('closeAlbum()')
+            page.context.close()
+        t.check('Альбом: подвійний дотик лише відкриває його й не губить виклику друга', not lost, ', '.join(lost))
+        page = new_page(); open_game(page)
+        broken = []
+        for raw in ('oops', 'null', '[]', '5', '{"rides":5,"photos":"x"}', '{"rides":{"grandma":"x","dragon":3},"photos":["dragon"]}'):
+            page.evaluate('raw => lsSet(LS_ALBUM, raw)', raw)
+            try: ok = page.evaluate("() => { refreshAlbumButton(); openAlbum(); closeAlbum(); meetResident({ arch: 'grandma', fromFloor: 6, toFloor: 1 }); return getAlbumCount().have === 1; }")
+            except Exception as e: ok = False
+            if not ok: broken.append(raw)
+        t.check('Альбом: пошкоджене чи чуже збереження не ламає гри', not broken and not page.errors, ', '.join(broken + page.errors))
+        page.context.close()
 
         # --- Пізня кар'єра: після дня 8 складність росте далі, а перші дні лишаються як були
         page = new_page(); open_game(page)
@@ -670,6 +751,7 @@ def main():
           const set = (name, value) => Object.defineProperty(navigator, name, { value, configurable: true });
           set('canShare', () => true); set('share', data => { out.push(data.files ? 'дочекалися картинки' : 'без картинки'); return Promise.resolve(); });
           endGame(); await shareChallenge(); await new Promise(r => setTimeout(r)); out.splice(0, out.length - 1);
+          await lastEndSummary.ready;
           const pic = lastEndSummary.picture, img = await createImageBitmap(pic);
           out.push(`${pic.type} ${img.width}x${img.height}`, pic.size < 500000 ? 'легка' : `важка ${pic.size}`);
           set('share', data => { out.push(`${data.files ? 'картинка' : 'без картинки'} ${data.text.includes('beat=') ? 'з посиланням' : 'без посилання'}`); return Promise.resolve(); });
@@ -705,7 +787,7 @@ def main():
         page.reload(wait_until='load'); page.click('#btnStartCareer')
         got = page.evaluate(grid)
         t.check('Сітка кар’єри: рядок - це день, а старе збереження починає з нинішнього дня', got == 'День 7200000000 День 81........ День 9......... День 10......... День 11.........', got)
-        for vp in (SMALL, PHONE, {'width': 412, 'height': 915}):
+        for vp in (SMALL, {'width': 390, 'height': 664}, PHONE, {'width': 412, 'height': 915}):
             page = new_page(viewport=vp); open_game(page)
             page.evaluate('document.fonts.ready')
             cut = page.evaluate("""() => {
@@ -722,11 +804,12 @@ def main():
             t.check(f'Звіт уміщується на екрані ({vp["width"]}×{vp["height"]})', not cut, ', '.join(cut))
             high = page.evaluate("""() => {
               LeaderboardService.submit({ nickname: 'Тест', mode: 'shift', seed: 'AAAA', score: 11111 });
-              startGame('shift', { seed: getDailyCode(), duel: { nick: 'Олександр', score: 9000 } }); state.score = 4000; endGame();
-              return document.getElementById('gameOverModal').scrollHeight - innerHeight;
+              startGame('shift', { seed: getDailyCode(), duel: { nick: 'Олександр', score: 9000 } }); state.score = 4000; state.newResidents = ['grandma', 'vip']; endGame();
+              return [document.getElementById('gameOverModal').scrollHeight - innerHeight, Math.round(document.getElementById('endPicture').getBoundingClientRect().height)];
             }""")
-            t.check(f'Звіт дуелі у зміні дня теж уміщується ({vp["width"]}×{vp["height"]})', high <= 0, f'зайвих {high}')
-            if shots: page.wait_for_timeout(1200); page.screenshot(path=str(shots / f'7-report-{vp["width"]}.png'))
+            t.check(f'Звіт дуелі у зміні дня з новим фото теж уміщується ({vp["width"]}×{vp["height"]})', high[0] <= 0 and high[1] >= 220, f'зайвих {high[0]}, картинка {high[1]}')
+            if shots: page.wait_for_timeout(300); page.screenshot(path=str(shots / f'7-report-duel-{vp["width"]}-{vp["height"]}.png'))
+            if shots: page.wait_for_timeout(1200); page.screenshot(path=str(shots / f'7-report-{vp["width"]}-{vp["height"]}.png'))
             page.context.close()
 
         page = new_page(viewport=SMALL); open_game(page)
@@ -866,6 +949,22 @@ def main():
                 page.wait_for_timeout(300); page.screenshot(path=str(shots / f'5-cards-{vp["width"]}.png'))
                 page.evaluate("() => { pickDayCard(state.cardOffer[1]); state.duel = { nick: 'Оля', score: 12000 }; updateHUD(true); updateInfoStrip(); render(); }")
                 page.screenshot(path=str(shots / f'6-card-duel-{vp["width"]}.png'), clip={'x': 0, 'y': 0, 'width': vp['width'], 'height': 110})
+            page.context.close()
+        for vp in (SMALL, PHONE, {'width': 412, 'height': 915}, {'width': 1280, 'height': 720}, {'width': 740, 'height': 360}):
+            page = new_page(viewport=vp); open_game(page)
+            page.evaluate('''() => { const ids = RESIDENTS.map(r => r.id); lsSet(LS_ALBUM, JSON.stringify({ rides: Object.fromEntries(RESIDENTS.map(r => [r.id, r.need - 1 || 1])), photos: ids.filter((_, i) => i % 3 !== 1), seen: [] })); openAlbum(); }''')
+            page.evaluate('document.fonts.ready'); page.wait_for_load_state('networkidle')
+            bad = page.evaluate('''() => {
+              const bad = [], grid = document.getElementById('albumGrid'), box = grid.getBoundingClientRect();
+              if (grid.scrollWidth > grid.clientWidth) bad.push('дошка ширша за екран');
+              if ([...document.querySelectorAll('#albumGrid img')].some(i => !i.naturalWidth)) bad.push('немає фото');
+              for (const el of document.querySelectorAll('.album-name, #albumHint, #albumCount, #btnAlbumDaily')) if (el.scrollWidth > el.clientWidth + 1) bad.push(`обрізано: ${el.textContent}`);
+              grid.scrollTop = 1e5; if (document.querySelector('#albumGrid').lastElementChild.getBoundingClientRect().bottom > box.bottom) bad.push('останню картку не видно');
+              const foot = document.querySelector('.album-foot').getBoundingClientRect(); if (foot.bottom > innerHeight + 0.5 || foot.width < 300) bad.push('нижня панель');
+              for (let i = 0; i < RESIDENTS.length; i++) { openResident(i); const r = document.getElementById('residentCard').getBoundingClientRect(); if (r.left < 0 || r.right > innerWidth || r.top < 0 || r.bottom > innerHeight) bad.push(`${RESIDENTS[i].title}: ${Math.round(r.top)}-${Math.round(r.bottom)}`); }
+              closeResident(); grid.scrollTop = 0; return bad; }''')
+            t.check(f'Альбом видно повністю ({vp["width"]}×{vp["height"]})', not bad, ', '.join(bad))
+            if shots: page.screenshot(path=str(shots / f'8-album-{vp["width"]}.png'))
             page.context.close()
         for vp in (SMALL, PHONE, {'width': 412, 'height': 915}, {'width': 1280, 'height': 720}):
             covered = []

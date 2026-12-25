@@ -196,6 +196,7 @@ function arriveAtFloor(shaft, floor) {
 
       if (!state.isDemo) {
         if (!fast) noteTrouble(TRACK_NERVOUS);
+        meetResident(p);
         if (fast) {
           state.combo = Math.min(5, state.combo + 1);
           state.comboTimer = COMBO_DURATION;
@@ -245,11 +246,11 @@ function arriveAtFloor(shaft, floor) {
     checkDuelBeaten();
   }
 
-  // 2. Priority Boarding (VIPs & Critical patience first)
+  // 2. Priority Boarding (рідкісний сусід, VIP, потім ті, кому уривається терпець)
   const waiting = state.waitingByFloor[floor];
   waiting.sort((a, b) => {
-    const aPrio = (a.isVip ? 2 : 0) + ((a.patience / a.maxPatience) < 0.30 ? 1 : 0);
-    const bPrio = (b.isVip ? 2 : 0) + ((b.patience / b.maxPatience) < 0.30 ? 1 : 0);
+    const aPrio = (ARCHETYPES[a.arch].rare ? 4 : a.isVip ? 2 : 0) + ((a.patience / a.maxPatience) < 0.30 ? 1 : 0);
+    const bPrio = (ARCHETYPES[b.arch].rare ? 4 : b.isVip ? 2 : 0) + ((b.patience / b.maxPatience) < 0.30 ? 1 : 0);
     return bPrio - aPrio;
   });
 

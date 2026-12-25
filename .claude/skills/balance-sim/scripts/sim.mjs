@@ -4,6 +4,7 @@
 //   node .claude/skills/balance-sim/scripts/sim.mjs --mode career        кар'єра
 //   параметри: --games 200  --skill novice|average|master  --plan none|cheap|steady|rush|otis  --days 30  --json
 //   темп гравця: --think 2.4 (секунд між командами замість звичайних для рівня)
+//   зміна дня з рідкісними сусідами: --daily (коди від 01.01.2027 замість випадкових), --daily off - ті самі зміни без них
 //   картки дня в кар'єрі: --cards mixed|none|risk|calm|paid
 import fs from 'node:fs';
 import path from 'node:path';
@@ -24,23 +25,27 @@ const context = vm.createContext({
   console, Math, performance, setTimeout: () => 0, clearTimeout: () => 0, requestAnimationFrame: () => 0,
   document: noop, window: noop, navigator: noop, history: noop,
   localStorage: { getItem: () => null, setItem() {}, removeItem() {} },
-  sfx: noop, botHooks: { lost() {} }
+  sfx: noop, botHooks: { lost() {}, met() {} }
 });
 const load = file => vm.runInContext(fs.readFileSync(file, 'utf8'), context, { filename: file });
-for (const f of ['config', 'timeline', 'save', 'state', 'cards', 'engine']) load(path.join(root, 'js', `${f}.js`));
+for (const f of ['config', 'timeline', 'save', 'album', 'state', 'cards', 'engine']) load(path.join(root, 'js', `${f}.js`));
 // Малювання та інтерфейс боту не потрібні
 vm.runInContext(`
   getCabCenter = () => ({ x: 0, y: 0 }); floorToY = () => 0;
-  updateHUD = showToast = updateInfoStrip = launchFlyingCoins = spawnSparks = spawnSmoke = addPopup = saveCareerProgress = showCardPicker = hideCardPicker = () => {};
+  updateHUD = showToast = announceRareGuest = updateInfoStrip = launchFlyingCoins = spawnSparks = spawnSmoke = addPopup = saveCareerProgress = showCardPicker = hideCardPicker = () => {};
   endGame = () => { state.gameOver = true; };
+  meetResident = p => botHooks.met(p);
   { const lost = handleLostPassenger; handleLostPassenger = (x, y) => { botHooks.lost(); lost(x, y); }; }
 `, context);
 load(path.join(here, 'bot.js'));
+const daily = process.argv.includes('--daily') && mode === 'shift';
+if (daily && arg('daily') === 'off') vm.runInContext('getRareGuest = () => null', context);
+const dailyCode = i => new Date(Date.UTC(2027, 0, 1 + i)).toISOString().slice(2, 10).split('-').reverse().join('');
 const think = Number(arg('think', 0));
 if (think) vm.runInContext(`for (const s of Object.values(BOT_SKILLS)) { s.think = ${think}; s.label += ', команда раз на ${think} с'; }`, context);
 
 const run = (skill, plan) => Array.from({ length: games }, (_, i) => {
-  context.job = { mode, seed: `SIM${i}`, skill, plan, maxDays, cards };
+  context.job = { mode, seed: daily ? dailyCode(i) : `SIM${i}`, skill, plan, maxDays, cards };
   return vm.runInContext('playGame(job)', context);
 });
 const sorted = (rows, f) => rows.map(f).filter(v => v !== undefined).sort((a, b) => a - b);
@@ -67,6 +72,11 @@ for (const skill of skills) for (const plan of plans) {
     row['на картки ₴'] = pct(sorted(rows, r => r.cardSpend), 0.5);
     row['лишилося ₴'] = pct(sorted(rows, r => r.coins), 0.5);
   }
+  if (daily) {
+    const rare = rows.filter(r => r.rare !== null);
+    row['рідкісного довезено'] = rare.length ? `${share(rare, r => r.rare)}% із ${rare.length}` : '-';
+  }
+  if (mode === 'shift') row['знайомих за зміну, із 7'] = pct(sorted(rows, r => r.met), 0.5);
   row['шахта 2'] = when('shaft2');
   row['шахта 3'] = when('shaft3');
   row['Сяйво Люкс'] = when('kone');

@@ -27,7 +27,7 @@ function getTrackGrid() {
 function pickProtocolQuote({ seed, score, delivered, lost }) {
   const group = lost === 0 && delivered > 0 ? 'clean' : lost * 8 >= delivered ? 'many' : 'few';
   const list = PROTOCOL_QUOTES[group], quote = list[hashSeedStr(`${seed}-${score}`) % list.length];
-  return { ...quote, frame: { clean: 0, few: 1, many: 2 }[group], who: `${ARCHETYPES[quote.arch].label}, ${quote.floor}-й поверх` };
+  return { ...quote, frame: { clean: 0, few: 1, many: 2 }[group], who: `${ARCHETYPES[quote.arch].label}, ${RESIDENTS.find(r => r.arch === quote.arch).floor}-й поверх` };
 }
 
 function getProtocolMode(s) {
@@ -202,11 +202,15 @@ function showProtocol(s) {
   else { draw(0, 0); scoreAnimRaf = requestAnimationFrame(step); }
 
   // Шрифти могли ще не завантажитися: тоді аркуш малюємо знову, і лише потім робимо файл
-  s.ready = Promise.all(['800 40px Unbounded', '700 40px Manrope', '800 40px "JetBrains Mono"'].map(f => document.fonts.load(f, 'Їжак 1')))
+  const fonts = ['800 40px Unbounded', '700 40px Manrope', '800 40px "JetBrains Mono"'], sample = 'Їжак 1';
+  const hadFonts = fonts.every(f => document.fonts.check(f, sample));
+  s.ready = Promise.all(fonts.map(f => document.fonts.load(f, sample)))
     .catch(() => {})
     .then(() => {
-      sheet = makeSheet();
-      if (lastEndSummary === s && !scoreAnimRaf) draw(1, 1);
+      if (!hadFonts) {
+        sheet = makeSheet();
+        if (lastEndSummary === s && !scoreAnimRaf) draw(1, 1);
+      }
       const full = paintOffscreen(PROTOCOL_W, PROTOCOL_H, 1, f => { f.drawImage(sheet, 0, 0); paintResult(f, s, 1, 1); });
       return new Promise(done => full.toBlob(done, 'image/jpeg', 0.92));
     })

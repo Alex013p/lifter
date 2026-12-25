@@ -70,4 +70,13 @@ function refreshDailyCard() {
   else if (streak > 1) desc = `Уже ${formatDays(streak)} поспіль. Сьогоднішня зміна чекає!`;
   else if (streak === 1) desc = 'Вчорашню зміну пройдено, сьогоднішня вже чекає!';
   document.getElementById('dailyCardDesc').textContent = desc;
+  refreshAlbumButton();
+}
+
+function startDailyShift() {
+  const seed = getDailyCode();
+  const challenge = incomingChallenge && incomingChallenge.mode === 'shift' && incomingChallenge.seed === seed ? incomingChallenge : null;
+  // Сьогоднішню дуель щойно дограно: суперник лишається й тоді, коли грають ще раз з альбому
+  const played = state && state.gameOver && state.dailyDay && state.seed === seed ? state.duel : null;
+  startGame('shift', { seed, duel: challenge ? challenge.duel : played });
 }

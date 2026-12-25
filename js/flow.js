@@ -125,6 +125,8 @@ function startGame(mode, { seed = null, duel = null, save = null, careerSlot = '
 
   state = createState(mode, { seed: seedToUse, duel, day: save ? save.day : 1, careerSlot });
   state.dailyDay = dailyDay;
+  const rareGuest = mode === 'shift' ? getRareGuest(seedToUse) : null;
+  if (rareGuest) loadRareLook(rareGuest.arch);
 
   if (save) {
     state.hearts = save.hearts;
@@ -218,9 +220,6 @@ function endGame() {
     subtitleEl.textContent = state.duel.beaten ? `Дуель виграно! Побито рекорд ${state.duel.nick}` : `Дуель проти ${state.duel.nick} (${state.duel.score})`;
   }
 
-  // Рядки про дуель і рекорд дня забирають місце в картинки, щоб звіт не доводилося прокручувати
-  document.getElementById('endPicture').style.setProperty('--end-extra', `${(state.duel ? 30 : 0) + (state.dailyDay ? 17 : 0)}px`);
-
   document.getElementById('endGrade').textContent = grade;
   document.getElementById('endDelivered').textContent = state.delivered;
   document.getElementById('endLost').textContent = state.lost ?? '-';
@@ -272,9 +271,14 @@ function endGame() {
   document.getElementById('pauseOverlay').classList.add('hidden');
   document.getElementById('gameOverModal').classList.remove('hidden');
   renderEndGoals(state.mode, endScoreSnapshot, ownBest);
+  renderEndAlbum();
 
   document.getElementById('endScoreAnim').textContent = endScoreSnapshot;
   document.getElementById('endQuote').textContent = `${lastEndSummary.quote.who}: «${lastEndSummary.quote.text}»`;
+  // Дуель, рекорд дня й альбом є не в кожному звіті. Їхнє місце віддає картинка, щоб звіт не доводилося прокручувати
+  const extra = ['endSubtitle', 'endDaily', 'btnEndAlbum'].map(id => document.getElementById(id).getBoundingClientRect().height)
+    .reduce((sum, h, i) => sum + (h ? h + [10, 1, 12][i] : 0), 0);
+  document.getElementById('endPicture').style.setProperty('--end-extra', `${Math.ceil(extra)}px`);
   showProtocol(lastEndSummary);
   refreshStartCareerCard();
   refreshDailyCard();
@@ -320,9 +324,11 @@ function togglePause() {
   sfx.click();
 }
 
-function showToast(msg) {
+// high - напис на даху будинку: унизу він закрив би чергу на першому поверсі. Якщо там уже підказка, лишаємо внизу
+function showToast(msg, high = false) {
   const container = document.getElementById('toastContainer');
   if (!container) return;
+  container.classList.toggle('toast-high', high && document.getElementById('coachCard').classList.contains('hidden'));
   container.innerHTML = `<div class="gloss-panel px-4 py-2 rounded-2xl border border-amber-400/45 text-xs sm:text-sm font-bold text-white shadow-2xl text-center">${escapeHtml(msg)}</div>`;
   if (toastTimer) clearTimeout(toastTimer);
   toastTimer = setTimeout(() => { container.innerHTML = ''; }, 2600);
@@ -405,6 +411,7 @@ function returnToMenu() {
   document.getElementById('tutorialOverlay').classList.add('hidden');
   hideCardPicker();
   document.getElementById('leaderboardModal').classList.add('hidden');
+  closeAlbum();
   tutActive = false;
   shopPreviews = [];
   flyingCoins = [];
