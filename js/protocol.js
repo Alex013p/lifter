@@ -7,6 +7,7 @@ const PROTOCOL_W = 1080, PROTOCOL_H = 1350;
 const PROTOCOL_SOFT = '#c3bccb', PROTOCOL_BG = '#191d36';
 const PROTOCOL_CELLS = ['#4fb783', AMBER, '#ec4b56']; // спокійно, хтось нервував, хтось пішов
 const PROTOCOL_CELL_EMPTY = 'rgba(255,233,207,0.13)'; // до цього часу зміна не дійшла
+const PROTOCOL_PICS_WAIT_MS = 1500; // довше на картинки не чекаємо: без файлу «Поділитися» надіслало б самий текст
 const PROTOCOL_ANIM_MS = 1100, PROTOCOL_STAMP_MS = 260;
 
 // Рядки сітки: { label, cells }, у клітинці рівень 0-2 або null, якщо зміна до неї не дійшла
@@ -67,7 +68,7 @@ function wrapProtocolText(c, text, maxWidth) {
 const PROTOCOL_PAD = 64, PROTOCOL_TEXT_W = PROTOCOL_W - PROTOCOL_PAD * 2, SCORE_Y = 338, SCORE_W = 720;
 const GRID = { y: 452, h: 38, gap: 9 };
 const LIFT = { y: 660, h: 690, cabX: 254, footY: 1234, personH: 424 }; // cabX - середина кабіни, footY - де стоять ноги
-const QUOTE = { x: 556, w: 460, midY: 1056 };
+const QUOTE = { x: 556, midY: 1056 };
 
 // Під'їзд і світлина мешканця потрібні лише звіту, тож вантажаться не на старті. Без них картинка теж складеться
 const protocolPics = new Map();
@@ -89,7 +90,7 @@ function paintLift(c, s) {
   if (lift) c.drawImage(lift, 0, LIFT.y, PROTOCOL_W, LIFT.h);
   c.fillStyle = linGrad(c, 0, LIFT.y, 0, LIFT.y + 190, PROTOCOL_BG, 'rgba(25,29,54,0)'); c.fillRect(0, LIFT.y, PROTOCOL_W, 190);
   c.fillStyle = linGrad(c, 0, PROTOCOL_H - 130, 0, PROTOCOL_H, 'rgba(14,16,32,0)', 'rgba(14,16,32,0.85)'); c.fillRect(0, PROTOCOL_H - 130, PROTOCOL_W, 130);
-  if (!person) return;
+  if (!lift || !person) return;
   const w = LIFT.personH * person.naturalWidth / person.naturalHeight, x = LIFT.cabX - w / 2;
   const r = w * 0.34, shade = c.createRadialGradient(0, 0, r * 0.3, 0, 0, r); // тінь під ногами
   shade.addColorStop(0, 'rgba(20,6,0,0.6)'); shade.addColorStop(1, 'rgba(20,6,0,0)');
@@ -129,9 +130,10 @@ function paintSheet(c, s) {
 
   // Репліка мешканця на стіні біля ліфта
   c.fillStyle = CREAM; setProtocolFont(c, 700, 42);
-  const lines = wrapProtocolText(c, `«${s.quote.text}»`, QUOTE.w), quoteY = QUOTE.midY - (lines.length * 54 + 46) / 2 + 38;
-  lines.forEach((line, i) => c.fillText(line, QUOTE.x, quoteY + i * 54));
-  c.fillStyle = PROTOCOL_SOFT; setProtocolFont(c, 600, 32, QUOTE.w, s.quote.who); c.fillText(s.quote.who, QUOTE.x, quoteY + lines.length * 54);
+  const quoteX = getProtocolPic('report-lift') ? QUOTE.x : left, quoteW = right - quoteX; // без під'їзду репліка займає весь рядок
+  const lines = wrapProtocolText(c, `«${s.quote.text}»`, quoteW), quoteY = QUOTE.midY - (lines.length * 54 + 46) / 2 + 38;
+  lines.forEach((line, i) => c.fillText(line, quoteX, quoteY + i * 54));
+  c.fillStyle = PROTOCOL_SOFT; setProtocolFont(c, 600, 32, quoteW, s.quote.who); c.fillText(s.quote.who, quoteX, quoteY + lines.length * 54);
 
   // Адреса внизу: якщо посилання загубиться, гру все одно знайдуть
   c.fillStyle = CREAM; setProtocolFont(c, 700, 34); c.fillText('Година пік: ліфтер', left, PROTOCOL_H - 34);
@@ -210,7 +212,8 @@ function showProtocol(s) {
   const fonts = [600, 700, 800].map(w => `${w} 40px "Golos Text"`), sample = 'Їжак 1';
   const pics = ['report-lift', `${s.quote.arch}-photo`];
   const isWhole = fonts.every(f => document.fonts.check(f, sample)) && pics.every(getProtocolPic);
-  s.ready = Promise.all([...fonts.map(f => document.fonts.load(f, sample)).map(p => p.catch(() => {})), ...pics.map(loadProtocolPic)])
+  const loading = Promise.all([...fonts.map(f => document.fonts.load(f, sample).catch(() => {})), ...pics.map(loadProtocolPic)]);
+  s.ready = Promise.race([loading, new Promise(done => setTimeout(done, PROTOCOL_PICS_WAIT_MS))])
     .then(() => {
       if (!isWhole) {
         sheet = makeSheet();

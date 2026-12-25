@@ -1197,6 +1197,12 @@ def main():
         page.reload(wait_until='load'); page.click('#btnStartCareer')
         page.evaluate('() => { state.hearts = 1; handleLostPassenger(0, 0); }')
         t.check('Старе збереження відкривається, а невідоме число втрачених - це риска', page.inner_text('#endLost') == '-', page.inner_text('#endLost'))
+        # Картинки для звіту вантажаться на вимогу: ні зависла мережа, ні помилка не мають забрати файл у «Поділитися»
+        for how, route in (('зависли', lambda q: None), ('недоступні', lambda q: q.abort())):
+            slow = new_page(); slow.route(re.compile(r'/img/look/(report-lift|[a-z]+-photo)[.]webp'), route); open_game(slow); slow.click('#btnStartShift')
+            got = slow.evaluate("async () => { endGame(); await Promise.race([lastEndSummary.ready, new Promise(r => setTimeout(r, 4000))]); return Boolean(lastEndSummary.picture); }")
+            t.check(f'«Протокол зміни» складається, навіть коли картинки {how}', got and not slow.errors, '; '.join(slow.errors))
+            slow.context.close()
         # Сітка на картинці: що сталося, те й видно, і вона переживає перезавантаження кар'єри
         grid = "getTrackGrid().map(r => r.label + r.cells.map(v => v ?? '.').join('')).join(' ')"
         page = new_page(); open_game(page)
