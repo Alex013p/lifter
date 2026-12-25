@@ -291,7 +291,7 @@ function openLeague() {
 function closeLeague() {
   leagueRenderId++;
   document.getElementById('leagueModal').classList.add('hidden');
-  guardMenuTap(); // другий дотик подвійного по ✕ влучив би в кнопку меню під вікном
+  ignoreTaps('startModal'); // другий дотик подвійного по ✕ влучив би в кнопку меню під вікном
   refreshMenu();
 }
 

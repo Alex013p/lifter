@@ -15,13 +15,14 @@ function resizeCanvas() {
   layout.w = rect.width;
   layout.h = rect.height;
   const short = rect.height < 340; // телефон боком: висоту віддаємо поверхам
-  layout.roofH = rect.width < 520 ? 46 : short ? 42 : 54;
-  // Поверхи цілі в пікселях, щоб не було щілин. Залишок іде у фундамент
-  const minBase = short ? 14 : clampNum(rect.height * 0.062, 34, 56);
+  layout.roofH = rect.width < 520 ? 46 : rect.height < 215 ? 34 : short ? 42 : 54;
+  // Поверхи цілі в пікселях, щоб не було щілин. Залишок іде у фундамент: він відділяє перший поверх від кнопок під шахтами
+  const minBase = short ? 10 : clampNum(rect.height * 0.034, 20, 40);
   layout.floorH = Math.max(20, Math.floor((rect.height - layout.roofH - minBase) / NUM_FLOORS));
   layout.baseH = rect.height - layout.roofH - NUM_FLOORS * layout.floorH;
   resetBackdrop();
   refitShafts();
+  placeLiftBar();
 }
 
 function floorToY(f) { return layout.roofH + (NUM_FLOORS - f) * layout.floorH + layout.floorH * 0.5; }

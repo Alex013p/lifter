@@ -116,9 +116,12 @@ function refreshMenu() {
 // Табло на пульті по черзі показує, чого гравець уже досяг
 let menuLedStep = 0;
 function getMenuLedLines() {
-  if (isNewcomer()) return ['Ліфти чекають на тебе'];
+  if (document.getElementById('startModal').classList.contains('is-first')) return ['Ліфти чекають на тебе'];
   const lines = isReadyNickname(readNickname()) ? ['Впиши свій нікнейм'] : [], streak = getDailyStreak(), save = loadCareerSave('main'), best = getOwnBest('shift', playerNickname), blitzBest = getOwnBest('blitz', playerNickname);
-  if (streak > 1) lines.push(`${formatDays(streak)} поспіль`);
+  if (streak > 1) {
+    lines.push(`${formatDays(streak)} поспіль`);
+    lines.push(isStreakOnSickLeave() ? 'Зіграй зміну дня сьогодні' : getSickLeaveNote());
+  }
   if (save) lines.push(`Кар'єра: день ${save.day}, ${save.coins} ₴`);
   if (best) lines.push(`Рекорд спринту ${best}`);
   if (blitzBest) lines.push(`Рекорд бліцу ${blitzBest}`);
@@ -292,7 +295,7 @@ function endGame() {
   const dailyEl = document.getElementById('endDaily');
   dailyEl.classList.toggle('hidden', !daily);
   if (daily) {
-    dailyEl.textContent = `Твій рекорд дня: ${daily.best}${streakSuffix(daily.streak)}`;
+    dailyEl.textContent = `Твій рекорд дня: ${daily.best}${streakSuffix(daily.streak)}${daily.streak > 1 && daily.sick === daily.day - 1 ? '\nЛікарняний урятував серію' : ''}`;
   }
 
   lastEndSummary = {
@@ -332,6 +335,7 @@ function endGame() {
   document.getElementById('shopModal').classList.add('hidden');
   document.getElementById('pauseOverlay').classList.add('hidden');
   document.getElementById('gameOverModal').classList.remove('hidden');
+  ignoreTaps('gameOverModal'); // дотик, призначений ліфту, не має натискати кнопку звіту
   renderEndGoals(state.mode, endScoreSnapshot, ownBest);
   renderEndAlbum();
   renderEndLeague();
@@ -447,18 +451,31 @@ async function shareChallenge() {
   shareText(buildChallengeText(s), 'Виклик скопійовано! Тепер надішли його другу.', s.picture);
 }
 
-// Меню лежить поверх поля гри, а панель над будинком на цей час ховається.
-// Щойно відкрите, воно мить не приймає дотиків: другий дотик подвійного по «Меню» запускав би нову гру
-const MENU_TAP_GUARD_MS = 400;
-function guardMenuTap() {
-  const menu = document.getElementById('startModal');
-  menu.style.pointerEvents = 'none';
-  setTimeout(() => { menu.style.pointerEvents = ''; }, MENU_TAP_GUARD_MS);
+// Щойно відкрите вікно мить не приймає дотиків: вони призначені тому, що було на цьому місці раніше.
+// Швидка серія дотиків цю мить (WINDOW_TAP_GUARD_MS з album.js) подовжує, але не довше за WINDOW_TAP_GUARD_MAX_MS
+const WINDOW_TAP_GUARD_MAX_MS = 1500;
+function ignoreTaps(id) {
+  const el = document.getElementById(id);
+  const openedAt = performance.now();
+  let timer = 0;
+  const wait = () => {
+    clearTimeout(timer);
+    timer = setTimeout(() => {
+      el.style.pointerEvents = '';
+      removeEventListener('pointerdown', wait, true);
+    }, Math.min(WINDOW_TAP_GUARD_MS, Math.max(0, openedAt + WINDOW_TAP_GUARD_MAX_MS - performance.now())));
+  };
+  el.style.pointerEvents = 'none';
+  addEventListener('pointerdown', wait, true);
+  wait();
 }
+
+// Меню лежить поверх поля гри, а панель над будинком на цей час ховається
 function showMenu(show) {
   document.getElementById('startModal').classList.toggle('hidden', !show);
-  if (show) guardMenuTap();
+  if (show) ignoreTaps('startModal'); // другий дотик подвійного по «Меню» запускав би нову гру
   document.body.classList.toggle('in-menu', show);
+  resizeCanvas(); // у меню пульта під будинком немає, тож поле стає вищим
 }
 
 function returnToMenu() {

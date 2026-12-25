@@ -1,24 +1,9 @@
 // =========================================================================
 // 9. DIRTY-FLAG HUD
 // =========================================================================
-function getNextCheapestGoal() {
-  if (!state || state.isDemo) return { minCost: 9999, canAfford: false };
-  let minCost = Infinity;
-  const offer = getNextShaftOffer();
-  if (offer) minCost = Math.min(minCost, offer.cost);
-  for (const s of state.shafts) {
-    if (s.locked || !s.brandId) continue;
-    const ci = ELEVATOR_BRANDS.findIndex(b => b.id === s.brandId);
-    const nb = ELEVATOR_BRANDS[ci + 1];
-    if (nb) {
-      minCost = Math.min(minCost, getLiftPrice(ELEVATOR_BRANDS[ci], nb, state.mode));
-    }
-  }
-  for (const u of BUILDING_UPGRADES) {
-    const lvl = state.upgrades[u.id];
-    if (lvl < u.maxLvl) minCost = Math.min(minCost, getUpgradeCost(u, lvl, state.mode));
-  }
-  return { minCost, canAfford: state.coins >= minCost };
+// Найдешевший апгрейд будинку: до нього веде смужка на кнопці з грошима. Ліфти мають власні кнопки
+function getNextUpgradeCost() {
+  return Math.min(...BUILDING_UPGRADES.map(u => state.upgrades[u.id] < u.maxLvl ? getUpgradeCost(u, state.upgrades[u.id], state.mode) : Infinity));
 }
 
 function updateHUD(force = false) {
@@ -87,7 +72,9 @@ function updateHUD(force = false) {
     }
   }
 
-  const { minCost, canAfford } = getNextCheapestGoal();
+  updateLiftBar();
+
+  const minCost = getNextUpgradeCost(), canAfford = state.coins >= minCost;
   const shopPct = minCost === Infinity ? 100 : Math.min(100, Math.round((state.coins / Math.max(1, minCost)) * 100));
   if (hudCache.shopPct !== shopPct) {
     hudCache.shopPct = shopPct;
