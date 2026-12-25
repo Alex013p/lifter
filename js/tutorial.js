@@ -275,7 +275,7 @@ function openHelp() {
 function closeHelp() {
   tutActive = false;
   document.getElementById('tutorialOverlay').classList.add('hidden');
-  if (state && !state.gameOver && document.getElementById('shopModal').classList.contains('hidden') && document.getElementById('pauseOverlay').classList.contains('hidden')) {
+  if (state && !state.gameOver && !state.cardOffer && document.getElementById('shopModal').classList.contains('hidden') && document.getElementById('pauseOverlay').classList.contains('hidden')) {
     state.paused = false;
   }
 }

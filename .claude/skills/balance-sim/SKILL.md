@@ -11,7 +11,7 @@ node .claude/skills/balance-sim/scripts/sim.mjs --mode career --games 60        
 node .claude/skills/balance-sim/scripts/sim.mjs --skill average --plan steady    # один рядок, кілька секунд
 ```
 
-Параметри: `--games` кількість ігор, `--skill novice|average|master`, `--plan none|cheap|steady|rush|otis`, `--days` межа кар'єри, `--json`.
+Параметри: `--games` кількість ігор, `--skill novice|average|master`, `--plan none|cheap|steady|rush|otis`, `--days` межа кар'єри, `--cards mixed|none|risk|calm|paid` як бот вибирає картку дня, `--json`.
 
 ## Як користуватися
 1. Запусти до зміни й збережи таблицю.
@@ -29,4 +29,4 @@ node .claude/skills/balance-sim/scripts/sim.mjs --skill average --plan steady   
 ## Межі
 Бот бачить усе поле й не втомлюється, тому його рахунок вищий за людський. Порівнюй версії між собою, а не бота з людиною. Чи цікаво грати, він не скаже.
 
-Бот лежить у `scripts/bot.js`: рівні гри в `BOT_SKILLS`, стратегії купівель у `BOT_PLANS`. Він завантажує `config`, `timeline`, `save`, `state` та `engine` без інтерфейсу, тому нова логіка гри в цих файлах потрапляє в симуляцію сама.
+Бот лежить у `scripts/bot.js`: рівні гри в `BOT_SKILLS`, стратегії купівель у `BOT_PLANS`. Він завантажує `config`, `timeline`, `save`, `state`, `cards` та `engine` без інтерфейсу, тому нова логіка гри в цих файлах потрапляє в симуляцію сама.
