@@ -960,6 +960,40 @@ def main():
                 if got != floor: missed.append(f'{floor} -> {got}')
             t.check(f'Дотик потрапляє на той поверх, який видно ({vp["width"]}×{vp["height"]})', not missed, ', '.join(missed))
             page.context.close()
+        # Повна черга в аврал: портрети не налазять одне на одного й на шахту, номер великий, обличчя трьох настроїв різні
+        for vp in (SMALL, PHONE, {'width': 412, 'height': 915}, {'width': 844, 'height': 390}):
+            page = new_page(viewport=vp); open_game(page); page.click('#btnStartShift'); page.evaluate('RARE_ARCH_KEYS.forEach(loadRareLook)')
+            page.wait_for_function('lookWaiting === 0 && RARE_ARCH_KEYS.every(a => lookPics.has(`${a}-face`))', polling=100)
+            bad = page.evaluate("""() => {
+              if (typeof getQueueTiles === 'undefined') return ['портретів немає'];
+              const bad = [], archs = Object.keys(ARCHETYPES), left = [1, 0.4, 0.1];
+              state.shafts.forEach(s => { s.locked = false; s.brandId = 'sovlift'; }); placeShafts(); state.walkers = []; state.walkingIds.clear();
+              for (let f = 1; f <= NUM_FLOORS; f++) state.waitingByFloor[f] = Array.from({ length: f > 6 ? 7 : f }, (_, i) => {
+                const arch = archs[(f * 3 + i) % archs.length], maxPatience = ARCHETYPES[arch].patience;
+                return { id: 9000 + f * 10 + i, arch, isVip: arch === 'vip', fromFloor: f, toFloor: 1 + (f + i) % NUM_FLOORS, patience: maxPatience * left[(f + i) % 3], maxPatience, bobPhase: i };
+              });
+              for (let n = 1; n <= 7; n++) { // сьомий - рідкісний сусід, він заходить і в повну чергу
+                const t = getQueueTiles(n), xs = Array.from({ length: n }, (_, i) => t.x(i));
+                if (xs[n - 1] < 0 || xs[0] + t.w > getShaftX(0)) bad.push(`${n}: виходить за хол`);
+                if (xs.some((x, i) => i && x + t.w >= xs[i - 1])) bad.push(`${n}: портрети накладаються`);
+                if (t.w < (n > 6 ? 13 : 16) || t.top < 0 || t.top + t.h > layout.floorH - SLAB_H) bad.push(`${n}: розмір ${t.w}×${t.h}`);
+              }
+              const pics = [0, 1, 2].map(mood => queueTileSprite({ arch: 'manager' }, mood, 30, 50, false).toDataURL());
+              if (new Set(pics).size < 3) bad.push('настрої однакові');
+              for (const a of archs) if (!lookPics.has(`${a}-face`)) bad.push(`немає обличчя: ${a}`);
+              // Хто заходить з вулиці, зупиняється там, де з'явиться його портрет
+              state.waitingByFloor[1] = []; state.walkers = []; state.walkingIds.clear();
+              for (let i = 0; i < 6; i++) spawnPassenger({ fromFloor: 1, toFloor: 5, arch: 'manager', bobPhase: 0 });
+              state.walkers.forEach((wk, i) => { const t = getQueueTiles(i + 1); if (Math.abs(wk.targetX - t.x(i) - t.w / 2) > 4) bad.push(`${i + 1}: людина стає не там, де портрет`); });
+              state.walkers = []; state.walkingIds.clear();
+              // Без картинки й з новим типом пасажира гра малює далі
+              ARCHETYPES.test = { ...ARCHETYPES.manager, weight: 3, rare: true };
+              state.waitingByFloor[1][0].arch = 'test'; render(); delete ARCHETYPES.test; state.waitingByFloor[1][0].arch = 'manager'; render();
+              return bad;
+            }""")
+            t.check(f'Черга до семи людей: обличчя й номери видно ({vp["width"]}×{vp["height"]})', not bad and not page.errors, ', '.join(bad + page.errors))
+            if shots: page.screenshot(path=str(shots / f'8-queue-{vp["width"]}.png'))
+            page.context.close()
         # Кожна картка вміщується на екран, а її коротка назва - у смугу статусу
         for vp in (SMALL, PHONE, {'width': 412, 'height': 915}):
             page = new_page(viewport=vp); open_game(page); page.click('#btnStartCareer'); page.evaluate('document.fonts.ready')
