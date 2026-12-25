@@ -1,7 +1,7 @@
 // =========================================================================
 // 0. CLOUD LEADERBOARD CONFIG (Optional Firebase Realtime DB REST URL)
 // =========================================================================
-const GAME_VERSION = '7.1.1';
+const GAME_VERSION = '7.3.1';
 const PUBLIC_URL = 'https://alex013p.github.io/lifter/';
 // Адреса не секретна: базу захищають правила docs/firebase.rules.json.
 // На своєму комп'ютері рейтинг вимкнено, щоб перевірки не засмічували таблицю гравців.
@@ -82,7 +82,7 @@ const ELEVATOR_BRANDS = [
     doorTime: 0.92, breakdownRate: 0.046, relPct: 25,
     repairClicks: 4, repairFee: 15, tipMult: 1.0, tipPct: 30,
     accent: '#a3a375', lightRgb: '253, 224, 71', lightAlpha: 0.16,
-    desc: 'Потерте ДВП, решітка, оливкові двері й тьмяна лампа. Часто іскрить, запчастини 15 ₴.'
+    desc: 'Потерта ДВП, решітка, оливкові двері й тьмяна лампа. Часто іскрить, запчастини 15 ₴.'
   },
   {
     id: 'huinyan', tier: 1, name: 'Хуйнянь-3000', short: 'Хуйнянь', origin: 'Економ',
@@ -143,7 +143,7 @@ const BUILDING_UPGRADES = [
   {
     id: 'doors', name: 'Змастити двері', iconKey: 'door', maxLvl: 3,
     baseShift: 90, multShift: 1.7, baseCareer: 180, multCareer: 1.8,
-    desc: '+15% швидкість посадки й висадки за кожен рівень.'
+    desc: 'За рівень: посадка на 15% швидша і +3 с терпіння кожному, хто сів.'
   },
   {
     id: 'coffee', name: 'Кавомат у холі', iconKey: 'coffee', maxLvl: 3,
@@ -153,9 +153,15 @@ const BUILDING_UPGRADES = [
   {
     id: 'toolkit', name: 'Валіза механіка', iconKey: 'toolkit', maxLvl: 3,
     baseShift: 120, multShift: 1.7, baseCareer: 240, multCareer: 1.8,
-    desc: 'Швидший ремонт кабін та -50% вартості запчастин за рівень.'
+    desc: 'За рівень: поломок на 20% менше, ремонт швидший, запчастини вдвічі дешевші.'
   }
 ];
+// Що дає один рівень апгрейду, крім швидших дверей і ремонту. Дешевшими ці апгрейди не робити:
+// новачок бере їх раніше за кращий ліфт і програє швидше (docs/balance.md)
+const UPGRADE_FX = {
+  doorsCalm: 3,          // на стільки секунд більше терпіння отримує пасажир, коли сідає
+  toolkitBreakdown: 0.2  // на таку частку рідше ламаються ліфти
+};
 function getUpgradeCost(upg, lvl, mode) {
   const base = mode === 'career' ? upg.baseCareer : upg.baseShift;
   const mult = mode === 'career' ? upg.multCareer : upg.multShift;
@@ -174,7 +180,7 @@ const ARCHETYPES = {
   manager:     { label: 'Менеджер',    weight: 1, patience: 27, boardMult: 1.0,  tipMult: 1.15 },
   grandma:     { label: 'Бабуся',      weight: 1, patience: 38, boardMult: 1.35, tipMult: 0.95 },
   student:     { label: 'Студент',     weight: 1, patience: 28, boardMult: 0.80, tipMult: 1.0  },
-  courier:     { label: 'Кур’єр',      weight: 1, patience: 19, boardMult: 0.85, tipMult: 1.50 },
+  courier:     { label: "Кур'єр",      weight: 1, patience: 19, boardMult: 0.85, tipMult: 1.50 },
   fashionista: { label: 'Модниця',     weight: 1, patience: 25, boardMult: 1.0,  tipMult: 1.20 },
   builder:     { label: 'Будівельник', weight: 2, patience: 31, boardMult: 1.15, tipMult: 1.25 },
   vip:         { label: 'VIP',         weight: 1, patience: 20, boardMult: 0.90, tipMult: 2.00, isVip: true }
@@ -194,9 +200,9 @@ const SHIFT_PHASES = [
 ];
 
 const OSBB_EVENTS = [
-  { id: 'blackout', iconKey: 'bolt',  title: 'МІНІ-БЛЕКАУТ',    sub: '1 ліфт на генераторі • Чайові ×1.5', color: '#f59e0b', dur: 15 },
-  { id: 'vip_wave', iconKey: 'crown', title: 'VIP-ДЕЛЕГАЦІЯ',   sub: 'Наплив VIP-гостей на верхні поверхи!', color: '#facc15', dur: 15 },
-  { id: 'delivery', iconKey: 'box',   title: 'ГОДИНА ДОСТАВОК', sub: 'Хвиля кур’єрів на 1-му • Чайові ×1.5', color: '#fb923c', dur: 15 }
+  { id: 'blackout', iconKey: 'bolt',  title: 'МІНІБЛЕКАУТ',    sub: 'Чайові ×1.5 • Працює 1 ліфт', color: '#f59e0b', dur: 15 },
+  { id: 'vip_wave', iconKey: 'crown', title: 'VIP-ДЕЛЕГАЦІЯ',   sub: 'Їдуть нагору!', color: '#facc15', dur: 15 },
+  { id: 'delivery', iconKey: 'box',   title: 'ГОДИНА ДОСТАВОК', sub: 'Чайові ×1.5', color: '#fb923c', dur: 15 }
 ];
 
 // Пізня кар'єра: після дня afterDay будинок щодня трохи важчий, і так без межі.
@@ -235,7 +241,7 @@ const CARD_GROUPS = [
   { id: 'paid', label: 'За гроші', color: '#fbbf24', cards: [
     { id: 'insurance', name: 'Страховка ОСББ', short: 'Страховка', plus: 'Перші 2 втрати не забирають сердець', price: 1.2, fx: { shield: 2 } },
     { id: 'turbo', name: 'Турборежим', short: 'Турбо', plus: 'Ліфти на 20% швидші', price: 1, fx: { speed: 1.2 } },
-    { id: 'treat', name: 'Кава для всього під’їзду', short: 'Кава всім', plus: 'Терпіння +25%', price: 1, fx: { patience: 1.25 } },
+    { id: 'treat', name: "Кава для всього під'їзду", short: 'Кава всім', plus: 'Терпіння +25%', price: 1, fx: { patience: 1.25 } },
     { id: 'crew', name: 'Бригада на весь день', short: 'Бригада', plus: 'Жодної поломки', price: 1, fx: { breakdown: 0 } },
     { id: 'party', name: 'Свято двору', short: 'Свято', plus: 'Очки за доставку +50%', price: 1.2, fx: { score: 1.5 } }
   ] }
@@ -249,31 +255,31 @@ function getCardPrice(card, day) {
 
 // Перший урок: гравець сам забирає і відвозить одного пасажира. Логіка в js/tutorial.js
 const LESSON_TEXTS = {
-  pickup:   f => ({ title: `На ${f}-му поверсі чекають`, desc: 'Дотик туди, де світиться, і ліфт поїде.' }),
-  openHere: () => ({ title: 'Пасажир уже поруч', desc: 'Дотик до кабіни, і двері відчиняться.' }),
+  pickup:   f => ({ title: `На ${f}-му поверсі чекають`, desc: 'Тисни туди, де світиться, і ліфт поїде.' }),
+  openHere: () => ({ title: 'Пасажир уже поруч', desc: 'Тисни на кабіну, і двері відчиняться.' }),
   coming:   () => ({ title: 'Ліфт уже їде', desc: 'Двері відчиняться самі, і пасажир зайде.' }),
-  deliver:  f => ({ title: `Пасажиру на ${f}-й поверх`, desc: 'Номер видно над ним. Дотик туди!' }),
+  deliver:  f => ({ title: `Пасажиру на ${f}-й поверх`, desc: 'Номер видно над ним. Тисни туди!' }),
   riding:   () => ({ title: 'Їдемо', desc: 'Що швидше, то більші чайові.' }),
-  broken:   () => ({ title: 'Ліфт зламався', desc: 'Кілька дотиків до кабіни його полагодять.' }),
-  done:     () => ({ title: 'Перші чайові!', desc: 'На них купують нові шахти й кращі ліфти.' })
+  broken:   () => ({ title: 'Ліфт зламався', desc: 'Натисни на кабіну кілька разів.' }),
+  done:     () => ({ title: 'Перші чайові!', desc: 'Купуй за них нові шахти й кращі ліфти.' })
 };
 
 // Підказки перших змін. Кожна з'являється вчасно, найбільше двічі, і зникає назавжди, щойно гравець зробив це сам
 const HINT_MAX_SHOWS = 2;
 const HINT_GAP = 6; // секунд тиші між підказками
 const HINT_TEXTS = {
-  broken: { title: 'Ліфт зламався', desc: 'Кілька дотиків до кабіни, і знову обрати поверх.', ttl: 10 },
-  red:    { title: 'Комусь уривається терпець', desc: 'Хто почервонів, той скоро піде. Спершу по нього.', ttl: 7 },
+  broken: { title: 'Ліфт зламався', desc: 'Натисни на кабіну кілька разів і знову обери поверх.', ttl: 10 },
+  red:    { title: 'Комусь уривається терпець', desc: 'Хто почервонів, той скоро піде. Забери його першим.', ttl: 7 },
   shaft:  { title: 'Вистачає на нову шахту', desc: 'Ще один ліфт, і черги коротші.', ttl: 14, btn: 'Відкрити' },
   lift:   { title: 'Вистачає на кращий ліфт', desc: 'Він швидший, і чайові більші.', ttl: 14, btn: 'Обрати' },
-  queue:  { title: 'Можна наперед', desc: 'Поки ліфт їде, можна додати ще до трьох зупинок.', ttl: 8 }
+  queue:  { title: 'Плануй наперед', desc: 'Поки ліфт їде, додай ще до трьох зупинок.', ttl: 8 }
 };
 
 // Шпаргалка за кнопкою «Як грати» на паузі
 const HELP_ROWS = [
-  { iconKey: 'tutTouch',  text: 'Дотик до поверху в шахті - ліфт їде туди. Можна додати до трьох зупинок, а повторний дотик зупинку прибирає. Кабіну можна й потягнути пальцем.' },
-  { iconKey: 'tutUsers',  text: 'Над пасажиром - номер його поверху. Кільце навколо показує, скільки ще чекатиме.' },
-  { iconKey: 'crown',     text: 'VIP і червоні сідають першими. Кур’єр поспішає, але платить більше. Будівельник займає два місця.' },
-  { iconKey: 'tutWrench', text: 'Ліфт іскрить - кілька дотиків до кабіни його полагодять. Після ремонту треба знову обрати поверх.' },
-  { iconKey: 'tutShop',   text: 'На чайові в магазині купують шахти, ліфти й апгрейди будинку.' }
+  { iconKey: 'tutTouch',  text: 'Тисни на поверх у шахті, і ліфт поїде туди. Можна додати до трьох зупинок, а повторний дотик зупинку прибирає. Кабіну можна й тягнути пальцем.' },
+  { iconKey: 'tutUsers',  text: 'Над пасажиром - номер його поверху. Кільце навколо показує, скільки він іще чекатиме.' },
+  { iconKey: 'crown',     text: "VIP і червоні сідають першими. Кур'єр поспішає, але платить більше. Будівельник займає два місця." },
+  { iconKey: 'tutWrench', text: 'Ліфт іскрить - натисни на кабіну кілька разів, щоб полагодити його. Після ремонту знову обери поверх.' },
+  { iconKey: 'tutShop',   text: 'За чайові купуй у магазині шахти, ліфти й апгрейди будинку.' }
 ];

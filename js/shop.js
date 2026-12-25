@@ -85,7 +85,7 @@ function renderShop() {
 
     const curShaft = state.shafts[shopSelectedShaft];
     if (curShaft.locked) {
-      body.innerHTML = '<div class="p-6 text-center text-sm text-slate-300">Щоб поставити сюди ліфт, спершу відкрийте шахту кнопкою вище.</div>';
+      body.innerHTML = '<div class="p-6 text-center text-sm text-slate-300">Щоб поставити сюди ліфт, спершу відкрий шахту кнопкою вище.</div>';
       return;
     }
 
@@ -158,7 +158,7 @@ function renderShop() {
         if (!installLift(shopSelectedShaft, bid)) return;
         pendingInstallFx.push({ shaftIdx: shopSelectedShaft, color: b.accent, label: `${b.short}!` });
         sfx.fanfare();
-        showToast(`Встановлено ${b.name} у Шахту ${shopSelectedShaft + 1}!`);
+        showToast(`Встановлено ${b.name} у шахту ${shopSelectedShaft + 1}!`);
         updateHUD(); renderShop();
       });
     });
@@ -200,7 +200,7 @@ function renderShop() {
         const up = BUILDING_UPGRADES.find(u => u.id === id);
         if (!buyUpgrade(id)) return;
         sfx.fanfare();
-        showToast(`${up.name} покращено до рівня ${state.upgrades[id]}!`);
+        showToast(`«${up.name}»: тепер рівень ${state.upgrades[id]}!`);
         updateHUD(); renderShop();
       });
     });
