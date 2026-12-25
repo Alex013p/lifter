@@ -742,6 +742,36 @@ def main():
                 page.evaluate('(() => { const s = loadCareerSave("main"); return s.day === 5 && s.coins === window.__coins && s.score === 1250 && s.upgrades.coffee === 1; })()'),
                 page.evaluate('JSON.stringify(loadCareerSave("main"))'))
 
+        # --- Одне життя: день після перерви починається з ранку, але втрачені серця не повертаються
+        page = new_page(); open_game(page); page.click('#btnStartCareer')
+        page.evaluate('''() => { state.day = 4; state.timeElapsed = 3 * CAREER_DAY_DURATION; state.coins = 300; state.lost = 2; commitCareerCheckpoint(); saveCareerProgress(); state.coins = 900;
+          spawnPassenger({ ...state.passengerTimeline.takeUntil(state.timeElapsed + 20)[0] }); state.waitingByFloor.flat().forEach(p => { p.patience = 100; }); state.waitingByFloor.flat()[0].patience = 0.001; updateGame(1 / 60); }''')
+        now = 'JSON.stringify([state.day, state.hearts, state.lost, state.coins])'; seen = [page.evaluate(now)]
+        page.reload(wait_until='load'); page.click('#btnStartCareer'); seen.append(page.evaluate(now))
+        t.check('Протокол після перерви пам’ятає втрату', page.evaluate('Object.values(state.track.marks).includes(TRACK_LOST)'), page.evaluate('JSON.stringify(state.track)'))
+        page.evaluate("() => { pickDayCard(state.cardOffer[1]); state.card = 'inspection'; state.shield = 0; handleLostPassenger(0, 0); }")
+        page.click('#btnPause'); page.click('#btnMenuFromPause'); page.click('#btnStartCareer'); seen.append(page.evaluate(now))
+        page.evaluate("() => { state.cardOffer = null; hideCardPicker(); state.paused = false; state.card = 'insurance'; state.shield = 1; handleLostPassenger(0, 0); returnToMenu(); }")
+        page.click('#btnStartCareer'); seen.append(page.evaluate(now))
+        t.check('Перезавантаження й вихід у меню не повертають серця, а день починається з ранку', seen == ['[4,4,3,900]', '[4,4,3,300]', '[4,2,4,300]', '[4,2,5,300]'], str(seen))
+        page.evaluate("() => { returnToMenu(); const { lost, track, ...old } = JSON.parse(localStorage.getItem(LS_CAREER_SAVE)); lsSet(LS_CAREER_SAVE, JSON.stringify(old)); }")
+        page.click('#btnStartCareer'); page.evaluate("() => { pickDayCard(state.cardOffer[1]); state.card = null; state.shield = 0; handleLostPassenger(0, 0); returnToMenu(); }")
+        page.click('#btnStartCareer')
+        t.check('Старе збереження без лічильника втрат теж пам’ятає серця', page.evaluate(now) == '[4,1,null,300]', page.evaluate(now))
+        page.evaluate("() => { pickDayCard(state.cardOffer[1]); state.card = null; state.shield = 0; endGame = () => { throw new Error('гру закрили'); }; try { handleLostPassenger(0, 0); } catch {} }")
+        page.reload(wait_until='load')
+        t.check('Останнє серце завершує кар’єру, навіть якщо гру закрили ще до звіту', page.evaluate('getCareerStartPlan().save === null'))
+        page.click('#btnStartCareer')
+        t.check('Після цього кар’єра починається з дня 1', page.evaluate(now) == '[1,5,0,0]', page.evaluate(now))
+        notes = []
+        for w in (360, 390, 412):
+            page.set_viewport_size({'width': w, 'height': 640}); page.click('#btnPause')
+            notes.append(page.evaluate('(() => { const r = pauseSeedInfo.getBoundingClientRect(); return pauseCareerNote.getClientRects().length > 0 && r.bottom <= innerHeight; })()'))
+            if shots and w == 360: page.wait_for_timeout(300); page.screenshot(path=str(shots / '1-pause-career.png'))
+            page.click('#btnResume')
+        page.evaluate('returnToMenu()'); page.click('#btnStartShift'); page.click('#btnPause')
+        t.check('Пауза кар’єри каже, що серця не повернуться, а пауза спринту - ні', all(notes) and not page.is_visible('#pauseCareerNote'), str(notes))
+
         # --- Почати спочатку й завершена власна кар'єра
         page = new_page(); open_game(page); page.click('#btnStartCareer')
         page.evaluate('() => { state.day = 6; state.timeElapsed = 5 * CAREER_DAY_DURATION; commitCareerCheckpoint(); saveCareerProgress(); }')
@@ -1102,7 +1132,7 @@ def main():
         if page.is_visible('#seedChallengeBanner') or page.errors: bad.append('посилання у відкритій грі')
         t.check('Старі посилання на бліц і лігу відкривають звичайне меню з поясненням', not bad, '; '.join(bad))
         today = page.evaluate('getDailyCode()'); open_game(page, f'#shift={today}&beat=Олег:900'); text = page.inner_text('#seedChallengeText'); page.click('#btnStartShift')
-        t.check('Старий виклик на зміну дня - звичайна дуель у спринті', text == 'Дуель проти Олег: побий 900 у спринті' and page.evaluate('state.duel.score === 900 && state.dailyDay === null') and not page.errors, text)
+        t.check('Старий виклик на зміну дня - звичайна дуель у спринті', text == 'Тебе викликає Олег: побий 900 у спринті' and page.evaluate('state.duel.score === 900 && state.dailyDay === null') and not page.errors, text)
         page.evaluate("() => { state.score = 950; endGame(); }"); text = page.evaluate('buildChallengeText(lastEndSummary)')
         if page.is_visible('#endDaily') or page.is_visible('#endLeague') or 'Спринт 3:00' not in text or page.evaluate('getProtocolMode(lastEndSummary)') != 'Спринт': bad.append(text)
         page.evaluate('returnToMenu()')
@@ -1342,6 +1372,44 @@ def main():
           for (const score of [700, 800]) await LeaderboardService.submit({ ...rec, score }); await LeaderboardService.pendingSubmit; }''')
         t.check('Спільний рейтинг: найкращий результат, зіграний до запуску, теж потрапляє в хмару',
                 [r['score'] for r in cloud['shift'].values() if r['nickname'] == 'Богдан'] == [2000], str(cloud['shift']))
+
+        # --- Новачок вписав нікнейм після першої гри: рекорд і місце в рейтингу переходять на нове ім'я
+        fresh = cloud_page(fake_firebase)
+        fresh.fill('#nicknameInput', 'Диспетчер 4721'); fresh.click('#btnStartShift')
+        for score in (1500, 3000): fresh.evaluate('async score => { state.score = score; state.delivered = 40; endGame(); await LeaderboardService.pendingSubmit; }', score); fresh.evaluate("startGame('shift', { seed: state.seed })")
+        fresh.evaluate('''() => { returnToMenu(); lsSet(LS_LB, JSON.stringify([...Array(12)].map((_, i) => ({ nickname: playerNickname, mode: 'shift', seed: 'NW' + i, score: 100 + i, bestLift: 'KONE DX', delivered: 40, cleanTrips: 1, day: 1, ts: i + 1, sent: true })).concat(LeaderboardService.getLocal()))); }''')
+        fresh.wait_for_timeout(450); fresh.fill('#nicknameInput', 'Соломія'); fresh.locator('#nicknameInput').blur()
+        led = fresh.evaluate('getMenuLedLines().join()'); fresh.evaluate('async () => { await LeaderboardService.pendingSubmit; }')
+        texts = [board(fresh), board(cloud_page(fake_firebase))]
+        t.check('Рекорд новачка переходить на вписаний нікнейм, у меню й у таблиці', 'Рекорд спринту 3000' in led and all(x.count('Соломія') == 1 and 'Диспетчер' not in x for x in texts), str([led, texts]))
+        sent = len(cloud['shift']); fresh.evaluate("async () => { closeLeaderboard(); setNickname('Соломія'); setNickname('Інше ім’я'); await LeaderboardService.pendingSubmit; }")
+        t.check('Перенесений рекорд надсилається раз, а зміна власного нікнейма чужих рекордів не забирає', len(cloud['shift']) == sent and fresh.evaluate("getOwnBest('shift', 'Соломія') === 3000 && getOwnBest('shift', 'Інше ім’я') === null"))
+        moved = fresh.evaluate('''() => { LeaderboardService.isCloud = false; const rec = { mode: 'shift', seed: 'AB23', bestLift: 'KONE DX', delivered: 40, cleanTrips: 1, day: 1 };
+          lsSet(LS_LB, JSON.stringify([{ ...rec, nickname: 'Диспетчер 1111', score: 900, ts: 1 }, { ...rec, nickname: 'Оля', score: 700, ts: 2 }, { ...rec, nickname: 'Диспетчер 1111', seed: 'CD45', score: 50, ts: 3 }]));
+          LeaderboardService.claimReadyRecords('Диспетчер 2222'); const before = getOwnBest('shift', 'Оля'); LeaderboardService.claimReadyRecords('Оля');
+          return [before, LeaderboardService.getLocal().map(r => `${r.nickname} ${r.seed} ${r.score}`).join()]; }''')
+        t.check('Рекорди об’єднуються без повторів, а готовий нікнейм нічого не забирає', moved == [700, 'Оля AB23 900,Оля CD45 50'], str(moved))
+
+        # --- Звіт дуелі й кар'єри
+        bad = []
+        for vp in (SMALL, PHONE):
+            for score, want in ((5880, 'Дуель програно\nМикола Довгонікий: 6200, забракло 320 очок'), (6199, 'Дуель програно\nМикола Довгонікий: 6200, забракло 1 очка'), (6200, 'Нічия!\nМикола Довгонікий: 6200, у тебе стільки ж'), (6620, 'Дуель виграно!\nМикола Довгонікий: 6200, твій рахунок: 6620')):
+                page = new_page(viewport=vp); open_game(page)
+                page.evaluate("s => { startGame('shift', { seed: 'ABCD', duel: { nick: 'Микола Довгонікий', score: 6200 } }); state.duel.beaten = true; state.score = s; state.newResidents = ['grandma', 'vip']; endGame(); }", score)
+                text, box = page.inner_text('#endSubtitle'), page.evaluate("[gameOverModal.scrollHeight - innerHeight, endPicture.getBoundingClientRect().height]")
+                if text != want or box[0] > 0 or box[1] < 200: bad.append(f'{vp["width"]}: {text} {box}')
+                if shots and score == 5880: page.wait_for_timeout(1500); page.screenshot(path=str(shots / f'7-report-lost-{vp["width"]}.png'))
+                page.context.close()
+        t.check('Звіт дуелі каже, хто виграв і скільки забракло', not bad, '; '.join(bad))
+        page = new_page(viewport=SMALL); open_game(page)
+        page.click('#btnStartCareer'); page.evaluate('() => { state.day = 7; state.score = 8200; state.hearts = 0; endGame(); }'); page.wait_for_timeout(450)
+        keys = "() => [...document.querySelectorAll('.report-keys button')].filter(b => b.offsetParent).map(b => b.innerText.trim())"
+        own = page.evaluate(keys)
+        if shots: page.wait_for_timeout(1500); page.screenshot(path=str(shots / '7-report-career-360.png'))
+        page.click('#btnPlayNewSeed'); again = page.evaluate("state.mode === 'career' && state.day === 1 && state.careerSlot === 'main'")
+        page.evaluate("() => { startGame('career', { seed: 'ABCD', duel: { nick: 'Олег', score: 900 }, careerSlot: 'challenge' }); state.hearts = 0; endGame(); }"); other = page.evaluate(keys)
+        page.evaluate("() => { startGame('shift'); endGame(); }"); sprint = page.evaluate(keys)
+        t.check('Звіт власної кар’єри має одну кнопку, щоб почати знову', own == ['Поділитися з друзями', "Почати кар'єру знову", 'Лідери', 'Меню'] and again and other[1:3] == ['↺ Переграти', "Моя кар'єра"] and sprint[1:3] == ['↺ Переграти', 'Нова зміна'], str([own, again, other, sprint]))
 
         # --- Кнопки під шахтами: один дотик міняє ліфт, гра йде далі, випадкових купівель немає
         spot_of = '''i => { const r = document.querySelector(`[data-buy-next="${i}"]`).getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2]; }'''
