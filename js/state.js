@@ -217,7 +217,7 @@ function updateInfoStrip() {
     iconEl.innerHTML = '';
     titleEl.textContent = 'Година пік';
     titleEl.style.color = '';
-    subEl.textContent = 'Тисніть у потрібну шахту або тягніть кабіну';
+    subEl.textContent = 'Тисни на поверх у шахті або тягни кабіну';
     rightEl.innerHTML = '';
     return;
   }
