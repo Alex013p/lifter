@@ -138,7 +138,7 @@ function getMenuLedLines() {
     lines.push(`${formatDays(streak)} поспіль`);
     lines.push(isStreakOnSickLeave() ? 'Зіграй зміну дня сьогодні' : getSickLeaveNote());
   }
-  if (save) lines.push(`Кар'єра: день ${save.day}, ${save.coins} ₴`);
+  if (save) lines.push("Кар'єра чекає на тебе");
   if (best) lines.push(`Рекорд спринту ${best}`);
   return lines.length ? lines : ['Ліфти чекають на тебе'];
 }
