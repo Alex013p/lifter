@@ -30,7 +30,7 @@ canvas.addEventListener('pointerdown', (e) => {
     shaftHintTimer = 0.75;
     if (!shownManualHint) {
       shownManualHint = true;
-      showToast('Тисніть у потрібну шахту або тягніть кабіну!');
+      showToast('Тисни на поверх у шахті або тягни кабіну!');
     }
     return;
   }

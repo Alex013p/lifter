@@ -3,7 +3,7 @@
 // =========================================================================
 // Звук руху: у кожного ліфта свій. Гра сама складає короткий відрізок і крутить його по колу, доки кабіна їде.
 // Усі тони з одного ладу (до, ре, мі, соль, ля), тому три різні ліфти разом не фальшивлять.
-// level - гучність (підібрано так, щоб на слух усі були однакові), spin - за скільки секунд двигун розганяється,
+// level - гучність (підібрано так, щоб на слух усі були схожі, а перші ліфти, які чути найдовше, трохи тихіші), spin - за скільки секунд двигун розганяється,
 // from - з якої частки тону починає, fade - як швидко стихає після зупинки.
 const MOTOR_SECONDS = 4;
 const MOTOR_RATE = 22050;
@@ -11,7 +11,7 @@ const MOTOR_SAMPLES = MOTOR_SECONDS * MOTOR_RATE;
 
 const MOTOR_SOUNDS = {
   // Старий двигун бурчить, а кабіна стукає на стиках рейок
-  sovlift: { level: 0.036, spin: 0.16, from: 0.72, fade: 0.06, build(out) {
+  sovlift: { level: 0.028, spin: 0.16, from: 0.72, fade: 0.06, build(out) {
     const growl = loopWave(25);
     [[130.8, 0.7], [261.6, 0.8], [392, 0.6], [523.3, 0.4], [784, 0.2]].forEach(([hz, vol], n) => {
       const tone = loopWave(hz, n * 0.16);
@@ -23,7 +23,7 @@ const MOTOR_SOUNDS = {
     }
   } },
   // Дешевий моторчик дзижчить, тон плаває, шестерня дрібно цокає
-  huinyan: { level: 0.027, spin: 0.05, from: 0.85, fade: 0.05, build(out) {
+  huinyan: { level: 0.021, spin: 0.05, from: 0.85, fade: 0.05, build(out) {
     const wobble = loopWave(5.5);
     [[196, 1], [392, 0.3], [588, 0.42], [980, 0.2], [1372, 0.09]].forEach(([hz, vol]) => {
       const tone = loopWave(hz);
@@ -38,7 +38,7 @@ const MOTOR_SOUNDS = {
     addSound(out, i => air[i] * (0.82 + 0.18 * wave(i)) + 0.2 * tone(i));
   } },
   // Низьке рівне муркотіння дорогого авто
-  schindler: { level: 0.037, spin: 0.14, from: 0.78, fade: 0.10, build(out) {
+  schindler: { level: 0.032, spin: 0.14, from: 0.78, fade: 0.10, build(out) {
     const purr = loopWave(20), swell = loopWave(0.5);
     [[110, 0.4], [220, 0.9], [330, 0.7], [440, 0.45], [660, 0.18]].forEach(([hz, vol], n) => {
       const tone = loopWave(hz, n * 0.11);

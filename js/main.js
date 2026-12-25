@@ -33,7 +33,7 @@ document.getElementById('btnResetCareerSave').addEventListener('click', () => {
   sfx.init(); sfx.click();
   clearCareerSave(getCareerStartPlan().careerSlot);
   refreshStartCareerCard();
-  showToast("Прогрес Кар'єри скинуто");
+  showToast("Прогрес кар'єри скинуто");
 });
 
 document.getElementById('btnClearSeed').addEventListener('click', () => {
