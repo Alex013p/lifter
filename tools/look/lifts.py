@@ -69,21 +69,22 @@ def frame(b,w):
     if b=='schindler': box(glow('kr',(1,.12,.16),5),-x+.08,x-.08,-.126,-.118,.088,.10)
 def leaf(b,w):
     m=fmat(b) if b in('sovlift','huinyan') else brushed('lf',{'otis':(.84,.87,.91),'schindler':(.30,.26,.28),'kone':(.55,.70,.78)}[b],.25); x=w/2
-    if b in('sovlift','huinyan'): a,z0,z1=.30*w,.98,1.78
+    if b in('sovlift','huinyan'): a,z0,z1=.36*w,.86,1.90 # вікно на висоті облич: крізь нього видно, хто їде
     else: a,z0,z1=x-.065,.16,CH-.32
     box(m,-x,-a,-.03,0,0,CH); box(m,a,x,-.03,0,0,CH); box(m,-a,a,-.03,0,0,z0); box(m,-a,a,-.03,0,z1,CH)
     if b=='sovlift':
-        for q in(.12,.55): box(m,-x+.12,x-.12,-.045,-.03,q,q+.33,.012)
+        for q in(.12,.48): box(m,-x+.12,x-.12,-.045,-.03,q,q+.29,.012)
     e=plain('eg',(.10,.10,.11),.7)
     for a0,a1,z_0,z_1 in((-a,-a+.018,z0,z1),(a-.018,a,z0,z1),(-a,a,z0,z0+.018),(-a,a,z1-.018,z1)): box(e,a0,a1,-.036,-.028,z_0,z_1)
 R=(1.2,1.6,2.1)
 def extl(): world(.7,(.92,.95,1)); area('k',(-1.5,-4,4),(0,0,1),170,1.6)
+def door(b): reset(); people._mats.clear(); leaf(b,CH*.8); extl(); save(cam(CH*.8,CH,24,True),f'{b}-door')
 def do(b):
     for i,r in enumerate(R):
         w=CH*r
         reset(); people._mats.clear(); cab(b,w); world({'sovlift':.42,'huinyan':.45,'otis':.30,'schindler':.22,'kone':.20}[b],(1,.94,.84) if b=='sovlift' else (.92,.96,1)); save(cam(w,CH,40,False),f'{b}-in{i}')
         reset(); people._mats.clear(); frame(b,w); extl(); save(cam(w,CH,24,True),f'{b}-fr{i}')
-    reset(); people._mats.clear(); leaf(b,CH*.8); extl(); save(cam(CH*.8,CH,24,True),f'{b}-door')
+    door(b)
 def shaft():
     global PX
     FHm=2.75; W=8.4

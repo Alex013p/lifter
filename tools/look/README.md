@@ -8,6 +8,7 @@
 | `people.py` | Одяг, зачіски й речі пасажирів і рідкісних сусідів: таблиця `A`, пози - `armpose` |
 | `figures.py` | Кадри пасажирів: спокійний, годинник, злий, шість кроків. Окремо світло справа |
 | `faces.py` | Портрети для черги: голова й плечі, три настрої (спокійний, нервує, злий) |
+| `cabin.py` | Люди в кабіні по пояс: 11 кадрів, від позіхання до радості. Пози й вирази - таблиця `ACTS` |
 | `rooms.py` | Коридори восьми поверхів: рівне світло й окремі шари лампи, ліфта, низького та високого сонця |
 | `lifts.py` | Кабіни, рами й двері п'яти ліфтів, шахта, підвал, приямок |
 | `newyear.py` | Новорічні прикраси: ті самі коридори й підвал з ялинкою, вінками й гірляндами, ялинка на даху |
@@ -23,6 +24,7 @@ cd tools/look
 P=../../.cache/look/env/bin/python
 $P figures.py manager,grandma,student,courier,fashionista,builder,vip   # близько 2 хвилин
 $P faces.py manager,grandma,student,courier,fashionista,builder,vip,osbbhead,sofa,dogwalker,plumber,robe  # близько 2 хвилин
+$P cabin.py manager,grandma,student,courier,fashionista,builder,vip,osbbhead,sofa,dogwalker,plumber,robe  # близько 4 хвилин
 $P figures.py osbbhead,sofa,dogwalker,plumber,robe                       # рідкісні сусіди
 $P album.py manager,grandma,student,courier,fashionista,builder,vip,osbbhead,sofa,dogwalker,plumber,robe
 $P rooms.py 1,2,3,4,5,6,7,8 amb,lamp,side,low,high 24                    # близько 4 хвилин
