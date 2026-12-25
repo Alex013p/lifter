@@ -32,7 +32,7 @@ for (const f of ['config', 'timeline', 'save', 'album', 'state', 'cards', 'engin
 // Малювання та інтерфейс боту не потрібні
 vm.runInContext(`
   getCabCenter = () => ({ x: 0, y: 0 }); floorToY = () => 0;
-  updateHUD = showToast = announceRareGuest = updateInfoStrip = launchFlyingCoins = spawnSparks = spawnSmoke = addPopup = saveCareerProgress = showCardPicker = hideCardPicker = () => {};
+  updateHUD = showToast = announceRareGuest = updateInfoStrip = launchFlyingCoins = spawnSparks = spawnSmoke = addPopup = saveCareerProgress = countShiftEnd = showCardPicker = hideCardPicker = () => {};
   endGame = () => { state.gameOver = true; };
   meetResident = p => botHooks.met(p);
   { const lost = handleLostPassenger; handleLostPassenger = (x, y) => { botHooks.lost(); lost(x, y); }; }

@@ -1162,6 +1162,68 @@ def main():
             page.context.close()
         t.check('Ліга: табличка в меню нічого не перекриває', not blocked, '; '.join(blocked))
 
+        # --- Лічильник гравців: замість бази відповідає тест
+        page = new_page(viewport=SMALL); open_game(page)
+        t.check('Лічильник гравців: перевірки на своєму комп\'ютері нікого не рахують', page.evaluate('STATS_DB_URL') == '')
+        stats_config = re.sub(r"const STATS_DB_URL = .*", "const STATS_DB_URL = 'https://lifter.test';", config)
+        stats, sent = {}, []
+        def fake_stats(route):
+            req = route.request
+            if req.method == 'PATCH':
+                date, body = req.url.split('/stats/')[1].split('.json')[0], json.loads(req.post_data)
+                sent.append(body)
+                for m in body: stats.setdefault(date, {})[m] = stats.get(date, {}).get(m, 0) + 1
+            route.fulfill(content_type='application/json', body=json.dumps(stats), headers={**cors, 'Access-Control-Allow-Methods': '*', 'Access-Control-Allow-Headers': '*'})
+        def stats_page(iso, known=False, handler=fake_stats):
+            page = new_page()
+            page.route('**/js/config.js*', lambda r: r.fulfill(content_type='text/javascript', body=stats_config))
+            page.route('https://lifter.test/**', handler)
+            set_date(page, iso); open_game(page)
+            if not known: page.evaluate('localStorage.clear()')
+            return page
+        def counted(page):
+            page.evaluate('statsQueue'); return json.loads(json.dumps(stats))
+        page = stats_page('2026-12-25T10:00:00Z')
+        page.click('#btnStartShift'); page.click('#btnCoachClose'); first = counted(page)
+        page.click('#btnPause'); page.click('#btnMenuFromPause'); page.click('#btnStartShift')
+        t.check('Лічильник гравців: нова людина рахується один раз, навіть якщо починала двічі', first == counted(page) == {'2026-12-25': {'people': 1, 'fresh': 1}}, str(stats))
+        finish(page, 500); once = counted(page)
+        for _ in range(3): page.click('#btnReplaySameSeed'); finish(page, 600)
+        t.check('Лічильник гравців: «дограли» й «ще раз» рахуються один раз за день', once['2026-12-25'].get('again') is None
+                and counted(page) == {'2026-12-25': {'people': 1, 'fresh': 1, 'finished': 1, 'again': 1}}, str(stats))
+        at(page, '2026-12-26T10:00:00Z'); page.click('#btnStartShift')
+        t.check('Лічильник гравців: назавтра та сама людина рахується знову, але вже не як нова', counted(page)['2026-12-26'] == {'people': 1}, str(stats))
+        stats.clear(); page = stats_page('2026-12-25T10:00:00Z', known=True); page.click('#btnStartCareer')
+        page.evaluate('() => { state.timeElapsed = CAREER_DAY_DURATION - 0.01; updateGame(0.05); pickDayCard(state.cardOffer.find(id => state.coins >= getCardPrice(CARD_MAP[id], state.day))); }')
+        t.check("Лічильник гравців: завершений день кар'єри - це дограна зміна, а давній гравець - не новий", counted(page) == {'2026-12-25': {'people': 1, 'finished': 1}}, str(stats))
+        stats.clear(); page = stats_page('2026-12-25T21:58:00Z', handler=lambda r: r.abort())  # за дві хвилини до київської півночі
+        page.click('#btnStartShift'); page.click('#btnCoachClose'); counted(page)
+        set_date(page, '2026-12-25T22:01:00Z'); page.evaluate("getDailyDay = () => Date.UTC(2026, 11, 26) / 864e5")
+        finish(page, 500); counted(page)
+        page.unroute('https://lifter.test/**'); page.route('https://lifter.test/**', fake_stats)
+        offline_ok = not stats; page.click('#btnPlayNewSeed')
+        t.check("Лічильник гравців: без зв'язку й через північ нічого не губиться і не подвоюється", offline_ok and not page.errors
+                and counted(page) == {'2026-12-25': {'people': 1, 'fresh': 1, 'finished': 1}, '2026-12-26': {'people': 1}}, str(stats))
+        t.check('Лічильник гравців: у базу йде лише «плюс один», без нікнейму й інших даних', sent and all(
+                m in ('people', 'fresh', 'finished', 'again') and v == {'.sv': {'increment': 1}} for body in sent for m, v in body.items()), str(sent))
+        stats.clear(); page = stats_page('2026-12-25T10:00:00Z', known=True); broken = []
+        for wait in ('5', '{"2026-12-25":5}', '"x"', 'null'):
+            for done in ('[]', '["people"]'):
+                page.evaluate("v => lsSet(LS_STATS, v)", f'{{"day":{page.evaluate("getDailyDay()")},"done":{done},"wait":{wait}}}')
+                page.click('#btnStartShift'); finish(page, 500)
+                if page.errors or not page.is_visible('#gameOverModal'): broken.append(wait + done)
+                page.evaluate('returnToMenu()')
+        t.check('Лічильник гравців: пошкоджена пам\'ять телефона не зупиняє гру', not broken, str(broken + page.errors[:1]))
+        # Сторінка для власника
+        stats.update({'2026-12-25': {'people': 12, 'fresh': 9, 'finished': 6, 'again': 3}, '2026-12-24': {'people': 1204, 'fresh': 1100, 'finished': 640, 'again': 210}})
+        page = new_page(viewport=SMALL); page.route('**/js/config.js*', lambda r: r.fulfill(content_type='text/javascript', body=stats_config))
+        page.route('https://lifter.test/**', fake_stats); set_date(page, '2026-12-25T10:00:00Z')
+        page.goto(url.replace('index.html', 'stats.html')); page.wait_for_selector('table')
+        rows = [re.sub(r'\s+', ' ', r).strip() for r in page.locator('tbody tr').all_inner_texts()]
+        t.check('Сторінка з числами показує дні й частки', rows == ['Сьогодні 12 9 75% 6 50% 3 50%', '24 грудня 1204 1100 91% 640 53% 210 33%'] and not page.errors, str(rows + page.errors))
+        t.check('Сторінка з числами вміщується на екран 360 пікселів', page.evaluate('document.documentElement.scrollWidth <= innerWidth'))
+        if shots: page.screenshot(path=str(shots / '8-stats.png'), full_page=True)
+
         # --- Вигляд і швидкодія зі справжнім циклом анімації
         for old in list(browser.contexts): old.close()  # забуті сторінки теж малюють і псують замір
         page = new_page(manual=False); open_game(page, '#shift=ABCD')
