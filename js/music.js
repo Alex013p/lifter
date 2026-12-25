@@ -220,9 +220,9 @@ const music = new MusicBox();
 
 // Кнопка звуку на паузі ходить по колу: звук є - без музики - без звуку
 function cycleSound() {
-  if (sfx.muted) { sfx.muted = false; music.off = false; }
+  if (sfx.muted) { sfx.setMuted(false); music.off = false; }
   else if (!music.off) music.off = true;
-  else sfx.muted = true;
+  else sfx.setMuted(true);
   lsSet(LS_MUTE, sfx.muted ? '1' : '0');
   lsSet(LS_MUSIC, music.off ? '0' : '1');
 }

@@ -265,6 +265,16 @@ def main():
           });
           const song = () => Math.floor(music.step / SONG_STEPS) % MUSIC_SONGS.length, seen = [];
           for (let d = 1; d <= 3; d++) { state.day = d; music.update(); seen.push(song()); }
+          let starts = 0; const go = MOTOR_SOUNDS.sovlift.go, sh = state.shafts[0];
+          MOTOR_SOUNDS.sovlift.go = () => { starts++; };
+          updateMotorSounds(); sh.state = 'moving'; sh.targetFloor = 8; updateMotorSounds();
+          state.paused = true; updateMotorSounds(); state.paused = false; updateMotorSounds();
+          if (starts !== 1 || !sfx.motors[0]) bad.push(`після паузи ліфт рушає вдруге: ${starts}`);
+          MOTOR_SOUNDS.sovlift.go = go;
+          music.off = true; cycleSound(); await new Promise(r => setTimeout(r, 400));
+          if (!sfx.muted || sfx.master.gain.value > 0.01) bad.push('без звуку ще чути відлуння');
+          cycleSound(); await new Promise(r => setTimeout(r, 400));
+          if (sfx.muted || sfx.master.gain.value < SOUND_LEVEL * 0.95) bad.push('звук не повернувся');
           if (new Set(seen).size < 3) bad.push(`дні кар'єри починаються з мелодій ${seen}`);
           return bad;
         }""")

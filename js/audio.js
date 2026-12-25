@@ -43,11 +43,11 @@ const MOTOR_SOUNDS = {
   }, go(s, pan) { s.puff(420, 0.34, 0.06, { to: 1100, attack: 0.12, pan }); } },
   // Дорогий: оксамитовий низький акорд, що повільно дихає
   schindler: { level: 0.012, spin: 0.16, from: 0.82, fade: 0.12, build(out) {
-    const air = loopNoise(() => 280);
-    addSound(out, i => 0.5 * air[i]);
-    [[110, 0.45], [220, 0.5], [329.6, 0.4], [440, 0.16]].forEach(([hz, vol], n) => {
+    const air = loopNoise(() => 300);
+    addSound(out, i => 0.9 * air[i]);
+    [[110, 0.4], [220, 0.45], [329.6, 0.26], [440, 0.12]].forEach(([hz, vol], n) => {
       const tone = loopWave(hz, n * 0.11), breath = loopWave(0.25 * (1 + n % 2), n * 0.27);
-      addSound(out, i => vol * tone(i) * (0.7 + 0.3 * breath(i)));
+      addSound(out, i => vol * tone(i) * (0.55 + 0.45 * breath(i)));
     });
   }, go(s, pan) {
     s.note(220, 0.42, 0.034, { wave: 'warm', attack: 0.07, pan });
@@ -137,6 +137,7 @@ class SoundEngine {
     this.busy = 0;          // скільки дрібних звуків щойно пролунало
     this.busyAt = 0;
     this.motors = [];       // що зараз їде: { brandId, src, gain } за номером шахти
+    this.held = [];         // хто їхав, коли гру спинили: після паузи він не рушає вдруге
     this.motorBuffers = {}; // готові відрізки за id ліфта
   }
   init() {
@@ -190,6 +191,11 @@ class SoundEngine {
     this.noise = ctx.createBuffer(1, Math.round(ctx.sampleRate * 0.6), ctx.sampleRate);
     const data = this.noise.getChannelData(0), rnd = createMulberry32('noise');
     for (let i = 0; i < data.length; i++) data[i] = rnd() * 2 - 1;
+  }
+  // Вимкнули звук: замовкає одразу й те, що ще дозвучує
+  setMuted(muted) {
+    this.muted = muted;
+    if (this.master) this.master.gain.setTargetAtTime(muted ? 0 : SOUND_LEVEL, this.ctx.currentTime, 0.03);
   }
   vibrate(pattern) {
     try { if (navigator.vibrate) navigator.vibrate(pattern); } catch {}
@@ -270,14 +276,16 @@ class SoundEngine {
     if (!this.ctx || !this.master) return;
     const canPlay = !this.muted && this.ctx.state === 'running';
     let changed = false;
+    if (!brandIds.length && this.motors.some(Boolean)) this.held = this.motors.map(m => m && m.brandId);
     for (let i = 0; i < NUM_SHAFTS; i++) {
       const want = (canPlay && brandIds[i]) || null;
       const cur = this.motors[i];
       if ((cur ? cur.brandId : null) === want) continue;
       if (cur) this.stopMotor(cur);
-      this.motors[i] = want ? this.startMotor(want, i) : null;
+      this.motors[i] = want ? this.startMotor(want, i, this.held[i] !== want) : null;
       changed = true;
     }
+    if (canPlay && brandIds.length) this.held = [];
     // Кілька ліфтів разом не мають гудіти втричі гучніше
     const count = this.motors.filter(Boolean).length;
     if (changed && count) this.motorBus.gain.setTargetAtTime(1 / Math.sqrt(count), this.ctx.currentTime, 0.08);
@@ -290,7 +298,7 @@ class SoundEngine {
     buffer.getChannelData(0).set(buildMotorLoop(id));
     this.motorBuffers[id] = buffer;
   }
-  startMotor(brandId, shaftIdx) {
+  startMotor(brandId, shaftIdx, isDeparture = true) {
     const m = MOTOR_SOUNDS[brandId];
     const t = this.ctx.currentTime;
     this.prepareMotors([brandId]);
@@ -311,7 +319,7 @@ class SoundEngine {
     out.connect(this.motorBus);
     src.onended = () => out.disconnect();
     src.start(t, Math.random() * MOTOR_SECONDS);
-    m.go(this, this.shaftPan(shaftIdx));
+    if (isDeparture) m.go(this, this.shaftPan(shaftIdx));
     return { brandId, src, gain };
   }
   stopMotor({ brandId, src, gain }) {
@@ -328,8 +336,8 @@ class SoundEngine {
     const now = performance.now();
     if (now - this.lastUrgentAt < 2500) return;
     this.lastUrgentAt = now;
-    this.note(784, 0.09, 0.045, { wave: 'wood', pan: -0.45 });
-    this.note(784, 0.09, 0.035, { wave: 'wood', pan: -0.45, delay: 0.13 });
+    this.note(784, 0.09, 0.03, { wave: 'wood', pan: -0.45 });
+    this.note(784, 0.09, 0.024, { wave: 'wood', pan: -0.45, delay: 0.13 });
   }
   // Дзвінок прибуття: голос у кожного ліфта свій, а нота залежить від поверху. Що вище приїхав, то вище дзвенить
   brandChime(brandId, shaftIdx = 1, floor = 1, delay = 0) {
@@ -389,7 +397,7 @@ class SoundEngine {
   }
   // Монети летять жменею, а дзенькає вона один раз
   coinClink() {
-    if (!this.ctx || this.ctx.currentTime - this.lastCoinAt < 0.4) return;
+    if (!this.ctx || this.ctx.currentTime - this.lastCoinAt < 0.5) return;
     this.lastCoinAt = this.ctx.currentTime;
     const v = this.crowd(), n = 8 + Math.floor(Math.random() * 3);
     this.note(scaleHz(n), 0.07, 0.022 * v, { echo: 0.1 });
