@@ -1390,6 +1390,7 @@ def main():
           want('приїхали вчасно', seen(9, { arrivesIn: 0.5 }), 'joy1,joy2');
           want('приїхали запізно', seen(1, { arrivesIn: 0.5 }), 'angry1,angry2');
           want('блекаут', seen(9, { dark: true }), 'phone1,phone2');
+          want('блекаут біля свого поверху', seen(9, { dark: true, arrivesIn: 0.5 }), 'phone1,phone2');
           want('без руху', seen(1, { still: true }), 'angry1');
           for (const [w, h] of [[63, 47], [70, 70], [118, 70], [150, 70]]) for (const windowed of [false, true]) for (let n = 1; n <= CAB_MAX_SHOWN; n++) {
             const { meter, spots } = getCabSpots(n, w, h, windowed), name = `${n} у кабіні ${w}×${h}${windowed ? ' з віконцями' : ''}`;

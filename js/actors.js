@@ -131,10 +131,10 @@ function getCabChance(id, slot) { const v = Math.sin(id * 12.9898 + slot * 78.23
 function getCabFrame(p, t, { arrivesIn = Infinity, dark = false, still = false } = {}) {
   const mood = getMood(p), time = t + p.bobPhase, beat = still ? 0 : Math.floor(time * 3.2) % 2;
   if (mood === 2) return beat ? 'angry2' : 'angry1';
+  const slot = Math.floor(time / CAB_ACT_TIME), u = time / CAB_ACT_TIME - slot, dice = getCabChance(p.id, slot);
+  if (dark) return dice > 0.5 ? 'phone1' : 'phone2'; // застрягли: радіти зарано, навіть якщо свій поверх поруч
   // Радіє той, кого довезли вчасно: саме за таких платять більше
   if (arrivesIn < CAB_JOY_TIME && p.patience / p.maxPatience > 0.4) return still || Math.floor(time * 5) % 2 ? 'joy2' : 'joy1';
-  const slot = Math.floor(time / CAB_ACT_TIME), u = time / CAB_ACT_TIME - slot, dice = getCabChance(p.id, slot);
-  if (dark) return dice > 0.5 ? 'phone1' : 'phone2';
   if (mood === 1) return u < 0.65 ? 'watch' : 'look';
   const phone = CAB_PHONE_LOVERS[p.arch] || 0.4;
   if (dice < phone) return u > 0.5 && dice < phone * 0.6 ? 'phone2' : 'phone1';
@@ -277,7 +277,7 @@ function drawElevatorCab(c, brandId, cx, cy, w, h, opts) {
   for (let i = 0; i < capacity; i++) fillDot(c, cx + (i - (capacity - 1) / 2) * gap, dotsY + 3.8, 2.1, i >= load ? 'rgba(255,255,255,0.28)' : load >= capacity ? '#ffcf4a' : '#ffffff');
 
   if (blackoutPaused) {
-    const pauseX = low ? x + 25 : cx, pauseY = low ? cy - 1.5 : y + h - 20; // боком пауза закриває табло: стоячий ліфт і так видно де
+    const pauseX = low ? x + 25 : cx, pauseY = low ? cy - 1.5 : y - 4; // пауза закриває табло, а не обличчя: стоячий ліфт і так видно де
     fillRound(c, pauseX - 25, pauseY - 7, 50, 17, 7, '#ffcf4a');
     c.fillStyle = '#3d2300'; c.font = '800 11px Manrope, sans-serif'; c.fillText('ПАУЗА', pauseX, pauseY + 2);
   }
