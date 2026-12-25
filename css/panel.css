@@ -228,14 +228,14 @@ body:not(.sky-light) :is(#hudPanel, #liftBar) { --metal-hi: #a9afba; --metal: #8
 .ride-daily { height: 62px; align-items: center; justify-content: space-between; padding: 0 20px; font-size: 22px; }
 .ride-daily small { font-family: 'Manrope', sans-serif; font-size: 15px; }
 .ride-small { width: auto; height: auto; min-height: 50px; align-items: center; gap: 8px; padding: 6px 15px; border-radius: 18px; font-family: 'Manrope', sans-serif; font-size: 15px; box-shadow: inset 0 2px 0 rgba(255, 255, 255, 0.5), 0 4px 0 var(--ride-lo); }
-.ride-person { position: absolute; inset: -28px 0 44px; overflow: hidden; pointer-events: none; }
+.ride-person { position: absolute; inset: -28px 18% 44px; } /* голова над краєм теж натискається */
 .ride-person img { position: absolute; left: 50%; bottom: -26px; height: calc(100% + 24px); width: auto; max-width: none; translate: -50% 0; transform-origin: 50% 100%; animation: ridePeek 3.6s ease-in-out infinite; }
 .ride-shift img { left: 44%; }
 .ride-career img { animation-delay: -1.8s; }
 .ride:active img { transform: translateY(-6px); animation: none; }
 @keyframes ridePeek { 0%, 55%, 100% { transform: translateY(6px); } 68%, 86% { transform: translateY(0) rotate(-1.5deg); } }
-@keyframes rideGlow { 0%, 100% { outline-color: #ffffff; } 50% { outline-color: #ffb02e; } }
-.ride.is-lit { outline: 4px solid #ffb02e; outline-offset: 2px; animation: rideGlow 1.4s ease-in-out infinite; }
+@keyframes rideGlow { 0%, 100% { outline-color: #ffa41c; } 50% { outline-color: #b85c00; } }
+.ride.is-lit { outline: 4px solid #e07b00; outline-offset: 2px; animation: rideGlow 1.4s ease-in-out infinite; }
 @media (prefers-reduced-motion: reduce) { .ride.is-lit, .ride-person img { animation: none; } }
 .menu-dial { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 36px 14px; margin: 14px 0 22px; }
 .dial-main { grid-column: 1 / -1; }

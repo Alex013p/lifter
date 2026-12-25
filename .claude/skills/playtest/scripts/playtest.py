@@ -460,6 +460,11 @@ def main():
         t.check('У меню дві кнопки, спринт і кар’єра, і виклик друга грають тією, що світиться', not bad, '; '.join(bad))
         page = new_page(); open_game(page, '#shift=ABCD'); page.click('#btnClearSeed'); clean = page.evaluate(lit) == [] and not page.is_visible('#menuNotice'); page.click('#btnStartShift')
         t.check('Від виклику можна відмовитися й грати свій спринт', clean and page.evaluate('state.seed !== "ABCD" && !state.duel'))
+        heads = []
+        for btn in two:
+            page = new_page(); open_game(page); r = page.locator(f'#{btn}').bounding_box(); page.touchscreen.tap(r['x'] + r['width'] / 2, r['y'] - 10); heads.append(page.is_visible('#modeModal'))
+            page.context.close()
+        t.check('Дотик до голови мешканця над кнопкою теж відкриває режим', all(heads), str(heads))
 
         # --- Зі зміною дня велика кнопка запускає виклик друга, а без нього - зміну дня
         started = {}
