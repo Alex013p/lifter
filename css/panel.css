@@ -201,6 +201,8 @@
 .dial-label { margin-top: 8px; font-weight: 800; font-size: 14px; line-height: 1.2; text-align: center; white-space: nowrap; }
 .dial-main .dial-label { margin-top: 11px; }
 #btnResetCareerSave.is-asking { color: #a3141f; }
+.album-reset { grid-column: 1 / -1; justify-self: center; opacity: 0.75; }
+.album-reset.is-asking { opacity: 1; color: #ffd34d; }
 #nicknameError { margin-bottom: 6px; font-weight: 800; font-size: 14px; color: #a3141f; }
 /* Поле нікнейма - бейдж диспетчера */
 .badge { flex: 1; min-width: 0; display: flex; flex-direction: column; justify-content: center; padding: 5px 12px; border-radius: 11px; border: 2px solid #6f7683; background: #fffdf7; box-shadow: inset 0 2px 4px rgba(10, 14, 28, 0.16); }
@@ -341,6 +343,8 @@
   flex: 1; min-height: 0; overflow-y: auto; -webkit-overflow-scrolling: touch;
   display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px 12px; align-content: start; padding: 8px 16px 20px;
 }
+.album-help { grid-column: 1 / -1; padding: 11px 14px 12px; font-weight: 600; font-size: 14px; line-height: 1.35; }
+.album-help p { margin: 5px 0 0; }
 .album-card { transform: rotate(-1.4deg); }
 .album-card:nth-child(3n + 2) { transform: rotate(0.8deg); }
 .album-card:nth-child(4n) { transform: rotate(1.7deg); }
@@ -376,7 +380,7 @@
   .album-head { padding: 8px 16px 6px; }
   .album-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); }
   .album-foot { padding-top: 6px; padding-bottom: 6px; }
-  .album-go { width: 62px; font-size: 12px; }
+  .album-go { width: 74px; font-size: 12px; }
   .resident-card { flex-flow: row wrap; column-gap: 12px; width: min(460px, 100%); }
 }
 .menu-album { flex: none; width: clamp(92px, 27vw, 118px); margin-left: auto; transform: rotate(3deg); }
