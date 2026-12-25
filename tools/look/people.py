@@ -92,7 +92,7 @@ def armpose(kind):
       'upperarm01.L':[(Z,-39),(X,24*s)],'upperarm01.R':[(Z,39),(X,-24*s)],'lowerarm01.L':[(X,-4)],'lowerarm01.R':[(X,-4)],'spine03':[(X,3),(Y,5*s)],'head':[(X,-2)]}
 
 # face: вираз обличчя для портретів, {ціль моделі: сила}; brow - наскільки зведені брови
-def build(arch,kind,face=None,brow=0):
+def build(arch,kind,face=None,brow=0,phone=False):
     global ROOT
     a=A[arch]; _mats.clear()
     ROOT=link(bpy.data.objects.new('root',None))
@@ -237,6 +237,10 @@ def build(arch,kind,face=None,brow=0):
     # речі
     hd=bone('wrist.R',(h['metacarpal3.R'][0]-.35,h['metacarpal3.R'][1]-.75,h['metacarpal3.R'][2]+.1)); hd=np.array(hd)
     it=a.get('item')
+    if phone: # у лівій руці, екраном до обличчя. Екран світить на людину
+        q=np.array(bone('metacarpal3.L',h['metacarpal3.L']+np.array((.25,-.45,.55)))); eye_=np.array(bone('head',(0,ey_-.3,midz+1.2))); d=Vector(eye_-q).normalized(); e=d.to_track_quat('Z','Y').to_euler()
+        prim('cube',mat('phone',(.05,.05,.06),.3,coat=.5),q,(.040,.080,.006),e,bevel=.005); prim('cube',mat('screen',(.55,.80,1),.4,emit=6),q+np.array(d)*.007,(.035,.072,.001),e)
+        L=bpy.data.lights.new('ph','AREA'); L.energy=.4; L.size=.12; L.color=(.55,.78,1); lo=link(bpy.data.objects.new('ph',L)); lo.parent=ROOT; lo.location=q+np.array(d)*.03; lo.rotation_euler=Vector(-d).to_track_quat('Z','Y').to_euler()
     if it=='case':
         l=mat('leather',(.30,.16,.08),.4,bump=.3,scale=60); prim('cube',l,hd+(0,0,-.20),(.045,.19,.135),bevel=.02); tube([hd+(0,-.07,-.07),hd+(0,-.05,0),hd+(0,.05,0),hd+(0,.07,-.07)],.010,l); prim('cube',mat('brass',(.8,.65,.3),.3,1),hd+(-.046,0,-.13),(.004,.02,.012))
     if it=='toolbox':

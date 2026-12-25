@@ -1593,6 +1593,38 @@ def main():
             t.check(f'Черга до семи людей: обличчя й номери видно ({vp["width"]}×{vp["height"]})', not bad and not page.errors, ', '.join(bad + page.errors))
             if shots: page.screenshot(path=str(shots / f'8-queue-{vp["width"]}.png'))
             page.context.close()
+        # Люди в кабіні: обличчя не ховаються за табло, стулками й одне за одним, а жести відповідають тому, що відбувається
+        page = new_page(); open_game(page); page.click('#btnStartShift'); page.evaluate('RARE_ARCH_KEYS.forEach(loadRareLook)')
+        try: page.wait_for_function('Object.keys(ARCHETYPES).every(a => lookPics.has(`${a}-cab`))', polling=100)
+        except Exception: pass  # яких саме картинок немає, скаже перевірка нижче
+        bad = page.evaluate('''() => {
+          if (typeof getCabFrame === 'undefined') return ['люди в кабіні не реагують'];
+          const bad = [], frames = Object.keys(CAB_FRAMES).length;
+          for (const a of Object.keys(ARCHETYPES)) { const pic = lookPics.get(`${a}-cab`); if (!pic || pic.width !== CAB_CELL * frames || pic.height !== CAB_CELL) bad.push(`картинка ${a}`); }
+          const seen = (patience, opts) => { const s = new Set(); for (let id = 1; id < 30; id++) for (let t = 0; t < 30; t += 0.2) s.add(getCabFrame({ id, arch: 'manager', patience, maxPatience: 10, bobPhase: id }, t, opts)); return [...s].sort().join(); };
+          const want = (name, got, list) => { if (got !== list) bad.push(`${name}: ${got}`); };
+          want('спокійні', seen(9), 'idle,look,phone1,phone2,yawn1,yawn2');
+          want('нервують', seen(4), 'look,watch');
+          want('зляться', seen(1), 'angry1,angry2');
+          want('приїхали вчасно', seen(9, { arrivesIn: 0.5 }), 'joy1,joy2');
+          want('приїхали запізно', seen(1, { arrivesIn: 0.5 }), 'angry1,angry2');
+          want('блекаут', seen(9, { dark: true }), 'phone1,phone2');
+          want('блекаут біля свого поверху', seen(9, { dark: true, arrivesIn: 0.5 }), 'phone1,phone2');
+          want('без руху', seen(1, { still: true }), 'angry1');
+          for (const [w, h] of [[63, 47], [70, 70], [118, 70], [150, 70]]) for (const windowed of [false, true]) for (let n = 1; n <= CAB_MAX_SHOWN; n++) {
+            const { meter, spots } = getCabSpots(n, w, h, windowed), name = `${n} у кабіні ${w}×${h}${windowed ? ' з віконцями' : ''}`;
+            if (spots.length !== n || spots.some(s => s.x < meter * 0.1 || s.x > w - meter * 0.1)) bad.push(`${name}: за стінкою`);
+            if (windowed && spots.some(s => Math.abs(s.x / w - (s.x < w / 2 ? 0.25 : 0.75)) > 0.18)) bad.push(`${name}: не у віконці`);
+            if (!windowed && n < 5 && spots.some(s => Math.abs(s.x - w / 2) < 3)) bad.push(`${name}: за щілиною між стулками`);
+            for (let i = 0; i < n; i++) for (let j = 0; j < i; j++) if (Math.hypot(spots[i].x - spots[j].x, (spots[i].drop - spots[j].drop) * meter) < (windowed && n > 4 ? 5 : 8)) bad.push(`${name}: обличчя одне за одним`);
+          }
+          const s = state.shafts[0]; s.passengers = [0, 1, 2].map(i => ({ id: 7100 + i, arch: ['vip', 'sofa', 'manager'][i], fromFloor: 1, toFloor: 5, patience: 9, maxPatience: 10, bobPhase: i }));
+          const before = JSON.stringify([s, state.score, state.coins]); render(); if (JSON.stringify([s, state.score, state.coins]) !== before) bad.push('малювання міняє гру');
+          lookPics.delete('vip-cab'); ARCHETYPES.test = { ...ARCHETYPES.manager }; s.passengers[2].arch = 'test'; render(); delete ARCHETYPES.test; // без картинки гра малює далі
+          return bad;
+        }''')
+        t.check('Люди в кабіні: обличчя видно, радіють, позіхають, дивляться в телефон', not bad and not page.errors, ', '.join(bad + page.errors))
+        page.context.close()
         # Кожна картка вміщується на екран, а її коротка назва - у смугу статусу
         for vp in (SMALL, PHONE, {'width': 412, 'height': 915}):
             page = new_page(viewport=vp); open_game(page); page.click('#btnStartCareer'); page.evaluate('document.fonts.ready')
