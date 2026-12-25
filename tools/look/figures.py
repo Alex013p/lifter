@@ -2,7 +2,7 @@ import sys
 from people import *
 import people, os
 from paths import WORK
-KINDS=['idle','watch','angry']+[f'walk{i}' for i in range(6)]
+KINDS=['sig','watch','mad1']+[f'walk{i}' for i in range(6)]
 S=144; W_,H_=1.32,2.0
 out=WORK+'out/people/'; os.makedirs(out,exist_ok=True)
 for a in sys.argv[1].split(','):
