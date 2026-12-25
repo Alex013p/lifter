@@ -197,6 +197,7 @@ function arriveAtFloor(shaft, floor) {
       const fast = (p.patience / p.maxPatience) > 0.40;
 
       if (!state.isDemo) {
+        if (!fast) noteTrouble(TRACK_NERVOUS);
         meetResident(p);
         if (fast) {
           state.combo = Math.min(5, state.combo + 1);
@@ -307,6 +308,7 @@ function arriveAtFloor(shaft, floor) {
 function handleLostPassenger(x, y) {
   if (state.isDemo) return;
   if (state.lost !== null) state.lost++;
+  noteTrouble(TRACK_LOST);
   state.combo = 1;
   state.comboTimer = 0;
   sfx.angry();
@@ -419,6 +421,7 @@ function updateGame(dt) {
       p.patience -= dt * blackoutPatienceMult;
       if (!state.isDemo && !p.warnedRed && (p.patience / p.maxPatience) < 0.25) {
         p.warnedRed = true;
+        noteTrouble(TRACK_NERVOUS);
         sfx.urgentTick();
       }
       if (p.patience <= 0) {

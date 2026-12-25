@@ -16,9 +16,9 @@
   <meta name="twitter:card" content="summary_large_image" />
   <link rel="preload" href="fonts/unbounded-cyrillic.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="preload" href="fonts/manrope-cyrillic.woff2" as="font" type="font/woff2" crossorigin>
-  <link rel="stylesheet" href="css/style.css?v=7.9.0">
-  <link rel="stylesheet" href="css/tailwind.css?v=7.9.0">
-  <link rel="stylesheet" href="css/panel.css?v=7.9.0">
+  <link rel="stylesheet" href="css/style.css?v=7.10.0">
+  <link rel="stylesheet" href="css/tailwind.css?v=7.10.0">
+  <link rel="stylesheet" href="css/panel.css?v=7.10.0">
 </head>
 <body class="in-menu flex flex-col h-[100dvh] w-screen overflow-hidden select-none">
 
@@ -248,31 +248,29 @@
     </div>
   </div>
 
-  <!-- Звіт: паперовий протокол і кнопки під ним -->
+  <!-- Звіт: картинка «Протокол зміни» на аркуші, під нею кнопки -->
   <div id="gameOverModal" class="hidden window window-center">
     <div class="sheet">
-      <div class="paper taped report">
-        <div class="flex items-start justify-between gap-3">
-          <div class="min-w-0">
-            <h2 class="paper-title">Протокол зміни</h2>
-            <p id="endModeBadge"></p>
-            <p id="endSubtitle"></p>
-          </div>
-          <div id="endGradeStamp" class="stamp stamp-anim">S</div>
+      <div class="paper report">
+        <p id="endSubtitle" class="hidden red-ink truncate"></p>
+        <!-- Картинку малює js/protocol.js, її ж надсилає «Поділитися з друзями». Текст під нею - для читачів екрана -->
+        <canvas id="endPicture" aria-hidden="true"></canvas>
+        <div class="sr-only">
+          <h2>Протокол зміни</h2>
+          <p>Рахунок: <span id="endScoreAnim">0</span>, ранг <span id="endGrade"></span>. Перевезено: <span id="endDelivered">0</span>, втрачено: <span id="endLost">0</span>.</p>
+          <p id="endQuote"></p>
         </div>
-        <div id="endScoreAnim">0</div>
-        <div id="endNewRecord" class="hidden red-ink">Новий рекорд!</div>
         <div class="report-bar"><div id="endRankFill"></div></div>
         <div id="endRankText"></div>
-        <div id="endBestText"></div>
+        <div class="flex items-center gap-2">
+          <div id="endNewRecord" class="hidden red-ink shrink-0">Новий рекорд!</div>
+          <div id="endBestText"></div>
+        </div>
         <div id="endDaily" class="hidden"></div>
-        <dl>
-          <div><dt>Перевезено</dt><dd id="endDelivered">0</dd></div>
-          <div><dt>Втрачено</dt><dd id="endLost" class="red-ink">0</dd></div>
-          <div><dt>Зароблено</dt><dd id="endEarned">0</dd></div>
-          <div><dt>Комбо, чисті рейси</dt><dd id="endComboClean">×1.0, 0</dd></div>
-          <div><dt>Найбільше перевіз</dt><dd id="endMvpLift">-</dd></div>
-        </dl>
+        <div id="endStats">
+          <div class="truncate">Зароблено <span id="endEarned">0</span> • <span id="endComboClean"></span></div>
+          <div class="truncate">Найбільше перевіз <span id="endMvpLift">-</span></div>
+        </div>
         <!-- Альбом: нові фото або рідкісний сусід, який не дочекався -->
         <button id="btnEndAlbum" class="end-album hidden">
           <span id="endAlbumPhotos" class="end-album-photos"></span>
@@ -283,7 +281,7 @@
       <div class="metal report-keys">
         <button id="btnShareChallenge" class="key key-main key-big">
           <svg class="w-5 h-5 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12v8a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-8"/><polyline points="16 6 12 2 8 6"/><line x1="12" y1="2" x2="12" y2="15"/></svg>
-          <span>Кинути виклик другу</span>
+          <span>Поділитися з друзями</span>
         </button>
         <button id="btnReplaySameSeed" class="key">↺ Переграти</button>
         <button id="btnPlayNewSeed" class="key">Нова зміна</button>
@@ -316,25 +314,26 @@
   <!-- TOAST -->
   <div id="toastContainer" class="fixed bottom-24 left-1/2 -translate-x-1/2 z-[70] pointer-events-none"></div>
 
-  <script src="js/config.js?v=7.9.0"></script>
-  <script src="js/timeline.js?v=7.9.0"></script>
-  <script src="js/audio.js?v=7.9.0"></script>
-  <script src="js/music.js?v=7.9.0"></script>
-  <script src="js/leaderboard.js?v=7.9.0"></script>
-  <script src="js/save.js?v=7.9.0"></script>
-  <script src="js/daily.js?v=7.9.0"></script>
-  <script src="js/album.js?v=7.9.0"></script>
-  <script src="js/state.js?v=7.9.0"></script>
-  <script src="js/cards.js?v=7.9.0"></script>
-  <script src="js/engine.js?v=7.9.0"></script>
-  <script src="js/scene.js?v=7.9.0"></script>
-  <script src="js/actors.js?v=7.9.0"></script>
-  <script src="js/render.js?v=7.9.0"></script>
-  <script src="js/input.js?v=7.9.0"></script>
-  <script src="js/hud.js?v=7.9.0"></script>
-  <script src="js/shop.js?v=7.9.0"></script>
-  <script src="js/tutorial.js?v=7.9.0"></script>
-  <script src="js/flow.js?v=7.9.0"></script>
-  <script src="js/main.js?v=7.9.0"></script>
+  <script src="js/config.js?v=7.10.0"></script>
+  <script src="js/timeline.js?v=7.10.0"></script>
+  <script src="js/audio.js?v=7.10.0"></script>
+  <script src="js/music.js?v=7.10.0"></script>
+  <script src="js/leaderboard.js?v=7.10.0"></script>
+  <script src="js/save.js?v=7.10.0"></script>
+  <script src="js/daily.js?v=7.10.0"></script>
+  <script src="js/album.js?v=7.10.0"></script>
+  <script src="js/state.js?v=7.10.0"></script>
+  <script src="js/cards.js?v=7.10.0"></script>
+  <script src="js/engine.js?v=7.10.0"></script>
+  <script src="js/scene.js?v=7.10.0"></script>
+  <script src="js/actors.js?v=7.10.0"></script>
+  <script src="js/render.js?v=7.10.0"></script>
+  <script src="js/input.js?v=7.10.0"></script>
+  <script src="js/hud.js?v=7.10.0"></script>
+  <script src="js/shop.js?v=7.10.0"></script>
+  <script src="js/tutorial.js?v=7.10.0"></script>
+  <script src="js/protocol.js?v=7.10.0"></script>
+  <script src="js/flow.js?v=7.10.0"></script>
+  <script src="js/main.js?v=7.10.0"></script>
 </body>
 </html>

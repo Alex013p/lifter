@@ -77,6 +77,7 @@ function createState(mode, { isDemo = false, seed = generateSeedCode(), duel = n
     score: 0, coins: 0, totalEarned: 0,
     combo: 1, comboTimer: 0, maxCombo: 1,
     delivered: 0, cleanTrips: 0,
+    track: { fromDay: day, marks: {} }, // як ішла зміна: найгірше за кожен відрізок часу, див. noteTrouble
     lost: 0, // null - невідомо: кар'єру почато до версії, яка рахує втрачених
     passengerIdSeq: 1,
     upgrades: { doors: 0, coffee: 0, toolkit: 0 },
@@ -190,6 +191,19 @@ function getShaftAt(x) {
     if (width >= 1 && x >= left && (x < left + width || state.shafts[s].locked)) return s;
   }
   return -1;
+}
+
+// Номер клітинки на картинці «Протокол зміни» для цієї миті. Спершу множимо, потім ділимо:
+// інакше через заокруглення початок дня потрапляє в останню клітинку попереднього
+function getTrackCell() {
+  const { mode, timeElapsed } = state;
+  return Math.floor(mode === 'career' ? timeElapsed * TRACK_COLS / CAREER_DAY_DURATION : timeElapsed * TRACK_ROWS * TRACK_COLS / SHIFT_DURATION);
+}
+// Запам'ятовує лише найгірше, що сталося за цей відрізок. На гру не впливає
+function noteTrouble(level) {
+  if (state.isDemo) return;
+  const { marks } = state.track, i = getTrackCell();
+  marks[i] = Math.max(marks[i] || 0, level);
 }
 
 const SLAB_H = 7; // товщина перекриття між поверхами
