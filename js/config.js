@@ -1,7 +1,7 @@
 // =========================================================================
 // 0. CLOUD LEADERBOARD CONFIG (Optional Firebase Realtime DB REST URL)
 // =========================================================================
-const GAME_VERSION = '7.1.1';
+const GAME_VERSION = '7.2.0';
 const PUBLIC_URL = 'https://alex013p.github.io/lifter/';
 // Адреса не секретна: базу захищають правила docs/firebase.rules.json.
 // На своєму комп'ютері рейтинг вимкнено, щоб перевірки не засмічували таблицю гравців.
@@ -143,7 +143,7 @@ const BUILDING_UPGRADES = [
   {
     id: 'doors', name: 'Змастити двері', iconKey: 'door', maxLvl: 3,
     baseShift: 90, multShift: 1.7, baseCareer: 180, multCareer: 1.8,
-    desc: '+15% швидкість посадки й висадки за кожен рівень.'
+    desc: 'За рівень: посадка на 15% швидша і +3 с терпіння кожному, хто сів.'
   },
   {
     id: 'coffee', name: 'Кавомат у холі', iconKey: 'coffee', maxLvl: 3,
@@ -153,9 +153,15 @@ const BUILDING_UPGRADES = [
   {
     id: 'toolkit', name: 'Валіза механіка', iconKey: 'toolkit', maxLvl: 3,
     baseShift: 120, multShift: 1.7, baseCareer: 240, multCareer: 1.8,
-    desc: 'Швидший ремонт кабін та -50% вартості запчастин за рівень.'
+    desc: 'За рівень: поломок на 20% менше, ремонт швидший, запчастини вдвічі дешевші.'
   }
 ];
+// Що дає один рівень апгрейду, крім швидших дверей і ремонту. Дешевшими ці апгрейди не робити:
+// новачок бере їх раніше за кращий ліфт і програє швидше (docs/balance.md)
+const UPGRADE_FX = {
+  doorsCalm: 3,          // на стільки секунд більше терпіння отримує пасажир, коли сідає
+  toolkitBreakdown: 0.2  // на таку частку рідше ламаються ліфти
+};
 function getUpgradeCost(upg, lvl, mode) {
   const base = mode === 'career' ? upg.baseCareer : upg.baseShift;
   const mult = mode === 'career' ? upg.multCareer : upg.multShift;
