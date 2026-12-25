@@ -1,7 +1,7 @@
 // =========================================================================
 // 0. CLOUD LEADERBOARD CONFIG (Optional Firebase Realtime DB REST URL)
 // =========================================================================
-const GAME_VERSION = '7.5.0';
+const GAME_VERSION = '7.6.0';
 const PUBLIC_URL = 'https://alex013p.github.io/lifter/';
 // Адреса не секретна: базу захищають правила docs/firebase.rules.json.
 // На своєму комп'ютері рейтинг вимкнено, щоб перевірки не засмічували таблицю гравців.
@@ -24,6 +24,7 @@ const LS_CAREER_SAVE = 'liftrush_career_save_v6';
 const LS_CAREER_CHALLENGE_SAVE = 'liftrush_career_challenge_v6'; // кар'єра з виклику друга, окремо від власної
 const LS_OWN_HASH = 'liftrush_own_hash_v6'; // код останньої власної зміни, щоб не плутати його з викликом
 const LS_DAILY = 'liftrush_daily_v6'; // зміна дня: останній день, рекорд за нього, дні поспіль
+const LS_ALBUM = 'liftrush_album_v1'; // альбом мешканців: чиї фото вже є й скільки разів кого возили
 const LS_MUTE = 'liftrush_mute_v6';
 
 const SVG_ICONS = {
@@ -183,9 +184,38 @@ const ARCHETYPES = {
   courier:     { label: "Кур'єр",      weight: 1, patience: 19, boardMult: 0.85, tipMult: 1.50 },
   fashionista: { label: 'Модниця',     weight: 1, patience: 25, boardMult: 1.0,  tipMult: 1.20 },
   builder:     { label: 'Будівельник', weight: 2, patience: 31, boardMult: 1.15, tipMult: 1.25 },
-  vip:         { label: 'VIP',         weight: 1, patience: 20, boardMult: 0.90, tipMult: 2.00, isVip: true }
+  vip:         { label: 'VIP',         weight: 1, patience: 20, boardMult: 0.90, tipMult: 2.00, isVip: true },
+  // Рідкісні сусіди: їздять лише у зміні дня, по одному (RARE_GUEST нижче)
+  osbbhead:    { label: 'Голова ОСББ',       weight: 1, patience: 45, boardMult: 1.0,  tipMult: 1.0, rare: true },
+  sofa:        { label: 'Сусід із диваном',  weight: 3, patience: 50, boardMult: 1.35, tipMult: 1.0, rare: true },
+  dogwalker:   { label: 'Сусідка з таксою',  weight: 1, patience: 45, boardMult: 1.0,  tipMult: 1.0, rare: true },
+  plumber:     { label: 'Сантехнік',         weight: 1, patience: 45, boardMult: 1.0,  tipMult: 1.0, rare: true },
+  robe:        { label: 'Сусід у халаті',    weight: 1, patience: 45, boardMult: 1.0,  tipMult: 1.0, rare: true }
 };
 const REGULAR_ARCH_KEYS = ['manager', 'grandma', 'student', 'courier', 'fashionista', 'builder'];
+const RARE_ARCH_KEYS = Object.keys(ARCHETYPES).filter(a => ARCHETYPES[a].rare);
+
+// Рідкісний сусід зміни дня. За тиждень кожен приїздить один раз, решта днів тижня тихі.
+// from і spread - на якій секунді з'являється: між першою і другою подією ОСББ, коли шахт уже кілька
+const RARE_GUEST = { cycleDays: 7, from: 64, spread: 36 };
+
+// Альбом мешканців. floor - де сусід живе, need - скільки поїздок туди або звідти треба для фото.
+// Числа підібрано ботом: щозміни приблизно одне нове фото, усі сім звичайних - за 4-6 змін. id назавжди: він у збереженні.
+// Нову картку додавай сюди, решту зробить js/album.js
+const RESIDENTS = [
+  { id: 'grandma',     arch: 'grandma',     floor: 6, need: 1, title: 'Бабуся з 6-го', name: 'Баба Галя', joke: "Знає, хто коли прийшов і з ким. Камери в під'їзді їй не потрібні." },
+  { id: 'courier',     arch: 'courier',     floor: 3, need: 10, title: "Кур'єр",        name: 'Тарас', joke: 'Піца ще гаряча. А от за морозиво вже не ручиться.' },
+  { id: 'manager',     arch: 'manager',     floor: 4, need: 3, title: 'Менеджер',      name: 'Ігор', joke: "П'ять дзвінків за ранок. Усі п'ять могли бути листами." },
+  { id: 'student',     arch: 'student',     floor: 5, need: 5, title: 'Студент',       name: 'Данило', joke: 'Сесія завтра. Конспект почне шукати сьогодні.' },
+  { id: 'fashionista', arch: 'fashionista', floor: 2, need: 7, title: 'Модниця',       name: 'Аліна', joke: 'Живе на другому, але сходи не пасують до цих туфель.' },
+  { id: 'builder',     arch: 'builder',     floor: 8, need: 9, title: 'Будівельник',   name: 'Степан', joke: 'Ремонт на 8-му закінчить до свят. До яких саме, не каже.' },
+  { id: 'vip',         arch: 'vip',         floor: 7, need: 20, title: 'VIP',           name: 'Пан Едуард', joke: 'Ніхто не знає, ким він працює. Він теж уникає цього питання.' },
+  { id: 'osbbhead',    arch: 'osbbhead',    floor: 8, need: 1, title: 'Голова ОСББ',   name: 'Лариса Петрівна', joke: 'Їде з перевіркою. Папка порожня, але цього ніхто не знає.' },
+  { id: 'sofa',        arch: 'sofa',        floor: 7, need: 1, title: 'Сусід із диваном', name: 'Максим', joke: 'Виміряв диван. Виміряв двері. Ліфт виміряти забув.' },
+  { id: 'dogwalker',   arch: 'dogwalker',   floor: 5, need: 1, title: 'Сусідка з таксою', name: 'Оксана і Пиріжок', joke: 'Пиріжок міг би сходами, але в нього лапки.' },
+  { id: 'plumber',     arch: 'plumber',     floor: 6, need: 1, title: 'Сантехнік',     name: 'Дядько Микола', joke: "Обіцяв прийти з дев'ятої до шостої. І справді прийшов!" },
+  { id: 'robe',        arch: 'robe',        floor: 4, need: 1, title: 'Сусід у халаті', name: 'Віктор', joke: 'Вийшов на хвилинку викинути сміття. А двері зачинилися.' }
+];
 
 // Перші дні кар'єри: як часто з'являються пасажири, раз на стільки секунд. Від першого дня
 // до fullDay інтервал щодня меншає на однаковий крок, щоб повільний гравець устиг відкрити шахти.
