@@ -8,7 +8,7 @@ function parseUrlHash() {
   if (!raw) return { mode: null, seed: null, duel: null };
   const parts = raw.split('&');
   const [modePart, seedPart] = parts[0].split('=');
-  const mode = Object.hasOwn(MODE_NAMES, modePart) ? modePart : null;
+  const mode = modePart === 'career' ? 'career' : modePart === 'shift' ? 'shift' : null;
   const seed = seedPart ? seedPart.toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 6) : null;
   let duel = null;
   for (let i = 1; i < parts.length; i++) {
@@ -46,6 +46,16 @@ function clearUrlHash() {
 }
 
 function applyIncomingHash(isBoot = false) {
+  // Старі посилання на те, чого в грі вже немає, ведуть у звичайне меню. Рахунок бліцу (версії 7.12-7.16)
+  // зі спринтом не порівняти, тому спринтом такий виклик не стає
+  const gone = /^#blitz=/i.test(window.location.hash) ? 'Бліцу в грі більше немає'
+    : !DAILY_ON && /^#liga=/i.test(window.location.hash) ? "Ліги під'їзду зараз немає" : '';
+  if (gone) {
+    clearUrlHash();
+    setIncomingChallenge(null);
+    showToast(gone);
+    return;
+  }
   const invite = parseLeagueInvite();
   if (invite) {
     const mine = loadLeague(), isMine = mine && mine.code === invite.code;
@@ -69,14 +79,14 @@ function setIncomingChallenge(challenge) {
   document.getElementById('seedChallengeBanner').classList.toggle('hidden', !challenge);
   if (challenge) {
     const { mode, seed, duel } = challenge;
-    const isDaily = mode === 'shift' && seed === getDailyCode();
+    const isDaily = mode === 'shift' && isDailyCode(seed);
     const txtEl = document.getElementById('seedChallengeText');
     if (duel) {
-      txtEl.innerHTML = `Дуель проти <b>${escapeHtml(duel.nick)}</b>: побий <b class="red-ink">${duel.score}</b> у ${isDaily ? 'зміні дня' : MODE_NAMES[mode].where}`;
+      txtEl.innerHTML = `Дуель проти <b>${escapeHtml(duel.nick)}</b>: побий <b class="red-ink">${duel.score}</b> у ${mode === 'career' ? "кар'єрі" : isDaily ? 'зміні дня' : 'спринті'}`;
     } else if (isDaily) {
       txtEl.textContent = 'Виклик друга: зміна дня';
     } else {
-      txtEl.textContent = `Виклик друга: ${MODE_NAMES[mode].same} пасажирами`;
+      txtEl.textContent = `Виклик друга: ${mode === 'career' ? "кар'єра з тими самими" : 'спринт із тими самими'} пасажирами`;
     }
   }
   refreshMenu();
@@ -86,7 +96,7 @@ function setIncomingChallenge(challenge) {
 function getMainStart() {
   if (!incomingChallenge) return leagueInvite ? 'league' : 'daily';
   const { mode, seed } = incomingChallenge;
-  return mode === 'shift' && seed === getDailyCode() ? 'daily' : mode;
+  return mode === 'shift' && isDailyCode(seed) ? 'daily' : mode;
 }
 
 // Новачок ще не дограв жодної гри: ні до звіту, ні до кінця першого дня кар'єри з виклику друга.
@@ -102,11 +112,16 @@ function isNewcomer() {
 function refreshMenu() {
   const first = isNewcomer();
   document.getElementById('startModal').classList.toggle('is-first', first);
-  document.getElementById('menuNotice').classList.toggle('hidden', first && !incomingChallenge && !leagueInvite);
+  document.getElementById('startModal').classList.toggle('no-daily', !DAILY_ON);
+  document.getElementById('menuNotice').classList.toggle('hidden', (first || !DAILY_ON) && !incomingChallenge && !leagueInvite);
   document.getElementById('mainStartLabel').textContent = incomingChallenge ? 'Виклик друга' : leagueInvite ? 'Увійти в лігу' : first ? 'Перша зміна' : 'Зміна дня';
+  // Світиться те, з чого варто почати: режим, куди кличе друг, а новачкові - спринт
+  const lit = DAILY_ON ? null : incomingChallenge ? incomingChallenge.mode : first ? 'shift' : null;
+  document.getElementById('btnStartShift').classList.toggle('is-lit', lit === 'shift');
+  document.getElementById('btnStartCareer').classList.toggle('is-lit', lit === 'career');
   document.getElementById('leagueInviteBanner').classList.toggle('hidden', Boolean(incomingChallenge) || !leagueInvite);
   document.getElementById('dailyNotice').classList.toggle('hidden', Boolean(incomingChallenge || leagueInvite));
-  document.getElementById('btnStartLeague').classList.toggle('hidden', Boolean(incomingChallenge || leagueInvite)); // оголошення з кнопкою вище, місця для таблички немає
+  document.getElementById('btnStartLeague').classList.toggle('hidden', !DAILY_ON || Boolean(incomingChallenge || leagueInvite)); // оголошення з кнопкою вище, місця для таблички немає
   refreshStartCareerCard();
   refreshDailyCard();
   refreshLeague();
@@ -117,14 +132,13 @@ function refreshMenu() {
 let menuLedStep = 0;
 function getMenuLedLines() {
   if (document.getElementById('startModal').classList.contains('is-first')) return ['Ліфти чекають на тебе'];
-  const lines = isReadyNickname(readNickname()) ? ['Впиши свій нікнейм'] : [], streak = getDailyStreak(), save = loadCareerSave('main'), best = getOwnBest('shift', playerNickname), blitzBest = getOwnBest('blitz', playerNickname);
+  const lines = isReadyNickname(readNickname()) ? ['Впиши свій нікнейм'] : [], streak = getDailyStreak(), save = loadCareerSave('main'), best = getOwnBest('shift', playerNickname);
   if (streak > 1) {
     lines.push(`${formatDays(streak)} поспіль`);
     lines.push(isStreakOnSickLeave() ? 'Зіграй зміну дня сьогодні' : getSickLeaveNote());
   }
   if (save) lines.push(`Кар'єра: день ${save.day}, ${save.coins} ₴`);
   if (best) lines.push(`Рекорд спринту ${best}`);
-  if (blitzBest) lines.push(`Рекорд бліцу ${blitzBest}`);
   return lines.length ? lines : ['Ліфти чекають на тебе'];
 }
 function showMenuLed() {
@@ -172,13 +186,13 @@ function startGame(mode, { seed = null, duel = null, save = null, careerSlot = '
   cameraShake = 0;
   sfx.init();
   const isOwnGame = !seed; // код друга завжди приходить у seed, власна кар'єра продовжується без нього
-  const seedToUse = save ? save.seed : (seed || generateSeedCode());
+  const seedToUse = save ? save.seed : (seed || (mode === 'shift' ? pickSprintCode() : generateSeedCode()));
   setIncomingChallenge(null);
 
   // Зміною дня її робить сам код, тому працюють і картка в меню, і посилання друга, і повторна гра.
   // День запам'ятовуємо на старті: зміна може закінчитися вже після півночі
   const today = getDailyDay();
-  const dailyDay = mode === 'shift' && seedToUse === getDailyCode(today) ? today : null;
+  const dailyDay = DAILY_ON && mode === 'shift' && seedToUse === getDailyCode(today) ? today : null;
 
   const hashBase = `#${mode}=${seedToUse}`;
   try { window.location.hash = duel ? `${hashBase}&beat=${encodeURIComponent(duel.nick)}:${duel.score}` : hashBase; } catch {}
@@ -424,14 +438,14 @@ function closeLeaderboard() {
 }
 
 function updateLbTabStyles() {
-  const on = { lbTabShift: currentLbTab === 'shift', lbTabBlitz: currentLbTab === 'blitz', lbTabCareer: currentLbTab === 'career', lbScopeGlobal: currentLbScope === 'global', lbScopeSeed: currentLbScope === 'seed' };
+  const on = { lbTabShift: currentLbTab === 'shift', lbTabCareer: currentLbTab === 'career', lbScopeGlobal: currentLbScope === 'global', lbScopeSeed: currentLbScope === 'seed' };
   for (const [id, isOn] of Object.entries(on)) document.getElementById(id).classList.toggle('is-on', isOn);
 }
 
 function buildChallengeText(s) {
   const hash = `#${s.mode}=${s.seed}&beat=${encodeURIComponent(playerNickname)}:${s.score}`;
   const url = getShareUrl(hash);
-  const modeName = s.dailyDay ? `Зміна дня, ${getDailyDate(s.dailyDay)}` : s.mode === 'career' ? `Кар'єра (день ${s.day})` : MODE_NAMES[s.mode].share;
+  const modeName = s.dailyDay ? `Зміна дня, ${getDailyDate(s.dailyDay)}` : s.mode === 'career' ? `Кар'єра (день ${s.day})` : 'Спринт 3:00';
   return [
     `ГОДИНА ПІК: ЛІФТЕР - ${modeName}`,
     `Ранг: ${s.grade} | Рахунок: ${s.score} | Пасажирів: ${s.delivered}`,

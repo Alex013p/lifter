@@ -32,6 +32,15 @@ function getMissingRare(code, album = loadAlbum()) {
   const guest = getRareGuest(code);
   return guest ? RESIDENTS.find(r => r.arch === guest.arch && !album.photos.includes(r.id)) || null : null;
 }
+// Код нового власного спринту. Якщо за ним їде рідкісний сусід, який уже є в альбомі, беремо інший код, де їде той,
+// кого ще бракує: інакше на останнє фото довелося б чекати десятки змін. Самі пасажири й далі залежать лише від коду
+function pickSprintCode() {
+  const album = loadAlbum(), first = generateSeedCode();
+  if (!getRareGuest(first) || !RESIDENTS.some(r => ARCHETYPES[r.arch].rare && !album.photos.includes(r.id))) return first;
+  let code = first;
+  for (let i = 0; i < 60 && !getMissingRare(code, album); i++) code = generateSeedCode();
+  return code;
+}
 // З ким уже знайомі й кому до фото лишилося найменше поїздок, або null
 function getClosestResident(album = loadAlbum()) {
   return RESIDENTS.filter(r => album.rides[r.id] && !album.photos.includes(r.id))
@@ -122,6 +131,12 @@ function renderAlbum(album) {
 // Окремо від карток: альбом могли лишити відкритим до півночі
 function refreshAlbumHint(album) {
   const { have, total } = getAlbumCount(album);
+  document.getElementById('btnAlbumDaily').textContent = DAILY_ON ? 'Їдемо' : 'Спринт';
+  if (!DAILY_ON) {
+    document.getElementById('albumHint').textContent = have === total ? 'Усі фото зібрано. А рекорд спринту вже побито?'
+      : 'Решта мешканців їздить у кожній зміні, а рідкісні сусіди ★ - лише іноді у спринті.';
+    return;
+  }
   const code = getDailyCode(), missing = getMissingRare(code, album), guest = getRareGuest(code);
   document.getElementById('albumHint').textContent = missing ? 'Сьогодні в зміні дня їде рідкісний сусід. Устигнеш забрати?'
     : have === total ? 'Усі фото зібрано. А рекорд дня вже побито?'
@@ -132,7 +147,7 @@ function refreshAlbumHint(album) {
 function openResident(i) {
   const r = RESIDENTS[i], album = loadAlbum(), rides = album.rides[r.id] || 0, known = album.photos.includes(r.id);
   const how = ARCHETYPES[r.arch].rare
-    ? 'Рідкісний сусід. Їздить лише в зміні дня, раз на тиждень.'
+    ? (DAILY_ON ? 'Рідкісний сусід. Їздить лише в зміні дня, раз на тиждень.' : 'Рідкісний сусід. Іноді приїздить у спринті, тож не проґав!')
     : `Живе на ${r.floor}-му поверсі. Вози додому або з дому: до фото ще ${formatRides(getRidesLeft(r, album))}.`;
   document.getElementById('residentCard').innerHTML = `
     ${residentPhoto(r, i, !known)}

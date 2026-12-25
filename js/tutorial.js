@@ -39,7 +39,7 @@ function startLesson() {
 
 function finishLesson(skipped) {
   coach.lesson = null;
-  coach.note = skipped ? null : { ...LESSON_TEXTS.done(Boolean(getNextShaftOffer())), ttl: 5 };
+  coach.note = skipped ? null : { ...LESSON_TEXTS.done(), ttl: 5 };
   coach.gap = HINT_GAP;
   lessonPassed = true;
   lsSet(LS_TUT, '1');
@@ -120,7 +120,7 @@ function findHints() {
 
   // У спринті, а також із єдиним ліфтом спершу вигідніша нова шахта, тому кращу кабіну радимо після неї
   const lift = getLiftOffer();
-  const shaftFirst = shaft && (state.mode !== 'career' || state.shafts.filter(s => !s.locked).length === 1);
+  const shaftFirst = shaft && (state.mode === 'shift' || state.shafts.filter(s => !s.locked).length === 1);
   if (lift && state.coins >= lift.cost && !shaftFirst) {
     out.push({ id: 'lift', kind: 'lift', shaftIdx: lift.shaftIdx }); // кнопка під цією шахтою пульсує
   }
