@@ -623,7 +623,7 @@ def main():
         page.evaluate('() => { state.day = 6; state.timeElapsed = 5 * CAREER_DAY_DURATION; state.coins = 2222; state.score = 5000; commitCareerCheckpoint(); saveCareerProgress(); }')
         page.reload(wait_until='load')
         t.check('Після перезавантаження власна кар’єра не вважається викликом', not page.is_visible('#seedChallengeBanner'))
-        t.check('Кнопка показує продовження кар’єри', page.inner_text('#careerCardDay') == '6')
+        t.check('Кнопка «Кар’єра» готова продовжити, а числа на пульт не виносить', page.evaluate('getCareerStartPlan().save.day === 6 && getMenuLedLines().includes("Кар\'єра чекає на тебе")') and not re.search(r'\d', page.inner_text('.menu-dial')), page.inner_text('.menu-dial'))
         page.click('#btnStartCareer')
         t.check('Кар’єра продовжується з того самого дня', page.evaluate('state.day === 6 && state.coins === 2222 && state.score === 5000'))
 
@@ -637,7 +637,7 @@ def main():
         page.evaluate('() => { state.day = 3; state.timeElapsed = 2 * CAREER_DAY_DURATION; commitCareerCheckpoint(); saveCareerProgress(); }')
         t.check('Виклик друга не затирає власну кар’єру', page.evaluate('localStorage.getItem(LS_CAREER_SAVE)') == save_before)
         page.reload(wait_until='load')
-        t.check('Виклик теж можна продовжити', page.inner_text('#careerCardDay') == '3')
+        t.check('Виклик теж можна продовжити', page.evaluate('getCareerStartPlan().save.day === 3'))
         page.click('#btnStartCareer')
         t.check('У продовженому виклику лишається суперник', page.evaluate('state.day === 3 && state.duel && state.duel.nick === "Олег"'))
         page.evaluate('() => { state.hearts = 1; handleLostPassenger(0, 0); }')
@@ -1255,7 +1255,7 @@ def main():
         t.check('Кнопка міняє ліфт саме у своїй шахті, дві різні можна натиснути поспіль', page.evaluate(brands) == 'schindler,huinyan,huinyan', page.evaluate(brands))
         page.wait_for_timeout(950); page.evaluate("() => { installLift(0, 'kone'); updateHUD(); }")
         t.check('Під найкращим ліфтом купувати вже нічого', 'Найкращий' in page.inner_text('[data-buy-next="0"]') and page.is_disabled('[data-buy-next="0"]') and not page.errors, '; '.join(page.errors))
-        page = new_page(viewport=SMALL); open_game(page); page.click('#btnStartShift'); page.evaluate("() => { for (const s of state.shafts) Object.assign(s, { locked: false, brandId: 'sovlift' }); }"); give(5000)
+        page = new_page(viewport=SMALL); open_game(page); page.click('#btnStartShift'); page.evaluate("() => { for (const s of state.shafts) Object.assign(s, { locked: false, brandId: 'sovlift' }); resizeCanvas(); }"); give(5000)
         for i in range(3): press(i)
         t.check('Три ліфти купуються трьома дотиками поспіль', page.evaluate(brands) == 'huinyan,huinyan,huinyan' and page.evaluate('!state.paused') and not page.errors, page.evaluate(brands))
         for vp in (SMALL, PHONE, {'width': 412, 'height': 915}):  # ремонт на першому поверсі, а палець потроху сповзає на кнопку
