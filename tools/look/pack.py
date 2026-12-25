@@ -24,6 +24,13 @@ for a in PEOPLE:
     for i,k in enumerate(('calm','worry','angry')): at.paste(Image.open(f'{S}faces/{a}-{k}.png').resize((96,100),Image.LANCZOS),(i*96,0))
     at=Image.merge('RGBA',[*ImageEnhance.Contrast(at.convert('RGB').point(lambda v:min(255,int(255*(v/255)**.85*1.06)))).enhance(1.08).split(),at.getchannel('A')]).filter(ImageFilter.UnsharpMask(1,60,1))
     at.save(f'{O}{a}-face.webp',quality=86,method=6)
+ACTS='idle look phone1 phone2 yawn1 yawn2 joy1 joy2 watch angry1 angry2'.split()
+for a in PEOPLE:
+    if not os.path.exists(f'{S}cabin/{a}-idle.png'): continue
+    at=Image.new('RGBA',(104*len(ACTS),104))  # у кабіні: 1.04 x 1.04 м, очі на висоті 0.74 м від низу кадру
+    for i,k in enumerate(ACTS): at.paste(Image.open(f'{S}cabin/{a}-{k}.png').resize((104,104),Image.LANCZOS),(i*104,0))
+    at=Image.merge('RGBA',[*ImageEnhance.Contrast(at.convert('RGB').point(lambda v:min(255,int(255*(v/255)**.85*1.06)))).enhance(1.06).split(),at.getchannel('A')]).filter(ImageFilter.UnsharpMask(.8,55,1))
+    at.save(f'{O}{a}-cab.webp',quality=82,method=6)
 for a in PEOPLE:
     p=f'{S}album/{a}.png'
     if not os.path.exists(p): continue
@@ -41,6 +48,7 @@ for f,(src,dst) in((f,d) for f in range(1,9) for d in(('rooms',''),('newyear','n
 for b in 'sovlift huinyan otis schindler kone'.split():
     if not os.path.exists(f'{S}lifts/{b}-door.png'): continue
     for i in range(3):
+        if not os.path.exists(f'{S}lifts/{b}-in{i}.png'): continue
         Image.open(f'{S}lifts/{b}-in{i}.png').convert('RGB').save(f'{O}{b}-in{i}.webp',quality=80,method=6)
         Image.open(f'{S}lifts/{b}-fr{i}.png').save(f'{O}{b}-frame{i}.webp',quality=82,method=6)
     Image.open(f'{S}lifts/{b}-door.png').save(f'{O}{b}-door.webp',quality=84,method=6)

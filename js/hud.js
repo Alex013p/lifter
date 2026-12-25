@@ -38,7 +38,7 @@ function updateHUD(force = false) {
     document.getElementById('hudTimer').textContent = timerTxt;
     document.getElementById('hudTimePill').classList.toggle('is-career', state.mode === 'career');
   }
-  const duration = getModeDuration(state.mode);
+  const duration = state.mode === 'career' ? CAREER_DAY_DURATION : SHIFT_DURATION;
   const timePct = Math.round(Math.min(1, Math.max(0, 1 - state.timeLeft / duration)) * 100);
   if (hudCache.timePct !== timePct) {
     hudCache.timePct = timePct;

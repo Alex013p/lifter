@@ -116,15 +116,83 @@ function drawPassengerTag(c, x, y, p, tile) {
   c.fillStyle = '#3d2300'; c.font = '800 8.5px Manrope, sans-serif'; c.fillText(tag, tx + tw / 2, y + 1);
 }
 
+// ---------- Люди в кабіні ----------
+// img/look/<хто>-cab.webp: по пояс, 11 кадрів у ряд. Кадр - 1.04 на 1.04 метра, очі на 0.3 метра нижче від верху.
+// Це лише вигляд: що робить людина, залежить від її номера, терпіння й часу гри, а на правила не впливає
+const CAB_CELL = 104, CAB_CELL_M = 1.04, CAB_EYE_M = 0.3, CAB_MAX_SHOWN = 6;
+const CAB_FRAMES = { idle: 0, look: 1, phone1: 2, phone2: 3, yawn1: 4, yawn2: 5, joy1: 6, joy2: 7, watch: 8, angry1: 9, angry2: 10 };
+const CAB_ACT_TIME = 2.6; // секунд на одну дію
+const CAB_JOY_TIME = 1.1; // за скільки секунд до свого поверху людина радіє
+const CAB_PHONE_LOVERS = { student: 0.6, fashionista: 0.55, manager: 0.5, grandma: 0.22 };
+
+function getCabChance(id, slot) { const v = Math.sin(id * 12.9898 + slot * 78.233) * 43758.5453; return v - Math.floor(v); }
+
+// Кадр для людини в кабіні. arrivesIn - за скільки секунд ліфт буде на її поверсі, dark - ліфт стоїть без світла
+function getCabFrame(p, t, { arrivesIn = Infinity, dark = false, still = false } = {}) {
+  const mood = getMood(p), time = t + p.bobPhase, beat = still ? 0 : Math.floor(time * 3.2) % 2;
+  if (mood === 2) return beat ? 'angry2' : 'angry1';
+  const slot = Math.floor(time / CAB_ACT_TIME), u = time / CAB_ACT_TIME - slot, dice = getCabChance(p.id, slot);
+  if (dark) return dice > 0.5 ? 'phone1' : 'phone2'; // застрягли: радіти зарано, навіть якщо свій поверх поруч
+  // Радіє той, кого довезли вчасно: саме за таких платять більше
+  if (arrivesIn < CAB_JOY_TIME && p.patience / p.maxPatience > 0.4) return still || Math.floor(time * 5) % 2 ? 'joy2' : 'joy1';
+  if (mood === 1) return u < 0.65 ? 'watch' : 'look';
+  const phone = CAB_PHONE_LOVERS[p.arch] || 0.4;
+  if (dice < phone) return u > 0.5 && dice < phone * 0.6 ? 'phone2' : 'phone1';
+  if (dice < phone + 0.28) return u < 0.1 || u > 0.92 ? 'idle' : u < 0.26 || u > 0.78 ? 'yawn1' : 'yawn2';
+  return dice < 0.85 && u > 0.3 ? 'look' : 'idle';
+}
+
+// Де в кабіні чиє обличчя. windowed - крізь стулки видно лише два віконця, тому люди стають навпроти них
+function getCabSpots(count, w, h, windowed) {
+  const meter = 0.88 * h * (count > 3 ? 0.86 : 1), spots = [];
+  if (windowed) {
+    for (let i = 0; i < count; i++) {
+      const side = count === 1 ? 0 : i % 2, row = Math.ceil((count - side) / 2), k = Math.floor(i / 2);
+      const gap = Math.min(meter * 0.52, w * 0.3 / row);
+      spots.push({ x: w * (side ? 0.75 : 0.25) + (k - (row - 1) / 2) * gap, drop: 0 });
+    }
+  } else {
+    const gap = Math.min(meter * 0.56, (w - meter * 0.5) / Math.max(1, count - (count % 2 ? 0.4 : 1))), rows = gap < meter * 0.31 ? 2 : 1; // тісно - стають у два ряди
+    const aside = count % 2 ? gap * 0.3 : 0; // ніхто не стоїть просто за щілиною між стулками
+    for (let i = 0; i < count; i++) spots.push({ x: w / 2 + aside + (i - (count - 1) / 2) * gap, drop: rows > 1 && i % 2 ? 0.26 : 0 });
+  }
+  return { meter, spots };
+}
+
+function drawCabPeople(c, x, w, h, top, passengers, opts) {
+  const shown = passengers.slice(0, CAB_MAX_SHOWN), { t = 0, still = false, windowed = false, lit = [] } = opts;
+  const { meter, spots } = getCabSpots(shown.length, w, h, windowed), size = CAB_CELL_M * meter;
+  const order = shown.map((p, i) => ({ p, ...spots[i] })).sort((a, b) => a.drop - b.drop);
+  for (const { p, x: dx, drop } of order) {
+    const act = getCabFrame(p, t, { arrivesIn: opts.getArrival ? opts.getArrival(p) : Infinity, dark: opts.dark, still });
+    const phase = t + p.bobPhase, px = x + dx, eyeY = top + (0.19 + drop) * meter;
+    let lift = 0, shake = 0;
+    if (!still) {
+      if (act.startsWith('joy')) lift = Math.abs(Math.sin(phase * 8)) * 0.05 * meter;
+      else if (act.startsWith('angry')) shake = Math.sin(phase * 20) * 0.6;
+      else lift = Math.sin(phase * 2.2) * 0.008 * meter; // дихає
+    }
+    const atlas = lookPics.get(`${p.arch}-cab`);
+    c.save();
+    c.translate(px + shake, eyeY - lift); if (shown.length > 1 && dx > w / 2) c.scale(-1, 1); // хто праворуч, той дивиться на сусідів
+    if (atlas) {
+      const people = getSprite(`cab-${p.arch}`, CAB_CELL * 11, CAB_CELL, 1, q => q.drawImage(atlas, 0, 0));
+      c.drawImage(people, CAB_FRAMES[act] * CAB_CELL, 0, CAB_CELL, CAB_CELL, -size / 2, -CAB_EYE_M * meter, size, size);
+    } else c.drawImage(personSprite(p.arch, getMood(p)), -0.66 * meter, -0.37 * meter, 1.32 * meter, 2 * meter);
+    c.restore();
+    if (act.startsWith('phone')) lit.push([px + (shown.length > 1 && dx > w / 2 ? -1 : 1) * 0.16 * meter, eyeY + 0.14 * meter, 0.36 * meter]);
+  }
+}
+
 // ---------- Кабіни ----------
 // Кабіни прораховано для трьох пропорцій, гра бере найближчу. light - колір світла, glass - скло дверей
 const CAB_RATIOS = [1.2, 1.6, 2.1];
 const CAB_LOOKS = {
-  sovlift:   { light: '#ffc27a', glass: 'rgba(255,226,170,0.10)', window: [0.2, 0.245, 0.6, 0.34] },
-  huinyan:   { light: '#d8e6f5', glass: 'rgba(200,225,255,0.12)', window: [0.2, 0.245, 0.6, 0.34] },
-  otis:      { light: '#8cc4ff', glass: 'rgba(190,215,240,0.16)', window: [0.035, 0.135, 0.93, 0.80] },
-  schindler: { light: '#ff7078', glass: 'rgba(40,20,26,0.30)', window: [0.035, 0.135, 0.93, 0.80] },
-  kone:      { light: '#4fe3d2', glass: 'rgba(90,200,230,0.14)', window: [0.035, 0.135, 0.93, 0.80] }
+  sovlift:   { light: '#ffc27a', glass: 'rgba(255,226,170,0.08)', window: [0.14, 0.195, 0.72, 0.44], windowed: true },
+  huinyan:   { light: '#d8e6f5', glass: 'rgba(200,225,255,0.10)', window: [0.14, 0.195, 0.72, 0.44], windowed: true },
+  otis:      { light: '#8cc4ff', glass: 'rgba(190,215,240,0.07)', window: [0.035, 0.135, 0.93, 0.80] },
+  schindler: { light: '#ff7078', glass: 'rgba(40,20,26,0.16)', window: [0.035, 0.135, 0.93, 0.80] },
+  kone:      { light: '#4fe3d2', glass: 'rgba(90,200,230,0.08)', window: [0.035, 0.135, 0.93, 0.80] }
 };
 const WRENCH_PATH = new Path2D('M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.77-3.77a6 6 0 0 1-7.94 7.94l-6.91 6.91a2.12 2.12 0 0 1-3-3l6.91-6.91a6 6 0 0 1 7.94-7.94l-3.76 3.76z');
 
@@ -136,7 +204,7 @@ function cabDoorSprite(brandId) {
     c.save();
     c.beginPath(); c.rect(x, y, ww * w, wh * h); c.clip();
     c.fillStyle = look.glass; c.fillRect(x, y, ww * w, wh * h);
-    c.fillStyle = linGrad(c, 0, y, 0, y + wh * h, 'rgba(255,255,255,0.26)', 'rgba(255,255,255,0.03)');
+    c.fillStyle = linGrad(c, 0, y, 0, y + wh * h, 'rgba(255,255,255,0.17)', 'rgba(255,255,255,0.02)');
     c.beginPath(); c.moveTo(w * 0.42, 0); c.lineTo(w * 0.72, 0); c.lineTo(w * 0.3, h); c.lineTo(0, h); c.fill();
     c.beginPath(); c.moveTo(w * 0.80, 0); c.lineTo(w * 0.86, 0); c.lineTo(w * 0.44, h); c.lineTo(w * 0.38, h); c.fill();
     c.restore();
@@ -147,7 +215,7 @@ function cabDoorSprite(brandId) {
 
 function drawElevatorCab(c, brandId, cx, cy, w, h, opts) {
   const { doorProgress = 0, floorNum = 1, dir = 0, passengers = [], isBroken = false, brokenProg = 0, arrivalPulse = 0, isSelected = false,
-    blackoutPaused = false, power = 1, load = 0, capacity = 0, now = 0 } = opts;
+    blackoutPaused = false, power = 1, load = 0, capacity = 0, now = 0, playTime = 0, arrivesIn = Infinity, targetFloor = null } = opts;
   const x = cx - w / 2, y = cy - h / 2, look = CAB_LOOKS[brandId], ratio = w / h;
   const nearest = CAB_RATIOS.reduce((best, r, i) => (Math.abs(r - ratio) < Math.abs(CAB_RATIOS[best] - ratio) ? i : best), 0);
   const inside = lookPics.get(`${brandId}-in${nearest}`), frame = lookPics.get(`${brandId}-frame${nearest}`), door = cabDoorSprite(brandId);
@@ -155,11 +223,21 @@ function drawElevatorCab(c, brandId, cx, cy, w, h, opts) {
   c.fillStyle = '#23262e'; c.fillRect(x, y, w, h); // доки картинка вантажиться
   if (inside) c.drawImage(inside, x, y, w, h);
 
-  const meter = h / 2.36 * 1.02, pw = 1.32 * meter, ph = 2 * meter, shown = Math.min(passengers.length, 6), step = Math.min(meter * 0.62, (w - meter * 0.8) / Math.max(1, shown));
-  for (let i = 0; i < shown; i++) {
-    const px = cx + (i - (shown - 1) / 2) * step, frameNo = getMood(passengers[i]);
-    c.globalAlpha = 0.45; c.drawImage(glowSprite('#05070f'), px - 0.42 * meter, y + h * 0.90, 0.84 * meter, 0.2 * meter); c.globalAlpha = 1;
-    c.drawImage(personSprite(passengers[i].arch, frameNo), px - pw / 2, y + h * 0.965 - ph, pw, ph);
+  // На телефоні боком кабіна низька: табло ліворуч, поверхи пасажирів праворуч, місця під кабіною
+  const low = h < 36, signX = low ? x + 19 : cx, signY = low ? cy - 7.5 : y - 9, dotsY = low ? y + h - 0.6 : y + 6.2;
+  // Куди їдуть пасажири
+  const dests = [...new Set(passengers.map(p => p.toFloor))].sort((a, b) => a - b), chipW = 17;
+  const fit = Math.max(1, Math.floor((w - (low ? blackoutPaused ? 54 : 40 : 2)) / (chipW + 2)));
+  const chips = dests.length > fit ? [...dests.slice(0, fit - 1), `+${dests.length - fit + 1}`] : dests;
+  const phones = []; // телефони, що світяться в темряві
+  if (passengers.length) {
+    c.save();
+    c.beginPath(); c.rect(x + 1, y + 1, w - 2, h * 0.964 - 1); c.clip();
+    drawCabPeople(c, low ? x + 38 : x, low ? Math.max(24, w - 40 - chips.length * (chipW + 2)) : w, h, low ? y + 1 : y + (look.windowed ? Math.min(14, h * 0.27) : 14), passengers, {
+      t: playTime, still: reducedMotion.matches, windowed: look.windowed && !low, dark: blackoutPaused, lit: phones,
+      getArrival: p => (p.toFloor === targetFloor ? arrivesIn : Infinity)
+    });
+    c.restore();
   }
   // Стара лампа іноді блимає
   if (brandId === 'sovlift' && power > 0.9 && !reducedMotion.matches && Math.sin(now * 24) * Math.sin(now * 7) > 0.8) { c.fillStyle = 'rgba(8,6,10,0.3)'; c.fillRect(x, y, w, h); }
@@ -175,13 +253,16 @@ function drawElevatorCab(c, brandId, cx, cy, w, h, opts) {
   }
   if (frame) c.drawImage(frame, x, y, w, h);
   if (power < 1) { c.fillStyle = `rgba(4,6,16,${0.68 * (1 - power)})`; c.fillRect(x, y, w, h); }
+  if (power < 0.6 && !isBroken) { // у темній кабіні обличчя освітлює екран телефона
+    c.globalCompositeOperation = 'screen'; c.globalAlpha = 0.5 * (1 - power);
+    for (const [px, py, r] of phones) c.drawImage(glowSprite('#8cc8ff'), px - r, py - r, r * 2, r * 2);
+    c.globalCompositeOperation = 'source-over'; c.globalAlpha = 1;
+  }
 
   if (arrivalPulse > 0.05) { c.strokeStyle = hexAlpha(look.light, arrivalPulse * 0.9); c.lineWidth = 3; c.beginPath(); c.roundRect(x - 5, y - 5, w + 10, h + 10, 7); c.stroke(); }
   if (isSelected) { c.strokeStyle = '#ffffff'; c.lineWidth = 2; c.beginPath(); c.roundRect(x - 3.5, y - 3.5, w + 7, h + 7, 5); c.stroke(); }
 
   // Табло: поверх і напрямок
-  // На телефоні боком кабіна низька: табло ліворуч, пасажири праворуч, місця під кабіною
-  const low = h < 36, signX = low ? x + 19 : cx, signY = low ? cy - 7.5 : y - 1, dotsY = low ? y + h - 0.6 : y + 14.8;
   c.textAlign = 'center'; c.textBaseline = 'middle'; c.font = '800 12px Manrope, sans-serif';
   fillRound(c, signX - 17, signY, 34, 15, 5, '#0a1024');
   c.fillStyle = power > 0.5 ? lighten(look.light, 0.35) : '#7d88a6';
@@ -196,15 +277,11 @@ function drawElevatorCab(c, brandId, cx, cy, w, h, opts) {
   for (let i = 0; i < capacity; i++) fillDot(c, cx + (i - (capacity - 1) / 2) * gap, dotsY + 3.8, 2.1, i >= load ? 'rgba(255,255,255,0.28)' : load >= capacity ? '#ffcf4a' : '#ffffff');
 
   if (blackoutPaused) {
-    const pauseX = low ? x + 25 : cx, pauseY = low ? cy - 1.5 : cy; // боком пауза закриває табло: стоячий ліфт і так видно де
+    const pauseX = low ? x + 25 : cx, pauseY = low ? cy - 1.5 : y - 4; // пауза закриває табло, а не обличчя: стоячий ліфт і так видно де
     fillRound(c, pauseX - 25, pauseY - 7, 50, 17, 7, '#ffcf4a');
     c.fillStyle = '#3d2300'; c.font = '800 11px Manrope, sans-serif'; c.fillText('ПАУЗА', pauseX, pauseY + 2);
   }
 
-  // Куди їдуть пасажири
-  const dests = [...new Set(passengers.map(p => p.toFloor))].sort((a, b) => a - b), chipW = 17;
-  const fit = Math.max(1, Math.floor((w - (low ? blackoutPaused ? 54 : 40 : 2)) / (chipW + 2)));
-  const chips = dests.length > fit ? [...dests.slice(0, fit - 1), `+${dests.length - fit + 1}`] : dests;
   c.font = '800 12px Manrope, sans-serif';
   chips.forEach((label, i) => {
     const chipX = low ? x + w - 2 - (chips.length - i) * (chipW + 2) : cx + (i - (chips.length - 1) / 2) * (chipW + 2) - chipW / 2, chipY = low ? cy - 7.5 : y + h - 9;

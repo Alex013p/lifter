@@ -213,11 +213,6 @@ body:not(.sky-light) :is(#hudPanel, #liftBar) { --metal-hi: #a9afba; --metal: #8
 .dial-main .key-round { font-size: 23px; text-transform: uppercase; }
 .dial-label { margin-top: 8px; font-weight: 800; font-size: 14px; line-height: 1.2; text-align: center; white-space: nowrap; }
 .dial-main .dial-label { margin-top: 11px; }
-/* Спринт і бліц - дві менші кнопки одна під одною, разом такі заввишки, як велика */
-.dial-pair { padding-top: 0; }
-.dial-pair .key-round { width: 60px; height: 60px; font-size: 15px; }
-.dial-pair .dial-label { margin-top: 5px; }
-.dial-pair .dial-label + .key-round { margin-top: 7px; }
 #btnResetCareerSave.is-asking { color: #a3141f; }
 #nicknameError { margin-bottom: 6px; font-weight: 800; font-size: 14px; color: #a3141f; }
 /* Поле нікнейма - бейдж диспетчера */
@@ -227,18 +222,23 @@ body:not(.sky-light) :is(#hudPanel, #liftBar) { --metal-hi: #a9afba; --metal: #8
 .badge:focus-within { border-color: #1f6feb; }
 @keyframes nickShake { 0%, 100% { transform: translateX(0); } 25% { transform: translateX(-5px); } 75% { transform: translateX(5px); } }
 .badge.nick-missing { border-color: #c0271d; animation: nickShake 0.16s ease-in-out 2; }
-/* Перша гра: лише «Їдемо». Поле нікнейма з'явиться, тільки якщо без нього гра не починається */
-.is-first :is(.menu-album, .league-plate, .dial-side, #btnStartLb, .badge:not(.nick-missing)) { display: none; }
+/* Перша гра: лише те, з чого вона починається. Поле нікнейма з'явиться, тільки якщо без нього гра не починається */
+.is-first:not(.no-daily) .dial-side, .is-first :is(.menu-album, .league-plate, #btnStartLb, .badge:not(.nick-missing)) { display: none; }
 .is-first .menu-dial { grid-template-columns: 142px; }
+/* Без зміни дня «Їдемо» немає: лише дві рівні кнопки, спринт і кар'єра, новачкові теж */
+.no-daily .dial-main { display: none; }
+.no-daily .menu-dial { grid-template-columns: repeat(2, 132px); gap: clamp(14px, 8vw, 40px); }
+.no-daily .dial-side { padding-top: 0; }
+.no-daily .dial-side .key-round { font-size: 28px; }
+.no-daily .key-round small { font-size: 15px; }
+.no-daily .dial-label { font-size: 18px; }
 @media (max-height: 720px) {
   .menu-console { padding-top: 10px; }
   .menu-dial { grid-template-columns: 78px 124px 78px; margin: 12px 0 8px; }
   .is-first .menu-dial { grid-template-columns: 124px; }
+  .no-daily .menu-dial { grid-template-columns: repeat(2, 116px); }
   .dial-side { padding-top: 16px; }
   .dial-side .key-round { font-size: 14px; }
-  .dial-pair { padding-top: 0; }
-  .dial-pair .key-round { width: 50px; height: 50px; font-size: 13px; }
-  .dial-pair .dial-label { margin-top: 4px; }
   .dial-main .key-round { font-size: 20px; }
   .menu-wall { padding-top: 34px; }
   .menu-notice { max-width: min(58vw, 250px); padding: 13px 12px 8px; font-size: 13px; line-height: 1.3; }
@@ -250,6 +250,8 @@ body:not(.sky-light) :is(#hudPanel, #liftBar) { --metal-hi: #a9afba; --metal: #8
   .menu-wall { padding-top: 24px; }
   .menu-console .led { display: none; }
   .menu-dial { margin-top: 6px; }
+  .no-daily .menu-dial { grid-template-columns: repeat(2, 98px); }
+  .no-daily .dial-side .key-round { font-size: 23px; }
 }
 /* Ще нижче, коли відкрито клавіатуру: лишається сам пульт */
 @media (max-height: 460px) and (max-width: 559px) {
@@ -331,9 +333,6 @@ body:not(.sky-light) :is(#hudPanel, #liftBar) { --metal-hi: #a9afba; --metal: #8
 .lamps i.is-on { border-color: var(--amber-dark); background: var(--amber); box-shadow: 0 0 6px rgba(255, 176, 46, 0.9); }
 
 /* ---------- Таблиця лідерів ---------- */
-.lb-tabs { flex: none; display: grid; grid-template-columns: repeat(6, 1fr); gap: 8px; margin-bottom: 8px; }
-.lb-tabs .key { grid-column: span 2; padding-inline: 4px; }
-.lb-tabs [id^='lbScope'] { grid-column: span 3; }
 .lb-row { display: flex; align-items: center; gap: 10px; padding: 9px 12px; border-bottom: 1px solid rgba(255, 163, 71, 0.2); }
 .lb-row.is-me { background: rgba(255, 163, 71, 0.16); }
 .lb-place, .lb-score { flex: none; font-family: 'JetBrains Mono', monospace; font-weight: 800; font-size: 17px; }
@@ -372,7 +371,7 @@ body:not(.sky-light) :is(#hudPanel, #liftBar) { --metal-hi: #a9afba; --metal: #8
 .album-new { position: absolute; top: -6px; right: -5px; padding: 2px 7px; border-radius: 9px; font-weight: 800; font-size: 12px; color: #ffffff; background: var(--stamp); transform: rotate(6deg); }
 .album-foot { flex: none; display: flex; align-items: center; gap: 16px; padding: 12px 18px max(12px, env(safe-area-inset-bottom)); }
 .album-foot p { margin: 0; font-weight: 700; font-size: 14px; line-height: 1.3; }
-.album-go { flex: none; width: 76px; font-size: 13px; text-transform: uppercase; }
+.album-go { flex: none; width: 76px; font-size: 13px; }
 .resident-view { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; padding: 20px; background: rgba(20, 10, 4, 0.72); }
 .resident-card { display: flex; flex-direction: column; align-items: center; width: min(300px, 100%); padding: 12px 12px 18px; text-align: center; color: var(--paper-ink); background: #fdfbf4; border-radius: 4px; box-shadow: 0 16px 40px rgba(0, 0, 0, 0.6); transform: rotate(-1deg); }
 .resident-card .album-photo { aspect-ratio: 0.86; max-height: 52vh; }

@@ -22,6 +22,9 @@ function getDailyCode(day = getDailyDay()) {
   return [d.getUTCDate(), d.getUTCMonth() + 1, d.getUTCFullYear() % 100].map(n => String(n).padStart(2, '0')).join('');
 }
 
+// Чи це код сьогоднішньої зміни дня. Коли її вимкнено, такий код - звичайний спринт
+function isDailyCode(seed) { return DAILY_ON && seed === getDailyCode(); }
+
 function getDailyDate(day = getDailyDay()) {
   const d = new Date(day * 864e5);
   return `${d.getUTCDate()} ${MONTHS_GENITIVE[d.getUTCMonth()]}`;
@@ -79,6 +82,7 @@ function recordDaily(day, score) {
 
 // Дні поспіль, які ще можна продовжити: останню зміну зіграно сьогодні або вчора чи пропуск закриває лікарняний
 function getDailyStreak() {
+  if (!DAILY_ON) return 0;
   const saved = loadDaily();
   return saved && coverMissedDays(saved, getDailyDay()) !== null ? saved.streak : 0;
 }
@@ -109,7 +113,7 @@ const DAILY_TOP_PAUSE_MS = 60000;
 let dailyTop = null; // { code, at, best }
 
 async function refreshDailyTop() {
-  if (!LeaderboardService.isCloud || document.hidden || !document.body.classList.contains('in-menu')) return;
+  if (!DAILY_ON || !LeaderboardService.isCloud || document.hidden || !document.body.classList.contains('in-menu')) return;
   const code = getDailyCode();
   if (!dailyTop || dailyTop.code !== code || performance.now() - dailyTop.at > DAILY_TOP_PAUSE_MS) {
     const asked = dailyTop = { code, at: performance.now(), best: dailyTop && dailyTop.code === code ? dailyTop.best : null };

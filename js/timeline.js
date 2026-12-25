@@ -31,21 +31,19 @@ function getPhaseAt(mode, t) {
     const name = isPause ? 'Перерва' : bias === 'morning' ? 'Ранковий виїзд' : 'Вечірній наплив';
     return { name, interval: isPause ? 5.5 : baseInt, bias, vip: Math.min(0.35, 0.12 + (day - 1) * 0.045), sky: prog };
   }
-  const phases = mode === 'blitz' ? BLITZ_PHASES : SHIFT_PHASES;
-  const ph = phases.find(p => t < p.end) || phases[phases.length - 1];
-  return { ...ph, sky: Math.min(1, t / getModeDuration(mode)) };
+  const ph = SHIFT_PHASES.find(p => t < p.end) || SHIFT_PHASES[SHIFT_PHASES.length - 1];
+  return { ...ph, sky: Math.min(1, t / SHIFT_DURATION) };
 }
 
 function createEventTimeline(mode, seedKey) {
   const rng = createMulberry32(`${seedKey}-events`);
-  const kinds = mode === 'blitz' ? OSBB_EVENTS.filter(ev => BLITZ_EVENTS.includes(ev.id)) : OSBB_EVENTS;
   const list = [];
-  let nextAt = mode === 'blitz' ? BLITZ_EVENT_AT : FIRST_EVENT_AT;
+  let nextAt = FIRST_EVENT_AT;
   return {
     // Подія, яка триває в момент t, або null
     at(t) {
       while (nextAt <= t) {
-        const ev = kinds[Math.floor(rng() * kinds.length)];
+        const ev = OSBB_EVENTS[Math.floor(rng() * OSBB_EVENTS.length)];
         list.push({ ...ev, startsAt: nextAt, endsAt: nextAt + ev.dur });
         const late = mode === 'career' && getLateDays(getCareerDayAt(nextAt)) > 0;
         nextAt += ev.dur + (late
@@ -65,17 +63,27 @@ function getDayOfDailyCode(code) {
   return new Date(day).getUTCDate() === Number(m[1]) ? day / 864e5 : null; // 310226 - такого дня немає
 }
 
-// Рідкісний сусід залежить лише від коду зміни, тому в усіх гравців він той самий і в ту саму мить.
-// Повертає { at, arch, fromFloor, toFloor, bobPhase } або null: тихий день чи звичайна зміна.
-// Випадкові числа беремо з окремих потоків, щоб не зсунути решту пасажирів
-function getRareGuest(code) {
-  const day = getDayOfDailyCode(code);
-  if (day === null) return null;
-  const { cycleDays, from, spread } = RARE_GUEST;
+// Хто з рідкісних їде у зміні дня: за тиждень усі по разу
+function getDailyRareArch(day) {
+  const { cycleDays } = RARE_GUEST;
   const week = Math.floor(day / cycleDays), order = createMulberry32(`rare-week-${week}`);
   const plan = Array.from({ length: cycleDays }, (_, i) => ({ arch: RARE_ARCH_KEYS[i] || null, r: order() })).sort((a, b) => a.r - b.r);
-  const { arch } = plan[day - week * cycleDays];
+  return plan[day - week * cycleDays].arch;
+}
+// Хто їде у звичайному спринті. Поки є зміна дня, рідкісні сусіди їздять лише в ній
+function getSprintRareArch(code) {
+  if (DAILY_ON) return null;
+  const r = createMulberry32(`rare-sprint-${code}`);
+  return r() < RARE_GUEST.sprintChance ? RARE_ARCH_KEYS[Math.floor(r() * RARE_ARCH_KEYS.length)] : null;
+}
+
+// Рідкісний сусід залежить лише від коду зміни, тому в усіх гравців він той самий і в ту саму мить.
+// Повертає { at, arch, fromFloor, toFloor, bobPhase } або null: цього разу нікого.
+// Випадкові числа беремо з окремих потоків, щоб не зсунути решту пасажирів
+function getRareGuest(code) {
+  const day = getDayOfDailyCode(code), arch = day === null ? getSprintRareArch(code) : getDailyRareArch(day);
   if (!arch) return null;
+  const { from, spread } = RARE_GUEST;
   const r = createMulberry32(`rare-${code}`), home = RESIDENTS.find(q => q.arch === arch).floor, goesHome = r() < 0.5;
   return { at: from + r() * spread, fromFloor: goesHome ? 1 : home, toFloor: goesHome ? home : 1, arch, bobPhase: r() * Math.PI * 2 };
 }

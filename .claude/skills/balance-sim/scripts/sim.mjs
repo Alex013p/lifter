@@ -2,7 +2,6 @@
 // Бот грає сотні змін на справжньому коді гри й показує, як працює баланс.
 //   node .claude/skills/balance-sim/scripts/sim.mjs                      спринт, усі стратегії
 //   node .claude/skills/balance-sim/scripts/sim.mjs --mode career        кар'єра
-//   node .claude/skills/balance-sim/scripts/sim.mjs --mode blitz         бліц
 //   параметри: --games 200  --skill novice|average|master  --plan none|cheap|panel|steady|rush|otis  --days 30  --json
 //   купівля кнопкою під шахтою, коли гра не стоїть: --live 0.5 (яку частку паузи між командами забирає дотик)
 //   темп гравця: --think 2.4 (секунд між командами замість звичайних для рівня)
@@ -87,7 +86,7 @@ for (const skill of skills) for (const plan of plans) {
 }
 if (process.argv.includes('--json')) console.log(JSON.stringify(report, null, 1));
 else {
-  console.log(`${mode === 'career' ? `Кар'єра (до дня ${maxDays}, картки: ${labels.cards[cards].label})` : mode === 'blitz' ? 'Бліц' : 'Спринт'}: ${games} ігор на рядок, ліфти: ${tiers.join(', ')}\n`);
+  console.log(`${mode === 'career' ? `Кар'єра (до дня ${maxDays}, картки: ${labels.cards[cards].label})` : 'Спринт'}: ${games} ігор на рядок, ліфти: ${tiers.join(', ')}\n`);
   const keys = Object.keys(report[0]);
   console.log(`| ${keys.join(' | ')} |\n| ${keys.map(() => '---').join(' | ')} |`);
   for (const r of report) console.log(`| ${keys.map(k => r[k]).join(' | ')} |`);
