@@ -236,6 +236,7 @@ def main():
         page.evaluate("() => { const s = state.shafts[1]; s.blackoutPaused = false; s.y = 4.1; s.state = 'moving'; s.targetFloor = 8; s.queue = [4, 2]; }")
         tap(1, 4)
         t.check('Зупинку прибирає дотик, навіть коли кабіна поруч', page.evaluate('state.shafts[1].queue.join()') == '2')
+        page.wait_for_timeout(550)  # одразу після вибору картки дотик шахту не купує
         page.evaluate('() => { state.coins = getNextShaftOffer().cost; }'); tap(2, 4)
         t.check('Третя шахта відкривається дотиком до неї', page.evaluate('!state.shafts[2].locked && state.coins === 0'))
 
@@ -498,6 +499,12 @@ def main():
         t.check('Подвійний дотик по картці не купує шахту й не відправляє ліфт', page.evaluate('state.shafts[1].locked && state.shafts.every(s => !s.queue.length && s.state !== "moving")'), page.evaluate('JSON.stringify([state.coins, state.shafts.map(s => [s.locked, s.state, s.queue])])'))
         t.check('Платна картка списує свою ціну й запускає день',
                 page.evaluate('id => state.card === id && !state.paused && state.coins === 5000 - getCardPrice(CARD_MAP[id], 2)', offer[2]) and not page.is_visible('#cardsModal'))
+        # Запізнілий дотик: екран карток уже зник, а палець ще влучає в край зачиненої шахти
+        edge = page.evaluate('() => { const r = canvas.getBoundingClientRect(); return [r.left + getShaftX(1) + getShaftW(1) / 2, r.top + layout.roofH + 4.5 * layout.floorH]; }')
+        page.evaluate('id => { state.coins = 5000; state.cardOffer = [id]; pickDayCard(id); }', offer[0]); page.touchscreen.tap(*edge)
+        t.check('Запізнілий дотик після вибору картки не купує шахту', page.evaluate('state.shafts[1].locked && state.coins === 5000'))
+        page.wait_for_timeout(700); page.touchscreen.tap(*edge)
+        t.check('За мить шахта купується як завжди', page.evaluate('!state.shafts[1].locked && state.coins < 5000'))
         page.reload(wait_until='load'); page.click('#btnStartCareer')
         t.check('Після перезавантаження той самий вибір і ранкові гроші', page.evaluate('state.cardOffer') == offer and page.evaluate('state.coins') == 5000)
         opening = page.evaluate('() => { const s = state, before = s.waitingByFloor.flat().length; pickDayCard(s.cardOffer[1]); return [before, s.waitingByFloor.flat().length]; }')
