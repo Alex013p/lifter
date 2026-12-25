@@ -272,6 +272,13 @@ def main():
         tech = sorted(set(re.findall(r'#(?:shift|career|[A-Z0-9]{4})\S*|2\.5D|Trade\S*|\bLED\b|\bMVP\b|\bMAX\b|eView|Локально|Хмара|Демо\S*|undefined|NaN|\bnull\b', '\n'.join(seen))))
         t.check('На екранах немає технічних підписів', not tech, ', '.join(tech))
 
+        # --- Звертання: лише на «ти». Дивимося самі файли, бо частину текстів видно тільки в рідкісну мить
+        formal = []
+        for f in [ROOT / 'index.html', *sorted((ROOT / 'js').glob('*.js'))]:
+            text = re.sub(r'<!--.*?-->|/\*.*?\*/|(?<!:)//[^\n]*', '', f.read_text(encoding='utf-8'), flags=re.S)
+            formal += [f'{f.name}: {w}' for w in re.findall(r"(?i)\b(?:ви|вас|вам|вами|ваш\w*|[\w']+(?:іть|йте|ьте))\b", text) if w.lower() != 'навіть']
+        t.check('Гра звертається до гравця лише на «ти»', not formal, ', '.join(formal))
+
         # --- Урок і підказки: __frame - один кадр справжнього циклу, час рухає тест
         page = new_page(); page.goto(url + '#shift=ABCD', wait_until='load')
         page.fill('#nicknameInput', 'Новачок')

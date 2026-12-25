@@ -213,7 +213,7 @@ function endGame() {
   const multStr = getScoreMult(state.maxCombo).toFixed(2).replace(/\.00$/, '.0').replace(/(\.\d)0$/, '$1');
   document.getElementById('endModeBadge').textContent = state.dailyDay ? `Зміна дня, ${getDailyDate(state.dailyDay)}` : state.mode === 'career' ? "Кар'єра" : 'Спринт';
   document.getElementById('endSubtitle').textContent = state.mode === 'career'
-    ? `Кар'єра завершена • Пройдено днів: ${state.day}`
+    ? `Кар'єру завершено • Пройдено днів: ${state.day}`
     : (state.duel
         ? (state.duel.beaten ? `Дуель виграно! Побито рекорд ${state.duel.nick}` : `Дуель проти ${state.duel.nick} (${state.duel.score})`)
         : 'Офіційний протокол диспетчерської');
@@ -387,7 +387,7 @@ function updateLbTabStyles() {
 function buildChallengeText(s) {
   const hash = `#${s.mode}=${s.seed}&beat=${encodeURIComponent(playerNickname)}:${s.score}`;
   const url = getShareUrl(hash);
-  const modeName = s.dailyDay ? `Зміна дня, ${getDailyDate(s.dailyDay)}` : s.mode === 'career' ? `Кар'єра (День ${s.day})` : 'Спринт 3:00';
+  const modeName = s.dailyDay ? `Зміна дня, ${getDailyDate(s.dailyDay)}` : s.mode === 'career' ? `Кар'єра (день ${s.day})` : 'Спринт 3:00';
   return [
     `ГОДИНА ПІК: ЛІФТЕР - ${modeName}`,
     `Ранг: ${s.grade} | Рахунок: ${s.score} | Пасажирів: ${s.delivered}`,
@@ -400,7 +400,7 @@ function buildChallengeText(s) {
 
 function shareChallenge() {
   if (!lastEndSummary) return;
-  shareText(buildChallengeText(lastEndSummary), 'Виклик скопійовано! Тепер його можна вставити в чат.');
+  shareText(buildChallengeText(lastEndSummary), 'Виклик скопійовано! Тепер надішли його другу.');
 }
 
 function returnToMenu() {

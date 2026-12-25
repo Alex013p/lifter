@@ -60,7 +60,7 @@ function refreshStartCareerCard() {
     titleEl.textContent = "КАР'ЄРА: ВИКЛИК ДРУГА";
     descEl.textContent = own
       ? `Окрема гра з дня 1. Власний прогрес (день ${own.day}) не зміниться.`
-      : 'Та сама кар’єра, що в друга: день 1, 5 сердець ОСББ.';
+      : "Та сама кар'єра, що в друга: день 1, 5 сердець ОСББ.";
   } else {
     titleEl.textContent = "КАР'ЄРА";
     descEl.textContent = 'Нескінченні дні, 5 сердець ОСББ. Поступово збери елітний парк KONE DX!';

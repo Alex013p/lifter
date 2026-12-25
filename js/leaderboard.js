@@ -183,11 +183,11 @@ async function renderLeaderboardModal() {
   if (renderId !== lbRenderId) return;
   const isOffline = LeaderboardService.lastSource === 'offline';
   const myNick = (playerNickname || '').trim().toLowerCase();
-  document.getElementById('lbPlayerSummary').textContent = playerNickname ? `Ваш нік: ${playerNickname}` : 'Нікнейм ще не вказано';
+  document.getElementById('lbPlayerSummary').textContent = playerNickname ? `Твій нік: ${playerNickname}` : 'Нікнейм ще не вказано';
 
   if (filtered.length === 0) {
     const emptyText = isOffline ? 'Спільний рейтинг зараз недоступний.'
-      : currentLbScope === 'seed' ? 'У цій зміні ще немає записів. Зіграйте першими!'
+      : currentLbScope === 'seed' ? 'У цій зміні ще немає записів. Твій може бути першим!'
       : 'Записів ще немає. Перше місце вільне!';
     listEl.innerHTML = `<div class="p-6 text-center text-xs text-slate-400">${emptyText}</div>`;
     return;
@@ -199,7 +199,7 @@ async function renderLeaderboardModal() {
     const isMe = myNick && r.nickname.toLowerCase() === myNick;
     const rankColor = i === 0 ? 'text-amber-300' : i === 1 ? 'text-slate-200' : i === 2 ? 'text-orange-300' : 'text-slate-400';
     const rowCls = isMe ? 'bg-amber-500/18 border-amber-400/55' : 'bg-slate-950/70 border-white/10';
-    const meTag = isMe ? '<span class="text-[10px] text-amber-300 font-extrabold">(Ви)</span>' : '';
+    const meTag = isMe ? '<span class="text-[10px] text-amber-300 font-extrabold">(ти)</span>' : '';
     const dayPart = r.mode === 'career' ? ` • День ${r.day}` : '';
     return `
       <div class="flex items-center justify-between px-3.5 py-2.5 rounded-2xl border ${rowCls}">
