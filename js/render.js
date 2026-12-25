@@ -80,6 +80,7 @@ function render() {
   for (let f = 1; f <= NUM_FLOORS; f++) drawCorridorLight(f, light, live, now);
   for (const shaft of live) drawShaftLight(shaft, light, now);
   for (let f = 1; f <= NUM_FLOORS; f++) drawWaiting(f, light, live, now);
+  drawRareFloor(now);
   for (const shaft of live) drawShaftCab(shaft, now);
   for (const shaft of state.shafts) if (shaft.locked && getShaftW(shaft.index) >= 12) drawShaftPeek(ctx, shaft.index, now, light.theme);
   drawWalkers(light, live, now);
@@ -113,6 +114,23 @@ function drawCorridorLight(f, light, live, now) {
   fillRound(ctx, 9, top + 7, 18, 9, 5, pale ? '#ffffff' : 'rgba(255,255,255,0.16)');
   ctx.font = '800 15px Manrope, sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
   ctx.fillStyle = pale ? '#24375f' : '#ffffff'; ctx.fillText(String(f), 18, top + 17.8);
+}
+
+// Поверх, де чекає рідкісний сусід: золоте світло й золота табличка із зіркою
+function drawRareFloor(now) {
+  for (let f = 1; f <= NUM_FLOORS; f++) {
+    if (!state.waitingByFloor[f].some(p => ARCHETYPES[p.arch].rare)) continue;
+    const top = layout.roofH + (NUM_FLOORS - f) * layout.floorH, h = layout.floorH - SLAB_H;
+    ctx.globalCompositeOperation = 'screen'; ctx.globalAlpha = reducedMotion.matches ? 0.4 : 0.34 + 0.16 * Math.sin(now * 4);
+    ctx.drawImage(sideLightSprite('#ffc53d'), 0, top, getShaftX(0), h);
+    ctx.globalCompositeOperation = 'source-over'; ctx.globalAlpha = 1;
+    fillRound(ctx, 6, top + 5, 24, 24, 7, '#ffcf4a');
+    ctx.font = '800 15px Manrope, sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    ctx.fillStyle = '#3d2300'; ctx.fillText(String(f), 18, top + 17.8);
+    ctx.beginPath(); // зірка на розі таблички
+    for (let i = 0; i < 10; i++) { const a = -Math.PI / 2 + i * Math.PI / 5, r = i % 2 ? 3.8 : 8.5; ctx.lineTo(31 + Math.cos(a) * r, top + 8 + Math.sin(a) * r); }
+    ctx.closePath(); ctx.fillStyle = '#fff3b0'; ctx.strokeStyle = '#7a4a00'; ctx.lineWidth = 1.4; ctx.lineJoin = 'round'; ctx.stroke(); ctx.fill();
+  }
 }
 
 function drawShaftLight(shaft, light, now) {

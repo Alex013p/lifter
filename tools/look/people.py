@@ -66,6 +66,12 @@ A={
  'fashionista': dict(t={**macro('female','young')},skin='light',long=(.33,.19,.10),coat=(.74,.46,.50),short=1,pants=(.10,.09,.10),shoes=(.10,.08,.09),item='purse',h=.98),
  'builder': dict(t=macro('male','mid',weight='max'),skin='tan',top=(.24,.27,.33),pants=(.28,.31,.38),shoes=(.35,.22,.12),vest=1,helmet=(.95,.72,.10),item='toolbox',h=1.02),
  'vip': dict(t=macro('male','mid'),skin='light',hair=(.28,.27,.27),top=(.055,.055,.065),pants=(.055,.055,.065),shoes=(.03,.03,.03),suit=1,tie=(.70,.55,.22),shades=1,h=1.03),
+ # рідкісні сусіди зі зміни дня
+ 'osbbhead': dict(t=macro('female','mid'),skin='light',long=(.45,.17,.10),top=(.50,.13,.22),pants=(.15,.15,.19),shoes=(.08,.06,.07),suit=1,glasses=1,item='folder',h=.97),
+ 'sofa': dict(t=macro('male','young',muscle='max'),skin='tan',hair=(.17,.11,.08),top=(.80,.79,.74),pants=(.22,.31,.45),shoes=(.80,.80,.80),sofa=(.66,.20,.17),h=.97),
+ 'dogwalker': dict(t=macro('female','young'),skin='light',long=(.66,.47,.26),coat=(.84,.63,.16),short=1,pants=(.16,.20,.30),shoes=(.30,.18,.12),dog=(.50,.25,.12),h=.97),
+ 'plumber': dict(t=macro('male','mid',weight='max'),skin='tan',top=(.70,.71,.70),pants=(.13,.29,.55),shoes=(.13,.11,.10),bib=1,cap=(.13,.29,.55),stache=(.20,.14,.10),item='plunger'),
+ 'robe': dict(t=macro('male','mid',weight='max'),skin='light',hair=(.30,.24,.20),coat=(.34,.52,.60),robe=1,pants=(.86,.66,.55),shoes=(.62,.24,.20),item='trash'),
 }
 def armpose(kind):
     curl={}
@@ -106,7 +112,7 @@ def build(arch,kind):
     bone=lambda b,p: to_blender((M[b]@np.array([*p,1.]))[None,:3])[0]
     skin=mat('skin',SK[a['skin']],.5,sss=.12,bump=.05,scale=90,vary=.07)
     # тіло: голова, шия, кисті
-    showneck=(y>nky-.9)
+    showneck=(y>nky-(3.2 if a.get('robe') else .9))&~arm
     mesh('head',B(0),sel(FACES['body'],showneck|hand),skin,2)
     for s in 'lr':
         ex=FACES[f'helper-{s}-eye']; ey=B(0)
@@ -122,7 +128,8 @@ def build(arch,kind):
     loose=np.where(y<kneey+1.5,.20+.10*np.clip((kneey+1.5-y)/4,0,1),.13)
     pc=(y<waist)&(y>anky+.10)&~arm
     pants=mat('pants',a['pants'],.85,bump=1,scale=7,stretch=(1,1,.6),sheen=.1,vary=.12)
-    if arch in('fashionista',): mesh('tights',B(.02),sel(T,pc),mat('tight',a['pants'],.55),2)
+    if a.get('robe'): mesh('legs',B(.0),sel(T,pc),skin,2)
+    elif a.get('short'): mesh('tights',B(.02),sel(T,pc),mat('tight',a['pants'],.55),2)
     else: mesh('pants',B(loose),sel(T,pc),pants,2,disp=.012,dscale=.10)
     # верх
     def top(name,off,m,lo,sleeves=True,cut=None,sub=2,disp=.012,solid=.006,hi=None):
@@ -138,21 +145,26 @@ def build(arch,kind):
         o=top('jacket',.17,suit,crotch+.35,True,cut=vv,solid=.012,hi=nky+.15)
         chest=lambda yy,off: max([z0[i] for f in T for i in f if abs(x0[i])<.4 and abs(y[i]-yy)<.35 and not arm[i]] or [1])+off
         # краватка
-        tie=mat('tie',a['tie'],.45,sheen=.3); ys=np.linspace(nky+.02,btn-.1,6); pts=[]
-        rows=[[bone('spine01',(sx*w,yy,chest(yy,.13))) for sx in(-1,1)] for yy,w in zip(ys,(.12,.13,.19,.24,.27,.2))]
-        vs=[p for r in rows for p in r]; fs=[(2*i,2*i+1,2*i+3,2*i+2) for i in range(5)]
-        me=bpy.data.meshes.new('tie'); me.from_pydata([list(p) for p in vs],[],fs); me.materials.append(tie); o=link(bpy.data.objects.new('tie',me)); o.parent=ROOT; s=o.modifiers.new('s','SOLIDIFY'); s.thickness=.008; s.offset=0
+        if a.get('tie'):
+          tie=mat('tie',a['tie'],.45,sheen=.3); ys=np.linspace(nky+.02,btn-.1,6); pts=[]
+          rows=[[bone('spine01',(sx*w,yy,chest(yy,.13))) for sx in(-1,1)] for yy,w in zip(ys,(.12,.13,.19,.24,.27,.2))]
+          vs=[p for r in rows for p in r]; fs=[(2*i,2*i+1,2*i+3,2*i+2) for i in range(5)]
+          me=bpy.data.meshes.new('tie'); me.from_pydata([list(p) for p in vs],[],fs); me.materials.append(tie); o=link(bpy.data.objects.new('tie',me)); o.parent=ROOT; s=o.modifiers.new('s','SOLIDIFY'); s.thickness=.008; s.offset=0
         for sx in(-1,1): # лацкани
             ys2=np.linspace(nky+.05,btn,6); inn=[bone('spine01',(sx*((yy-btn)*.22+.02),yy,chest(yy,.20))) for yy in ys2]; out=[bone('spine01',(sx*((yy-btn)*.22+.02+w),yy-.05,chest(yy,.17)-w*.16)) for yy,w in zip(ys2,(.32,.52,.62,.50,.28,.05))]
             vs=[list(p) for q in zip(inn,out) for p in q]; me=bpy.data.meshes.new('lap'); me.from_pydata(vs,[],[(2*i,2*i+1,2*i+3,2*i+2) for i in range(5)]); me.materials.append(mat('lapel',[min(1,q*1.12+.01) for q in a['top']],.65,sheen=.2)); o=link(bpy.data.objects.new('lap',me)); o.parent=ROOT; s=o.modifiers.new('s','SOLIDIFY'); s.thickness=.01; s.offset=0
     elif a.get('coat'):
         cm=mat('coat',a['coat'],.9,bump=.9,scale=6,stretch=(1,1,.4),sheen=.3,vary=.08)
-        top('coat',.20,cm,hipy+.2,True,solid=.012)
+        vv=(z0>0)&(y>waist+.9)&(np.abs(x0)<(y-waist-.9)*.24+.02) if a.get('robe') else None
+        top('coat',.20,cm,hipy+.2,True,cut=vv,solid=.012)
+        if a.get('robe'): # майка під халатом і світлий комір
+            top('vest',.05,mat('shirt',(.93,.93,.90),.8),hipy+.5,False,disp=0,hi=shy-.55)
+            for sx in(-1,1): tube([bone('spine01',(sx*((yy-waist-.9)*.24+.06),yy,max([z0[k] for f in T for k in f if abs(x0[k])<.6 and abs(y[k]-yy)<.35 and not arm[k]] or [.6])+.22)) for yy in np.linspace(waist+.9,nky+.1,8)],.013,mat('trim',(.93,.90,.80),.9))
         S=FACES['helper-skirt']; ylo=kneey+(1.35 if a.get('short') else -1.1)
         sy=v0[:,1]; mesh('skirt',B(.16),sel(S,sy>ylo),cm,2,solid=.012,disp=.02,dscale=.16)
-        belt=mat('belt',[q*.55 for q in a['coat']],.5); bc=(np.abs(y-(waist+.55))<.42)&~arm
-        if a.get('short'): mesh('belt',B(.34),sel(T,bc),belt,1,solid=.008)
-        for i in range(4):
+        belt=mat('belt',(.93,.90,.80) if a.get('robe') else [q*.55 for q in a['coat']],.5); bc=(np.abs(y-(waist+.55))<.42)&~arm
+        if a.get('short') or a.get('robe'): mesh('belt',B(.34),sel(T,bc),belt,1,solid=.008)
+        for i in range(0 if a.get('robe') else 4):
             yy=waist+2.2-i*1.0; zz=max([z0[k] for f in T for k in f if abs(x0[k])<.4 and abs(y[k]-yy)<.4 and not arm[k]] or [1])
             prim('uv_sphere',mat('btn',(.10,.08,.09),.3),bone('spine02' if i<2 else 'root',(.12,yy,zz+.33)),(.011,.006,.011))
     else:
@@ -165,9 +177,13 @@ def build(arch,kind):
             c=(y>crotch+.75)&(y<nky+.05)&~(wt('upperarm','lowerarm','wrist','metacarpal','finger')>.25)&~((z0>0)&(np.abs(x0)<np.clip((y-shy+1.6)*.32,-1,9)))
             mesh('vest',B(.36),sel(T,c),mat('vest',(.98,.50,.08),.7,bump=.4,scale=8,sheen=.2),2,solid=.008,disp=.012,dscale=.12)
             for yy in(hipy+1.25,hipy+2.6): mesh('strip',B(.44),sel(T,c&(np.abs(y-yy)<.36)),mat('refl',(.90,.92,.90),.25,metal=.4),2,solid=.004)
-        if a.get('box') or a.get('pack'):
+        if a.get('bib'):
+            c=(y>crotch+.6)&(y<shy-1.0)&~(wt('upperarm','lowerarm','wrist','metacarpal','finger')>.25)&((np.abs(x0)<.95)|(y<waist+.6))
+            mesh('bib',B(.34),sel(T,c),mat('bib',a['pants'],.85,bump=.8,scale=8,sheen=.1),2,solid=.008,disp=.01,dscale=.12)
+        if a.get('box') or a.get('pack') or a.get('sofa') or a.get('bib'):
+            sc=a['pants'] if a.get('bib') else (.92,.45,.10) if a.get('sofa') else (.10,.10,.11)
             for sx in(-1,1):
-                q=[bone('spine01',(sx*.98,yy,zz)) for yy,zz in((shy-3.0,.85),(shy-1.2,1.38),(shy+.25,.75),(shy+.35,-.2),(shy-.3,-1.0))]; tube(q,.017,mat('strap',(.10,.10,.11),.8))
+                q=[bone('spine01',(sx*.98,yy,zz)) for yy,zz in((shy-3.0,.85),(shy-1.2,1.38),(shy+.25,.75),(shy+.35,-.2),(shy-.3,-1.0))]; tube(q,.017,mat('strap',sc,.8))
     # голова: волосся, хустка, каска
     hc=(v0[FACES['helper-l-eye'][0][0]]+v0[FACES['helper-r-eye'][0][0]])/2; ey_=hc[1]; bodyhead=(y>heady-.35)&(wt('neck','spine','clav','shoul')<.5)
     HB=[f for f in FACES['body'] if all(bodyhead[i] for i in f)]
@@ -204,6 +220,14 @@ def build(arch,kind):
     if a.get('phones'):
         m=mat('phones',(.12,.12,.13),.3); pts=[bone('head',(.93*math.cos(t),ey_-.05+1.42*math.sin(t),midz+.25)) for t in np.linspace(0,math.pi,14)]; tube(pts,.010,m)
         for sx in(-1,1): prim('cylinder',m,bone('head',(sx*.95,ey_-.15,midz+.25)),(.036,.042,.017),(0,math.pi/2,hrot[2]),bevel=.006,vertices=32)
+    if a.get('stache'):
+        fz=lambda x_,yy: max(v0[i][2] for f in HB for i in f if abs(v0[i][0]-x_)<.16 and abs(v0[i][1]-yy)<.16)
+        for sx in(-1,1): tube([bone('head',(sx*x_,ey_-.52-x_*.30,fz(sx*x_,ey_-.52-x_*.25)+.05)) for x_ in(.02,.15,.28,.40)],.0085,mat('mst',a['stache'],.9))
+    if a.get('glasses'):
+        m=mat('frame',(.10,.03,.05),.25,coat=.5)
+        for s in 'lr':
+            c=v0[sorted({i for f in FACES[f'helper-{s}-eye'] for i in f})].mean(0); prim('torus',m,bone('head',(c[0]*1.06,c[1]-.02,c[2]+.36)),(1.15,1,.9),(hrot[0]+math.pi/2,0,hrot[2]),major_radius=.021,minor_radius=.0028)
+        tube([bone('head',(x_,ey_+.02,q)) for x_,q in((-.95,midz+.2),(-.72,hc[2]+.12),(0,hc[2]+.32),(.72,hc[2]+.12),(.95,midz+.2))],.002,m)
     if a.get('shades'):
         m=mat('glass',(.02,.02,.025),.06,coat=1)
         for s in 'lr':
@@ -223,6 +247,23 @@ def build(arch,kind):
         prim('uv_sphere',mat('ap',(.75,.14,.10),.3),hd+(0,.075,-.13),(.036,)*3); prim('cylinder',mat('baton',(.80,.55,.28),.7),hd+(-.02,.05,-.06),(.024,.024,.13),(.2,.1,0),vertices=20,bevel=.02)
     if it=='purse':
         l=mat('purse',(.12,.09,.10),.28,coat=.4); prim('cube',l,hd+(0,0,-.17),(.04,.12,.085),bevel=.02); tube([hd+(0,-.07,-.09),hd+(0,-.05,.01),hd+(0,.05,.01),hd+(0,.07,-.09)],.006,mat('gold',(.85,.68,.32),.25,1)); prim('cube',mat('gold',(.85,.68,.32),.25,1),hd+(-.041,0,-.14),(.004,.018,.010))
+    if it=='folder':
+        prim('cube',mat('fold',(.12,.30,.62),.45,coat=.2),hd+(-.01,0,-.10),(.018,.12,.16),(0,.08,0),bevel=.004); prim('cube',mat('paper',(.95,.95,.92),.8),hd+(-.01,-.006,-.085),(.012,.12,.16),(0,.08,0)); prim('cube',mat('label',(.96,.95,.90),.7),hd+(-.034,0,-.12),(.002,.055,.035),(0,.08,0)); prim('cube',mat('st',(.8,.8,.82),.25,1),hd+(-.02,0,.05),(.014,.035,.012),bevel=.003)
+    if it=='plunger':
+        prim('cylinder',mat('wood',(.78,.56,.32),.55),hd+(0,-.05,.10),(1,1,1),(.45,0,0),radius=.013,depth=.52,vertices=20); q=hd+np.array((0,-.05,.10))+np.array((0,-math.sin(.45),math.cos(.45)))*.29
+        rb=mat('rubber',(.78,.16,.10),.4,coat=.2); prim('cone',rb,q,(1,1,1),(.45+math.pi,0,0),radius1=.075,radius2=.022,depth=.085,vertices=40,bevel=.008); prim('torus',rb,q+np.array((0,-math.sin(.45),math.cos(.45)))*.04,(1,1,1),(.45,0,0),major_radius=.070,minor_radius=.010)
+    if it=='trash':
+        g=mat('trash',(.035,.035,.045),.28,bump=1,scale=16,coat=.3); prim('uv_sphere',g,hd+(0,0,-.27),(.125,.135,.165),segments=32,ring_count=20); prim('cone',g,hd+(0,0,-.07),(1,1,1),(math.pi,0,0),radius1=.035,radius2=.085,depth=.12,vertices=24); prim('uv_sphere',g,hd+(0,0,.0),(.038,.045,.028))
+    if a.get('sofa'): # стоїть сторч за спиною: спинка збоку, сидіння до глядача
+        c=np.array(bone('spine02',(0,shy-1.0,-1.35)))+np.array((.17,.25,-.10)); f=mat('sofa',a['sofa'],.9,bump=.5,scale=26,sheen=.5,vary=.06); d=mat('sofa2',[q*.72 for q in a['sofa']],.9,bump=.5,scale=26,sheen=.3); wd=mat('wood',(.42,.25,.13),.4)
+        def soft(m,loc,sc,w):
+            o=prim('cube',m,loc,sc); bpy.ops.object.transform_apply(location=False,rotation=False,scale=True); b=o.modifiers.new('b','BEVEL'); b.width=w; b.segments=6
+            for q in o.data.polygons: q.use_smooth=True
+        soft(d,c+(-.02,.06,0),(.28,.15,.62),.03); soft(f,c+(.25,-.01,0),(.085,.20,.70),.075)
+        for sz in(-1,1):
+            soft(f,c+(-.02,-.03,sz*.66),(.31,.24,.085),.08) # бильця
+            soft(f,c+(-.07,-.14,sz*.285),(.105,.11,.275),.06); soft(f,c+(.115,-.12,sz*.285),(.085,.10,.27),.07) # подушки
+            for sy in(-.12,.16): prim('cone',wd,c+(-.345,sy,sz*.60),(1,1,1),(0,-math.pi/2,0),radius1=.026,radius2=.015,depth=.09,vertices=20)
     if a.get('box'):
         c=np.array(bone('spine02',(0,shy-1.35,-3.0))); bx=mat('bx',a['box'],.7,bump=.25,scale=14,coat=.05); prim('cube',bx,c,(.19,.17,.225),bevel=.022)
         for zz in(-.16,.17): prim('cube',mat('bs',(.94,.95,.93),.25,.4),c+(0,0,zz),(.193,.173,.012),bevel=.004)
@@ -233,7 +274,34 @@ def build(arch,kind):
     bpy.context.view_layer.update()
     low=min((o.matrix_world@Vector(q)).z for o in bpy.data.objects if o.type=='MESH' and o.name.startswith(('shoes','Cube')) for q in o.bound_box if o.name.startswith('shoes'))
     ROOT.location.z=-low+.012
+    if a.get('sofa'): ROOT.location.x=.13 if kind[:4]=='walk' else -.10
+    if a.get('dog'):
+        ROOT.location.x=-.22 if kind[:4]=='walk' else .16
+        dachshund(a['dog'],kind,s,(low-.012)/s,hd)
     return ROOT
+
+def dachshund(color,kind,s,floor,hand):
+    """Такса на повідку: сидячи не вміє, лише стоїть і дріботить. Координати людини, підлога на висоті floor"""
+    walk=kind[:4]=='walk'; ph=2*math.pi*int(kind[4:])/6 if walk else 0
+    o,yaw=((-.10,-.50),-math.pi/2) if walk else ((-.36,-.24),math.radians(205))
+    c,n=math.cos(yaw),math.sin(yaw); P=lambda x,y,z: ((o[0]+x*c-y*n)/s,(o[1]+x*n+y*c)/s,floor+z/s)
+    fur=mat('fur',color,.55,bump=.5,scale=70,sheen=.3,vary=.15); tan=mat('fur2',(.72,.44,.22),.6,bump=.4,scale=70); dark=mat('nose',(.03,.025,.025),.25,coat=.5)
+    def blob(m,parts):
+        mb=bpy.data.metaballs.new('dog'); mb.resolution=mb.render_resolution=.008; mb.threshold=.1; ob=link(bpy.data.objects.new('dog'+m.name,mb)); mb.materials.append(m)
+        for (x,y,z),r in parts: e=mb.elements.new(); e.co=P(x,y,z); e.radius=r*1.45/s; e.stiffness=1.2
+        ob.parent=ROOT
+    up=.02 if kind=='angry' else 0
+    body=[((x,0,.165+.008*math.sin(x*9)),.075) for x in np.linspace(-.20,.17,9)]+[((.20,0,.185),.066),((.235,0,.225),.052),((.262,0,.265),.050),((.285,0,.285),.052),((.32,0,.278),.036),((.35,0,.268),.028),((.375,0,.262),.024)]
+    legs=[]
+    for i,(x,y) in enumerate(((.15,.045),(.15,-.045),(-.18,.045),(-.18,-.045))):
+        q=.035*math.sin(ph+(0 if i in(0,3) else math.pi)) if walk else 0
+        legs+=[((x,y,.115),.040),((x+q*.5,y,.075),.027)]; prim('uv_sphere',tan,P(x+q+.012,y,.022),(.032/s,.022/s,.020/s),(0,0,yaw)); prim('cylinder',tan,P(x+q*.8,y,.048),(1,1,1),radius=.017/s,depth=.05/s,vertices=16)
+    blob(fur,body+legs)
+    tube([P(-.25,0,.185),P(-.31,0,.20+up),P(-.36,.01*math.sin(ph),.24+up),P(-.39,.02*math.sin(ph),.29+up)],.011/s,fur)
+    for sy in(-1,1):
+        prim('uv_sphere',fur,P(.272,sy*.050,.262),(.030/s,.011/s,.046/s),(sy*.18,.15,yaw)); prim('uv_sphere',dark,P(.322,sy*.024,.300),(.0075/s,)*3)
+    prim('uv_sphere',dark,P(.405,0,.270),(.012/s,)*3); prim('torus',mat('collar',(.80,.10,.12),.4),P(.222,0,.212),(1,1,1),(0,.75,yaw),major_radius=.052/s,minor_radius=.008/s)
+    a_=P(.215,0,.262); h_=tuple(hand); tube([a_,((a_[0]*2+h_[0])/3,(a_[1]*2+h_[1])/3,(a_[2]*2+h_[2])/3-.07),((a_[0]+h_[0]*2)/3,(a_[1]+h_[1]*2)/3,(a_[2]+h_[2]*2)/3-.05),h_],.0055,mat('collar',(.80,.10,.12),.4))
 
 def setup(resx,resy,scale,samples):
     s=bpy.context.scene; s.render.engine='CYCLES'; s.cycles.device='CPU'; s.cycles.samples=samples; s.cycles.use_denoising=True; s.cycles.denoiser='OPENIMAGEDENOISE'
