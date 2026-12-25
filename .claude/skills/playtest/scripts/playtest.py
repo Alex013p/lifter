@@ -564,7 +564,7 @@ def main():
             if not page.evaluate(apart): bad.append('оголошення лежить на пульті')
             page.evaluate("() => { const day = getDailyDay() - 2; lsSet(LS_DAILY, JSON.stringify({ day, best: 1, streak: 128 })); refreshMenu(); }")
             page.click('#btnClearSeed'); bad += page.evaluate(small, 'startModal')
-            if daily: page.evaluate("() => { const el = document.getElementById('dailyTop'); el.textContent = 'Рекорд дня: 12900, Олександр Перший'; el.classList.remove('hidden'); dailyRareNote.classList.remove('hidden'); }")
+            if daily: page.evaluate("() => { const el = document.getElementById('dailyTop'); el.textContent = 'Рекорд дня: 12900, Олександр Перший'; el.classList.remove('hidden'); }")
             if daily and 'Лікарняний береже' not in page.inner_text('#dailyCardDesc'): bad.append('немає напису про лікарняний')
             if daily and not page.evaluate(apart): bad.append('оголошення з лікарняним лежить на пульті')
             if daily and page.evaluate("btnStartLeague.getBoundingClientRect().bottom > document.querySelector('.menu-console').getBoundingClientRect().top + 1"): bad.append('табличка ліги лежить на пульті')
@@ -881,44 +881,53 @@ def main():
         page.click('#btnCloseLeaderboard')
         t.check('Зміна дня: без помилок у консолі', not page.errors, '; '.join(page.errors))
 
-        # --- Рідкісний сусід: лише від коду зміни. Без зміни дня їздить у звичайному спринті
+        # --- Рідкісний сусід: лише в кар'єрі, залежить від її коду й номера дня
         page = new_page(); open_game(page)
-        got = page.evaluate('''() => { const codes = Array.from({ length: 2000 }, () => generateSeedCode()), all = codes.map(getRareGuest), seen = all.filter(Boolean);
-          const count = Object.fromEntries(RARE_ARCH_KEYS.map(a => [a, seen.filter(g => g.arch === a).length]));
-          return { share: seen.length / all.length, count: Object.values(count), same: JSON.stringify(all) === JSON.stringify(codes.map(getRareGuest)),
-            wrong: seen.some(g => g.at < 60 || g.at > 105 || g.fromFloor === g.toFloor), career: createState('career', { seed: codes[all.findIndex(Boolean)] }).passengerTimeline.takeUntil(300).some(p => ARCHETYPES[p.arch].rare) }; }''')
-        t.check('Рідкісний сусід приїздить приблизно в половину спринтів, усі п’ятеро однаково часто', 0.45 < got['share'] < 0.55 and len(got['count']) == 5 and min(got['count']) > 140 and got['same'] and not got['wrong'] and not got['career'], str(got))
-        got = page.evaluate('''() => { const tally = photos => { lsSet(LS_ALBUM, JSON.stringify({ rides: {}, photos })); const out = {};
-            for (let i = 0; i < 300; i++) { const g = getRareGuest(pickSprintCode()), who = g ? g.arch : 'none'; out[who] = (out[who] || 0) + 1; } return out; };
-          const one = tally(['osbbhead', 'sofa', 'plumber', 'robe']), all = tally(['osbbhead', 'sofa', 'plumber', 'robe', 'dogwalker']); lsSet(LS_ALBUM, ''); return { one, all }; }''')
-        t.check('Рідкісний сусід: приїздить той, чийого фото ще немає, а коли зібрано всіх - будь-хто', got['one'].get('dogwalker', 0) > 110 and got['one']['none'] > 110 and len(got['one']) <= 3 and len(got['all']) == 6, str(got))
-        page = new_page(daily=True); open_game(page)
         plan = page.evaluate('''() => {
-          const bad = [], first = getDailyDay(), start = first - first % RARE_GUEST.cycleDays;
-          for (let w = 0; w < 60; w++) {
-            const week = Array.from({ length: RARE_GUEST.cycleDays }, (_, i) => getRareGuest(getDailyCode(start + w * RARE_GUEST.cycleDays + i)));
-            const seen = week.filter(Boolean);
-            if (seen.map(g => g.arch).sort().join() !== [...RARE_ARCH_KEYS].sort().join()) bad.push(`тиждень ${w}: ${seen.map(g => g.arch)}`);
-            if (seen.some(g => g.at < 60 || g.at > 105 || g.fromFloor === g.toFloor)) bad.push(`тиждень ${w}: час або поверх`);
+          const bad = [], D = CAREER_DAY_DURATION, lap = RARE_ARCH_KEYS.length * RARE_GUEST.everyDays, orders = new Set();
+          for (let c = 0; c < 200; c++) {
+            const key = `career-${generateSeedCode()}`, days = Array.from({ length: 1 + lap * 3 }, (_, i) => getCareerGuest(key, i + 1));
+            if (days[0]) bad.push(`${key}: гість першого дня`);
+            for (let l = 0; l < 3; l++) {
+              const seen = days.slice(1 + l * lap, 1 + (l + 1) * lap).filter(Boolean).map(g => g.arch);
+              if ([...seen].sort().join() !== [...RARE_ARCH_KEYS].sort().join()) bad.push(`${key}, коло ${l}: ${seen}`);
+              orders.add(seen.join());
+            }
+            for (let d = 2; d <= 1 + lap * 3; d += RARE_GUEST.everyDays) if (days.slice(d - 1, d - 1 + RARE_GUEST.everyDays).filter(Boolean).length !== 1) bad.push(`${key}, день ${d}: не один гість`);
+            if (days.some((g, i) => g && (g.at < i * D + 5 || g.at > i * D + 40 || g.fromFloor === g.toFloor))) bad.push(`${key}: час або поверх`);
           }
-          for (const code of ['ABCD', '310226', '001226', '999999', '24122', 'SIM1']) if (getRareGuest(code)) bad.push(`код ${code}`);
+          if (orders.size < 50) bad.push(`порядок майже не міняється: ${orders.size}`);
           return bad; }''')
-        t.check('Рідкісний сусід: кожен раз на тиждень, а поки є зміна дня, у звичайних змінах нікого', not plan, ', '.join(plan[:4]))
+        t.check('Рідкісний сусід: раз на два дні кар’єри, усі по черзі, порядок у кожної кар’єри свій', not plan, ', '.join(plan[:4]))
         same = page.evaluate('''() => {
-          const list = guest => createPassengerTimeline('shift', 'shift-271226', createEventTimeline('shift', 'shift-271226').at, guest).takeUntil(180);
-          const all = list(getRareGuest('271226')), plain = list(null), order = all.map(p => p.at);
-          return all.length === plain.length + 1 && JSON.stringify(all.filter(p => !ARCHETYPES[p.arch].rare)) === JSON.stringify(plain) && order.every((v, i) => !i || v >= order[i - 1]); }''')
-        t.check('Рідкісний сусід не змінює решти пасажирів', same)
+          const D = CAREER_DAY_DURATION, bad = [], isRare = p => ARCHETYPES[p.arch].rare;
+          const make = (mode, code) => createPassengerTimeline(mode, `${mode}-${code}`, createEventTimeline(mode, `${mode}-${code}`).at);
+          const all = make('career', 'RARE').takeUntil(D * 11), found = getCareerGuest;
+          getCareerGuest = () => null; const plain = make('career', 'RARE').takeUntil(D * 11); getCareerGuest = found;
+          if (all.filter(isRare).length !== 5 || JSON.stringify(all.filter(p => !isRare(p))) !== JSON.stringify(plain)) bad.push('решта пасажирів інша');
+          if (!all.every((p, i) => !i || p.at >= all[i - 1].at)) bad.push('порядок у часі');
+          const steps = [], slow = make('career', 'RARE'); for (let x = 0; x <= D * 11; x += 0.5) steps.push(...slow.takeUntil(x));
+          if (JSON.stringify(steps) !== JSON.stringify(all)) bad.push('залежить від частоти кадрів');
+          const late = make('career', 'RARE'); late.takeUntil(D * 4); // продовження з 5-го дня
+          if (JSON.stringify(late.takeUntil(D * 11)) !== JSON.stringify(all.filter(p => p.at > D * 4))) bad.push('продовження інше');
+          for (const code of ['ABCD', '241226', '271226', 'SIM1', 'SIM2', 'SIM3']) if (make('shift', code).takeUntil(180).some(isRare)) bad.push(`спринт ${code}`);
+          return bad; }''')
+        t.check('Рідкісний сусід не змінює решти пасажирів і не їздить у спринті', not same, ', '.join(same))
+        logs = []
         for active, fps in ((True, 60), (False, 24)):
-            page = new_page(); open_game(page, '#shift=271226'); page.click('#btnStartShift')
-            log = page.evaluate(RUN, {'seconds': 100, 'fps': fps, 'active': active})['log']
-            t.check(f'Рідкісний сусід приїздить, хоч як грай ({fps} кадрів/с)', [q for q in log if q.startswith('dogwalker')] == ['dogwalker:1>5'], str(log[-6:]))
-            page.context.close()
-        page = new_page(); open_game(page, '#shift=241226'); page.click('#btnStartShift')
-        page.wait_for_function("lookPics.has('sofa-body') && lookPics.has('sofa-rim')", polling=100)  # кадрів тут немає, тому опитуємо за часом
+            page.evaluate("startGame('career', { seed: 'RARE' })")
+            page.evaluate('state.hearts = state.maxHearts = 400')
+            logs.append([q for q in page.evaluate(RUN, {'seconds': 75 * 5, 'fps': fps, 'active': active})['log'] if q.split(':')[0] in ('osbbhead', 'sofa', 'dogwalker', 'plumber', 'robe')])
+        t.check('Рідкісний сусід приїздить у кар’єрі, хоч як грай', logs[0] == logs[1] and len(logs[0]) == 2, str(logs))
+        page.context.close()
+        page = new_page(); open_game(page)
+        first = page.evaluate('''() => { let code; do code = generateSeedCode(); while (!(getCareerGuest(`career-${code}`, 2) || {}).arch); startGame('career', { seed: code });
+          state.timeElapsed = CAREER_DAY_DURATION - 0.01; updateGame(0.05); return getCareerGuest(`career-${code}`, 2).arch; }''')
+        page.wait_for_function('a => lookPics.has(`${a}-body`) && lookPics.has(`${a}-rim`)', arg=first, polling=100)  # кадрів тут немає, тому опитуємо за часом
         t.check('Рідкісному сусідові є місце навіть у повній черзі, а диван влазить у порожній СовЛіфт', page.evaluate('''() => {
+          pickDayCard(state.cardOffer[1]);
           state.waitingByFloor[1] = Array.from({ length: 6 }, (_, i) => ({ id: 900 + i, arch: 'manager', fromFloor: 1, toFloor: 3, patience: 20, maxPatience: 27, bobPhase: 0 }));
-          spawnPassenger(getRareGuest('241226')); render();
+          spawnPassenger({ arch: 'sofa', fromFloor: 1, toFloor: 7, bobPhase: 0 }); render();
           const s = state.shafts[0]; s.y = 1; s.state = 'idle'; s.passengers = []; arriveAtFloor(s, 1);
           return s.passengers.some(p => p.arch === 'sofa') && getShaftWeight(s) === 4; }'''))
         missing = [f'{a}-{k}' for a in page.evaluate('RARE_ARCH_KEYS') for k in ('body', 'rim') if not (ROOT / f'img/look/{a}-{k}.webp').exists()]
@@ -928,31 +937,61 @@ def main():
 
         # --- Альбом мешканців
         ride = '''([id, n]) => { const r = RESIDENTS.find(q => q.id === id); for (let i = 0; i < n; i++) meetResident({ arch: r.arch, fromFloor: i % 2 ? 1 : r.floor, toFloor: i % 2 ? r.floor : 1 }); }'''
-        page = new_page(daily=True); open_game(page)
+        page = new_page(); open_game(page)
         t.check('Альбом: у гравця без альбому він порожній', page.inner_text('#albumBtnCount') == '0 із 12' and not page.is_visible('#albumBtnNew'), page.inner_text('#albumBtnCount'))
-        page.click('#btnStartShift'); page.evaluate(ride, ['student', 4])
+        page.evaluate("lsSet(LS_ALBUM, JSON.stringify({ rides: { grandma: 2, student: 4 }, photos: ['grandma', 'sofa'], seen: ['grandma', 'sofa'] }))")
+        page.click('#btnStartShift'); page.evaluate(ride, ['student', 3]); page.evaluate(ride, ['sofa', 1])
+        t.check('Альбом: у спринті поїздки не рахуються, а зібране раніше лишається', page.evaluate("loadAlbum().rides.student === 4 && loadAlbum().rides.grandma === 2 && !loadAlbum().rides.sofa && getAlbumCount().have === 2 && !state.newResidents.length"))
+        page.evaluate('endGame()')
+        t.check('Альбом: у звіті спринту про нього не згадують', page.is_visible('#gameOverModal') and not page.is_visible('#btnEndAlbum'))
+        page.evaluate("() => { lsSet(LS_ALBUM, ''); returnToMenu(); }"); page.click('#btnStartCareer'); page.evaluate(ride, ['student', 4])
         page.evaluate("() => { meetResident({ arch: 'student', fromFloor: 1, toFloor: 3 }); meetResident({ arch: 'grandma', fromFloor: 5, toFloor: 1 }); }")
         t.check('Альбом: рахуються лише поїздки на поверх сусіда чи з нього', page.evaluate("loadAlbum().rides.student === 4 && getAlbumCount().have === 0"))
         page.evaluate('''() => { const s = state.shafts[0]; s.y = 5; s.state = 'idle'; s.passengers = [{ id: 7001, arch: 'student', fromFloor: 1, toFloor: 5, patience: 20, maxPatience: 28, bobPhase: 0 }]; arriveAtFloor(s, 5); }''')
         t.check('Альбом: остання потрібна поїздка дає фото', page.evaluate("loadAlbum().photos.join() === 'student' && state.newResidents.join() === 'student'"))
         page.goto('about:blank'); page.goto(url, wait_until='load')
-        t.check('Альбом: фото лишається, навіть якщо гру закрили посеред зміни', page.inner_text('#albumBtnCount') == '1 із 12' and page.is_visible('#albumBtnNew'), page.inner_text('#albumBtnCount'))
+        t.check('Альбом: фото лишається, навіть якщо гру закрили посеред дня', page.inner_text('#albumBtnCount') == '1 із 12' and page.is_visible('#albumBtnNew'), page.inner_text('#albumBtnCount'))
         page.click('#btnStartAlbum'); shown = page.inner_text('#albumModal'); page.wait_for_timeout(450); page.click('#btnCloseAlbum')
         t.check('Альбом: нове фото позначено, доки його не переглянули', 'Нове!' in shown and not page.is_visible('#albumBtnNew') and not page.is_visible('#albumModal'))
-        page.click('#btnStartShift'); page.evaluate(ride, ['fashionista', 6]); page.evaluate('endGame()')
-        t.check('Альбом: звіт каже, кому лишилося найменше до фото', 'Модниця' in page.inner_text('#btnEndAlbum') and '1 поїздка' in page.inner_text('#btnEndAlbum'), page.inner_text('#btnEndAlbum'))
-        page.click('#btnReplaySameSeed'); page.evaluate(ride, ['fashionista', 1]); page.evaluate('endGame()')
-        t.check('Альбом: звіт показує нове фото', 'Нове фото: Модниця' in page.inner_text('#btnEndAlbum') and page.locator('#endAlbumPhotos img').count() == 1, page.inner_text('#btnEndAlbum'))
-        page.goto('about:blank'); open_game(page, '#shift=271226'); page.click('#btnStartShift'); page.evaluate('endGame()')
-        t.check('Альбом: звіт нагадує про рідкісного сусіда, якого не довезли', 'Сусідка з таксою' in page.inner_text('#btnEndAlbum'), page.inner_text('#btnEndAlbum'))
-        page.click('#btnEndAlbum'); page.wait_for_timeout(450); page.click('#btnAlbumDaily')
-        t.check('Альбом: «Їдемо» починає зміну дня', page.evaluate('!state.isDemo && !state.gameOver && state.dailyDay > 0') and not page.is_visible('#albumModal'))
-        page.evaluate("() => { state.duel = { nick: 'Оля', score: 1200, beaten: false }; endGame(); openAlbum(); }"); page.wait_for_timeout(450); page.click('#btnAlbumDaily')
-        t.check('Альбом: «Їдемо» після дуелі на зміну дня лишає суперника', page.evaluate("Boolean(state.duel) && state.duel.score === 1200 && !state.gameOver"))
+        page.click('#btnStartCareer'); page.evaluate(ride, ['student', 5]); again = page.evaluate('loadAlbum().rides.student')
+        page.evaluate(ride, ['student', 1]); more = page.evaluate('loadAlbum().rides.student')
+        t.check('Альбом: повтор того самого дня не рахує поїздку вдруге, а понад те - рахує', again == 5 and more == 6, f'{again} {more}')
+        twice = page.evaluate('''() => { state.day = 2; commitCareerCheckpoint(); saveCareerProgress(); const go = [], ride = () => { meetResident({ arch: 'manager', fromFloor: 4, toFloor: 1 }); go.push(loadAlbum().rides.manager); };
+          ride(); returnToMenu(); startCareer(); ride(); returnToMenu(); // той самий день після виходу в меню
+          startGame('career', { seed: 'DUEL', careerSlot: 'challenge' }); ride(); returnToMenu(); // інша кар'єра, інші люди
+          startCareer(); ride(); state.day = 3; ride(); // знову власна: 2-й день уже зараховано, 3-й - ні
+          endGame(); startGame('career', { seed: state.seed }); ride(); // програш завершив кар'єру, нова рахується повністю
+          return go.join(); }''')
+        t.check('Альбом: день не рахується вдруге й після іншої кар’єри, а новий день і нова кар’єра рахуються', twice == '1,1,2,2,3,4', twice)
+        page.evaluate("() => { returnToMenu(); clearCareerSave(); lsSet(LS_ALBUM, JSON.stringify({ rides: {}, photos: ['student'], seen: ['student'] })); refreshMenu(); }")
+        page.click('#btnStartCareer'); page.evaluate(ride, ['fashionista', 6]); page.evaluate('endGame()')
+        t.check('Альбом: звіт кар’єри каже, кому лишилося найменше до фото', 'Модниця' in page.inner_text('#btnEndAlbum') and '1 поїздка' in page.inner_text('#btnEndAlbum'), page.inner_text('#btnEndAlbum'))
+        page.evaluate("startGame('career')"); page.evaluate(ride, ['fashionista', 1]); page.evaluate('endGame()')
+        t.check('Альбом: звіт кар’єри показує нове фото', 'Нове фото: Модниця' in page.inner_text('#btnEndAlbum') and page.locator('#endAlbumPhotos img').count() == 1, page.inner_text('#btnEndAlbum'))
+        page.click('#btnEndAlbum'); page.wait_for_timeout(450); page.click('#btnAlbumCareer'); mode_top = page.evaluate("() => { const r = btnModeGo.getBoundingClientRect(); return btnModeGo.contains(document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2)) && modeTitle.textContent; }")
+        page.wait_for_timeout(450); page.click('#btnModeGo')
+        t.check('Альбом: кнопка під дошкою пояснює кар’єру й починає її, навіть зі звіту', mode_top == "Кар'єра" and page.evaluate("state.mode === 'career' && !state.isDemo && !state.gameOver") and not page.is_visible('#albumModal'))
         page.context.close()
-        page = new_page(); open_game(page); page.click('#btnStartAlbum'); page.wait_for_timeout(450); hint = page.inner_text('#albumHint'); name = page.inner_text('#btnAlbumDaily')
-        page.evaluate("openResident(RESIDENTS.findIndex(r => r.id === 'sofa'))"); how = page.inner_text('#residentCard'); page.evaluate('closeResident()'); page.click('#btnAlbumDaily')
-        t.check('Альбом: каже, де шукати рідкісних, і починає спринт', 'у спринті' in hint and 'у спринт' in how and name == 'Спринт' and page.evaluate("state.mode === 'shift' && !state.isDemo && !state.dailyDay"), f'{hint} {how} {name}')
+        page = new_page(); open_game(page); page.click('#btnStartAlbum'); page.wait_for_timeout(450); help_ = page.inner_text('.album-help'); name = page.inner_text('#btnAlbumCareer')
+        where = page.evaluate("() => { const a = document.querySelector('.album-help').getBoundingClientRect(), b = albumGrid.getBoundingClientRect(); return a.top >= b.top && a.bottom <= b.bottom; }")
+        page.evaluate("openResident(RESIDENTS.findIndex(r => r.id === 'sofa'))"); how = page.inner_text('#residentCard'); page.evaluate('closeResident()')
+        t.check('Альбом: одразу каже, що збирають у кар’єрі і як', where and "Кар'єра" in help_ and 'додому або з дому' in help_ and 'Рідкісні' in help_ and 'У спринті' in help_ and "в кар'єрі" in how and name == "Кар'єра", f'{where} {help_} {how} {name}')
+        t.check('Альбом: порожній обнуляти не пропонує', page.locator('#btnResetAlbum').count() == 0)
+        page.evaluate("() => { lsSet(LS_ALBUM, JSON.stringify({ rides: { student: 3 }, photos: ['sofa'], seen: ['sofa'] })); startGame('career'); state.day = 4; commitCareerCheckpoint(); saveCareerProgress(); returnToMenu(); openAlbum(); }")
+        keep = "() => JSON.stringify(Object.keys(localStorage).filter(k => k !== LS_ALBUM).sort().map(k => [k, localStorage[k]]))"; before = page.evaluate(keep)
+        page.wait_for_timeout(550)
+        for _ in range(9): page.evaluate('btnResetAlbum.click()'); page.wait_for_timeout(120)  # швидка серія довша за секунду
+        asked = page.inner_text('#btnResetAlbum'); safe = page.evaluate("getAlbumCount().have === 1")
+        page.wait_for_timeout(550); page.click('#btnResetAlbum')
+        t.check('Альбом: «Обнулити» перепитує, швидка серія дотиків нічого не стирає, стирається лише альбом', 'Торкнися ще раз' in asked and safe and page.evaluate("getAlbumCount().have === 0 && !loadAlbum().rides.student && loadCareerSave().day === 4") and page.locator('#btnResetAlbum').count() == 0 and page.evaluate(keep) == before, asked)
+        page.evaluate("() => { lsSet(LS_ALBUM, ''); startGame('career'); }"); page.evaluate(ride, ['grandma', 1]); page.evaluate("() => { endGame(); openAlbum(); }")
+        page.wait_for_timeout(550); page.click('#btnResetAlbum'); page.wait_for_timeout(550); page.click('#btnResetAlbum'); page.evaluate('closeAlbum()')
+        t.check('Альбом: після обнулення звіт не показує стертих фото', page.is_visible('#gameOverModal') and not page.is_visible('#btnEndAlbum'))
+        page.evaluate("() => { startGame('career'); commitCareerCheckpoint(); saveCareerProgress(); state.hearts = 5; endGame(); lsSet(CAREER_SLOTS.main, JSON.stringify(state.checkpoint)); openModeInfo('career'); }")
+        page.wait_for_timeout(450); page.evaluate('btnResetCareerSave.click()'); page.wait_for_timeout(550); page.evaluate('btnResetCareerSave.click()')
+        t.check('Альбом: зайвий дотик після стирання кар’єри не влучає у звіт під вікном', page.is_visible('#gameOverModal') and page.evaluate("getComputedStyle(gameOverModal).pointerEvents === 'none' && loadCareerSave() === null"))
+        page.evaluate("lsSet(LS_ALBUM, JSON.stringify({ rides: {}, photos: RESIDENTS.map(r => r.id) })); openAlbum()")
+        t.check('Альбом: коли зібрано всіх, пояснення зникає', page.locator('.album-help').count() == 0 and page.locator('#albumGrid .album-card').count() == 12)
         page.context.close()
         lost = []
         for w, h in ((360, 640), (375, 667), (390, 664), (412, 732)):
@@ -965,9 +1004,9 @@ def main():
                 page.evaluate('closeAlbum()')
             page.context.close()
         t.check('Альбом: подвійний дотик лише відкриває його й не губить виклику друга', not lost, ', '.join(lost))
-        page = new_page(); open_game(page)
+        page = new_page(); open_game(page); page.evaluate("startGame('career', { seed: 'ABCD' })")
         broken = []
-        for raw in ('oops', 'null', '[]', '5', '{"rides":5,"photos":"x"}', '{"rides":{"grandma":"x","dragon":3},"photos":["dragon"]}'):
+        for raw in ('oops', 'null', '[]', '5', '{"rides":5,"photos":"x"}', '{"counted":7}', '{"counted":{"main":5}}', '{"counted":{"main":{"seed":"ABCD","day":1,"rides":4}}}', '{"rides":{"grandma":"x","dragon":3},"photos":["dragon"]}'):
             page.evaluate('raw => lsSet(LS_ALBUM, raw)', raw)
             try: ok = page.evaluate("() => { refreshAlbumButton(); openAlbum(); closeAlbum(); meetResident({ arch: 'grandma', fromFloor: 6, toFloor: 1 }); return getAlbumCount().have === 1; }")
             except Exception as e: ok = False
@@ -1523,7 +1562,7 @@ def main():
         for w, h in ((360, 560), (360, 640), (375, 667), (390, 844), (412, 915), (740, 360), (1280, 720)):
             page = new_page(viewport={'width': w, 'height': h}, daily=True); open_game(page)
             page.evaluate("""() => { saveLeague({ code: 'ZZZZZZ', name: 'Програмісти третього під', tag: 'abcdefghi', from: 0, here: '', sent: {}, seen: 0 }); refreshMenu();
-              for (const id of ['dailyTop', 'dailyRareNote']) document.getElementById(id).classList.remove('hidden');
+              document.getElementById('dailyTop').classList.remove('hidden');
               document.getElementById('dailyTop').textContent = 'Рекорд дня: 18120, Олександр Довгий'; }""")
             page.evaluate('document.fonts.ready')
             hit = page.evaluate("""() => { const box = q => document.querySelector(q).getBoundingClientRect(), a = box('#btnStartLeague');
@@ -1777,7 +1816,7 @@ def main():
               const bad = [], grid = document.getElementById('albumGrid'), box = grid.getBoundingClientRect();
               if (grid.scrollWidth > grid.clientWidth) bad.push('дошка ширша за екран');
               if ([...document.querySelectorAll('#albumGrid img')].some(i => !i.naturalWidth)) bad.push('немає фото');
-              for (const el of document.querySelectorAll('.album-name, #albumHint, #albumCount, #btnAlbumDaily')) if (el.scrollWidth > el.clientWidth + 1) bad.push(`обрізано: ${el.textContent}`);
+              for (const el of document.querySelectorAll('.album-name, #albumHint, #albumCount, .album-help, #btnAlbumCareer')) if (el.scrollWidth > el.clientWidth + 1) bad.push(`обрізано: ${el.textContent}`);
               grid.scrollTop = 1e5; if (document.querySelector('#albumGrid').lastElementChild.getBoundingClientRect().bottom > box.bottom) bad.push('останню картку не видно');
               const foot = document.querySelector('.album-foot').getBoundingClientRect(); if (foot.bottom > innerHeight + 0.5 || foot.width < 300) bad.push('нижня панель');
               for (let i = 0; i < RESIDENTS.length; i++) { openResident(i); const r = document.getElementById('residentCard').getBoundingClientRect(); if (r.left < 0 || r.right > innerWidth || r.top < 0 || r.bottom > innerHeight) bad.push(`${RESIDENTS[i].title}: ${Math.round(r.top)}-${Math.round(r.bottom)}`); }
