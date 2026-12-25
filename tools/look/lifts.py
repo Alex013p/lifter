@@ -99,7 +99,7 @@ def shaft():
         for x in(-1.55+v*.2,1.35): cyl(pi,(x,1.12,1.3),.03,8); [box(pi,x-.06,x+.06,1.06,1.2,z,z+.04) for z in(.6,1.9)]
         world(.45,(.86,.92,1)); area('k',(0,-3,4.5),(0,1,1),330,3)
         s=cam(W,FHm,24,False,9,FHm/2); s.camera.location.x=0; save(s,f'shaft{v}')
-def basement():
+def basement(decor=None,name='basement'):
     BH=1.25; W=6.6
     reset(); people._mats.clear(); con=noise_col(newmat('con'),(.34,.32,.31),(.50,.48,.46),1.6,.92,.7,30,bd=.012)
     box(con,-W/2-1,W/2+1,.9,1.0,-.2,2); box(con,-W/2-1,W/2+1,-.2,1,-.2,.0); box(con,-W/2-1,W/2+1,-.2,1,BH,BH+.2)
@@ -123,7 +123,9 @@ def basement():
     for p,r in(((0,0,.17),.20),((.10,0,.15),.19),((-.08,-.02,.27),.15),((-.12,-.04,.40),.115),((-.155,-.075,.375),.07),((-.08,-.12,.05),.07),((-.16,-.10,.05),.065),((.24,-.06,.045),.06),((.30,-.12,.045),.055),((.27,-.19,.045),.05),((.20,-.24,.045),.045)):
         e=mb.elements.new(); e.co=(cx+p[0],.38+p[1],p[2]+.0); e.radius=r*1.25
     for sx in(-1,1): prim('cone',fur,(cx-.12+sx*.048,.34,.485),(.032,.018,.055),(0,math.radians(10*sx),0),parent=False)
-    world(.20,(.8,.88,1)); area('b',(.2,.15,1.15),(.2,.5,0),26,.5,(1,.74,.44)); area('b2',(W/2-.5,-.6,1.1),(W/2-.6,.4,.2),11,.4,(1,.80,.55)); s=cam(W,BH,40,False,8,.75); save(s,'basement'); print('CAT',(cx+W/2)/W)
+    if decor: decor(cx,x0,x1)
+    world(.20,(.8,.88,1)); area('b',(.2,.15,1.15),(.2,.5,0),26,.5,(1,.74,.44)); area('b2',(W/2-.5,-.6,1.1),(W/2-.6,.4,.2),11,.4,(1,.80,.55)); s=cam(W,BH,40,False,8,.75); save(s,name); print('CAT',(cx+W/2)/W)
+    if decor: return
     # приямок
     reset(); people._mats.clear(); con=noise_col(newmat('con'),(.32,.32,.34),(.47,.47,.48),1.8,.92,.7,30,bd=.012); W=5.4; box(con,-W/2-1,W/2+1,.9,1,-.2,2); box(con,-W/2-1,W/2+1,-.3,1,-.2,0)
     st=plain('sp',(.72,.73,.75),.25,1); rd=plain('bf',(.80,.30,.10),.45)

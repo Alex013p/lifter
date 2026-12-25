@@ -1446,9 +1446,39 @@ def main():
         t.check('Сторінка з числами вміщується на екран 360 пікселів', page.evaluate('document.documentElement.scrollWidth <= innerWidth'))
         if shots: page.screenshot(path=str(shots / '8-stats.png'), full_page=True)
 
+        # --- Новорічний під'їзд: з'являється й зникає за датою, нічого не ламає
+        bad, logs = [], []
+        for iso, festive in (('2026-12-31T20:00:00Z', True), ('2027-01-14T20:00:00Z', True), ('2027-01-14T23:00:00Z', False), ('2026-11-30T12:00:00Z', False)):
+            page = new_page(); set_date(page, iso)
+            got = {}
+            page.on('response', lambda r, got=got: got.update({r.url: r}) if '/img/look/' in r.url else None)
+            open_game(page, '#shift=NY26'); page.wait_for_function('lookWaiting === 0', polling=50)
+            if page.evaluate('newYear') != festive: bad.append(f'{iso}: свято {not festive}')
+            if any('/ny/' in u for u in got) != festive: bad.append(f'{iso}: не ті картинки')
+            if festive and any(re.search(r'look/(floor|basement|roof)', u) for u in got): bad.append(f'{iso}: зайві звичайні картинки')
+            lost = [u for u, r in got.items() if r.status != 200] + page.evaluate('LOOK_NAMES.filter(n => !lookPics.has(n))')
+            if lost: bad.append(f'{iso}: немає {lost[:3]}')
+            size = sum((ROOT / urlparse(u).path.lstrip('/')).stat().st_size for u in got)
+            if size > 1024 * 1024: bad.append(f'{iso}: на старті {size // 1024} КБ картинок')
+            page.click('#btnStartShift'); logs.append(page.evaluate(RUN, {'seconds': 60, 'fps': 60, 'active': True}))
+            # Кожна пора дня, блекаут, вимкнений рух: кадр малюється без помилок. У темряві гірлянди гаснуть
+            page.evaluate("""() => { for (const sky of [0, 1, 2, 3]) for (const dark of [0, 1]) { shownSky = sky; blackoutLevel = dark; render(); } }""")
+            if festive and page.evaluate("getGarlandPower(0, 0, { lamp: 1 }, 1) > 0.01 && blackoutLevel === 1"): bad.append(f'{iso}: гірлянди світять у блекаут')
+            if festive:  # уночі порожній поверх лишається помітно темнішим за той, де чекають
+                lit, empty = page.evaluate("""() => { shownSky = 3; blackoutLevel = 0; state.activeEvent = null; state.waitingByFloor.forEach(q => q.splice(0)); state.walkers.length = 0; state.shafts.forEach(s => { s.y = 8; s.trail = []; });
+                  getCurrentPhase = () => ({ ...getPhaseAt('shift', 0), sky: 1 });
+                  const red = level => { lampLevel[2] = level; lastRenderAt = performance.now() / 1000; render(); const k = canvas.width / layout.w, d = ctx.getImageData(35 * k, (layout.roofH + 6 * layout.floorH) * k, (layout.lobbyW - 40) * k, (layout.floorH - 8) * k).data;
+                    let sum = 0; for (let i = 0; i < d.length; i += 4) sum += d[i]; return sum / d.length * 4; };
+                  return [red(1), red(0)]; }""")
+                if lit < empty * 2: bad.append(f'{iso}: вогні ховають лампу, {lit:.0f} проти {empty:.0f}')
+            bad += page.errors; page.context.close()
+        t.check("Новорічний під'їзд з'являється й зникає за датою, картинок на старті до 1 МБ", not bad, '; '.join(bad))
+        t.check('Прикраси не міняють пасажирів і подій', all(l == logs[0] for l in logs[1:]) and logs[0]['log'])
+
         # --- Вигляд і швидкодія зі справжнім циклом анімації
         for old in list(browser.contexts): old.close()  # забуті сторінки теж малюють і псують замір
-        page = new_page(manual=False); open_game(page, '#shift=ABCD')
+        page = new_page(manual=False); set_date(page, '2026-12-31T12:00:00Z')  # зі святковими прикрасами кадр найважчий
+        open_game(page, '#shift=ABCD')
         page.evaluate('document.fonts.ready')
         if shots: page.wait_for_timeout(700); page.screenshot(path=str(shots / '1-menu.png'))
         page.click('#btnStartShift')
