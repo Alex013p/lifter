@@ -321,3 +321,6 @@ body.sky-light {
 @media (max-width: 400px) { .hud-time.is-career #hudSkyIcon { display: none; } }
 #infoStripInner.strip-loud { --cell-sub: #c3cdea; color: #ffffff; background: linear-gradient(180deg, #26345e, #111a36); }
 #infoStripIcon:empty { display: none; }
+
+/* Картинка «Протокол зміни» у звіті: стільки, скільки лишають кнопки, щоб усе вмістилося без прокручування */
+#endPicture { width: min(100%, calc((100dvh - 316px) * 0.8)); min-width: 220px; aspect-ratio: 4 / 5; }

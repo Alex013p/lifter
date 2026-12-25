@@ -225,10 +225,15 @@ function getShareUrl(hash) {
 
 // Відкриває системне вікно «Поділитися». Де його немає або воно не відкрилося, копіює текст.
 // Посилання лишається в самому тексті: якщо передати його окремо, частина застосунків губить решту.
-async function shareText(text, copiedMsg) {
+// Картинку додаємо там, де телефон це вміє. Деякі чати беруть лише її, а текст гублять,
+// тому виклик із посиланням спершу копіюємо: його можна вставити наступним повідомленням.
+async function shareText(text, copiedMsg, picture = null) {
   if (navigator.share) {
+    const withPicture = canSharePicture(picture);
+    if (withPicture) copyTextToClipboard(text);
     try {
-      await navigator.share({ text });
+      await navigator.share(withPicture ? { files: [picture], text } : { text });
+      if (withPicture) showToast('Немає посилання в чаті? Встав його, воно вже скопійоване.');
       return;
     } catch (err) {
       // Гравець сам закрив вікно або воно вже відкрите
@@ -238,7 +243,12 @@ async function shareText(text, copiedMsg) {
   copyTextToClipboard(text, copiedMsg);
 }
 
-function copyTextToClipboard(text, toastMsg) {
+function canSharePicture(picture) {
+  try { return Boolean(picture && navigator.canShare && navigator.canShare({ files: [picture] })); } catch { return false; }
+}
+
+// Без toastMsg копіює мовчки
+function copyTextToClipboard(text, toastMsg = '') {
   const ta = document.createElement('textarea');
   ta.value = text;
   ta.style.position = 'fixed';
@@ -249,12 +259,12 @@ function copyTextToClipboard(text, toastMsg) {
   try { copied = document.execCommand('copy'); } catch {}
   document.body.removeChild(ta);
   if (copied) {
-    showToast(toastMsg);
+    if (toastMsg) showToast(toastMsg);
     return;
   }
   try {
     if (navigator.clipboard && navigator.clipboard.writeText) {
-      navigator.clipboard.writeText(text).then(() => showToast(toastMsg)).catch(() => {});
+      navigator.clipboard.writeText(text).then(() => { if (toastMsg) showToast(toastMsg); }).catch(() => {});
     }
   } catch {}
 }

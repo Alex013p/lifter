@@ -662,6 +662,21 @@ def main():
         on_top = """id => { const m = document.getElementById(id), r = m.firstElementChild.getBoundingClientRect();
           return m.contains(document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2)); }"""
         page.evaluate('closeLeaderboard()')
+        # Картинка «Протокол зміни» йде в чат разом із посиланням, а посилання ще й копіюється: деякі чати гублять текст
+        shared = page.evaluate("""async () => {
+          const out = [], copy = copyTextToClipboard; copyTextToClipboard = text => out.push(text.includes('beat=') ? 'копія' : '?');
+          const set = (name, value) => Object.defineProperty(navigator, name, { value, configurable: true });
+          await lastEndSummary.ready;
+          const pic = lastEndSummary.picture, img = await createImageBitmap(pic);
+          out.push(`${pic.type} ${img.width}x${img.height}`, pic.size < 500000 ? 'легка' : `важка ${pic.size}`);
+          set('share', data => { out.push(`${data.files ? 'картинка' : 'без картинки'} ${data.text.includes('beat=') ? 'з посиланням' : 'без посилання'}`); return Promise.resolve(); });
+          set('canShare', data => data.files.length === 1); shareChallenge(); await new Promise(r => setTimeout(r));
+          set('canShare', () => false); shareChallenge(); await new Promise(r => setTimeout(r));
+          set('canShare', undefined); shareChallenge(); await new Promise(r => setTimeout(r));
+          copyTextToClipboard = copy; return out.join(' / ');
+        }""")
+        t.check('Картинка йде в чат разом із викликом, а де не можна - лише текст',
+                shared == 'image/jpeg 1080x1350 / легка / копія / картинка з посиланням / без картинки з посиланням / без картинки з посиланням', shared)
         t.check('Після таблиці лідерів знову видно звіт', page.evaluate(on_top, 'gameOverModal'))
         page.evaluate('() => { startGame("shift"); lsSet(LS_LB, "[null]"); LeaderboardService.submit = async () => false; endGame(); }')
         t.check('Пошкоджена таблиця в пам’яті не ховає звіт', page.is_visible('#gameOverModal'))
@@ -674,6 +689,19 @@ def main():
         page.reload(wait_until='load'); page.click('#btnStartCareer')
         page.evaluate('() => { state.hearts = 1; handleLostPassenger(0, 0); }')
         t.check('Старе збереження відкривається, а невідоме число втрачених - це риска', page.inner_text('#endLost') == '-', page.inner_text('#endLost'))
+        # Сітка на картинці: що сталося, те й видно, і вона переживає перезавантаження кар'єри
+        grid = "getTrackGrid().map(r => r.label + r.cells.map(v => v ?? '.').join('')).join(' ')"
+        page = new_page(); open_game(page)
+        got = page.evaluate("""() => {
+          startGame('shift', { seed: 'AAAA' });
+          const at = (t, lost) => { state.timeElapsed = t; lost ? handleLostPassenger(0, 0) : noteTrouble(TRACK_NERVOUS); };
+          at(5, false); at(41, true); at(42, false); at(179.99, false); at(180.02, true); return """ + grid + ' }')
+        t.check('Сітка спринту показує, коли хтось нервував і коли пішов', got == '010000000 020000000 000000000 000000000 000000001', got)
+        page.evaluate("""() => { startGame('career', { seed: 'AAAA', save: { ...state, seed: 'AAAA', day: 7, hearts: 5, score: 0, coins: 0, lost: 0, track: undefined, shafts: [] } });
+          noteTrouble(TRACK_LOST); state.day = 8; state.timeElapsed = 7 * CAREER_DAY_DURATION + 1; noteTrouble(TRACK_NERVOUS); commitCareerCheckpoint(); saveCareerProgress(); }""")
+        page.reload(wait_until='load'); page.click('#btnStartCareer')
+        got = page.evaluate(grid)
+        t.check('Сітка кар’єри: рядок - це день, а старе збереження починає з нинішнього дня', got == 'День 7200000000 День 81........ День 9......... День 10......... День 11.........', got)
         for vp in (SMALL, PHONE, {'width': 412, 'height': 915}):
             page = new_page(viewport=vp); open_game(page)
             page.evaluate('document.fonts.ready')
@@ -685,7 +713,7 @@ def main():
               Object.assign(state.shafts[0], { brandId: 'schindler', totalCarried: 1234 });
               endGame();
               const modal = document.getElementById('gameOverModal'), bad = modal.scrollHeight > innerHeight ? [`висота ${modal.scrollHeight}`] : [];
-              for (const el of modal.querySelectorAll('button, [id^=end]:not(#endGradeStamp)')) if (el.scrollWidth > el.clientWidth + 1 && el.clientWidth) bad.push(el.id || el.textContent.trim().slice(0, 20));
+              for (const el of modal.querySelectorAll('button, [id^=end], .truncate')) if (!el.closest('.sr-only') && el.scrollWidth > el.clientWidth + 1 && el.clientWidth) bad.push(el.id || el.textContent.trim().slice(0, 20));
               return bad;
             }""")
             t.check(f'Звіт уміщується на екрані ({vp["width"]}×{vp["height"]})', not cut, ', '.join(cut))
