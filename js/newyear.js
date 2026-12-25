@@ -2,7 +2,7 @@
 // 7а-1. НОВОРІЧНИЙ ПІД'ЇЗД: ЛИШЕ ВИГЛЯД, НА ГРУ НЕ ВПЛИВАЄ
 // =========================================================================
 // Прикраси з'являються й зникають самі, за київською датою. У свята гра бере коридори й підвал
-// з img/look/ny замість звичайних, тому завантажується майже стільки ж. Світло гірлянд - окремі
+// з img/look/ny замість звичайних, тому на старті більше лише приблизно на 180 КБ. Світло гірлянд - окремі
 // шари floorN-gl0 і -gl1, які м'яко світяться по черзі. Картинки робить tools/look/newyear.py.
 const NEW_YEAR_FROM = { month: 12, day: 1 }, NEW_YEAR_TO = { month: 1, day: 14 }; // обидва дні включно
 
@@ -22,18 +22,20 @@ function getGarlandPower(group, shift, light, now) {
 // Викликати, коли увімкнено накладання 'screen'
 function drawGarlandLight(f, light, now, top, w, h) {
   if (!newYear || blackoutLevel > 0.98) return;
+  // Що темніше надворі, то слабші гірлянди на порожніх поверхах: світло лампи має показувати, де чекають люди
+  const calm = 1 - 0.65 * light.lamp * (1 - lampLevel[f]);
   for (let group = 0; group < 2; group++) {
-    ctx.globalAlpha = getGarlandPower(group, f * 0.9, light, now);
+    ctx.globalAlpha = getGarlandPower(group, f * 0.9, light, now) * calm;
     drawCorridorPic(ctx, lookPics.get(`floor${f}-gl${group}`), top, w, h);
   }
 }
 
 // ---------- Дах ----------
 const ROOF_BULBS = ['#ffb545', '#ff4a38', '#4fdc62', '#5b93ff'];
-// Ялинка стоїть між баком і машинним відділенням. На вузькому даху місця для неї немає
+// Ялинка стоїть між баком і машинним відділенням. Без місця чи картинки її немає, тоді немає і її вогників
 function getRoofTree() {
   const h = layout.roofH - 5, w = h * 2 / 3, x = getShaftX(0) - w - 3;
-  return x > 0 ? { x, y: 1, w, h } : null;
+  return x > 0 && lookPics.has('roof') ? { x, y: 1, w, h } : null;
 }
 // Лампочки вздовж краю даху
 function eachRoofBulb(draw) {
@@ -54,10 +56,11 @@ function paintSnow(c, T, x, y, w, h) {
 }
 function paintNewYearRoof(c, T) {
   if (!newYear) return;
-  const { roofH } = layout, tree = getRoofTree(), pic = lookPics.get('roof');
+  const { roofH } = layout, tree = getRoofTree();
   for (let s = 0; s < state.shafts.length; s++) if (getShaftW(s) > 16) paintSnow(c, T, getShaftX(s) + 3, 9, getShaftW(s) - 6, 5);
   paintSnow(c, T, 0, roofH - 6, layout.w, 4);
-  if (tree && pic) {
+  if (tree) {
+    const pic = lookPics.get('roof');
     const shaded = getSprite(`roof${T.grade}`, pic.width, pic.height, 1, q => {
       q.drawImage(pic, 0, 0); gradeArea(q, lighten(T.grade, 0.15), 0, 0, pic.width, pic.height);
       q.globalCompositeOperation = 'destination-in'; q.drawImage(pic, 0, 0);

@@ -1320,6 +1320,13 @@ def main():
             # Кожна пора дня, блекаут, вимкнений рух: кадр малюється без помилок. У темряві гірлянди гаснуть
             page.evaluate("""() => { for (const sky of [0, 1, 2, 3]) for (const dark of [0, 1]) { shownSky = sky; blackoutLevel = dark; render(); } }""")
             if festive and page.evaluate("getGarlandPower(0, 0, { lamp: 1 }, 1) > 0.01 && blackoutLevel === 1"): bad.append(f'{iso}: гірлянди світять у блекаут')
+            if festive:  # уночі порожній поверх лишається помітно темнішим за той, де чекають
+                lit, empty = page.evaluate("""() => { shownSky = 3; blackoutLevel = 0; state.activeEvent = null; state.waitingByFloor.forEach(q => q.splice(0)); state.walkers.length = 0; state.shafts.forEach(s => { s.y = 8; s.trail = []; });
+                  getCurrentPhase = () => ({ ...getPhaseAt('shift', 0), sky: 1 });
+                  const red = level => { lampLevel[2] = level; lastRenderAt = performance.now() / 1000; render(); const k = canvas.width / layout.w, d = ctx.getImageData(35 * k, (layout.roofH + 6 * layout.floorH) * k, (layout.lobbyW - 40) * k, (layout.floorH - 8) * k).data;
+                    let sum = 0; for (let i = 0; i < d.length; i += 4) sum += d[i]; return sum / d.length * 4; };
+                  return [red(1), red(0)]; }""")
+                if lit < empty * 2: bad.append(f'{iso}: вогні ховають лампу, {lit:.0f} проти {empty:.0f}')
             bad += page.errors; page.context.close()
         t.check("Новорічний під'їзд з'являється й зникає за датою, картинок на старті до 1 МБ", not bad, '; '.join(bad))
         t.check('Прикраси не міняють пасажирів і подій', all(l == logs[0] for l in logs[1:]) and logs[0]['log'])
