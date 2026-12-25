@@ -93,7 +93,10 @@ function refreshMenu() {
 let menuLedStep = 0;
 function getMenuLedLines() {
   const lines = [], streak = getDailyStreak(), save = loadCareerSave('main'), best = getOwnBest('shift', playerNickname);
-  if (streak > 1) lines.push(`${formatDays(streak)} поспіль`);
+  if (streak > 1) {
+    lines.push(`${formatDays(streak)} поспіль`);
+    if (!isStreakOnSickLeave()) lines.push(getSickLeaveNote());
+  }
   if (save) lines.push(`Кар'єра: день ${save.day}, ${save.coins} ₴`);
   if (best) lines.push(`Рекорд спринту ${best}`);
   return lines.length ? lines : ['Ліфти чекають на тебе'];
@@ -264,7 +267,7 @@ function endGame() {
   const dailyEl = document.getElementById('endDaily');
   dailyEl.classList.toggle('hidden', !daily);
   if (daily) {
-    dailyEl.textContent = `Твій рекорд дня: ${daily.best}${streakSuffix(daily.streak)}`;
+    dailyEl.textContent = `Твій рекорд дня: ${daily.best}${streakSuffix(daily.streak)}${daily.streak > 1 && daily.sick === daily.day - 1 ? '\nЛікарняний урятував серію' : ''}`;
   }
 
   lastEndSummary = {

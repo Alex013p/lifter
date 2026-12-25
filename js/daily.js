@@ -40,12 +40,27 @@ function streakSuffix(streak) {
   return streak > 1 ? ` • ${formatDays(streak)} поспіль` : '';
 }
 
-// { day, best, streak }: останній зіграний день, найкращий рахунок за нього, скільки днів поспіль
+// Тиждень від понеділка: 01.01.1970 був четвер
+function getWeek(day) { return Math.floor((day + 3) / 7); }
+
+// { day, best, streak, sick }: останній зіграний день, найкращий рахунок за нього, скільки днів поспіль
+// і останній пропущений день, який закрив лікарняний (0 - такого ще не було, у старих збереженнях поля немає)
 function loadDaily() {
   try {
     const d = JSON.parse(lsGet(LS_DAILY, ''));
-    return d && [d.day, d.best, d.streak].every(Number.isFinite) ? d : null;
+    return d && [d.day, d.best, d.streak].every(Number.isFinite) ? { ...d, sick: Number.isFinite(d.sick) ? d.sick : 0 } : null;
   } catch { return null; }
+}
+
+// Лікарняний: один пропущений день на тиждень не перериває серію. Закриває всі пропуски від останньої зміни до day
+// й повертає останній із них, а якщо лікарняних не вистачило - null. Один зіграний день ще не серія, на нього не витрачаємо
+function coverMissedDays(saved, day) {
+  let sick = saved.sick;
+  for (let missed = saved.day + 1; missed < day; missed++) {
+    if (saved.streak < 2 || getWeek(missed) === getWeek(sick)) return null;
+    sick = missed;
+  }
+  return sick;
 }
 
 // Зараховується лише дограна зміна. Повторна гра того самого дня поліпшує рахунок, а не лічильник
@@ -55,22 +70,38 @@ function recordDaily(day, score) {
   if (prev && prev.day === day + 1) return { day, best: score, streak: prev.streak };
   let next;
   if (prev && prev.day === day) next = { ...prev, best: Math.max(prev.best, score) };
-  else next = { day, best: score, streak: prev && prev.day === day - 1 ? prev.streak + 1 : 1 };
+  else {
+    const sick = prev && prev.day < day ? coverMissedDays(prev, day) : null;
+    next = sick === null ? { day, best: score, streak: 1, sick: prev ? prev.sick : 0 } : { day, best: score, streak: prev.streak + 1, sick };
+  }
   lsSet(LS_DAILY, JSON.stringify(next));
   dailyTop = null;
   return next;
 }
 
-// Дні поспіль, які ще можна продовжити: останню зміну зіграно сьогодні або вчора
+// Дні поспіль, які ще можна продовжити: останню зміну зіграно сьогодні або вчора чи пропуск закриває лікарняний
 function getDailyStreak() {
   const saved = loadDaily();
-  return saved && saved.day >= getDailyDay() - 1 ? saved.streak : 0;
+  return saved && coverMissedDays(saved, getDailyDay()) !== null ? saved.streak : 0;
+}
+
+// Є пропуск, і серію врятує лише сьогоднішня зміна
+function isStreakOnSickLeave() {
+  const saved = loadDaily();
+  return Boolean(saved) && saved.day < getDailyDay() - 1 && getDailyStreak() > 1;
+}
+
+// Чи закриє лікарняний найближчий день, який ще можна пропустити
+function getSickLeaveNote() {
+  const saved = loadDaily();
+  return getWeek(Math.max(saved.day + 1, getDailyDay())) === getWeek(saved.sick) ? 'Новий лікарняний у понеділок' : 'Є лікарняний на один день';
 }
 
 function refreshDailyCard() {
   const today = getDailyDay(), saved = loadDaily();
   document.getElementById('dailyCardDate').textContent = getDailyDate(today);
-  document.getElementById('dailyCardDesc').textContent = saved && saved.day === today ? `Твій рахунок: ${saved.best}` : 'Одна на добу, однакова для всіх.';
+  document.getElementById('dailyCardDesc').textContent = saved && saved.day === today ? `Твій рахунок: ${saved.best}`
+    : isStreakOnSickLeave() ? `Лікарняний береже серію: ${formatDays(saved.streak).replace(' ', '\u00a0')} поспіль. Зіграй сьогодні!` : 'Одна на добу, однакова для всіх.';
   refreshAlbumButton();
   refreshDailyTop();
 }

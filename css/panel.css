@@ -345,6 +345,7 @@ body:not(.sky-light) #hudPanel { --metal-hi: #a9afba; --metal: #858c99; --metal-
 #endRankText { font-weight: 800; font-size: 15px; line-height: 1.35; }
 #endNewRecord { font-weight: 800; font-size: 13px; }
 #endBestText, #endDaily { font-weight: 700; font-size: 13px; line-height: 1.4; }
+#endDaily { white-space: pre-line; }
 #endStats { margin-top: 2px; font-weight: 600; font-size: 13px; line-height: 1.4; color: #55524a; }
 .report-keys { display: grid; grid-template-columns: 1fr 1fr; gap: 9px; padding: 13px; border-radius: 0 0 18px 18px; }
 .report-keys > :first-child { grid-column: 1 / 3; }
