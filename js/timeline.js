@@ -60,43 +60,29 @@ function createEventTimeline(mode, seedKey) {
   };
 }
 
-// День, на який припадає код зміни дня: 241226 -> номер дня від 01.01.1970. Для звичайних кодів - null
-function getDayOfDailyCode(code) {
-  const m = /^(\d\d)(\d\d)(\d\d)$/.exec(code);
-  if (!m) return null;
-  const day = Date.UTC(2000 + Number(m[3]), m[2] - 1, Number(m[1]));
-  return new Date(day).getUTCDate() === Number(m[1]) ? day / 864e5 : null; // 310226 - такого дня немає
+// Рідкісний сусід залежить лише від коду кар'єри й номера дня, тому повтор дня привезе того самого.
+// Усі рідкісні приїздять по разу, перш ніж хтось повториться, а порядок у кожному колі новий.
+// Повертає { at, arch, fromFloor, toFloor, bobPhase } або null: цього дня нікого.
+// Випадкові числа беремо з окремих потоків, щоб не зсунути решти пасажирів
+function getCareerGuest(seedKey, day) {
+  const { firstDay, everyDays, from, spread } = RARE_GUEST;
+  const turn = Math.floor((day - firstDay) / everyDays);
+  if (turn < 0) return null;
+  const r = createMulberry32(`${seedKey}-rare-${turn}`);
+  if (day !== firstDay + turn * everyDays + Math.floor(r() * everyDays)) return null;
+  const lap = Math.floor(turn / RARE_ARCH_KEYS.length), order = createMulberry32(`${seedKey}-rare-lap-${lap}`);
+  const { arch } = RARE_ARCH_KEYS.map(a => ({ arch: a, r: order() })).sort((a, b) => a.r - b.r)[turn % RARE_ARCH_KEYS.length];
+  const home = RESIDENTS.find(q => q.arch === arch).floor, goesHome = r() < 0.5;
+  return {
+    at: (day - 1) * CAREER_DAY_DURATION + from + r() * spread,
+    fromFloor: goesHome ? 1 : home, toFloor: goesHome ? home : 1, arch, bobPhase: r() * Math.PI * 2
+  };
 }
 
-// Хто з рідкісних їде у зміні дня: за тиждень усі по разу
-function getDailyRareArch(day) {
-  const { cycleDays } = RARE_GUEST;
-  const week = Math.floor(day / cycleDays), order = createMulberry32(`rare-week-${week}`);
-  const plan = Array.from({ length: cycleDays }, (_, i) => ({ arch: RARE_ARCH_KEYS[i] || null, r: order() })).sort((a, b) => a.r - b.r);
-  return plan[day - week * cycleDays].arch;
-}
-// Хто їде у звичайному спринті. Поки є зміна дня, рідкісні сусіди їздять лише в ній
-function getSprintRareArch(code) {
-  if (DAILY_ON) return null;
-  const r = createMulberry32(`rare-sprint-${code}`);
-  return r() < RARE_GUEST.sprintChance ? RARE_ARCH_KEYS[Math.floor(r() * RARE_ARCH_KEYS.length)] : null;
-}
-
-// Рідкісний сусід залежить лише від коду зміни, тому в усіх гравців він той самий і в ту саму мить.
-// Повертає { at, arch, fromFloor, toFloor, bobPhase } або null: цього разу нікого.
-// Випадкові числа беремо з окремих потоків, щоб не зсунути решту пасажирів
-function getRareGuest(code) {
-  const day = getDayOfDailyCode(code), arch = day === null ? getSprintRareArch(code) : getDailyRareArch(day);
-  if (!arch) return null;
-  const { from, spread } = RARE_GUEST;
-  const r = createMulberry32(`rare-${code}`), home = RESIDENTS.find(q => q.arch === arch).floor, goesHome = r() < 0.5;
-  return { at: from + r() * spread, fromFloor: goesHome ? 1 : home, toFloor: goesHome ? home : 1, arch, bobPhase: r() * Math.PI * 2 };
-}
-
-function createPassengerTimeline(mode, seedKey, eventAt, rareGuest = null) {
+function createPassengerTimeline(mode, seedKey, eventAt) {
   const rng = createMulberry32(`${seedKey}-passengers`);
   let nextAt = FIRST_PASSENGER_AT;
-  let rare = rareGuest;
+  let guestDay = 1; // перший день, рідкісного сусіда якого ще не випустили
 
   function roll(t, r) {
     const ph = getPhaseAt(mode, t);
@@ -135,7 +121,13 @@ function createPassengerTimeline(mode, seedKey, eventAt, rareGuest = null) {
     // Усі нові пасажири до моменту t включно
     takeUntil(t) {
       const out = [];
-      const takeRare = until => { if (rare && rare.at <= until) { out.push(rare); rare = null; } };
+      const takeRare = until => {
+        for (; mode === 'career' && (guestDay - 1) * CAREER_DAY_DURATION <= until; guestDay++) {
+          const guest = getCareerGuest(seedKey, guestDay);
+          if (guest && guest.at > until) return;
+          if (guest) out.push(guest);
+        }
+      };
       while (nextAt <= t) {
         takeRare(nextAt);
         out.push(roll(nextAt, rng));

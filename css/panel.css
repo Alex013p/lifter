@@ -192,38 +192,68 @@
 .menu-notice { width: 100%; max-width: min(53vw, 230px); padding: 14px 13px 11px; transform: rotate(-2deg); font-size: 14px; font-weight: 600; line-height: 1.35; overflow-wrap: anywhere; }
 .menu-notice .paper-title { font-size: 14px; margin-bottom: 4px; overflow-wrap: normal; }
 .menu-notice .link { padding: 0; margin-bottom: -10px; }
-.menu-console { align-self: center; flex: none; }
-.menu-dial { display: grid; grid-template-columns: 88px 142px 88px; justify-content: center; gap: clamp(8px, 4.5vw, 26px); margin: 16px 0 12px; }
-.dial-side, .dial-main { display: flex; flex-direction: column; align-items: center; }
-.dial-side { padding-top: 22px; }
-.dial-side .key-round svg { width: 50%; height: 50%; }
-.dial-main .key-round { font-size: 23px; text-transform: uppercase; }
-.dial-label { margin-top: 8px; font-weight: 800; font-size: 14px; line-height: 1.2; text-align: center; white-space: nowrap; }
-.dial-main .dial-label { margin-top: 11px; }
+/* Пульт меню у «Вечірньому світлі»: темне тло, світяться лише кнопки. Табло сидить на його краю, як над дверима ліфта */
+.menu-console {
+  position: relative; align-self: center; flex: none; padding: 0 16px max(10px, env(safe-area-inset-bottom)); border-radius: 32px 32px 0 0; color: var(--cream);
+  background:
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='72' height='72' fill='%23ffb75e' fill-opacity='.06'%3E%3Cpath d='M12 26l8-12 8 12zM48 50l8 12 8-12z'/%3E%3C/svg%3E") 50% 0 / 72px,
+    radial-gradient(120% 70% at 50% 0, rgba(255, 183, 94, 0.2), transparent 70%), linear-gradient(180deg, var(--night-up), var(--night) 80%);
+  box-shadow: inset 0 2px 0 rgba(255, 183, 94, 0.45), 0 -10px 30px rgba(4, 7, 18, 0.6);
+}
+.menu-console > .led { width: fit-content; min-width: 236px; max-width: 100%; margin: 0 auto; transform: translateY(-50%); padding: 4px 20px; border: 2px solid rgba(255, 183, 94, 0.6); border-radius: 999px; }
+/* Кнопка-будка зі сходинкою знизу: мешканець стоїть за прилавком із назвою режиму й визирає над краєм */
+.ride {
+  position: relative; display: flex; align-items: center; width: 100%; height: 122px; border-radius: 26px;
+  font-family: 'Unbounded', sans-serif; font-weight: 800; font-size: 20px; line-height: 1.1; color: #2a120a;
+  background: linear-gradient(180deg, var(--ride-hi), var(--ride-back, var(--ride))); box-shadow: inset 0 2px 0 rgba(255, 255, 255, 0.5), 0 7px 0 var(--ride-lo), 0 13px 18px rgba(0, 0, 0, 0.4);
+  transition: transform 0.09s ease, box-shadow 0.09s ease;
+}
+.ride:active { transform: translateY(5px); box-shadow: inset 0 2px 0 rgba(255, 255, 255, 0.4), 0 2px 0 var(--ride-lo), 0 5px 8px rgba(0, 0, 0, 0.4); }
+.ride:focus-visible { outline: 3px solid #8fc0ff; outline-offset: 3px; }
+.dial-side .ride > span { position: absolute; inset: auto 0 0; height: 44px; display: flex; align-items: center; justify-content: center; border-radius: 0 0 26px 26px; background: var(--ride); box-shadow: 0 -2px 0 rgba(255, 255, 255, 0.45); }
+.ride-shift { --ride-hi: #ffc3a3; --ride-back: #ff9a78; --ride: #f4795b; --ride-lo: #bf4e35; }
+.ride-career { --ride-hi: #c9f0e4; --ride-back: #9adbcb; --ride: #74c3b2; --ride-lo: #43897b; }
+.ride-daily, .ride-small { --ride-hi: #ffd884; --ride: #ffbe48; --ride-lo: #c07d10; }
+.ride-daily { height: 62px; align-items: center; justify-content: space-between; padding: 0 20px; font-size: 22px; }
+.ride-daily small { font-family: 'Manrope', sans-serif; font-size: 15px; }
+.ride-small { width: auto; height: auto; min-height: 50px; align-items: center; gap: 8px; padding: 6px 15px; border-radius: 18px; font-family: 'Manrope', sans-serif; font-size: 15px; box-shadow: inset 0 2px 0 rgba(255, 255, 255, 0.5), 0 4px 0 var(--ride-lo); }
+.ride-person { position: absolute; inset: -28px 18% 44px; } /* голова над краєм теж натискається */
+.ride-person img { position: absolute; left: 50%; bottom: -26px; height: calc(100% + 24px); width: auto; max-width: none; translate: -50% 0; transform-origin: 50% 100%; animation: ridePeek 3.6s ease-in-out infinite; }
+.ride-shift img { left: 44%; }
+.ride-career img { animation-delay: -1.8s; }
+.ride:active img { transform: translateY(-6px); animation: none; }
+@keyframes ridePeek { 0%, 55%, 100% { transform: translateY(6px); } 68%, 86% { transform: translateY(0) rotate(-1.5deg); } }
+@keyframes rideGlow { 0%, 100% { outline-color: #fff3e2; } 50% { outline-color: #ffb75e; } }
+.ride.is-lit { outline: 4px solid var(--glow); outline-offset: 2px; animation: rideGlow 1.4s ease-in-out infinite; }
+@media (prefers-reduced-motion: reduce) { .ride.is-lit, .ride-person img { animation: none; } }
+.menu-dial { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 36px 14px; margin: 14px 0 22px; }
+.dial-main { grid-column: 1 / -1; }
+.dial-side { display: flex; flex-direction: column; align-items: center; }
 #btnResetCareerSave.is-asking { color: #a3141f; }
-#nicknameError { margin-bottom: 6px; font-weight: 800; font-size: 14px; color: #a3141f; }
+.album-reset { grid-column: 1 / -1; justify-self: center; opacity: 0.75; }
+.album-reset.is-asking { opacity: 1; color: #ffd34d; }
+#nicknameError { margin-bottom: 6px; font-weight: 800; font-size: 14px; color: #ff9a8f; }
 /* Поле нікнейма - бейдж диспетчера */
-.badge { flex: 1; min-width: 0; display: flex; flex-direction: column; justify-content: center; padding: 5px 12px; border-radius: 11px; border: 2px solid #6f7683; background: #fffdf7; box-shadow: inset 0 2px 4px rgba(10, 14, 28, 0.16); }
-.badge > span { font-weight: 700; font-size: 12px; line-height: 1.1; color: var(--ink-soft); }
-.badge input { width: 100%; padding: 1px 0; background: none; outline: none; font-weight: 800; font-size: 17px; line-height: 1.3; color: var(--ink); } /* менші за 16 літери iPhone збільшує разом з усім екраном */
-.badge:focus-within { border-color: #1f6feb; }
+.badge { flex: 1; min-width: 0; display: flex; flex-direction: column; justify-content: center; padding: 5px 12px; border-radius: 18px; border: 2px solid rgba(255, 243, 226, 0.28); background: rgba(0, 0, 0, 0.3); }
+.badge > span { font-weight: 700; font-size: 12px; line-height: 1.1; color: #cfc6bd; }
+.badge input { width: 100%; padding: 1px 0; background: none; outline: none; font-weight: 800; font-size: 17px; line-height: 1.3; color: var(--cream); } /* менші за 16 літери iPhone збільшує разом з усім екраном */
+.badge:focus-within { border-color: var(--glow); }
+.menu-console .fine-print { color: #a9a3ad; }
 @keyframes nickShake { 0%, 100% { transform: translateX(0); } 25% { transform: translateX(-5px); } 75% { transform: translateX(5px); } }
-.badge.nick-missing { border-color: #c0271d; animation: nickShake 0.16s ease-in-out 2; }
+.badge.nick-missing { border-color: #ff7a6b; animation: nickShake 0.16s ease-in-out 2; }
 /* Перша гра: лише те, з чого вона починається. Поле нікнейма з'явиться, тільки якщо без нього гра не починається */
 .is-first:not(.no-daily) .dial-side, .is-first :is(.menu-album, .league-plate, #btnStartLb, .badge:not(.nick-missing)) { display: none; }
-.is-first .menu-dial { grid-template-columns: 142px; }
 /* Без зміни дня «Їдемо» немає: лише дві рівні кнопки, спринт і кар'єра, новачкові теж */
 .no-daily .dial-main { display: none; }
-.no-daily .menu-dial { grid-template-columns: repeat(2, 132px); gap: clamp(14px, 8vw, 40px); }
-.no-daily .dial-side { padding-top: 0; }
-.no-daily .dial-label { font-size: 18px; }
 @media (max-height: 720px) {
-  .menu-console { padding-top: 10px; }
-  .menu-dial { grid-template-columns: 78px 124px 78px; margin: 12px 0 8px; }
-  .is-first .menu-dial { grid-template-columns: 124px; }
-  .no-daily .menu-dial { grid-template-columns: repeat(2, 116px); }
-  .dial-side { padding-top: 16px; }
-  .dial-main .key-round { font-size: 20px; }
+  .ride:not(.ride-daily, .ride-small) { height: 104px; }
+  .menu-dial { margin: 10px 0 18px; }
+  .has-notice .menu-console > .led { display: none; }
+  .has-notice .menu-dial { margin-top: 42px; }
+  /* Зі зміною дня кнопок три */
+  #startModal:not(.no-daily) .menu-dial { gap: 30px 12px; margin: 14px 0 14px; }
+  #startModal:not(.no-daily) .dial-side .ride { height: 84px; }
+  .ride-daily { height: 54px; }
   .menu-wall { padding-top: 34px; }
   .menu-notice { max-width: min(58vw, 250px); padding: 13px 12px 8px; font-size: 13px; line-height: 1.3; }
 }
@@ -233,8 +263,11 @@
   .menu-title h1 { font-size: 26px; }
   .menu-wall { padding-top: 24px; }
   .menu-console .led { display: none; }
-  .menu-dial { margin-top: 6px; }
-  .no-daily .menu-dial { grid-template-columns: repeat(2, 98px); }
+  .menu-dial { margin-top: 42px; }
+  .ride:not(.ride-daily, .ride-small) { height: 88px; }
+  #startModal:not(.no-daily) .dial-side .ride { height: 72px; }
+  #startModal:not(.no-daily) .menu-dial { gap: 28px 12px; margin: 10px 0 12px; }
+  .ride-daily { height: 46px; }
 }
 /* Ще нижче, коли відкрито клавіатуру: лишається сам пульт */
 @media (max-height: 460px) and (max-width: 559px) {
@@ -248,7 +281,8 @@
   #startModal { display: grid; grid-template-columns: minmax(0, 1fr) clamp(330px, 46vw, 390px); grid-template-rows: auto 1fr; }
   .menu-title { height: 90px; }
   .menu-title h1 { font-size: 27px; }
-  .menu-dial { gap: 8px; }
+  .menu-console > .led { transform: none; margin-top: 10px; }
+  .menu-dial { gap: 34px 10px; margin-top: 40px; }
   .menu-console { grid-column: 2; grid-row: 1 / 3; align-self: stretch; overflow-y: auto; border-radius: 0; }
   .is-first .menu-console { display: flex; flex-direction: column; justify-content: center; }
 }
@@ -341,6 +375,8 @@
   flex: 1; min-height: 0; overflow-y: auto; -webkit-overflow-scrolling: touch;
   display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px 12px; align-content: start; padding: 8px 16px 20px;
 }
+.album-help { grid-column: 1 / -1; padding: 11px 14px 12px; font-weight: 600; font-size: 14px; line-height: 1.35; }
+.album-help p { margin: 5px 0 0; }
 .album-card { transform: rotate(-1.4deg); }
 .album-card:nth-child(3n + 2) { transform: rotate(0.8deg); }
 .album-card:nth-child(4n) { transform: rotate(1.7deg); }
@@ -376,7 +412,7 @@
   .album-head { padding: 8px 16px 6px; }
   .album-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); }
   .album-foot { padding-top: 6px; padding-bottom: 6px; }
-  .album-go { width: 62px; font-size: 12px; }
+  .album-go { width: 74px; font-size: 12px; }
   .resident-card { flex-flow: row wrap; column-gap: 12px; width: min(460px, 100%); }
 }
 .menu-album { flex: none; width: clamp(92px, 27vw, 118px); margin-left: auto; transform: rotate(3deg); }

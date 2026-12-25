@@ -16,21 +16,22 @@ const noop = new Proxy(function () {}, { get: (t, k) => (k === Symbol.toPrimitiv
 // Малювання та інтерфейс боту не потрібні
 const STUBS = `
   getCabCenter = () => ({ x: 0, y: 0 }); floorToY = () => 0;
-  updateHUD = showToast = announceRareGuest = updateInfoStrip = updateEffects = launchFlyingCoins = spawnSparks = spawnSmoke = addPopup = saveCareerProgress = countShiftEnd = showCardPicker = hideCardPicker = () => {};
+  updateHUD = showToast = updateInfoStrip = updateEffects = launchFlyingCoins = spawnSparks = spawnSmoke = addPopup = saveCareerProgress = countShiftEnd = showCardPicker = hideCardPicker = () => {};
   endGame = () => { state.gameOver = true; };
   meetResident = p => botHooks.met(p);
+  announceRareGuest = () => botHooks.guest();
   { const lost = handleLostPassenger; handleLostPassenger = (x, y) => { botHooks.lost(); lost(x, y); }; }
   { const spawn = spawnPassenger; spawnPassenger = spec => { if (state.waitingByFloor[spec.fromFloor].length >= 6) botHooks.turnedAway(); spawn(spec); }; }
 `;
 
 // Повертає функцію, яка виконує рядок коду серед змінних гри: at('state.score'), at('playGame')(job).
-// Хуки бот переставляє сам: lost - пасажир пішов, turnedAway - на поверсі вже шестеро, met - когось довезено
+// Хуки бот переставляє сам: lost - пасажир пішов, turnedAway - на поверсі вже шестеро, met - когось довезено, guest - приїхав рідкісний сусід
 export function loadGame() {
   const page = {
     document: noop, window: noop, navigator: noop, history: noop, sfx: noop,
     localStorage: { getItem: () => null, setItem() {}, removeItem() {} },
     setTimeout: () => 0, clearTimeout: () => 0, requestAnimationFrame: () => 0,
-    botHooks: { lost() {}, turnedAway() {}, met() {} }
+    botHooks: { lost() {}, turnedAway() {}, met() {}, guest() {} }
   };
   const code = FILES.map(f => fs.readFileSync(f, 'utf8')).join('\n;\n');
   return new Function(...Object.keys(page), `${code}\n;${STUBS}\nreturn code => eval(code);`)(...Object.values(page));

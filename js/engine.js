@@ -327,11 +327,13 @@ function handleLostPassenger(x, y) {
     addPopup(x, y, '-50', '#fb7185');
   } else if (state.shield > 0) {
     state.shield--;
+    saveCareerLoss();
     addPopup(x, y, 'СТРАХОВКА', '#fbbf24');
     updateInfoStrip();
   } else {
     const loss = getCardFx('heartLoss');
     state.hearts = Math.max(0, state.hearts - loss);
+    saveCareerLoss(); // до кінця гри: збереження без сердець не відкриється, навіть якщо гру тут же закрили
     addPopup(x, y, loss > 1 ? `-${loss} СЕРЦЯ` : '-1 СЕРЦЕ', '#fb7185');
     if (state.hearts <= 0) endGame();
   }

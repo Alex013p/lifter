@@ -114,7 +114,9 @@ function refreshMenu() {
   const first = isNewcomer();
   document.getElementById('startModal').classList.toggle('is-first', first);
   document.getElementById('startModal').classList.toggle('no-daily', !DAILY_ON);
-  document.getElementById('menuNotice').classList.toggle('hidden', (first || !DAILY_ON) && !incomingChallenge && !leagueInvite);
+  const notice = (!first && DAILY_ON) || Boolean(incomingChallenge || leagueInvite);
+  document.getElementById('menuNotice').classList.toggle('hidden', !notice);
+  document.getElementById('startModal').classList.toggle('has-notice', notice); // на малому екрані табло поступається місцем оголошенню
   document.getElementById('mainStartLabel').textContent = incomingChallenge ? 'Виклик друга' : leagueInvite ? 'Увійти в лігу' : first ? 'Перша зміна' : 'Зміна дня';
   // Світиться те, з чого варто почати: режим, куди кличе друг, а новачкові - спринт
   const lit = DAILY_ON ? null : incomingChallenge ? incomingChallenge.mode : first ? 'shift' : null;
@@ -187,7 +189,7 @@ function startGame(mode, { seed = null, duel = null, save = null, careerSlot = '
   cameraShake = 0;
   sfx.init();
   const isOwnGame = !seed; // код друга завжди приходить у seed, власна кар'єра продовжується без нього
-  const seedToUse = save ? save.seed : (seed || (mode === 'shift' ? pickSprintCode() : generateSeedCode()));
+  const seedToUse = save ? save.seed : (seed || generateSeedCode());
   setIncomingChallenge(null);
 
   // Зміною дня її робить сам код, тому працюють і картка в меню, і посилання друга, і повторна гра.
@@ -201,8 +203,6 @@ function startGame(mode, { seed = null, duel = null, save = null, careerSlot = '
 
   state = createState(mode, { seed: seedToUse, duel, day: save ? save.day : 1, careerSlot });
   state.dailyDay = dailyDay;
-  const rareGuest = mode === 'shift' ? getRareGuest(seedToUse) : null;
-  if (rareGuest) loadRareLook(rareGuest.arch);
 
   if (save) {
     state.hearts = save.hearts;
@@ -233,6 +233,7 @@ function startGame(mode, { seed = null, duel = null, save = null, careerSlot = '
   document.getElementById('pauseOverlay').classList.add('hidden');
   document.getElementById('shopModal').classList.add('hidden');
   hideCardPicker();
+  document.getElementById('pauseCareerNote').classList.toggle('hidden', mode !== 'career');
   document.getElementById('pauseSeedInfo').textContent = `Код зміни: ${seedToUse}`;
   shopPreviews = [];
   updateInfoStrip();
@@ -502,7 +503,7 @@ function returnToMenu() {
     scoreAnimRaf = null;
   }
   let unfinishedChallenge = null;
-  // Недограний день не зберігаємо: у слоті вже лежить знімок початку цього дня
+  // Недограний день не зберігаємо: у слоті вже лежить знімок початку цього дня з усіма втратами
   if (state && !state.isDemo && state.mode === 'career' && !state.gameOver && state.hearts > 0) {
     if (state.careerSlot === 'challenge') unfinishedChallenge = { mode: 'career', seed: state.seed, duel: state.duel };
   }

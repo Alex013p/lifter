@@ -5,7 +5,7 @@
 //   параметри: --games 200  --skill novice|average|skilled|master  --plan none|cheap|panel|steady|rush|otis  --days 50  --json
 //   купівля кнопкою під шахтою, коли гра не стоїть: --live 0.5 (яку частку паузи між командами забирає дотик)
 //   темп гравця: --think 2.4 (секунд між командами замість звичайних для рівня)
-//   зміна дня з рідкісними сусідами: --daily (коди від 01.01.2027 замість випадкових), --daily off - ті самі зміни без них
+//   ті самі дні кар'єри без рідкісних сусідів: --guests off
 //   картки дня в кар'єрі: --cards mixed|none|risk|calm|paid
 import { loadGame } from './game.mjs';
 
@@ -17,15 +17,13 @@ const weeks = [1, 2, 3, 5, 7, 10].filter(w => w * 5 <= maxDays); // тижден
 const cards = arg('cards', 'mixed');
 
 const at = loadGame();
-const daily = process.argv.includes('--daily') && mode === 'shift';
-if (daily && arg('daily') === 'off') at('getRareGuest = () => null');
-const dailyCode = i => new Date(Date.UTC(2027, 0, 1 + i)).toISOString().slice(2, 10).split('-').reverse().join('');
+if (arg('guests') === 'off') at('getCareerGuest = () => null');
 const think = Number(arg('think', 0));
 if (think) for (const s of Object.values(at('BOT_SKILLS'))) { s.think = think; s.label += `, команда раз на ${think} с`; }
 
 const playGame = at('playGame'), getRank = at('getRank');
 const run = (skill, plan) => Array.from({ length: games }, (_, i) =>
-  playGame({ mode, seed: daily ? dailyCode(i) : `SIM${i}`, skill, plan, maxDays, cards, live: Number(arg('live', 0)) }));
+  playGame({ mode, seed: `SIM${i}`, skill, plan, maxDays, cards, live: Number(arg('live', 0)) }));
 const sorted = (rows, f) => rows.map(f).filter(v => v !== undefined).sort((a, b) => a - b);
 const pct = (list, q) => list.length ? list[Math.min(list.length - 1, Math.floor(q * list.length))] : null;
 const share = (rows, f) => Math.round(100 * rows.filter(f).length / rows.length);
@@ -49,12 +47,10 @@ for (const skill of skills) for (const plan of plans) {
     row[`пройшли тиждень ${weeks.join('/')}, %`] = weeks.map(w => share(rows, r => r.day > w * 5)).join('/');
     row['на картки ₴'] = pct(sorted(rows, r => r.cardSpend), 0.5);
     row['лишилося ₴'] = pct(sorted(rows, r => r.coins), 0.5);
+    const total = f => rows.reduce((sum, r) => sum + r[f], 0);
+    row['рідкісних довезено'] = total('rareSeen') ? `${Math.round(100 * total('rareMet') / total('rareSeen'))}% із ${total('rareSeen')}` : '-';
+    row['фото до кінця дня 1/3/5/10'] = [1, 3, 5, 10].map(d => pct(sorted(rows, r => r.photoDays.filter(at => at <= d).length), 0.5)).join('/');
   }
-  if (daily) {
-    const rare = rows.filter(r => r.rare !== null);
-    row['рідкісного довезено'] = rare.length ? `${share(rare, r => r.rare)}% із ${rare.length}` : '-';
-  }
-  if (mode !== 'career') row['знайомих за зміну, із 7'] = pct(sorted(rows, r => r.met), 0.5);
   row['шахта 2'] = when('shaft2');
   row['шахта 3'] = when('shaft3');
   row['Сяйво Люкс'] = when('kone');
