@@ -349,7 +349,7 @@ function showToast(msg) {
 function updateMuteUI() {
   document.getElementById('iconSoundOn').classList.toggle('hidden', sfx.muted);
   document.getElementById('iconSoundOff').classList.toggle('hidden', !sfx.muted);
-  document.getElementById('muteLabel').textContent = sfx.muted ? 'Без звуку' : 'Звук є';
+  document.getElementById('muteLabel').textContent = sfx.muted ? 'Без звуку' : music.off ? 'Без музики' : 'Звук є';
 }
 
 function openLeaderboard(tab = null, scope = 'global') {

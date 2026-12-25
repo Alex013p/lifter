@@ -45,6 +45,7 @@ function createShaft(index, brandId, locked = false) {
     passengers: [],
     brokenClicks: 0, brokenClicksNeeded: 4,
     shakeTimer: 0, arrivalPulse: 0,
+    fullTimer: 0, // кабіна заповнилася: скільки ще чекати, доки всі зайдуть, і тоді «дзень»
     springOffset: 0, springVel: 0,
     travelAccum: 0, sheaveAngle: 0,
     trail: [],

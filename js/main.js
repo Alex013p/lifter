@@ -16,8 +16,8 @@ document.getElementById('btnStartDaily').addEventListener('click', () => {
 // Гру могли лишити відкритою до наступного дня
 document.addEventListener('visibilitychange', () => { if (!document.hidden) refreshDailyCard(); });
 setInterval(refreshDailyCard, 60000);
-// У згорнутій грі кадри не йдуть, тому двигуни треба спинити окремо
-document.addEventListener('visibilitychange', updateMotorSounds);
+// У згорнутій грі кадри не йдуть, тому двигуни й музику треба спинити окремо
+document.addEventListener('visibilitychange', () => { updateMotorSounds(); music.update(); });
 
 document.getElementById('btnStartCareer').addEventListener('click', () => {
   sfx.init(); sfx.click();
@@ -52,8 +52,7 @@ document.getElementById('shopTabUpgrades').addEventListener('click', () => { sfx
 
 document.getElementById('btnMute').addEventListener('click', () => {
   sfx.init();
-  sfx.muted = !sfx.muted;
-  lsSet(LS_MUTE, sfx.muted ? '1' : '0');
+  cycleSound();
   updateMuteUI();
   if (!sfx.muted) sfx.click();
 });
@@ -109,6 +108,8 @@ function loop(ts) {
   if (!lessonHoldsTime()) updateGame(dt);
   else if (!state.paused) updateEffects(dt);
   updateMotorSounds();
+  music.update();
+  updateFinale();
   updateCoach(dt);
   render();
   drawCoachTarget(ctx);

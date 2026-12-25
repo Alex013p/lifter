@@ -16,8 +16,8 @@
   <meta name="twitter:card" content="summary_large_image" />
   <link rel="preload" href="fonts/unbounded-cyrillic.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="preload" href="fonts/manrope-cyrillic.woff2" as="font" type="font/woff2" crossorigin>
-  <link rel="stylesheet" href="css/style.css?v=7.5.0">
-  <link rel="stylesheet" href="css/tailwind.css?v=7.5.0">
+  <link rel="stylesheet" href="css/style.css?v=7.6.0">
+  <link rel="stylesheet" href="css/tailwind.css?v=7.6.0">
 </head>
 <body class="flex flex-col h-[100dvh] w-screen overflow-hidden select-none">
 
@@ -74,6 +74,7 @@
   <main class="relative flex-1 w-full sm:max-w-[73.5rem] mx-auto sm:px-3 sm:pb-3 min-h-0 flex flex-col">
     <div id="canvasWrapper" class="relative flex-1 w-full sm:rounded-3xl overflow-hidden">
       <canvas id="gameCanvas"></canvas>
+      <div id="finalGlow" aria-hidden="true"></div>
 
       <!-- Урок і підказки: одна картка на даху, вікон немає -->
       <div id="coachCard" class="hidden absolute top-0.5 inset-x-1 z-20 flex justify-center" aria-live="polite">
@@ -373,23 +374,24 @@
   <!-- TOAST -->
   <div id="toastContainer" class="fixed bottom-24 left-1/2 -translate-x-1/2 z-[70] pointer-events-none"></div>
 
-  <script src="js/config.js?v=7.5.0"></script>
-  <script src="js/timeline.js?v=7.5.0"></script>
-  <script src="js/audio.js?v=7.5.0"></script>
-  <script src="js/leaderboard.js?v=7.5.0"></script>
-  <script src="js/save.js?v=7.5.0"></script>
-  <script src="js/daily.js?v=7.5.0"></script>
-  <script src="js/state.js?v=7.5.0"></script>
-  <script src="js/cards.js?v=7.5.0"></script>
-  <script src="js/engine.js?v=7.5.0"></script>
-  <script src="js/scene.js?v=7.5.0"></script>
-  <script src="js/actors.js?v=7.5.0"></script>
-  <script src="js/render.js?v=7.5.0"></script>
-  <script src="js/input.js?v=7.5.0"></script>
-  <script src="js/hud.js?v=7.5.0"></script>
-  <script src="js/shop.js?v=7.5.0"></script>
-  <script src="js/tutorial.js?v=7.5.0"></script>
-  <script src="js/flow.js?v=7.5.0"></script>
-  <script src="js/main.js?v=7.5.0"></script>
+  <script src="js/config.js?v=7.6.0"></script>
+  <script src="js/timeline.js?v=7.6.0"></script>
+  <script src="js/audio.js?v=7.6.0"></script>
+  <script src="js/music.js?v=7.6.0"></script>
+  <script src="js/leaderboard.js?v=7.6.0"></script>
+  <script src="js/save.js?v=7.6.0"></script>
+  <script src="js/daily.js?v=7.6.0"></script>
+  <script src="js/state.js?v=7.6.0"></script>
+  <script src="js/cards.js?v=7.6.0"></script>
+  <script src="js/engine.js?v=7.6.0"></script>
+  <script src="js/scene.js?v=7.6.0"></script>
+  <script src="js/actors.js?v=7.6.0"></script>
+  <script src="js/render.js?v=7.6.0"></script>
+  <script src="js/input.js?v=7.6.0"></script>
+  <script src="js/hud.js?v=7.6.0"></script>
+  <script src="js/shop.js?v=7.6.0"></script>
+  <script src="js/tutorial.js?v=7.6.0"></script>
+  <script src="js/flow.js?v=7.6.0"></script>
+  <script src="js/main.js?v=7.6.0"></script>
 </body>
 </html>

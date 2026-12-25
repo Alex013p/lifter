@@ -185,6 +185,83 @@ def main():
         t.check('Кожен ліфт гуде по-своєму і лише в русі', not bad and not page.errors, ', '.join(bad + page.errors))
         page.context.close()
 
+        # --- Музика: грає лише під час зміни, рівно прискорюється, у фіналі збігається з пульсом
+        page = new_page(); open_game(page); page.click('#btnStartShift')
+        page.wait_for_function("sfx.ctx && sfx.ctx.state === 'running'")
+        bad = page.evaluate("""() => {
+          const bad = [], plays = () => { music.update(); return music.playing; };
+          if (!plays()) bad.push('мовчить у грі');
+          state.paused = true; if (plays()) bad.push('грає на паузі'); state.paused = false;
+          sfx.muted = true; if (plays()) bad.push('грає без звуку'); sfx.muted = false;
+          music.off = true; if (plays()) bad.push('грає вимкнена'); music.off = false;
+          if (!plays()) bad.push('мовчить після паузи');
+          let notes, step = music.playStep, final = music.playFinal;
+          music.playStep = (n, at) => notes.push(at); music.playFinal = (k, at) => notes.push([k, at]);
+          const run = (fps, mode = 'shift', total = SHIFT_DURATION) => {
+            notes = []; music.nextAt = 0; state.mode = mode;
+            for (let now = 0; now < total; now += 1 / fps) { state.timeLeft = total - now; music.schedule(now); }
+            state.mode = 'shift'; return notes;
+          };
+          for (const fps of [30, 60, 120]) {
+            const all = run(fps), main = all.filter(Number.isFinite), end = all.filter(Array.isArray), gap = i => main[i + 1] - main[i];
+            for (let i = 1; i < main.length - 1; i++) if (gap(i) > gap(i - 1) + 0.001) { bad.push(`${fps}: сповільнюється на ${main[i].toFixed(1)} с`); break; }
+            if (gap(main.length - 2) > gap(1) * 0.7) bad.push(`${fps}: майже не прискорюється`);
+            if (end.map(e => e[0]).join() !== Array.from({ length: 80 }, (_, k) => k).join()) bad.push(`${fps}: у фіналі ${end.length} нот`);
+            if (end.some(([k, at]) => Math.abs(at - 170 - k / 8) > 0.03)) bad.push(`${fps}: фінал не збігається з пульсом`);
+          }
+          if (run(60, 'career', CAREER_DAY_DURATION).some(Array.isArray)) bad.push("фінал у кар'єрі");
+          music.playStep = step; music.playFinal = final;
+          returnToMenu(); if (plays()) bad.push('грає в меню');
+          return bad;
+        }""")
+        t.check('Музика грає лише під час зміни й прискорюється до фіналу', not bad and not page.errors, ', '.join(bad + page.errors))
+        page.context.close()
+
+        # --- Фінал: десять ударів, червоний час, один сигнал кінця. У кар'єрі й на паузі тихо
+        FINALE = """(mode) => {
+          const beats = [], ends = []; sfx.heartbeat = s => beats.push(s); sfx.timeUp = () => ends.push(1);
+          const red = () => document.getElementById('hudTimePill').classList.contains('is-final');
+          const play = sec => { for (let i = 0; i < sec * 60 && !state.gameOver; i++) { updateGame(1 / 60); updateFinale(); } updateFinale(); };
+          const length = mode === 'career' ? CAREER_DAY_DURATION : SHIFT_DURATION;
+          state.timeElapsed = length - 11; state.passengerTimeline.takeUntil(length); state.waitingByFloor.forEach(q => q.splice(0));
+          play(0.5); const early = red() || beats.length > 0; play(3); const during = red();
+          state.paused = true; const had = beats.length; play(2); const held = beats.length === had; state.paused = false;
+          play(8); return { beats: beats.join(), ends: ends.length, early, during, held, after: red() };
+        }"""
+        for mode, want in (('Shift', '10,9,8,7,6,5,4,3,2,1'), ('Career', '')):
+            page = new_page(); open_game(page); page.click(f'#btnStart{mode}')
+            got = page.evaluate(FINALE, mode.lower())
+            t.check(f'Останні 10 секунд: пульс, червоний час і сигнал кінця ({mode})' if want else "Кінець дня кар'єри без пульсу",
+                    got == {'beats': want, 'ends': 1 if want else 0, 'early': False, 'during': bool(want), 'held': True, 'after': False} and not page.errors, str(got))
+            page.context.close()
+
+        # --- Повна кабіна: один «дзень», коли всі зайшли. Є вільне місце - тихо
+        page = new_page(); open_game(page); page.click('#btnStartShift')
+        got = page.evaluate("""() => {
+          const sh = state.shafts[0], cap = BRAND_MAP[sh.brandId].weightCap, light = Object.keys(ARCHETYPES).find(a => ARCHETYPES[a].weight === 1), out = [];
+          state.breakdownRngs = state.breakdownRngs.map(() => () => 1); state.passengerTimeline.takeUntil(SHIFT_DURATION);
+          let dings = 0, inside = 0; sfx.cabFull = () => { dings++; inside = state.walkers.filter(w => w.isBoarding).length; };
+          for (const people of [cap - 1, cap, cap + 1]) {
+            state.waitingByFloor.forEach(q => q.splice(0)); state.walkers = []; state.walkingIds.clear();
+            Object.assign(sh, { y: 1, state: 'idle', queue: [], passengers: [], doorProgress: 0 }); dings = 0;
+            for (let i = 0; i < people; i++) state.waitingByFloor[1].push({ id: 9000 + i, arch: light, fromFloor: 1, toFloor: 8, patience: 30, maxPatience: 30, bobPhase: 0 });
+            arriveAtFloor(sh, 1); const early = dings; let low = 0;
+            for (let i = 0; i < 120; i++) { updateGame(1 / 60); low = Math.max(low, sh.springOffset); }
+            out.push([early, dings, inside, low > 0.3]);
+          }
+          return out; }""")
+        t.check('Повна кабіна дзенькає один раз і осідає, напівпорожня - ні', got == [[0, 0, 0, False], [0, 1, 0, True], [0, 1, 0, True]] and not page.errors, str(got + page.errors))
+
+        # --- Кнопка звуку: три стани, вибір переживає перезавантаження, старе «без звуку» діє
+        page.click('#btnPause'); label = lambda: page.inner_text('#muteLabel').strip(); seen = [label()]
+        for _ in range(3): page.click('#btnMute'); seen.append(label())
+        page.click('#btnMute'); page.reload(wait_until='load')
+        kept = page.evaluate('[sfx.muted, music.off]')
+        page.evaluate("() => { localStorage.removeItem(LS_MUSIC); lsSet(LS_MUTE, '1'); }"); page.reload(wait_until='load')
+        old = page.evaluate('[sfx.muted, music.off]')
+        t.check('Музику можна вимкнути окремо від звуків', seen == ['Звук є', 'Без музики', 'Без звуку', 'Звук є'] and kept == [False, True] and old == [True, False], f'{seen} {kept} {old}')
+        page.context.close()
+
         # --- Шахти відкриваються по одній
         tap_shaft = lambda s, f: page.touchscreen.tap(*page.evaluate("([s, f]) => { const r = canvas.getBoundingClientRect(), c = getCabCenter(s, f); return [r.left + c.x, r.top + c.y]; }", [s, f]))
         settle = "() => { for (let i = 0; i < 90; i++) updateGame(1 / 60); }"

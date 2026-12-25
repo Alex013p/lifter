@@ -284,6 +284,26 @@ class SoundEngine {
     this.tone(420, 'square', 0.055, 0.05, null, 0, pan);
     this.tone(420, 'square', 0.055, 0.05, null, 0.085, pan);
   }
+  // Кабіна повна: дзвінок, як на стійці, і глухий поштовх під вагою
+  cabFull(shaftIdx = 1) {
+    this.vibrate(18);
+    const pan = this.shaftPan(shaftIdx);
+    this.tone(1568, 'sine', 0.55, 0.06, null, 0, pan);
+    this.tone(4327, 'sine', 0.22, 0.014, null, 0, pan);
+    this.tone(210, 'triangle', 0.13, 0.10, 75, 0, pan);
+  }
+  // Удар серця у фіналі. Що менше секунд, то гучніше й вище цокає годинник
+  heartbeat(secLeft) {
+    const k = 1 - secLeft / 10;
+    this.vibrate(secLeft <= 3 ? [35, 110, 35] : [15, 130, 15]);
+    this.tone(190, 'triangle', 0.13, 0.11 + 0.05 * k, 62);
+    this.tone(165, 'triangle', 0.14, 0.08 + 0.04 * k, 55, 0.16);
+    this.tone(880 + 440 * k, 'triangle', 0.05, 0.03 + 0.03 * k);
+  }
+  timeUp() {
+    this.vibrate(60);
+    [261.6, 523.3, 659.3, 784, 1046.5].forEach((f, i) => this.tone(f, 'triangle', 0.7, i ? 0.05 : 0.09, null, i * 0.02));
+  }
   click() { this.tone(720, 'sine', 0.032, 0.038, 540); }
   tick() { this.tone(1100, 'triangle', 0.022, 0.026, 880); }
   stamp() {
@@ -294,9 +314,13 @@ class SoundEngine {
 }
 const sfx = new SoundEngine();
 
+// Зміна йде просто зараз: не меню, не пауза, не магазин і не згорнута гра
+function isGameLive() {
+  return Boolean(state && !state.isDemo && state.running && !state.paused && !state.gameOver && !document.hidden);
+}
+
 // Щокадру: гуде лише той ліфт, який справді їде
 function updateMotorSounds() {
   if (state && !state.isDemo) sfx.prepareMotors(state.shafts.map(s => s.brandId)); // новий ліфт - ще в магазині
-  const live = state && !state.isDemo && state.running && !state.paused && !state.gameOver && !document.hidden;
-  sfx.setMotors(live ? state.shafts.map(s => (s.state === 'moving' && !s.locked && !s.blackoutPaused ? s.brandId : null)) : []);
+  sfx.setMotors(isGameLive() ? state.shafts.map(s => (s.state === 'moving' && !s.locked && !s.blackoutPaused ? s.brandId : null)) : []);
 }
