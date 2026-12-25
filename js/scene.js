@@ -5,30 +5,33 @@
 // змішує дві сусідні картинки. Світло від кабін і ламп - теж готові картинки, які додаються зверху.
 // Тому в кадрі немає розмиття, а гра лишається плавною на звичайному телефоні.
 
-// sky - небо, grade - відтінок усього будинку, sun - сонце крізь вікна сходів: картинка, колір і сила.
-// light: денна тема, панелі гри білі. lamp, spill, glow: сила ламп, світла кабін у коридорі та в шахті
+// «Вечірнє світло»: шахти темні будь-якої пори, найяскравіше в кадрі - кабіни. Небо вгорі завжди таке темне,
+// щоб на ньому читалися світлі цифри часу й рахунку.
+// sky - небо, grade - відтінок коридорів, sun - сонце крізь вікна сходів: картинка, колір і сила. warm - чергове
+// світло в порожніх коридорах. light: денна тема. lamp, spill, glow: сила ламп, світла кабін у коридорі та в шахті
 const SKY_THEMES = [
   { // ранок
-    light: true, sky: ['#7ba4d2', '#e9c7b4', '#f7dfbd'], city: '#a9b3c6', cityLights: 0.08, stars: 0, clouds: 0.5,
-    grade: '#d9cdc4', shaft: '#8f8b92', slab: '#a39a93', slabHi: '#e0d6cb', sun: ['low', '#ffbf7a', 0.75],
-    lamp: 0.42, spill: 0.40, glow: 0.42
+    light: true, sky: ['#2b3560', '#80708f', '#efb08a'], city: '#55557d', cityLights: 0.35, stars: 0, clouds: 0.22,
+    grade: '#c3b2b4', shaft: '#474d72', sun: ['low', '#ffb56e', 0.75], warm: 0.1,
+    lamp: 0.55, spill: 0.60, glow: 0.66
   },
   { // день
-    light: true, sky: ['#4a87cb', '#9cc4e6', '#dbeaf4'], city: '#b3c3d3', cityLights: 0, stars: 0, clouds: 0.85,
-    grade: '#f3f4f6', shaft: '#a2a8b2', slab: '#a9adb2', slabHi: '#eceef0', sun: ['high', '#fff3d6', 0.95],
-    lamp: 0.20, spill: 0.34, glow: 0.36
+    light: true, sky: ['#27507f', '#5b90bd', '#b4d3e4'], city: '#6f8fae', cityLights: 0, stars: 0, clouds: 0.5,
+    grade: '#e2e1e4', shaft: '#525c7c', sun: ['high', '#fff0cc', 0.9], warm: 0,
+    lamp: 0.28, spill: 0.50, glow: 0.60
   },
   { // вечір
-    light: false, sky: ['#3b3a68', '#b8637a', '#f0a468'], city: '#4b3f5e', cityLights: 0.6, stars: 0.15, clouds: 0.25,
-    grade: '#80688a', shaft: '#5b4b66', slab: '#6b5a66', slabHi: '#c79a86', sun: ['low', '#ff8a3c', 0.85],
-    lamp: 0.85, spill: 0.75, glow: 0.62
+    light: false, sky: ['#141a33', '#4a4069', '#cf7d5c'], city: '#2f2a49', cityLights: 0.75, stars: 0.4, clouds: 0.14,
+    grade: '#786c93', shaft: '#3b4160', sun: ['low', '#ff8a3c', 0.6], warm: 0.2,
+    lamp: 0.95, spill: 0.85, glow: 0.80
   },
   { // ніч
-    light: false, sky: ['#070b1c', '#141f42', '#2b3860'], city: '#121830', cityLights: 0.9, stars: 1, clouds: 0,
-    grade: '#2c385e', shaft: '#262f4e', slab: '#333c55', slabHi: '#7484a8', sun: ['low', '#6f93e0', 0.22],
-    lamp: 1, spill: 0.95, glow: 0.8
+    light: false, sky: ['#070a18', '#10162f', '#2a3156'], city: '#141a33', cityLights: 0.9, stars: 1, clouds: 0,
+    grade: '#3a4469', shaft: '#2b3150', sun: ['low', '#6f93e0', 0.2], warm: 0.06,
+    lamp: 1, spill: 0.95, glow: 0.86
   }
 ];
+function gameFont(size, weight = 700) { return `${weight} ${size}px 'Golos Text', Manrope, sans-serif`; }
 
 // ---------- Прораховані картинки ----------
 // Під'їзд, кабіни й пасажирів змодельовано в 3D, а світло прораховано наперед (див. docs/style.md).
@@ -41,7 +44,7 @@ const LOOK_NAMES = [
   ...LOOK_PEOPLE.map(a => `${a}-body`),
   ...LOOK_PEOPLE.map(a => `${a}-face`),
   ...LOOK_FLOORS.map(f => `floor${f}-amb`),
-  'shaft0', 'shaft1', 'shaft2',
+  'shaft',
   ...LOOK_BRANDS.flatMap(b => ['in0', 'in1', 'in2', 'frame0', 'frame1', 'frame2', 'door'].map(p => `${b}-${p}`)),
   'basement', 'pit',
   ...['lamp', 'low', 'high', 'side'].flatMap(l => LOOK_FLOORS.map(f => `floor${f}-${l}`)),
@@ -183,15 +186,13 @@ function getSkyLight({ from, to, t }) {
   for (const k of ['lamp', 'spill', 'glow']) light[k] = lerpNum(a[k], b[k], t);
   return light;
 }
-// Панелі над будинком стоять на тлі того самого неба
-function syncSkyUi({ from, to, t }, theme, blackout) {
+// Час і рахунок над будинком стоять на тому самому небі
+function syncSkyUi({ from, to, t }, blackout) {
   const sky = mixHex(SKY_THEMES[from].sky[0], SKY_THEMES[to].sky[0], Math.round(t * 40) / 40);
-  const top = mixHex(sky, '#0a1026', Math.round(blackout * 20) / 20 * 0.8), light = theme.light && blackout < 0.5;
-  const key = `${top}${light}`;
-  if (key === skyUiKey) return;
-  skyUiKey = key;
+  const top = mixHex(sky, '#0a1026', Math.round(blackout * 20) / 20 * 0.8);
+  if (top === skyUiKey) return;
+  skyUiKey = top;
   document.documentElement.style.setProperty('--sky-top', top);
-  document.body.classList.toggle('sky-light', light);
 }
 
 // ---------- Нерухоме тло ----------
@@ -235,19 +236,16 @@ function startBackdrop(themeIdx) {
 }
 
 function getBuildingSteps(c, T) {
-  const { w, roofH, floorH } = layout, bottom = roofH + NUM_FLOORS * floorH;
-  const steps = [() => paintSky(c, T)];
+  const { w, roofH } = layout;
+  const steps = [() => { paintSky(c, T); c.fillStyle = FRAME_DARK; c.fillRect(0, roofH, w, layout.h - roofH); }];
   for (let f = 1; f <= NUM_FLOORS; f++) steps.push(() => paintCorridor(c, T, f));
   for (let s = 0; s < state.shafts.length; s++) if (getShaftW(s) > 1) steps.push(() => paintShaft(c, T, s));
-  steps.push(() => { paintPillar(c, T, w - 5, roofH, 10, bottom - roofH); paintRoof(c, T); }, () => paintBasement(c, T));
+  steps.push(() => { paintRoof(c, T); }, () => paintBasement(c, T));
   return steps;
 }
 
 // Залити ділянку так, щоб картинка під нею набула відтінку пори дня
 function gradeArea(c, color, x, y, w, h) { c.globalCompositeOperation = 'multiply'; c.fillStyle = color; c.fillRect(x, y, w, h); c.globalCompositeOperation = 'source-over'; }
-function paintPillar(c, T, x, y, w, h) {
-  c.fillStyle = linGrad(c, x, 0, x + w, 0, darken(T.slab, 0.45), T.slab, T.slabHi, T.slab, darken(T.slab, 0.5)); c.fillRect(x, y, w, h);
-}
 
 function paintSky(c, T) {
   const { w, roofH } = layout, h = roofH + 6;
@@ -281,83 +279,70 @@ function paintCorridor(c, T, f) {
   gradeArea(c, T.grade, 0, y, w, h);
   const [layer, color, power] = T.sun;
   c.globalCompositeOperation = 'screen'; c.globalAlpha = power; drawCorridorPic(c, tintedLight(`floor${f}-${layer}`, color), y, w, h);
+  if (T.warm) { c.globalAlpha = T.warm; drawCorridorPic(c, tintedLight(`floor${f}-lamp`, '#ffcf96'), y, w, h); }
   c.restore();
-  // Край перекриття
-  c.fillStyle = linGrad(c, 0, bottom, 0, bottom + SLAB_H, T.slabHi, T.slab, darken(T.slab, 0.45)); c.fillRect(0, bottom, w, SLAB_H);
-  c.fillStyle = linGrad(c, 0, y, 0, y + 5, 'rgba(4,6,16,0.4)', 'rgba(4,6,16,0)'); c.fillRect(0, y, w, 5);
+  // Край перекриття: темний, з теплою лінією там, де на нього падає світло коридору
+  c.fillStyle = FRAME_DARK; c.fillRect(0, bottom, w, SLAB_H);
+  c.fillStyle = FRAME_EDGE; c.fillRect(0, bottom, w, 1);
+  c.fillStyle = linGrad(c, 0, y, 0, y + 5, 'rgba(4,6,16,0.45)', 'rgba(4,6,16,0)'); c.fillRect(0, y, w, 5);
 }
 
 function paintShaft(c, T, s) {
-  const { roofH, floorH } = layout, x = getShaftX(s), w = getShaftW(s), bottom = roofH + NUM_FLOORS * floorH, locked = state.shafts[s].locked;
-  c.fillStyle = '#6b6560'; c.fillRect(x, roofH, w, bottom - roofH);
-  for (let f = 1; f <= NUM_FLOORS; f++) {
-    const y = roofH + (NUM_FLOORS - f) * floorH, pic = lookPics.get(`shaft${(f + s) % 3}`);
-    if (pic) { const srcW = Math.min(pic.width, w * pic.height / floorH); c.drawImage(pic, (pic.width - srcW) * 0.5, 0, srcW, pic.height, x, y, w, floorH); }
+  const { roofH, floorH } = layout, x = getShaftX(s), w = getShaftW(s), wallH = NUM_FLOORS * floorH, pic = lookPics.get('shaft');
+  c.fillStyle = '#8d8e90'; c.fillRect(x, roofH, w, wallH);
+  if (pic) for (let f = 1; f <= NUM_FLOORS; f++) { // шматок стіни щоразу інший, щоб поверхи не повторювалися
+    const srcW = Math.min(pic.width, w * pic.height / floorH), from = ((f * 3 + s * 2) % 5) / 4;
+    c.drawImage(pic, (pic.width - srcW) * from, 0, srcW, pic.height, x, roofH + (NUM_FLOORS - f) * floorH, w, floorH);
   }
-  gradeArea(c, T.shaft, x, roofH, w, bottom - roofH);
-  // Глибина: стіни шахти темнішають до країв
-  c.fillStyle = linGrad(c, x, 0, x + w, 0, [0, 'rgba(3,5,14,0.72)'], [Math.min(0.4, 16 / w), 'rgba(3,5,14,0.16)'], [0.5, 'rgba(3,5,14,0)'], [Math.max(0.6, 1 - 16 / w), 'rgba(3,5,14,0.16)'], [1, 'rgba(3,5,14,0.72)']);
-  c.fillRect(x, roofH, w, bottom - roofH);
-  for (const railX of [x + 6, x + w - 10]) { // напрямні
-    c.fillStyle = 'rgba(2,4,12,0.5)'; c.fillRect(railX + 3, roofH, 2.5, bottom - roofH);
-    c.fillStyle = linGrad(c, railX, 0, railX + 3.6, 0, darken(T.slab, 0.3), T.slabHi, darken(T.slab, 0.5)); c.fillRect(railX, roofH, 3.6, bottom - roofH);
+  gradeArea(c, T.shaft, x, roofH, w, wallH);
+  c.fillStyle = linGrad(c, x, 0, x + w, 0, 'rgba(6,8,20,0.75)', 'rgba(6,8,20,0.15)', 'rgba(6,8,20,0.05)', 'rgba(6,8,20,0.15)', 'rgba(6,8,20,0.75)');
+  c.fillRect(x, roofH, w, wallH);
+  if (!state.shafts[s].locked && w >= 60) for (let f = 1; f <= NUM_FLOORS; f++) { // ледь видний номер на стіні: у третій шахті далеко до номерів ліворуч
+    c.font = gameFont(12, 600); c.textAlign = 'right'; c.textBaseline = 'top';
+    c.fillStyle = 'rgba(255,233,207,0.3)'; c.fillText(String(f), x + w - 7, roofH + (NUM_FLOORS - f) * floorH + 6);
   }
-  if (!locked && w >= 60) for (let f = 1; f <= NUM_FLOORS; f++) { // номер поверху трафаретом на стіні
-    c.font = '800 13px Manrope, sans-serif'; c.textAlign = 'right'; c.textBaseline = 'top';
-    c.fillStyle = 'rgba(255,255,255,0.5)'; c.fillText(String(f), x + w - 16, roofH + (NUM_FLOORS - f) * floorH + 9);
-  }
-  paintPillar(c, T, x - 3.5, roofH, 7, bottom - roofH);
+  c.fillStyle = FRAME_DARK; c.fillRect(x - 2.5, roofH, 5, wallH);
+  c.fillStyle = 'rgba(255,205,150,0.1)'; c.fillRect(x + 2.5, roofH, 0.75, wallH);
 }
 
-// Дах: бетон машинних відділень, парапет, антена й бак
-function paintConcrete(c, T, x, y, w, h, k = 0.25) {
-  const pic = lookPics.get('pit');
-  if (pic) c.drawImage(pic, 0, 0, pic.width * 0.3, pic.height * 0.7, x, y, w, h); else { c.fillStyle = '#707276'; c.fillRect(x, y, w, h); }
-  gradeArea(c, lighten(T.slabHi, k), x, y, w, h);
-  c.fillStyle = linGrad(c, x, 0, x + w, 0, 'rgba(255,255,255,0.22)', 'rgba(255,255,255,0)', 'rgba(3,5,14,0.4)'); c.fillRect(x, y, w, h);
+// Дах: темний силует машинних відділень і антени, край ловить світло заходу
+function getMachineRoom(s) {
+  const w = getShaftW(s), h = Math.min(20, layout.roofH * 0.44);
+  return { x: getShaftX(s) + w * 0.18, y: layout.roofH - 5 - h, w: w * 0.64, h };
 }
 function paintRoof(c, T) {
-  const { w, roofH } = layout, dark = mixHex(darken(T.slab, 0.55), T.sky[0], 0.15);
-  c.strokeStyle = dark; c.lineWidth = 1.3;
-  c.beginPath(); c.moveTo(20, roofH - 6); c.lineTo(20, roofH - 37);
-  for (let i = 0; i < 4; i++) { c.moveTo(12 + i, roofH - 34 + i * 4); c.lineTo(28 - i, roofH - 34 + i * 4); }
+  const { w, roofH } = layout, wall = mixHex(FRAME_DARK, T.sky[1], 0.16), edge = hexAlpha(mixHex(T.sky[2], '#ffffff', 0.2), 0.5);
+  c.strokeStyle = wall; c.lineWidth = 1.3;
+  c.beginPath(); c.moveTo(20, roofH - 5); c.lineTo(20, roofH - 36);
+  for (let i = 0; i < 4; i++) { c.moveTo(12 + i, roofH - 33 + i * 4); c.lineTo(28 - i, roofH - 33 + i * 4); }
   c.stroke();
-  const tankX = Math.min(getShaftX(0) - 34, 74);
-  if (tankX > 50) {
-    c.fillStyle = dark; c.fillRect(tankX - 11, roofH - 12, 2, 8); c.fillRect(tankX + 9, roofH - 12, 2, 8);
-    fillRound(c, tankX - 14, roofH - 28, 28, 18, 3, linGrad(c, tankX - 14, 0, tankX + 14, 0, darken(T.slab, 0.3), T.slabHi, darken(T.slab, 0.5)));
-    c.fillStyle = 'rgba(3,5,14,0.25)'; for (const y of [22, 16]) c.fillRect(tankX - 14, roofH - y, 28, 1);
-  }
   for (let s = 0; s < state.shafts.length; s++) {
-    const sw = getShaftW(s), x = getShaftX(s) + 5, bw = sw - 10;
-    if (bw < 6) continue;
-    paintConcrete(c, T, x, 11, bw, roofH - 11);
-    c.fillStyle = linGrad(c, 0, 8, 0, 12, T.slabHi, darken(T.slab, 0.3)); c.fillRect(x - 2, 8, bw + 4, 4);
-    if (sw > 50) { // отвір, у якому крутиться шків
-      fillRound(c, x + bw / 2 - 17, roofH / 2 - 11, 34, 25, 3, '#0b0e18');
-      c.strokeStyle = darken(T.slab, 0.4); c.lineWidth = 1.5; c.beginPath(); c.roundRect(x + bw / 2 - 17, roofH / 2 - 11, 34, 25, 3); c.stroke();
-    }
+    if (getShaftW(s) < 16) continue;
+    const room = getMachineRoom(s);
+    c.fillStyle = wall; c.fillRect(room.x, room.y, room.w, room.h);
+    c.fillStyle = edge; c.fillRect(room.x, room.y, room.w, 1);
+    if (room.w > 34) { c.fillStyle = hexAlpha('#ffcf8a', T.light ? 0.35 : 0.85); c.fillRect(room.x + room.w / 2 - 6, room.y + room.h * 0.36, 12, 3.4); } // віконце
   }
-  c.fillStyle = linGrad(c, 0, roofH - 7, 0, roofH, T.slabHi, T.slab, darken(T.slab, 0.5)); c.fillRect(0, roofH - 7, w, 7);
+  c.fillStyle = FRAME_DARK; c.fillRect(0, roofH - 5, w, 6);
+  c.fillStyle = edge; c.fillRect(0, roofH - 5, w, 1);
   paintNewYearRoof(c, T);
 }
 
 // Фундамент: комора з консервацією й котом, а під шахтами приямки з буферами
 function paintBasement(c, T) {
-  const top = layout.roofH + NUM_FLOORS * layout.floorH, depth = layout.h - top, w = layout.w, y = top + 7, h = depth - 7;
-  c.fillStyle = '#4c4a4a'; c.fillRect(0, top, w, depth);
-  const pic = lookPics.get('basement'), roomW = getShaftX(0), warm = mixHex('#ffffff', T.grade, T.light ? 0.2 : 0.45);
+  const top = layout.roofH + NUM_FLOORS * layout.floorH, depth = layout.h - top, y = top + 7, h = depth - 7;
+  const pic = lookPics.get('basement'), roomW = getShaftX(0), warm = mixHex('#ffffff', T.grade, T.light ? 0.5 : 0.7);
   if (pic) { const srcW = Math.min(pic.width, roomW * pic.height / h); c.drawImage(pic, pic.width - srcW, 0, srcW, pic.height, 0, y, roomW, h); gradeArea(c, warm, 0, y, roomW, h); }
   const pit = lookPics.get('pit');
   state.shafts.forEach((shaft, s) => {
     const sx = getShaftX(s), sw = getShaftW(s);
     if (sw < 1) return;
     if (pit) { const srcW = Math.min(pit.width, sw * pit.height / h); c.drawImage(pit, shaft.locked ? 0 : (pit.width - srcW) / 2, 0, srcW, pit.height, sx, top, sw, depth); }
-    gradeArea(c, mixHex(T.shaft, '#ffffff', 0.15), sx, top, sw, depth);
-    paintPillar(c, T, sx - 3.5, top, 7, depth);
+    gradeArea(c, T.shaft, sx, top, sw, depth);
+    c.fillStyle = FRAME_DARK; c.fillRect(sx - 2.5, top, 5, depth);
   });
-  paintPillar(c, T, w - 5, top, 10, depth);
-  c.fillStyle = linGrad(c, 0, top, 0, top + 7, T.slabHi, T.slab, darken(T.slab, 0.45)); c.fillRect(0, top, roomW, 7);
+  c.fillStyle = FRAME_DARK; c.fillRect(0, top, roomW, 7);
+  c.fillStyle = FRAME_EDGE; c.fillRect(0, top + 6, roomW, 1);
 }
 // Де кіт на картинці комори: його очі блимають у грі
 function getCatPos() {
