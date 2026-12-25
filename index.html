@@ -16,9 +16,9 @@
   <meta name="twitter:card" content="summary_large_image" />
   <link rel="preload" href="fonts/unbounded-cyrillic.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="preload" href="fonts/manrope-cyrillic.woff2" as="font" type="font/woff2" crossorigin>
-  <link rel="stylesheet" href="css/style.css?v=7.17.0">
-  <link rel="stylesheet" href="css/tailwind.css?v=7.17.0">
-  <link rel="stylesheet" href="css/panel.css?v=7.17.0">
+  <link rel="stylesheet" href="css/style.css?v=7.18.0">
+  <link rel="stylesheet" href="css/tailwind.css?v=7.18.0">
+  <link rel="stylesheet" href="css/panel.css?v=7.18.0">
 </head>
 <body class="in-menu flex flex-col h-[100dvh] w-screen overflow-hidden select-none">
 
@@ -147,7 +147,7 @@
     </div>
   </div>
 
-  <!-- Меню: угорі справжній будинок, унизу пульт. is-first: новачок бачить лише «Їдемо», це вирішує refreshMenu -->
+  <!-- Меню: угорі справжній будинок, унизу пульт. is-first: новачок бачить лише кнопки, з яких починається гра, no-daily: зміну дня вимкнено. Обидва вирішує refreshMenu -->
   <div id="startModal" class="is-first">
     <header class="menu-title">
       <h1>Година пік<span>Ліфтер</span></h1>
@@ -187,18 +187,16 @@
     <div class="metal console menu-console">
       <div class="led led-line"><i class="led-arrow" aria-hidden="true"></i><span id="menuLed" class="flex-1 truncate text-center"></span></div>
       <div class="menu-dial">
-        <div class="dial-side dial-pair">
-          <button id="btnStartShift" class="key key-round" aria-label="Спринт, 3 хвилини">3:00</button>
-          <span class="dial-label">Спринт</span>
-          <button id="btnStartBlitz" class="key key-round" aria-label="Бліц, 1 хвилина">1:00</button>
-          <span class="dial-label">Бліц</span>
+        <div class="dial-side">
+          <button id="btnStartShift" class="key key-round" aria-labelledby="shiftCardLabel"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="13.5" r="7.5"/><path d="M12 13.5V9.2M9.5 2.5h5M12 2.5V6M18.2 6.2l1.3 1.3"/></svg></button>
+          <span id="shiftCardLabel" class="dial-label">Спринт</span>
         </div>
         <div class="dial-main">
           <button id="btnStartDaily" class="key key-round is-lit" aria-describedby="mainStartLabel">Їдемо</button>
           <span id="mainStartLabel" class="dial-label"></span>
         </div>
         <div class="dial-side">
-          <button id="btnStartCareer" class="key key-round" aria-describedby="careerCardLabel"><small>День</small><span id="careerCardDay"></span></button>
+          <button id="btnStartCareer" class="key key-round" aria-labelledby="careerCardLabel"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2.5" y="7" width="19" height="13" rx="2.5"/><path d="M8.5 7V5.5a2 2 0 0 1 2-2h3a2 2 0 0 1 2 2V7M2.5 12.5h19M12 11.2v2.6"/></svg></button>
           <span id="careerCardLabel" class="dial-label">Кар'єра</span>
           <button id="btnResetCareerSave" class="hidden link"></button>
         </div>
@@ -243,9 +241,8 @@
         <h2 class="panel-title flex-1">Таблиця лідерів</h2>
         <button id="btnCloseLeaderboard" class="key key-close" aria-label="Закрити таблицю">✕</button>
       </div>
-      <div class="lb-tabs">
+      <div class="grid grid-cols-2 gap-2 mb-2 shrink-0">
         <button id="lbTabShift" class="key key-tab">Спринт</button>
-        <button id="lbTabBlitz" class="key key-tab">Бліц</button>
         <button id="lbTabCareer" class="key key-tab">Кар'єра</button>
         <button id="lbScopeGlobal" class="key key-tab">Зал слави</button>
         <button id="lbScopeSeed" class="key key-tab">Ця зміна</button>
@@ -358,30 +355,30 @@
   <!-- TOAST -->
   <div id="toastContainer" class="fixed bottom-24 left-1/2 -translate-x-1/2 z-[70] pointer-events-none"></div>
 
-  <script src="js/config.js?v=7.17.0"></script>
-  <script src="js/timeline.js?v=7.17.0"></script>
-  <script src="js/audio.js?v=7.17.0"></script>
-  <script src="js/music.js?v=7.17.0"></script>
-  <script src="js/leaderboard.js?v=7.17.0"></script>
-  <script src="js/save.js?v=7.17.0"></script>
-  <script src="js/daily.js?v=7.17.0"></script>
-  <script src="js/league.js?v=7.17.0"></script>
-  <script src="js/album.js?v=7.17.0"></script>
-  <script src="js/stats.js?v=7.17.0"></script>
-  <script src="js/state.js?v=7.17.0"></script>
-  <script src="js/cards.js?v=7.17.0"></script>
-  <script src="js/engine.js?v=7.17.0"></script>
-  <script src="js/newyear.js?v=7.17.0"></script>
-  <script src="js/scene.js?v=7.17.0"></script>
-  <script src="js/actors.js?v=7.17.0"></script>
-  <script src="js/render.js?v=7.17.0"></script>
-  <script src="js/input.js?v=7.17.0"></script>
-  <script src="js/hud.js?v=7.17.0"></script>
-  <script src="js/liftbar.js?v=7.17.0"></script>
-  <script src="js/shop.js?v=7.17.0"></script>
-  <script src="js/tutorial.js?v=7.17.0"></script>
-  <script src="js/protocol.js?v=7.17.0"></script>
-  <script src="js/flow.js?v=7.17.0"></script>
-  <script src="js/main.js?v=7.17.0"></script>
+  <script src="js/config.js?v=7.18.0"></script>
+  <script src="js/timeline.js?v=7.18.0"></script>
+  <script src="js/audio.js?v=7.18.0"></script>
+  <script src="js/music.js?v=7.18.0"></script>
+  <script src="js/leaderboard.js?v=7.18.0"></script>
+  <script src="js/save.js?v=7.18.0"></script>
+  <script src="js/daily.js?v=7.18.0"></script>
+  <script src="js/league.js?v=7.18.0"></script>
+  <script src="js/album.js?v=7.18.0"></script>
+  <script src="js/stats.js?v=7.18.0"></script>
+  <script src="js/state.js?v=7.18.0"></script>
+  <script src="js/cards.js?v=7.18.0"></script>
+  <script src="js/engine.js?v=7.18.0"></script>
+  <script src="js/newyear.js?v=7.18.0"></script>
+  <script src="js/scene.js?v=7.18.0"></script>
+  <script src="js/actors.js?v=7.18.0"></script>
+  <script src="js/render.js?v=7.18.0"></script>
+  <script src="js/input.js?v=7.18.0"></script>
+  <script src="js/hud.js?v=7.18.0"></script>
+  <script src="js/liftbar.js?v=7.18.0"></script>
+  <script src="js/shop.js?v=7.18.0"></script>
+  <script src="js/tutorial.js?v=7.18.0"></script>
+  <script src="js/protocol.js?v=7.18.0"></script>
+  <script src="js/flow.js?v=7.18.0"></script>
+  <script src="js/main.js?v=7.18.0"></script>
 </body>
 </html>

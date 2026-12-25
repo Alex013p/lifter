@@ -1,7 +1,7 @@
 // =========================================================================
 // 0. CLOUD LEADERBOARD CONFIG (Optional Firebase Realtime DB REST URL)
 // =========================================================================
-const GAME_VERSION = '7.17.0';
+const GAME_VERSION = '7.18.0';
 const PUBLIC_URL = 'https://alex013p.github.io/lifter/';
 // Адреса не секретна: базу захищають правила docs/firebase.rules.json.
 // На своєму комп'ютері рейтинг вимкнено, щоб перевірки не засмічували таблицю гравців.
@@ -16,8 +16,10 @@ const NUM_FLOORS = 8;
 const NUM_SHAFTS = 3;
 const SHIFT_DURATION = 180;
 const CAREER_DAY_DURATION = 75;
-const BLITZ_DURATION = 60;
 const COMBO_DURATION = 6.0;
+// Зміна дня з усім, що на ній тримається: дні поспіль, лікарняний, рекорд дня, ліга під'їзду. Зараз вимкнено, щоб
+// меню було простіше. true повертає все, як було: збереження гравців лишаються на місці, playtest перевіряє обидва стани
+const DAILY_ON = false;
 
 const LS_TUT = 'liftrush_tut_v6';
 const LS_HINTS = 'liftrush_hints_v6'; // які підказки вже показано. Немає ключа - гравець навчився ще до них
@@ -139,19 +141,6 @@ const OLD_LIFT_NAMES = new Map([
 ]);
 function getCurrentLiftName(name) { return OLD_LIFT_NAMES.has(name) ? BRAND_MAP[OLD_LIFT_NAMES.get(name)].name : name; }
 
-// Як режим називається в різних реченнях: на картинці й у виклику, «побий рекорд у ...», «виклик друга: ...»
-const MODE_NAMES = {
-  shift:  { name: 'Спринт', share: 'Спринт 3:00', where: 'спринті', same: 'спринт із тими самими' },
-  blitz:  { name: 'Бліц', share: 'Бліц 1:00', where: 'бліці', same: 'бліц із тими самими' },
-  career: { where: "кар'єрі", same: "кар'єра з тими самими" } // на картинці й у виклику кар'єра завжди з номером дня
-};
-// Режими, які приймає спільна база (docs/firebase.rules.json). Рекорди решти лишаються на пристрої.
-// Новий режим додавай сюди лише після того, як власник опублікує правила
-const RATING_MODES = ['shift', 'career'];
-
-// Скільки триває зміна, а в кар'єрі - один день
-function getModeDuration(mode) { return mode === 'career' ? CAREER_DAY_DURATION : mode === 'blitz' ? BLITZ_DURATION : SHIFT_DURATION; }
-
 function getBrandCost(brand, mode) { return mode === 'career' ? brand.costCareer : brand.costShift; }
 // Гра починається з однією шахтою, решту відкривають по черзі. Перше число - для стартової шахти
 const SHAFT_COSTS = { shift: [0, 80, 200], career: [0, 100, 450] };
@@ -193,8 +182,7 @@ function getUpgradeCost(upg, lvl, mode) {
 // Ранги у звіті: від найвищого до найнижчого, from - найменший рахунок для рангу
 const RANKS = {
   shift:  [{ id: 'S', from: 8500 },  { id: 'A', from: 6000 },  { id: 'B', from: 3000 }, { id: 'C', from: 0 }],
-  career: [{ id: 'S', from: 50000 }, { id: 'A', from: 20000 }, { id: 'B', from: 5000 }, { id: 'C', from: 0 }],
-  blitz:  [{ id: 'S', from: 2700 },  { id: 'A', from: 1900 },  { id: 'B', from: 1000 }, { id: 'C', from: 0 }]
+  career: [{ id: 'S', from: 50000 }, { id: 'A', from: 20000 }, { id: 'B', from: 5000 }, { id: 'C', from: 0 }]
 };
 function getRank(mode, score) { return RANKS[mode].find(r => score >= r.from); }
 function getNextRank(mode, score) { return RANKS[mode].filter(r => r.from > score).pop() || null; }
@@ -207,7 +195,7 @@ const ARCHETYPES = {
   fashionista: { label: 'Модниця',     weight: 1, patience: 25, boardMult: 1.0,  tipMult: 1.20 },
   builder:     { label: 'Будівельник', weight: 2, patience: 31, boardMult: 1.15, tipMult: 1.25 },
   vip:         { label: 'VIP',         weight: 1, patience: 20, boardMult: 0.90, tipMult: 2.00, isVip: true },
-  // Рідкісні сусіди: їздять лише у зміні дня, по одному (RARE_GUEST нижче)
+  // Рідкісні сусіди: їздять по одному за зміну й не щоразу (RARE_GUEST нижче)
   osbbhead:    { label: 'Голова ОСББ',       weight: 1, patience: 45, boardMult: 1.0,  tipMult: 1.0, rare: true },
   sofa:        { label: 'Сусід із диваном',  weight: 3, patience: 50, boardMult: 1.35, tipMult: 1.0, rare: true },
   dogwalker:   { label: 'Сусідка з таксою',  weight: 1, patience: 45, boardMult: 1.0,  tipMult: 1.0, rare: true },
@@ -217,9 +205,10 @@ const ARCHETYPES = {
 const REGULAR_ARCH_KEYS = ['manager', 'grandma', 'student', 'courier', 'fashionista', 'builder'];
 const RARE_ARCH_KEYS = Object.keys(ARCHETYPES).filter(a => ARCHETYPES[a].rare);
 
-// Рідкісний сусід зміни дня. За тиждень кожен приїздить один раз, решта днів тижня тихі.
+// Рідкісний сусід. У спринт приїздить із шансом sprintChance, хто саме - вирішує код зміни.
+// За кодом зміни дня кожен приїздить раз на тиждень (cycleDays), решта днів тижня тихі.
 // from і spread - на якій секунді з'являється: між першою і другою подією ОСББ, коли шахт уже кілька
-const RARE_GUEST = { cycleDays: 7, from: 64, spread: 36 };
+const RARE_GUEST = { sprintChance: 0.5, cycleDays: 7, from: 64, spread: 36 };
 
 // Альбом мешканців. floor - де сусід живе, need - скільки поїздок туди або звідти треба для фото.
 // Числа підібрано ботом: щозміни приблизно одне нове фото, усі сім звичайних - за 4-6 змін. id назавжди: він у збереженні.
@@ -251,19 +240,6 @@ const SHIFT_PHASES = [
   { end: 140, name: 'Вечірній наплив',interval: 1.70, bias: 'evening', vip: 0.24 },
   { end: 185, name: 'ФІНАЛЬНИЙ АВРАЛ',interval: 1.35, bias: 'mixed',   vip: 0.32 }
 ];
-
-// Бліц: ціла зміна за хвилину. Усі три шахти вже працюють, перша подія раніше, а друга вже не встигає початися.
-// Ціни, чайові й штраф за втраченого ті самі, що у спринті
-const BLITZ_PHASES = [
-  { end: 20, name: 'Ранковий виїзд',  interval: 1.90, bias: 'morning', vip: 0.15 },
-  { end: 40, name: 'Вечірній наплив', interval: 1.70, bias: 'evening', vip: 0.22 },
-  { end: 65, name: 'ФІНАЛЬНИЙ АВРАЛ', interval: 1.35, bias: 'mixed',   vip: 0.32 }
-];
-const BLITZ_EVENT_AT = 22;
-// Без блекауту: він на чверть бліцу спинив би два ліфти з трьох, і грати було б нічим
-const BLITZ_EVENTS = ['vip_wave', 'delivery'];
-// З якими ліфтами починається гра, null - шахту ще зачинено
-const START_LIFTS = { shift: ['sovlift', null, null], career: ['sovlift', null, null], blitz: ['sovlift', 'sovlift', 'sovlift'] };
 
 const OSBB_EVENTS = [
   { id: 'blackout', iconKey: 'bolt',  title: 'МІНІБЛЕКАУТ',    sub: 'Чайові ×1.5 • Працює 1 ліфт', color: '#f59e0b', dur: 15 },
@@ -363,7 +339,7 @@ const LESSON_TEXTS = {
   deliver:  f => ({ title: `Пасажиру на ${f}-й поверх`, desc: 'Номер видно на кабіні. Тисни туди!' }),
   riding:   () => ({ title: 'Їдемо', desc: 'Що швидше, то більші чайові.' }),
   broken:   () => ({ title: 'Ліфт зламався', desc: 'Натисни на кабіну кілька разів.' }),
-  done:     hasShafts => ({ title: 'Перші чайові!', desc: hasShafts ? 'Купуй за них нові шахти й кращі ліфти.' : 'Купуй за них кращі ліфти.' }) // у бліці всі шахти вже відкрито
+  done:     () => ({ title: 'Перші чайові!', desc: 'Купуй за них нові шахти й кращі ліфти.' })
 };
 
 // Підказки перших змін. Кожна з'являється вчасно, найбільше двічі, і зникає назавжди, щойно гравець зробив це сам

@@ -45,7 +45,7 @@ function readLeague() {
   } catch { return null; }
 }
 function loadLeague() {
-  const league = readLeague();
+  const league = DAILY_ON ? readLeague() : null; // без зміни дня ліги немає, але збереження чекає на неї
   return league && !league.left ? league : null;
 }
 function saveLeague(league) { lsSet(LS_LEAGUE, JSON.stringify(league)); }

@@ -49,7 +49,6 @@ function getCareerStartPlan() {
 }
 function refreshStartCareerCard() {
   const { challenge, save } = getCareerStartPlan();
-  document.getElementById('careerCardDay').textContent = save ? save.day : 1;
   resetCareerAsk(!save);
 
   // Записка під викликом: що буде з власною кар'єрою
