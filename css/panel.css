@@ -447,7 +447,7 @@ body:not(.sky-light) :is(#hudPanel, #liftBar) { --metal-hi: #a9afba; --metal: #8
 .report-keys > :first-child { grid-column: 1 / 3; }
 /* Кар'єра: без рангу, рекорду, виклику друга й рейтингу. Зірваний день можна лише повторити */
 #endFailed { display: none; margin-bottom: 10px; text-align: center; }
-#endFailedText { font-weight: 700; font-size: 14px; line-height: 1.35; }
+#endFailedText { margin-top: 3px; font-weight: 700; font-size: 14px; line-height: 1.35; text-wrap: balance; }
 .is-failed #endFailed { display: block; }
 .is-career :is(.report-goals, #btnShareChallenge, #btnEndLb), .is-failed #btnPlayNewSeed { display: none; }
 .is-career #btnEndMenu, .is-failed #btnReplaySameSeed { grid-column: 1 / 3; }
