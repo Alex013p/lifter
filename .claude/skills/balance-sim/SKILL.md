@@ -11,7 +11,7 @@ node .claude/skills/balance-sim/scripts/sim.mjs --mode career --games 60        
 node .claude/skills/balance-sim/scripts/sim.mjs --skill average --plan steady    # один рядок, кілька секунд
 ```
 
-Параметри: `--games` кількість ігор, `--skill novice|average|master`, `--plan none|cheap|steady|rush|otis`, `--days` межа кар'єри, `--cards mixed|none|risk|calm|paid` як бот вибирає картку дня, `--json`.
+Параметри: `--games` кількість ігор, `--skill novice|average|master`, `--plan none|cheap|steady|rush|otis`, `--days` межа кар'єри, `--cards mixed|none|risk|calm|paid` як бот вибирає картку дня, `--think 2.4` скільки секунд між командами (повільний гравець), `--json`.
 
 Чи немає у грі моментів, які неможливо пройти:
 

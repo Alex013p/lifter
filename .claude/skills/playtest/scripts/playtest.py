@@ -466,6 +466,10 @@ def main():
           };
         }""")
         t.check('Перші 8 днів кар’єри без додаткового зносу', late['interval'][0] == 1.15 and late['wear'][0] == 0.0005, str(late))
+        ramp = page.evaluate("Array.from({ length: 8 }, (_, i) => getPhaseAt('career', i * CAREER_DAY_DURATION + 1).interval)")
+        steps = [a - b for a, b in zip(ramp, ramp[1:])]
+        t.check('Перші 8 днів кар’єри важчають рівним кроком, без стрибка на 2-й день',
+                ramp[0] == 3.8 and ramp[7] == 1.15 and min(steps) > 0 and max(steps) - min(steps) < 0.01, str(ramp))
         t.check('Після дня 8 поломок щодня більше', late['wear'] == sorted(set(late['wear'])), str(late['wear']))
         t.check('Після дня 8 пасажири йдуть частіше, але не частіше за межу',
                 late['interval'][1] < 1.15 and late['interval'] == sorted(late['interval'], reverse=True) and late['interval'][-1] == 1, str(late['interval']))
