@@ -1,7 +1,7 @@
 // =========================================================================
 // 0. CLOUD LEADERBOARD CONFIG (Optional Firebase Realtime DB REST URL)
 // =========================================================================
-const GAME_VERSION = '6.7.1';
+const GAME_VERSION = '6.8.0';
 const PUBLIC_URL = 'https://alex013p.github.io/lifter/';
 const FIREBASE_DB_URL = ''; // Вставте URL Firebase Realtime DB (напр. https://your-app-default-rtdb.europe-west1.firebasedatabase.app)
 
@@ -158,8 +158,8 @@ function getUpgradeCost(upg, lvl, mode) {
 
 // Ранги у звіті: від найвищого до найнижчого, from - найменший рахунок для рангу
 const RANKS = {
-  shift:  [{ id: 'S', from: 5500 },  { id: 'A', from: 3500 }, { id: 'B', from: 1800 }, { id: 'C', from: 0 }],
-  career: [{ id: 'S', from: 12000 }, { id: 'A', from: 7500 }, { id: 'B', from: 3500 }, { id: 'C', from: 0 }]
+  shift:  [{ id: 'S', from: 8500 },  { id: 'A', from: 6000 },  { id: 'B', from: 3000 }, { id: 'C', from: 0 }],
+  career: [{ id: 'S', from: 50000 }, { id: 'A', from: 20000 }, { id: 'B', from: 5000 }, { id: 'C', from: 0 }]
 };
 function getRank(mode, score) { return RANKS[mode].find(r => score >= r.from); }
 function getNextRank(mode, score) { return RANKS[mode].filter(r => r.from > score).pop() || null; }
