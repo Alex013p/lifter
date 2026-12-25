@@ -298,7 +298,7 @@ function updateInfoStrip() {
   iconEl.innerHTML = '';
   titleEl.textContent = ph.name;
   titleEl.style.color = '';
-  subEl.textContent = state.mode === 'hardcore' ? (state.hearts > 1 ? 'Хардкор' : 'Останнє серце!')
+  subEl.textContent = state.mode === 'hardcore' ? (state.hearts === 1 ? 'Останнє серце!' : 'Хардкор')
     : state.mode !== 'career' ? (state.dailyDay ? 'Зміна дня' : '')
     : getDayCardLabel() || (getLateDays(state.day) > 0 ? 'Знос росте' : `День ${state.day}`);
   rightEl.innerHTML = '';

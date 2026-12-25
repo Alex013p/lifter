@@ -14,13 +14,14 @@ const LB_TIMEOUT_MS = 8000;
 
 // Правила бази знають лише спринт і кар'єру, тому хардкор лежить у гілці спринту, а впізнає його гра за літерою H:
 // з неї починаються і id запису, і код зміни. Далі в id стоїть рахунок, тому найкращі записи - останні за абеткою.
-// У таблиці спринту такі записи пропускаємо, тож два режими не змішуються (docs/firebase.md)
+// У полі score в них нуль, щоб хардкор не витісняв спринт із його найкращих записів (docs/firebase.md)
 const HARDCORE_MARK = 'H';
 const ID_CHARS = '0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz';
 function makeHardcoreId(score) {
   const tail = Array.from({ length: 13 }, () => ID_CHARS[Math.floor(Math.random() * ID_CHARS.length)]).join('');
   return `${HARDCORE_MARK}${String(Math.min(999999, score)).padStart(6, '0')}${tail}`;
 }
+function readHardcoreScore(id) { return Number(id.slice(1, 7)); }
 
 function fetchWithTimeout(url, options = {}) {
   const ctrl = typeof AbortController === 'function' ? new AbortController() : null;
@@ -87,7 +88,7 @@ const LeaderboardService = {
       if (typeof data !== 'object') return null;
       // Записи ліги (id з літери L) - копії результатів зміни дня, у спільній таблиці вони зайві
       return Object.entries(data).filter(([id]) => id[0] !== 'L' && (id[0] === HARDCORE_MARK) === isHardcore)
-        .map(([, r]) => this.cleanCloudRecord(r, mode)).filter(Boolean);
+        .map(([id, r]) => this.cleanCloudRecord(isHardcore ? { ...r, score: readHardcoreScore(id) } : r, mode)).filter(Boolean);
     } catch {
       return null;
     }
@@ -130,7 +131,7 @@ const LeaderboardService = {
           method: isHardcore ? 'PUT' : 'POST',
           headers: { 'Content-Type': 'application/json' },
           // Час ставить сервер Firebase: годиннику телефона правила не довіряють.
-          body: JSON.stringify({ nickname, mode: branch, seed: isHardcore ? HARDCORE_MARK + seed : seed, score, bestLift, delivered, cleanTrips, day, ts: { '.sv': 'timestamp' } })
+          body: JSON.stringify({ nickname, mode: branch, seed: isHardcore ? HARDCORE_MARK + seed : seed, score: isHardcore ? 0 : score, bestLift, delivered, cleanTrips, day, ts: { '.sv': 'timestamp' } })
         });
         status = res.status;
       } catch { return; } // немає зв'язку: спробуємо наступного разу

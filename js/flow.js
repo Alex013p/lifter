@@ -289,6 +289,7 @@ function endGame() {
   hasPlayed = true;
   countShiftEnd();
   clearActiveEvent();
+  updateHUD(); // остання втрата обриває кадр до оновлення панелі, і за звітом лишалося б зайве серце
   if (state.mode === 'career') clearCareerSave(state.careerSlot);
 
   const grade = getRank(state.mode, state.score).id;

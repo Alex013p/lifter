@@ -460,6 +460,10 @@ body:not(.sky-light) :is(#hudPanel, #liftBar) { --metal-hi: #a9afba; --metal: #8
   .report-keys .key-big { min-height: 46px; }
   #endStats { display: none; }
   #endPicture { --end-rest: 264px; }
+  /* У хардкорі другий рядок каже, хто забрав останнє серце або скільки їх лишилося: це не дрібниця */
+  .no-shop #endStats { display: block; }
+  .no-shop #endStats > :first-child { display: none; }
+  .no-shop #endPicture { --end-rest: 285px; }
   .end-album { margin-top: 4px; padding-top: 4px; }
   .end-album .album-photo { width: 34px; height: 34px; }
 }

@@ -99,7 +99,7 @@ function drawPassengerBadge(c, x, y, p, tile, now) {
   c.font = `800 ${side ? 16 : Math.min(numH - 1, w)}px Manrope, sans-serif`;
   c.fillText(String(p.toFloor), side ? x + (faceW + w) / 2 : x + w / 2, side ? y + h / 2 + 1 : y + h - numH / 2 + 1.6);
 }
-// Корона VIP, зірочка рідкісного сусіда, скільки місць займає, більша платня
+// Корона VIP, зірочка рідкісного сусіда, скільки місць займає, більша платня (у хардкорі чайових немає)
 function drawPassengerTag(c, x, y, p, tile) {
   const info = ARCHETYPES[p.arch], right = x + (tile.side ? Math.round(tile.w * 0.58) : tile.w);
   c.textAlign = 'center'; c.textBaseline = 'middle';
@@ -109,7 +109,7 @@ function drawPassengerTag(c, x, y, p, tile) {
     c.fillStyle = '#ffcf4a'; c.strokeStyle = '#5a3a00'; c.lineWidth = 0.9; c.lineJoin = 'round';
     c.beginPath(); points.forEach(([dx, dy]) => c.lineTo(cx + dx * 0.85, y + 2.5 + dy * 0.85)); c.closePath(); c.fill(); c.stroke();
   }
-  const tag = info.weight > 1 ? `×${info.weight}` : p.arch === 'courier' ? '₴' : '';
+  const tag = info.weight > 1 ? `×${info.weight}` : p.arch === 'courier' && hasShop() ? '₴' : '';
   if (!tag) return;
   const tw = tag.length > 1 ? 12 : 10, tx = right - tw + (tile.tight ? 5 : 3); // у тісній черзі не закриває номера поверху
   fillRound(c, tx - 0.8, y - 5.8, tw + 1.6, 12.6, 4.6, '#3d2300'); fillRound(c, tx, y - 5, tw, 11, 4, '#ffcf4a');

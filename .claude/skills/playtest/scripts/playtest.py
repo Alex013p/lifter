@@ -151,8 +151,8 @@ def main():
         def start(page, mode):
             """Почати гру: Shift, Career чи Hardcore. Хардкор вибирають вкладкою у вікні спринту."""
             if mode != 'Hardcore': return page.click(f'#btnStart{mode}')
-            page.tap('#btnStartShift'); page.click('#modeKinds [data-kind=hardcore]')
-            page.evaluate('() => { windowTapAt = -Infinity; }'); page.click('#btnModeGo')
+            page.tap('#btnStartShift'); page.evaluate('() => { windowTapAt = -Infinity; }')
+            page.click('#modeKinds [data-kind=hardcore]'); page.click('#btnModeGo')
 
         # --- Запуск
         stale = stale_styles()
@@ -1286,7 +1286,8 @@ def main():
                 [r['score'] for r in cloud['shift'].values() if r['nickname'] == 'Богдан'] == [2000], str(cloud['shift']))
 
         # --- Хардкор: живе у вікні спринту, має свої правила, рекорд, посилання й таблицю
-        page = new_page(); open_game(page); page.tap('#btnStartShift'); page.wait_for_timeout(450)
+        page = new_page(); open_game(page); page.tap('#btnStartShift')
+        t.check('Другий дотик подвійного по «Спринту» не вибирає хардкор', page.evaluate("(document.querySelector('#modeKinds [data-kind=hardcore]').click(), shownMode)") == 'shift'); page.wait_for_timeout(450)
         view = "[Math.round(modeKinds.getBoundingClientRect().top), modeTitle.textContent, modeLines.innerText, [...document.querySelectorAll('#modeKinds .is-on')].map(b => b.textContent).join()]"
         usual = page.evaluate(view); page.tap('#modeKinds [data-kind=hardcore]'); hard = page.evaluate(view); waits = page.evaluate('state.isDemo'); page.tap('#btnModeGo')
         begun = page.evaluate("[state.mode, state.hearts, state.shafts.map(s => s.brandId + s.locked).join(), location.hash === '#hardcore=' + state.seed, isNewcomer()]")
@@ -1299,13 +1300,18 @@ def main():
         page.click('#btnPause'); page.click('#btnHelp'); help_ = page.inner_text('#helpRows'); page.click('#btnHelpClose'); page.click('#btnResume')
         t.check('У хардкорі магазин зачинено: чайових немає, а шпаргалка каже про серця', ride == [1, True, 0, 0, False] and not page.is_visible('#liftBar') and not page.is_visible('#shopModal') and not page.evaluate('state.paused')
                 and not re.search(r'(?i)чайов|магазин|платить|грош|апгрейд', help_) and 'серце' in help_, str([ride, help_]))
+        # Кур'єр у спринті має позначку ₴, бо платить більше. У хардкорі не платить ніхто
+        marks = page.evaluate("""() => ['shift', 'hardcore'].map(mode => { startGame(mode, { seed: 'ABCD' }); spawnPassenger({ arch: 'courier', fromFloor: 5, toFloor: 1, bobPhase: 0 });
+          const proto = CanvasRenderingContext2D.prototype, write = proto.fillText, seen = []; proto.fillText = function (text, ...at) { seen.push(text); return write.call(this, text, ...at); };
+          render(); proto.fillText = write; return [seen.length > 0, seen.includes('₴')]; })""")
+        t.check('Позначку ₴ на кур’єрі видно лише там, де є чайові', marks == [[True, True], [True, False]], str(marks))
         # Справжня втрата: терпіння скінчилося. Третє серце закінчує зміну
         LEAVE = """([arch, floor]) => { state.timeElapsed = Math.max(state.timeElapsed, 35); state.waitingByFloor[floor] = [{ id: 9100 + state.lost, arch, isVip: arch === 'vip', fromFloor: floor, toFloor: 1, patience: 0.001, maxPatience: 20, bobPhase: 0 }];
           updateGame(1 / 60); return [state.hearts, state.gameOver, document.querySelectorAll('#hudHeartsPill .text-rose-500').length, infoStripSub.textContent]; }"""
         page.evaluate('() => { state.passengerTimeline.takeUntil(SHIFT_DURATION); state.waitingByFloor.forEach(q => q.splice(0)); state.score = 2500; }')
         steps = [page.evaluate(LEAVE, who) for who in (['grandma', 6], ['vip', 3], ['courier', 5])]
         stats_ = page.inner_text('#endStats'); text = page.evaluate('buildChallengeText(lastEndSummary)')
-        t.check('Хардкор: кожна втрата забирає серце, третя закінчує зміну', [s[:3] for s in steps] == [[2, False, 2], [1, False, 1], [0, True, 1]] and steps[1][3] == 'Останнє серце!' and page.is_visible('#gameOverModal'), str(steps))
+        t.check('Хардкор: кожна втрата забирає серце, третя закінчує зміну', [s[:3] for s in steps] == [[2, False, 2], [1, False, 1], [0, True, 0]] and steps[1][3] == 'Останнє серце!' and page.is_visible('#gameOverModal'), str(steps))
         t.check('Звіт хардкору каже, скільки протримано і хто забрав останнє серце', 'Протримано 0:35' in stats_ and "Останнє серце забирає кур'єр, 5-й поверх" in stats_ and '₴' not in stats_
                 and page.inner_text('#endRankText') == 'До рангу A забракло 2000 очок' and page.evaluate('getProtocolMode(lastEndSummary)') == 'Хардкор 0:35', stats_)
         t.check('Виклик із хардкору веде в хардкор', 'Хардкор 3:00' in text and 'Протримано 0:35' in text and '#hardcore=' in text and '&beat=' in text and 'Найкращий ліфт' not in text and '—' not in text, text)
@@ -1376,16 +1382,19 @@ def main():
         ihor.evaluate(finish_, ['hardcore', 7100]); ihor.evaluate('async () => { await LeaderboardService.flushPending(); }')
         tables = [table(ihor, 'shift'), table(ihor, 'hardcore'), table(ihor, 'shift', 'seed'), table(ihor, 'hardcore', 'seed')]
         t.check('Спільний рейтинг: хардкор має свою таблицю, у спринті його записів немає', tables[0] == tables[2] == '1 Оля СовЛіфт-79, пасажирів: 90 5000' and tables[1] == tables[3] == '1 Ігор (ти) Пасажирів: 90 7100 2 Оля Пасажирів: 90 3000', str(tables))
-        t.check('Спільний рейтинг: записи хардкору проходять нинішні правила бази', len(hard_puts) == 2 and all(re.fullmatch(r'H00(?:3000|7100)[0-9A-Za-z]{13}', i) and hard_db[i]['seed'] == 'HABCD' for i in hard_puts) and not refused and not olia.errors + ihor.errors, str([hard_puts, refused, olia.errors, ihor.errors]))
+        t.check('Спільний рейтинг: записи хардкору проходять нинішні правила бази', len(hard_puts) == 2 and all(re.fullmatch(r'H00(?:3000|7100)[0-9A-Za-z]{13}', i) and (hard_db[i]['seed'], hard_db[i]['score']) == ('HABCD', 0) for i in hard_puts) and not refused and not olia.errors + ihor.errors, str([hard_puts, refused, olia.errors, ihor.errors]))
         ihor.unroute('https://lifter.test/**'); ihor.route('https://lifter.test/**', lambda r: r.abort()); ihor.evaluate(finish_, ['hardcore', 7600]); alone = table(ihor, 'hardcore')
         ihor.unroute('https://lifter.test/**'); ihor.route('https://lifter.test/**', hard_cloud); back = [table(ihor, 'hardcore') for _ in range(2)][-1]
         t.check("Спільний рейтинг: хардкор, зіграний без зв'язку, надсилається потім і лише раз", 'недоступний' in alone and '7600' in alone and back.startswith('1 Ігор (ти) Пасажирів: 90 7600') and len(hard_puts) == 3 and not refused, str([alone, back, hard_puts]))
-        for vp in (SMALL, {'width': 360, 'height': 740}, PHONE, {'width': 412, 'height': 915}):
+        hard_db.update({f'H{7601 + i:06d}{i:013d}': {**hard_db[hard_puts[0]], 'nickname': f'Гравець {i}'} for i in range(250)}); crowd = [table(ihor, 'shift'), table(ihor, 'hardcore')]
+        t.check('Спільний рейтинг: 250 сильних хардкорів не витісняють спринт із таблиці', crowd[0] == tables[0] and crowd[1].startswith('1 Гравець 249 Пасажирів: 90 7850 2 Гравець 248'), str(crowd)[:300])
+        for vp in (SMALL, {'width': 390, 'height': 664}, {'width': 360, 'height': 740}, PHONE, {'width': 412, 'height': 915}):
             page = new_page(viewport=vp); open_game(page); page.evaluate('document.fonts.ready')
             bad = page.evaluate("""() => { startGame('hardcore', { seed: 'ABCD', duel: { nick: 'Олександр', score: 9000 } });
               const bad = [], canvasBox = canvas.getBoundingClientRect(); if (canvasBox.bottom > innerHeight + 0.5 || layout.baseH < 4) bad.push('низ будинку');
               Object.assign(state, { timeElapsed: 161, maxCombo: 6, cleanTrips: 14, delivered: 88, score: 5400, lost: 3, hearts: 0, lastLost: { arch: 'builder', fromFloor: 8 }, newResidents: ['grandma', 'vip'] }); endGame();
               if (gameOverModal.scrollHeight > innerHeight) bad.push(`висота ${gameOverModal.scrollHeight}`);
+              if (!endMvpLift.getClientRects().length) bad.push('не видно, хто забрав останнє серце');
               for (const el of gameOverModal.querySelectorAll('button, .truncate')) if (!el.closest('.sr-only') && el.clientWidth && el.scrollWidth > el.clientWidth + 1) bad.push(el.textContent.trim().slice(0, 50));
               return bad; }""")
             t.check(f'Звіт хардкору вміщується ({vp["width"]}×{vp["height"]})', not bad and not page.errors, ', '.join(bad + page.errors))

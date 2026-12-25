@@ -24,6 +24,7 @@ function closeModeInfo() {
 }
 
 function pickSprintKind(kind) {
+  if (isWindowFresh()) return; // на телефоні боком вкладки лежать просто під «Спринтом» із меню
   sfx.click();
   sprintKind = shownMode = kind;
   renderModeInfo();
