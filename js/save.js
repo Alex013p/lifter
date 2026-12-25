@@ -26,6 +26,7 @@ function commitCareerCheckpoint() {
     delivered: state.delivered,
     cleanTrips: state.cleanTrips,
     lost: state.lost,
+    track: { fromDay: state.track.fromDay, marks: { ...state.track.marks } },
     upgrades: { ...state.upgrades },
     shafts: state.shafts.map(s => ({ brandId: s.brandId, locked: s.locked, totalCarried: s.totalCarried }))
   };

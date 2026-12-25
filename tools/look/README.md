@@ -5,10 +5,12 @@
 | Файл | Що робить |
 |---|---|
 | `human.py` | Людина з відкритої моделі: статура, поза |
-| `people.py` | Одяг, зачіски й речі семи пасажирів: таблиця `A`, пози - `armpose` |
+| `people.py` | Одяг, зачіски й речі пасажирів і рідкісних сусідів: таблиця `A`, пози - `armpose` |
 | `figures.py` | Кадри пасажирів: спокійний, годинник, злий, шість кроків. Окремо світло справа |
+| `faces.py` | Портрети для черги: голова й плечі, три настрої (спокійний, нервує, злий) |
 | `rooms.py` | Коридори восьми поверхів: рівне світло й окремі шари лампи, ліфта, низького та високого сонця |
 | `lifts.py` | Кабіни, рами й двері п'яти ліфтів, шахта, підвал, приямок |
+| `album.py` | Світлини для альбому мешканців |
 | `pack.py` | Зменшує все й складає в `img/look` |
 
 ## Як перерахувати
@@ -19,11 +21,14 @@ pip download anny==0.6.2 --no-deps -d .cache/look && unzip -q .cache/look/anny-*
 cd tools/look
 P=../../.cache/look/env/bin/python
 $P figures.py manager,grandma,student,courier,fashionista,builder,vip   # близько 2 хвилин
+$P faces.py manager,grandma,student,courier,fashionista,builder,vip,osbbhead,sofa,dogwalker,plumber,robe  # близько 2 хвилин
+$P figures.py osbbhead,sofa,dogwalker,plumber,robe                       # рідкісні сусіди
+$P album.py manager,grandma,student,courier,fashionista,builder,vip,osbbhead,sofa,dogwalker,plumber,robe
 $P rooms.py 1,2,3,4,5,6,7,8 amb,lamp,side,low,high 24                    # близько 4 хвилин
 $P lifts.py sovlift,huinyan,otis,schindler,kone,shaft,base              # близько хвилини
 $P pack.py
 ```
 
-Можна рахувати лише те, що змінилося: `$P figures.py vip idle,angry`.
+Можна рахувати лише те, що змінилося: `$P figures.py vip idle,angry`. `pack.py` бере лише те, що прораховано, решту картинок не чіпає.
 
 Модель людини - MakeHuman / MPFB2, ліцензія CC0: її можна вільно використовувати й змінювати. Решту сцени зроблено для цієї гри.

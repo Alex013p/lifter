@@ -269,6 +269,15 @@ body.sky-light {
 .hud-bar { display: block; height: 4px; border-radius: 2px; overflow: hidden; background: var(--cell-track); }
 .hud-bar > span { display: block; height: 100%; border-radius: 2px; background: #3f9cff; }
 .hud-bar-combo > span { background: linear-gradient(90deg, #ff9f1c, #ff5470); }
+/* Останні 10 секунд спринту: червоний час і краї поля. Удар щосекунди додає js/music.js */
+.hud-time.is-final {
+  --cell-text: #ffffff; --cell-track: rgba(255, 255, 255, 0.3);
+  background: linear-gradient(180deg, #ff5470, #d3173f);
+}
+.hud-time.is-final #hudSkyIcon { display: none; }
+.hud-time.is-final .hud-bar > span { background: #ffffff; }
+#finalGlow { position: absolute; inset: 0; z-index: 10; pointer-events: none; border-radius: inherit; opacity: 0; box-shadow: inset 0 0 60px 6px rgba(244, 40, 80, 0.75); }
+#finalGlow.is-final { opacity: 0.3; }
 .hud-pause { width: 48px; flex: none; align-items: center; padding: 0; }
 
 .hud-shop {
@@ -321,3 +330,76 @@ body.sky-light {
 @media (max-width: 400px) { .hud-time.is-career #hudSkyIcon { display: none; } }
 #infoStripInner.strip-loud { --cell-sub: #c3cdea; color: #ffffff; background: linear-gradient(180deg, #26345e, #111a36); }
 #infoStripIcon:empty { display: none; }
+
+/* Альбом мешканців: дерев'яна дошка, світлини й панель ліфта внизу */
+.album-board {
+  position: relative; display: flex; flex-direction: column; height: 100%; max-width: 560px; margin: 0 auto; color: #fff8e6;
+  background:
+    repeating-linear-gradient(90deg, rgba(0, 0, 0, 0.28) 0 1px, transparent 1px 86px),
+    linear-gradient(180deg, #8a6440, #6d4a2c 60%, #5c3d23);
+  box-shadow: 0 0 0 100vmax rgba(4, 7, 20, 0.82);
+}
+.album-head { padding: 16px 18px 12px; }
+.album-head-row { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+.album-head h2 { margin: 0; font: 800 22px 'Unbounded', sans-serif; text-shadow: 0 2px 0 rgba(0, 0, 0, 0.35); }
+.album-close { width: 42px; height: 42px; border-radius: 50%; font-weight: 800; font-size: 16px; color: #2a2f3a; background: linear-gradient(180deg, #ffffff, #c3c8d2); box-shadow: inset 0 0 0 2px #7b818d, 0 3px 8px rgba(0, 0, 0, 0.35); }
+.album-close:active, .album-go:active { transform: translateY(1px) scale(0.98); }
+.album-head p { margin: 2px 0 8px; font-weight: 700; font-size: 14px; }
+.album-bar { height: 10px; border-radius: 5px; overflow: hidden; background: rgba(0, 0, 0, 0.38); }
+.album-bar > div { height: 100%; border-radius: 5px; background: linear-gradient(180deg, #ffd15c, #ffab1f); }
+.album-grid {
+  flex: 1; min-height: 0; overflow-y: auto; -webkit-overflow-scrolling: touch;
+  display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px 12px; align-content: start; padding: 8px 16px 20px;
+}
+.album-card { position: relative; display: flex; flex-direction: column; padding: 6px 6px 7px; color: #1c2438; background: #fdfbf4; border-radius: 3px; box-shadow: 0 5px 12px rgba(20, 8, 0, 0.42); transform: rotate(-1.4deg); }
+.album-card:nth-child(3n + 2) { transform: rotate(0.8deg); }
+.album-card:nth-child(4n) { transform: rotate(1.7deg); }
+.album-card:active { transform: scale(0.97); }
+.album-card.is-rare { background: linear-gradient(160deg, #ffe9a6, #ffc94d 55%, #ffe08a); }
+.album-photo { display: block; position: relative; width: 100%; aspect-ratio: 1.02; overflow: hidden; background-color: #b9c4c8; background-size: auto 132%; }
+.album-photo img { position: absolute; left: 0; right: 0; bottom: 0; margin: 0 auto; height: 98%; width: auto; max-width: none; pointer-events: none; }
+.album-photo.is-locked { background: linear-gradient(180deg, #5a4a3d, #43362c); }
+.album-photo.is-locked img { filter: brightness(0); opacity: 0.62; }
+.album-name { display: flex; align-items: center; justify-content: center; min-height: 32px; margin-top: 4px; font-weight: 800; font-size: 12px; line-height: 1.2; text-align: center; }
+.album-left { position: absolute; top: 11px; left: 11px; padding: 1px 6px; border-radius: 8px; font-weight: 800; font-size: 12px; color: #ffe2a0; background: rgba(24, 14, 6, 0.72); }
+.album-new { position: absolute; top: -6px; right: -5px; padding: 2px 7px; border-radius: 9px; font-weight: 800; font-size: 12px; color: #ffffff; background: #d61f3c; transform: rotate(6deg); }
+.album-foot { display: flex; align-items: center; gap: 14px; padding: 12px 16px calc(12px + env(safe-area-inset-bottom)); color: #232936; background: linear-gradient(180deg, #d9dde4, #aab0bb); box-shadow: inset 0 1px 0 #ffffff, 0 -4px 14px rgba(0, 0, 0, 0.35); }
+.album-foot p { margin: 0; font-weight: 700; font-size: 14px; line-height: 1.3; }
+.album-go { flex: none; width: 76px; height: 76px; border-radius: 50%; font: 800 12px 'Unbounded', sans-serif; text-transform: uppercase; color: #232936; background: radial-gradient(circle at 40% 30%, #ffffff, #cfd3db 75%); box-shadow: 0 0 0 4px #ffab2e, 0 0 14px 4px rgba(255, 160, 30, 0.55); }
+.resident-view { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; padding: 20px; background: rgba(20, 10, 4, 0.72); }
+.resident-view.hidden { display: none; }
+.resident-card { display: flex; flex-direction: column; align-items: center; width: min(300px, 100%); padding: 12px 12px 18px; text-align: center; color: #1c2438; background: #fdfbf4; border-radius: 4px; box-shadow: 0 16px 40px rgba(0, 0, 0, 0.6); transform: rotate(-1deg); }
+.resident-card .album-photo { aspect-ratio: 0.86; max-height: 52vh; }
+.resident-name { margin-top: 12px; font: 800 18px 'Unbounded', sans-serif; }
+.resident-where { margin-top: 2px; font-weight: 700; font-size: 13px; color: #5a6275; }
+.resident-joke { margin-top: 8px; font-weight: 600; font-size: 15px; line-height: 1.35; }
+.resident-rides { margin-top: 10px; font-weight: 800; font-size: 13px; color: #a35a00; }
+/* Альбом у звіті */
+.end-album { display: flex; align-items: center; gap: 10px; width: 100%; padding: 7px 12px 7px 8px; border-radius: 14px; text-align: left; color: #1c2438; background: #fdf6e2; box-shadow: 0 4px 0 #b9a878; }
+.end-album.hidden { display: none; }
+.end-album-photos { display: flex; flex: none; }
+.end-album .album-photo { flex: none; width: 46px; height: 46px; border: 2px solid #ffffff; border-radius: 3px; box-shadow: 0 2px 5px rgba(20, 8, 0, 0.35); }
+.end-album .album-photo + .album-photo { margin-left: -14px; transform: rotate(4deg); }
+.end-album-text { flex: 1; min-width: 0; display: flex; flex-direction: column; font-size: 13px; font-weight: 600; line-height: 1.25; }
+.end-album-text b { font-weight: 800; }
+.end-album-go { font-size: 24px; font-weight: 800; line-height: 1; color: #a35a00; }
+/* Телефон боком: чотири світлини в ряд, нижня панель тонша */
+@media (max-height: 460px) {
+  .album-head { padding: 8px 16px 6px; }
+  .album-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+  .album-foot { padding-top: 6px; padding-bottom: 6px; }
+  .album-go { width: 56px; height: 56px; font-size: 10px; }
+  .resident-card { flex-flow: row wrap; width: min(460px, 100%); }
+}
+#toastContainer.toast-high { top: calc(90px + env(safe-area-inset-top)); bottom: auto; width: max-content; max-width: 94vw; }
+
+/* Картинка «Протокол зміни» у звіті: стільки, скільки лишають кнопки, щоб усе вмістилося без прокручування */
+#endPicture { width: min(100%, calc((100dvh - var(--end-rest, 316px) - var(--end-extra, 0px)) * 0.8)); min-width: 180px; aspect-ratio: 4 / 5; }
+@media (min-width: 640px) { #endPicture { --end-rest: 338px; } }
+/* Невисокий телефон: картинка важливіша за дрібну статистику */
+@media (max-height: 700px) {
+  #endStats { display: none; }
+  #endPicture { --end-rest: 280px; }
+  .end-album { padding-top: 4px; padding-bottom: 4px; }
+  .end-album .album-photo { width: 34px; height: 34px; }
+}

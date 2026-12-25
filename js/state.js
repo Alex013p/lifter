@@ -45,6 +45,7 @@ function createShaft(index, brandId, locked = false) {
     passengers: [],
     brokenClicks: 0, brokenClicksNeeded: 4,
     shakeTimer: 0, arrivalPulse: 0,
+    fullTimer: 0, // кабіна заповнилася: скільки ще чекати, доки всі зайдуть, і тоді «дзень»
     springOffset: 0, springVel: 0,
     travelAccum: 0, sheaveAngle: 0,
     trail: [],
@@ -58,7 +59,8 @@ function createState(mode, { isDemo = false, seed = generateSeedCode(), duel = n
   const seedKey = `${mode}-${seed}`;
   const startsAt = (day - 1) * CAREER_DAY_DURATION;
   const eventTimeline = createEventTimeline(mode, seedKey);
-  const passengerTimeline = createPassengerTimeline(isDemo ? 'demo' : mode, seedKey, t => isDemo ? null : eventTimeline.at(t));
+  const passengerTimeline = createPassengerTimeline(isDemo ? 'demo' : mode, seedKey, t => isDemo ? null : eventTimeline.at(t),
+    !isDemo && mode === 'shift' ? getRareGuest(seed) : null);
   passengerTimeline.takeUntil(startsAt); // продовження кар'єри: попередні дні вже минули
   return {
     mode, isDemo, seed,
@@ -70,10 +72,12 @@ function createState(mode, { isDemo = false, seed = generateSeedCode(), duel = n
     timeLeft: mode === 'career' ? CAREER_DAY_DURATION : SHIFT_DURATION,
     day, hearts: 5, maxHearts: 5,
     card: null, cardOffer: null, shield: 0, // картка дня, три картки на вибір і невикористана страховка
+    newResidents: [], // чиї картки з'явилися в альбомі за цю гру
     openingCount: 0, // скільки людей уже чекатимуть, коли гравець вибере картку в продовженій кар'єрі
     score: 0, coins: 0, totalEarned: 0,
     combo: 1, comboTimer: 0, maxCombo: 1,
     delivered: 0, cleanTrips: 0,
+    track: { fromDay: day, marks: {} }, // як ішла зміна: найгірше за кожен відрізок часу, див. noteTrouble
     lost: 0, // null - невідомо: кар'єру почато до версії, яка рахує втрачених
     passengerIdSeq: 1,
     upgrades: { doors: 0, coffee: 0, toolkit: 0 },
@@ -187,6 +191,31 @@ function getShaftAt(x) {
     if (width >= 1 && x >= left && (x < left + width || state.shafts[s].locked)) return s;
   }
   return -1;
+}
+
+// Номер клітинки на картинці «Протокол зміни» для цієї миті. Спершу множимо, потім ділимо:
+// інакше через заокруглення початок дня потрапляє в останню клітинку попереднього
+function getTrackCell() {
+  const { mode, timeElapsed } = state;
+  return Math.floor(mode === 'career' ? timeElapsed * TRACK_COLS / CAREER_DAY_DURATION : timeElapsed * TRACK_ROWS * TRACK_COLS / SHIFT_DURATION);
+}
+// Запам'ятовує лише найгірше, що сталося за цей відрізок. На гру не впливає
+function noteTrouble(level) {
+  if (state.isDemo) return;
+  const { marks } = state.track, i = getTrackCell();
+  marks[i] = Math.max(marks[i] || 0, level);
+}
+
+const SLAB_H = 7; // товщина перекриття між поверхами
+const TILE_GAP = 2, TILE_TOP = 7; // над портретом лишається місце для корони чи позначки
+// Де стоять портрети на поверсі. Перший у черзі біля шахти. Коли тісно, черга займає весь хол, а табличка поверху меншає
+function getQueueTiles(count) {
+  const corridorH = layout.floorH - SLAB_H, side = corridorH < 34; // телефон боком: номер праворуч від обличчя
+  const maxW = side ? 38 : Math.min(38, Math.round(corridorH * 0.62)), roomy = layout.lobbyW - 32;
+  const fit = room => Math.floor((room + TILE_GAP) / Math.max(1, count)) - TILE_GAP;
+  const tight = fit(roomy) < Math.min(maxW, 22), w = Math.min(maxW, fit(tight ? layout.lobbyW : roomy));
+  const h = side ? corridorH - 3 : Math.min(corridorH - TILE_TOP - 2, 62);
+  return { w, h, side, tight, top: corridorH - h - 2, x: i => Math.round(layout.lobbyW + 1 - w - i * (w + TILE_GAP)) };
 }
 
 function getScoreMult(combo) {
@@ -324,7 +353,8 @@ function syncOsbbEvent() {
 
 function spawnPassenger(spec) {
   const waiting = state.waitingByFloor[spec.fromFloor];
-  if (waiting.length >= 6) return;
+  const { rare } = ARCHETYPES[spec.arch];
+  if (waiting.length >= 6 && !rare) return; // рідкісний сусід приїздить раз на зміну, тому місце йому знайдеться завжди
   const maxPatience = ARCHETYPES[spec.arch].patience * (1 + state.upgrades.coffee * 0.15) * getCardFx('patience');
 
   const p = {
@@ -335,13 +365,16 @@ function spawnPassenger(spec) {
     warnedRed: false
   };
   waiting.push(p);
+  if (rare) announceRareGuest(p);
 
   if (p.fromFloor === 1) {
+    // Іде туди, де з'явиться його портрет. Час ходи від розміру портрета не залежить
+    const tile = getQueueTiles(waiting.length), targetX = Math.max(15, tile.x(waiting.length - 1) + tile.w / 2);
+    const walkTime = Math.max(1, layout.lobbyW - 36 - (waiting.length - 1) * 22) / 165;
     state.walkingIds.add(p.id);
     state.walkers.push({
-      passenger: p, floor: 1, x: 14, startX: 14,
-      targetX: layout.lobbyW - 22 - (waiting.length - 1) * 22,
-      dir: 1, speed: 165, walkPhase: 0, isBoarding: false
+      passenger: p, floor: 1, x: 14, startX: 14, targetX,
+      dir: 1, speed: (targetX - 14) / walkTime, walkPhase: 0, isBoarding: false
     });
   }
 }

@@ -125,6 +125,8 @@ function startGame(mode, { seed = null, duel = null, save = null, careerSlot = '
 
   state = createState(mode, { seed: seedToUse, duel, day: save ? save.day : 1, careerSlot });
   state.dailyDay = dailyDay;
+  const rareGuest = mode === 'shift' ? getRareGuest(seedToUse) : null;
+  if (rareGuest) loadRareLook(rareGuest.arch);
 
   if (save) {
     state.hearts = save.hearts;
@@ -135,6 +137,7 @@ function startGame(mode, { seed = null, duel = null, save = null, careerSlot = '
     state.delivered = save.delivered;
     state.cleanTrips = save.cleanTrips;
     state.lost = save.lost ?? null;
+    if (save.track) state.track = { fromDay: save.track.fromDay, marks: { ...save.track.marks } }; // у старих збереженнях сітка починається з нинішнього дня
     state.upgrades = { ...state.upgrades, ...save.upgrades }; // новий апгрейд у старому збереженні має рівень 0
     save.shafts.forEach((sv, idx) => {
       if (state.shafts[idx]) {
@@ -213,28 +216,18 @@ function endGame() {
   const mvpLabel = `${mvpBrand.short} (${mvpShaft.totalCarried || 0})`;
 
   const multStr = getScoreMult(state.maxCombo).toFixed(2).replace(/\.00$/, '.0').replace(/(\.\d)0$/, '$1');
-  document.getElementById('endModeBadge').textContent = state.dailyDay ? `Зміна дня, ${getDailyDate(state.dailyDay)}` : state.mode === 'career' ? "Кар'єра" : 'Спринт';
-  document.getElementById('endSubtitle').textContent = state.mode === 'career'
-    ? `Кар'єру завершено • Пройдено днів: ${state.day}`
-    : (state.duel
-        ? (state.duel.beaten ? `Дуель виграно! Побито рекорд ${state.duel.nick}` : `Дуель проти ${state.duel.nick} (${state.duel.score})`)
-        : 'Офіційний протокол диспетчерської');
+  const subtitleEl = document.getElementById('endSubtitle');
+  subtitleEl.classList.toggle('hidden', !state.duel);
+  if (state.duel) {
+    subtitleEl.textContent = state.duel.beaten ? `Дуель виграно! Побито рекорд ${state.duel.nick}` : `Дуель проти ${state.duel.nick} (${state.duel.score})`;
+  }
 
-  const stampEl = document.getElementById('endGradeStamp');
-  stampEl.textContent = grade;
-  stampEl.className = 'stamp-anim w-16 h-16 rounded-2xl border-4 flex items-center justify-center font-display text-3xl font-extrabold shadow-lg shrink-0 ' + (
-    grade === 'S' ? 'border-amber-300 bg-gradient-to-br from-amber-400/30 to-orange-500/20 text-amber-300 shadow-amber-500/25'
-    : grade === 'A' ? 'border-emerald-400 bg-gradient-to-br from-emerald-400/25 to-teal-500/20 text-emerald-300 shadow-emerald-500/25'
-    : grade === 'B' ? 'border-sky-400 bg-gradient-to-br from-sky-400/25 to-blue-500/20 text-sky-300 shadow-sky-500/25'
-    : 'border-slate-400 bg-slate-800/60 text-slate-300 shadow-slate-900/40'
-  );
-
+  document.getElementById('endGrade').textContent = grade;
   document.getElementById('endDelivered').textContent = state.delivered;
   document.getElementById('endLost').textContent = state.lost ?? '-';
   document.getElementById('endEarned').textContent = `${state.totalEarned} ₴`;
-  document.getElementById('endComboClean').textContent = `×${multStr} • ${state.cleanTrips}`;
+  document.getElementById('endComboClean').textContent = `Комбо ×${multStr} • Чисті рейси ${state.cleanTrips}`;
   document.getElementById('endMvpLift').textContent = mvpLabel;
-  document.getElementById('endScoreAnim').textContent = '0';
 
   const daily = state.dailyDay ? recordDaily(state.dailyDay, state.score) : null;
   const dailyEl = document.getElementById('endDaily');
@@ -252,8 +245,14 @@ function endGame() {
     bestLift: bestTierBrand.name,
     day: state.day,
     dailyDay: state.dailyDay,
-    streak: daily ? daily.streak : 0
+    streak: daily ? daily.streak : 0,
+    nick: playerNickname,
+    lost: state.lost,
+    date: getDailyDate(state.dailyDay || getDailyDay()),
+    grid: getTrackGrid(),
+    picture: null // готовий файл для «Поділитися», з'являється за мить
   };
+  lastEndSummary.quote = pickProtocolQuote(lastEndSummary);
 
   const endScoreSnapshot = state.score;
   // Рекорд читаємо до запису цього результату, інакше порівнювали б його із самим собою
@@ -274,28 +273,15 @@ function endGame() {
   document.getElementById('pauseOverlay').classList.add('hidden');
   document.getElementById('gameOverModal').classList.remove('hidden');
   renderEndGoals(state.mode, endScoreSnapshot, ownBest);
+  renderEndAlbum();
 
-  if (scoreAnimRaf) cancelAnimationFrame(scoreAnimRaf);
-  const animStart = performance.now();
-  const animDur = 900;
-  let lastTickAt = 0;
-  function stepScore(now) {
-    const p = Math.min(1, (now - animStart) / animDur);
-    const eased = 1 - Math.pow(1 - p, 3);
-    document.getElementById('endScoreAnim').textContent = Math.round(endScoreSnapshot * eased);
-    if (p < 1) {
-      if (now - lastTickAt > 65 && endScoreSnapshot > 0) {
-        sfx.tick();
-        lastTickAt = now;
-      }
-      scoreAnimRaf = requestAnimationFrame(stepScore);
-    } else {
-      document.getElementById('endScoreAnim').textContent = endScoreSnapshot;
-      scoreAnimRaf = null;
-      sfx.stamp();
-    }
-  }
-  scoreAnimRaf = requestAnimationFrame(stepScore);
+  document.getElementById('endScoreAnim').textContent = endScoreSnapshot;
+  document.getElementById('endQuote').textContent = `${lastEndSummary.quote.who}: «${lastEndSummary.quote.text}»`;
+  // Дуель, рекорд дня й альбом є не в кожному звіті. Їхнє місце віддає картинка, щоб звіт не доводилося прокручувати
+  const extra = ['endSubtitle', 'endDaily', 'btnEndAlbum'].map(id => document.getElementById(id).getBoundingClientRect().height)
+    .reduce((sum, h, i) => sum + (h ? h + [10, 1, 12][i] : 0), 0);
+  document.getElementById('endPicture').style.setProperty('--end-extra', `${Math.ceil(extra)}px`);
+  showProtocol(lastEndSummary);
   refreshStartCareerCard();
   refreshDailyCard();
 }
@@ -340,9 +326,11 @@ function togglePause() {
   sfx.click();
 }
 
-function showToast(msg) {
+// high - напис на даху будинку: унизу він закрив би чергу на першому поверсі. Якщо там уже підказка, лишаємо внизу
+function showToast(msg, high = false) {
   const container = document.getElementById('toastContainer');
   if (!container) return;
+  container.classList.toggle('toast-high', high && document.getElementById('coachCard').classList.contains('hidden'));
   container.innerHTML = `<div class="gloss-panel px-4 py-2 rounded-2xl border border-amber-400/45 text-xs sm:text-sm font-bold text-white shadow-2xl text-center">${escapeHtml(msg)}</div>`;
   if (toastTimer) clearTimeout(toastTimer);
   toastTimer = setTimeout(() => { container.innerHTML = ''; }, 2600);
@@ -351,7 +339,7 @@ function showToast(msg) {
 function updateMuteUI() {
   document.getElementById('iconSoundOn').classList.toggle('hidden', sfx.muted);
   document.getElementById('iconSoundOff').classList.toggle('hidden', !sfx.muted);
-  document.getElementById('muteLabel').textContent = sfx.muted ? 'Без звуку' : 'Звук є';
+  document.getElementById('muteLabel').textContent = sfx.muted ? 'Без звуку' : music.off ? 'Без музики' : 'Звук є';
 }
 
 function openLeaderboard(tab = null, scope = 'global') {
@@ -400,9 +388,13 @@ function buildChallengeText(s) {
   ].join('\n');
 }
 
-function shareChallenge() {
-  if (!lastEndSummary) return;
-  shareText(buildChallengeText(lastEndSummary), 'Виклик скопійовано! Тепер надішли його другу.');
+const PICTURE_WAIT_MS = 2500; // довше чекати не можна: телефон забуде про дотик і не відкриє «Поділитися»
+
+async function shareChallenge() {
+  const s = lastEndSummary;
+  if (!s) return;
+  if (!s.picture) await Promise.race([s.ready, new Promise(done => setTimeout(done, PICTURE_WAIT_MS))]);
+  shareText(buildChallengeText(s), 'Виклик скопійовано! Тепер надішли його другу.', s.picture);
 }
 
 function returnToMenu() {
@@ -421,6 +413,7 @@ function returnToMenu() {
   document.getElementById('tutorialOverlay').classList.add('hidden');
   hideCardPicker();
   document.getElementById('leaderboardModal').classList.add('hidden');
+  closeAlbum();
   tutActive = false;
   shopPreviews = [];
   flyingCoins = [];

@@ -160,6 +160,8 @@ function triggerBreakdown(shaft) {
   addPopup(pos.x, pos.y - 22, 'ПОЛОМКА!', '#fb7185');
 }
 
+const FULL_CAB_KICK = 11; // як сильно повна кабіна осідає під вагою, лише вигляд
+
 function arriveAtFloor(shaft, floor) {
   shaft.y = floor;
   shaft.state = 'doors_open';
@@ -195,6 +197,8 @@ function arriveAtFloor(shaft, floor) {
       const fast = (p.patience / p.maxPatience) > 0.40;
 
       if (!state.isDemo) {
+        if (!fast) noteTrouble(TRACK_NERVOUS);
+        meetResident(p);
         if (fast) {
           state.combo = Math.min(5, state.combo + 1);
           state.comboTimer = COMBO_DURATION;
@@ -244,11 +248,11 @@ function arriveAtFloor(shaft, floor) {
     checkDuelBeaten();
   }
 
-  // 2. Priority Boarding (VIPs & Critical patience first)
+  // 2. Priority Boarding (рідкісний сусід, VIP, потім ті, кому уривається терпець)
   const waiting = state.waitingByFloor[floor];
   waiting.sort((a, b) => {
-    const aPrio = (a.isVip ? 2 : 0) + ((a.patience / a.maxPatience) < 0.30 ? 1 : 0);
-    const bPrio = (b.isVip ? 2 : 0) + ((b.patience / b.maxPatience) < 0.30 ? 1 : 0);
+    const aPrio = (ARCHETYPES[a.arch].rare ? 4 : a.isVip ? 2 : 0) + ((a.patience / a.maxPatience) < 0.30 ? 1 : 0);
+    const bPrio = (ARCHETYPES[b.arch].rare ? 4 : b.isVip ? 2 : 0) + ((b.patience / b.maxPatience) < 0.30 ? 1 : 0);
     return bPrio - aPrio;
   });
 
@@ -287,8 +291,11 @@ function arriveAtFloor(shaft, floor) {
     });
   }
 
+  const justFull = boardedAny && getShaftWeight(shaft) >= brand.weightCap;
+  if (justFull && !state.isDemo) shaft.fullTimer = finalDoorTimer * 0.78; // саме стільки люди заходять
+
   if (overloaded && !state.isDemo) {
-    sfx.overload(shaft.index);
+    if (!justFull) sfx.overload(shaft.index); // повна кабіна дзенькне сама
     addPopup(pos.x, pos.y + 18, 'ПЕРЕВАНТАЖЕННЯ!', '#fbbf24');
   }
   if (unloaded === 0 && !boardedAny) {
@@ -301,6 +308,7 @@ function arriveAtFloor(shaft, floor) {
 function handleLostPassenger(x, y) {
   if (state.isDemo) return;
   if (state.lost !== null) state.lost++;
+  noteTrouble(TRACK_LOST);
   state.combo = 1;
   state.comboTimer = 0;
   sfx.angry();
@@ -412,6 +420,7 @@ function updateGame(dt) {
       p.patience -= dt * blackoutPatienceMult;
       if (!state.isDemo && !p.warnedRed && (p.patience / p.maxPatience) < 0.25) {
         p.warnedRed = true;
+        noteTrouble(TRACK_NERVOUS);
         sfx.urgentTick();
       }
       if (p.patience <= 0) {
@@ -445,6 +454,15 @@ function updateGame(dt) {
     }
 
     if (shaft.shakeTimer > 0) shaft.shakeTimer = Math.max(0, shaft.shakeTimer - dt);
+    if (shaft.fullTimer > 0) {
+      shaft.fullTimer -= dt;
+      if (shaft.state === 'moving') shaft.fullTimer = 0; // кабіну відправили, не дочекавшись: на ходу не дзенькає
+      else if (shaft.fullTimer <= 0) {
+        shaft.fullTimer = 0;
+        shaft.springVel += FULL_CAB_KICK;
+        sfx.cabFull(shaft.index);
+      }
+    }
     if (shaft.arrivalPulse > 0) shaft.arrivalPulse = Math.max(0, shaft.arrivalPulse - dt * 2.0);
 
     const targetDoor = shaft.state === 'doors_open' ? 1 : 0;

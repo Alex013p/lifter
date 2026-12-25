@@ -1,7 +1,7 @@
 // =========================================================================
 // 0. CLOUD LEADERBOARD CONFIG (Optional Firebase Realtime DB REST URL)
 // =========================================================================
-const GAME_VERSION = '7.5.1';
+const GAME_VERSION = '7.9.1';
 const PUBLIC_URL = 'https://alex013p.github.io/lifter/';
 // Адреса не секретна: базу захищають правила docs/firebase.rules.json.
 // На своєму комп'ютері рейтинг вимкнено, щоб перевірки не засмічували таблицю гравців.
@@ -27,7 +27,9 @@ const LS_CAREER_CHALLENGE_SAVE = 'liftrush_career_challenge_v6'; // кар'єр�
 const LS_OWN_HASH = 'liftrush_own_hash_v6'; // код останньої власної зміни, щоб не плутати його з викликом
 const LS_DAILY = 'liftrush_daily_v6'; // зміна дня: останній день, рекорд за нього, дні поспіль
 const LS_STATS = 'liftrush_stats_v6'; // що лічильник гравців сьогодні вже порахував на цьому телефоні
+const LS_ALBUM = 'liftrush_album_v1'; // альбом мешканців: чиї фото вже є й скільки разів кого возили
 const LS_MUTE = 'liftrush_mute_v6';
+const LS_MUSIC = 'liftrush_music_v6'; // '0' - гравець вимкнув лише музику
 
 const SVG_ICONS = {
   heartFull: '<svg class="w-3.5 h-3.5 text-rose-500 drop-shadow-[0_0_5px_rgba(244,63,94,0.8)]" viewBox="0 0 24 24" fill="currentColor"><path d="M12 21.35l-1.45-1.32C5.4 15.36 2 12.28 2 8.5 2 5.42 4.42 3 7.5 3c1.74 0 3.41.81 4.5 2.09C13.09 3.81 14.76 3 16.5 3 19.58 3 22 5.42 22 8.5c0 3.78-3.4 6.86-8.55 11.54L12 21.35z"/></svg>',
@@ -186,9 +188,38 @@ const ARCHETYPES = {
   courier:     { label: "Кур'єр",      weight: 1, patience: 19, boardMult: 0.85, tipMult: 1.50 },
   fashionista: { label: 'Модниця',     weight: 1, patience: 25, boardMult: 1.0,  tipMult: 1.20 },
   builder:     { label: 'Будівельник', weight: 2, patience: 31, boardMult: 1.15, tipMult: 1.25 },
-  vip:         { label: 'VIP',         weight: 1, patience: 20, boardMult: 0.90, tipMult: 2.00, isVip: true }
+  vip:         { label: 'VIP',         weight: 1, patience: 20, boardMult: 0.90, tipMult: 2.00, isVip: true },
+  // Рідкісні сусіди: їздять лише у зміні дня, по одному (RARE_GUEST нижче)
+  osbbhead:    { label: 'Голова ОСББ',       weight: 1, patience: 45, boardMult: 1.0,  tipMult: 1.0, rare: true },
+  sofa:        { label: 'Сусід із диваном',  weight: 3, patience: 50, boardMult: 1.35, tipMult: 1.0, rare: true },
+  dogwalker:   { label: 'Сусідка з таксою',  weight: 1, patience: 45, boardMult: 1.0,  tipMult: 1.0, rare: true },
+  plumber:     { label: 'Сантехнік',         weight: 1, patience: 45, boardMult: 1.0,  tipMult: 1.0, rare: true },
+  robe:        { label: 'Сусід у халаті',    weight: 1, patience: 45, boardMult: 1.0,  tipMult: 1.0, rare: true }
 };
 const REGULAR_ARCH_KEYS = ['manager', 'grandma', 'student', 'courier', 'fashionista', 'builder'];
+const RARE_ARCH_KEYS = Object.keys(ARCHETYPES).filter(a => ARCHETYPES[a].rare);
+
+// Рідкісний сусід зміни дня. За тиждень кожен приїздить один раз, решта днів тижня тихі.
+// from і spread - на якій секунді з'являється: між першою і другою подією ОСББ, коли шахт уже кілька
+const RARE_GUEST = { cycleDays: 7, from: 64, spread: 36 };
+
+// Альбом мешканців. floor - де сусід живе, need - скільки поїздок туди або звідти треба для фото.
+// Числа підібрано ботом: щозміни приблизно одне нове фото, усі сім звичайних - за 4-6 змін. id назавжди: він у збереженні.
+// Нову картку додавай сюди, решту зробить js/album.js
+const RESIDENTS = [
+  { id: 'grandma',     arch: 'grandma',     floor: 6, need: 1, title: 'Бабуся з 6-го', name: 'Баба Галя', joke: "Знає, хто коли прийшов і з ким. Камери в під'їзді їй не потрібні." },
+  { id: 'courier',     arch: 'courier',     floor: 3, need: 10, title: "Кур'єр",        name: 'Тарас', joke: 'Піца ще гаряча. А от за морозиво вже не ручиться.' },
+  { id: 'manager',     arch: 'manager',     floor: 4, need: 3, title: 'Менеджер',      name: 'Ігор', joke: "П'ять дзвінків за ранок. Усі п'ять могли бути листами." },
+  { id: 'student',     arch: 'student',     floor: 5, need: 5, title: 'Студент',       name: 'Данило', joke: 'Сесія завтра. Конспект почне шукати сьогодні.' },
+  { id: 'fashionista', arch: 'fashionista', floor: 2, need: 7, title: 'Модниця',       name: 'Аліна', joke: 'Живе на другому, але сходи не пасують до цих туфель.' },
+  { id: 'builder',     arch: 'builder',     floor: 8, need: 9, title: 'Будівельник',   name: 'Степан', joke: 'Ремонт на 8-му закінчить до свят. До яких саме, не каже.' },
+  { id: 'vip',         arch: 'vip',         floor: 7, need: 20, title: 'VIP',           name: 'Пан Едуард', joke: 'Ніхто не знає, ким він працює. Він теж уникає цього питання.' },
+  { id: 'osbbhead',    arch: 'osbbhead',    floor: 8, need: 1, title: 'Голова ОСББ',   name: 'Лариса Петрівна', joke: 'Їде з перевіркою. Папка порожня, але цього ніхто не знає.' },
+  { id: 'sofa',        arch: 'sofa',        floor: 7, need: 1, title: 'Сусід із диваном', name: 'Максим', joke: 'Виміряв диван. Виміряв двері. Ліфт виміряти забув.' },
+  { id: 'dogwalker',   arch: 'dogwalker',   floor: 5, need: 1, title: 'Сусідка з таксою', name: 'Оксана і Пиріжок', joke: 'Пиріжок міг би сходами, але в нього лапки.' },
+  { id: 'plumber',     arch: 'plumber',     floor: 6, need: 1, title: 'Сантехнік',     name: 'Дядько Микола', joke: "Обіцяв прийти з дев'ятої до шостої. І справді прийшов!" },
+  { id: 'robe',        arch: 'robe',        floor: 4, need: 1, title: 'Сусід у халаті', name: 'Віктор', joke: 'Вийшов на хвилинку викинути сміття. А двері зачинилися.' }
+];
 
 // Перші дні кар'єри: як часто з'являються пасажири, раз на стільки секунд. Від першого дня
 // до fullDay інтервал щодня меншає на однаковий крок, щоб повільний гравець устиг відкрити шахти.
@@ -257,12 +288,48 @@ function getCardPrice(card, day) {
   return card.price ? Math.round(card.price * CARD_PRICE.base * Math.pow(day, CARD_PRICE.power) / 10) * 10 : 0;
 }
 
+// Картинка «Протокол зміни»: сітка показує, як ішла зміна. У спринті це вся зміна підряд,
+// у кар'єрі рядок - це день. Рівні: 1 - хтось нервував, 2 - хтось пішов. Малює js/protocol.js
+const TRACK_ROWS = 5, TRACK_COLS = 9;
+const TRACK_NERVOUS = 1, TRACK_LOST = 2;
+
+// Репліка мешканця на картинці. clean - нікого не втрачено, few - дехто пішов, many - пішов щонайменше кожен дев'ятий
+const PROTOCOL_QUOTES = {
+  clean: [
+    { arch: 'grandma', text: 'Ліфт довіз, але сумку притиснуло дверима' },
+    { arch: 'student', text: 'Встигаю на першу пару. Викладач не повірить' },
+    { arch: 'courier', text: 'Піца доїхала гарячою. Такого ще не було' },
+    { arch: 'fashionista', text: 'Зачіска не встигла зіпсуватися' },
+    { arch: 'manager', text: 'Нарада ще не почалася, а я вже тут. Що тепер робити?' },
+    { arch: 'builder', text: 'Плитка доїхала ціла. Навіть я здивувався' },
+    { arch: 'vip', text: 'Килимової доріжки не було, але я пробачаю' }
+  ],
+  few: [
+    { arch: 'grandma', text: "Дехто пішов сходами. Кажуть, для здоров'я" },
+    { arch: 'student', text: 'Поки чекав, вивчив два білети з трьох' },
+    { arch: 'courier', text: 'Піца ще тепла. Якщо їсти швидко' },
+    { arch: 'fashionista', text: 'Поки чекала, тричі нафарбувала губи' },
+    { arch: 'manager', text: 'На нараду спізнився, зате з поважної причини' },
+    { arch: 'builder', text: 'Сусід пішов пішки. Я з цементом не ризикнув' },
+    { arch: 'vip', text: 'Довелося чекати. Мені. Чекати!' }
+  ],
+  many: [
+    { arch: 'grandma', text: 'Поки дочекалася ліфта, онук закінчив університет' },
+    { arch: 'student', text: 'Тепер знаю на ім\'я кожну сходинку' },
+    { arch: 'courier', text: 'Замовляли обід. Приніс вечерю' },
+    { arch: 'fashionista', text: 'Чекала так довго, ніби їду на Говерлу, а не на другий' },
+    { arch: 'manager', text: 'Напишу скаргу в ОСББ. Великими літерами' },
+    { arch: 'builder', text: 'Швидше було прибудувати ще один ліфт' },
+    { arch: 'vip', text: 'Мій водій ніс мене сходами' }
+  ]
+};
+
 // Перший урок: гравець сам забирає і відвозить одного пасажира. Логіка в js/tutorial.js
 const LESSON_TEXTS = {
   pickup:   f => ({ title: `На ${f}-му поверсі чекають`, desc: 'Тисни туди, де світиться, і ліфт поїде.' }),
   openHere: () => ({ title: 'Пасажир уже поруч', desc: 'Тисни на кабіну, і двері відчиняться.' }),
   coming:   () => ({ title: 'Ліфт уже їде', desc: 'Двері відчиняться самі, і пасажир зайде.' }),
-  deliver:  f => ({ title: `Пасажиру на ${f}-й поверх`, desc: 'Номер видно над ним. Тисни туди!' }),
+  deliver:  f => ({ title: `Пасажиру на ${f}-й поверх`, desc: 'Номер видно на кабіні. Тисни туди!' }),
   riding:   () => ({ title: 'Їдемо', desc: 'Що швидше, то більші чайові.' }),
   broken:   () => ({ title: 'Ліфт зламався', desc: 'Натисни на кабіну кілька разів.' }),
   done:     () => ({ title: 'Перші чайові!', desc: 'Купуй за них нові шахти й кращі ліфти.' })
@@ -282,7 +349,7 @@ const HINT_TEXTS = {
 // Шпаргалка за кнопкою «Як грати» на паузі
 const HELP_ROWS = [
   { iconKey: 'tutTouch',  text: 'Тисни на поверх у шахті, і ліфт поїде туди. Можна додати до трьох зупинок, а повторний дотик зупинку прибирає. Кабіну можна й тягнути пальцем.' },
-  { iconKey: 'tutUsers',  text: 'Над пасажиром - номер його поверху. Кільце навколо показує, скільки він іще чекатиме.' },
+  { iconKey: 'tutUsers',  text: 'Великий номер біля обличчя пасажира - його поверх. Смужка показує, скільки він іще чекатиме.' },
   { iconKey: 'crown',     text: "VIP і червоні сідають першими. Кур'єр поспішає, але платить більше. Будівельник займає два місця." },
   { iconKey: 'tutWrench', text: 'Ліфт іскрить - натисни на кабіну кілька разів, щоб полагодити його. Після ремонту знову обери поверх.' },
   { iconKey: 'tutShop',   text: 'За чайові купуй у магазині шахти, ліфти й апгрейди будинку.' }
