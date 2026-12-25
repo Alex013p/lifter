@@ -169,11 +169,12 @@ function paintResult(c, s, part, stamp) {
       drawTrackCell(c, labelW + col * (cellW + GRID.gap), y, cellW, GRID.h, shown ? level : null);
     });
   });
-  if (stamp > 0) {
-    c.translate(SHEET_TEXT_W - 100, 232); c.rotate(0.14); c.scale(2.2 - 1.2 * stamp, 2.2 - 1.2 * stamp);
+  if (stamp > 0 && s.stamp) {
+    const big = s.stamp.length === 1, halfW = big ? 90 : 150, halfH = big ? 90 : 48; // ранг або слово
+    c.translate(SHEET_TEXT_W - (big ? 100 : 130), 232); c.rotate(0.14); c.scale(2.2 - 1.2 * stamp, 2.2 - 1.2 * stamp);
     c.globalAlpha = stamp;
-    c.strokeStyle = PROTOCOL_RED; c.lineWidth = 11; c.beginPath(); c.roundRect(-90, -90, 180, 180, 32); c.stroke();
-    c.fillStyle = PROTOCOL_RED; setProtocolFont(c, 800, 112, 'Unbounded'); c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText(s.grade, 0, 8);
+    c.strokeStyle = PROTOCOL_RED; c.lineWidth = 11; c.beginPath(); c.roundRect(-halfW, -halfH, halfW * 2, halfH * 2, big ? 32 : 20); c.stroke();
+    c.fillStyle = PROTOCOL_RED; setProtocolFont(c, 800, big ? 112 : 46, 'Unbounded'); c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText(s.stamp, 0, big ? 8 : 4);
   }
   c.restore();
 }
@@ -195,10 +196,10 @@ function showProtocol(s) {
     const stamp = clampNum((t - PROTOCOL_ANIM_MS) / PROTOCOL_STAMP_MS, 0, 1);
     draw(part, stamp);
     if (part < 1 && s.score > 0 && now - lastTickAt > 65) { sfx.tick(); lastTickAt = now; }
-    if (stamp > 0 && !stamped) { stamped = true; sfx.stamp(); }
+    if (stamp > 0 && !stamped && s.stamp) { stamped = true; sfx.stamp(); }
     scoreAnimRaf = stamp < 1 ? requestAnimationFrame(step) : null;
   }
-  if (reducedMotion.matches) { draw(1, 1); sfx.stamp(); }
+  if (reducedMotion.matches) { draw(1, 1); if (s.stamp) sfx.stamp(); }
   else { draw(0, 0); scoreAnimRaf = requestAnimationFrame(step); }
 
   // Шрифти могли ще не завантажитися: тоді аркуш малюємо знову, і лише потім робимо файл

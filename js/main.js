@@ -95,7 +95,6 @@ document.getElementById('residentView').addEventListener('click', () => { if (ta
 document.getElementById('btnAlbumDaily').addEventListener('click', () => { if (takeWindowTap()) { closeAlbum(); if (DAILY_ON) startDailyShift(); else startSprint(); } });
 document.getElementById('btnCloseLeaderboard').addEventListener('click', () => { sfx.click(); closeLeaderboard(); });
 document.getElementById('lbTabShift').addEventListener('click', () => { sfx.click(); currentLbTab = 'shift'; updateLbTabStyles(); renderLeaderboardModal(); });
-document.getElementById('lbTabCareer').addEventListener('click', () => { sfx.click(); currentLbTab = 'career'; updateLbTabStyles(); renderLeaderboardModal(); });
 document.getElementById('lbScopeGlobal').addEventListener('click', () => { sfx.click(); currentLbScope = 'global'; updateLbTabStyles(); renderLeaderboardModal(); });
 document.getElementById('lbScopeSeed').addEventListener('click', () => { sfx.click(); currentLbScope = 'seed'; updateLbTabStyles(); renderLeaderboardModal(); });
 document.getElementById('btnCopyShareLb').addEventListener('click', () => {
@@ -108,7 +107,8 @@ document.getElementById('btnCopyShareLb').addEventListener('click', () => {
 document.getElementById('btnShareChallenge').addEventListener('click', () => { sfx.click(); shareChallenge(); });
 document.getElementById('btnReplaySameSeed').addEventListener('click', () => {
   sfx.click();
-  if (state) startGame(state.mode, { seed: state.seed, duel: state.duel, careerSlot: state.careerSlot });
+  if (state && isOwnCareer()) retryCareerDay();
+  else if (state) startGame(state.mode, { seed: state.seed, duel: state.duel, careerSlot: state.careerSlot });
 });
 document.getElementById('btnPlayNewSeed').addEventListener('click', () => {
   sfx.click();

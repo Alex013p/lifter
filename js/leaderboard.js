@@ -107,7 +107,8 @@ const LeaderboardService = {
     return this.pendingSubmit;
   },
   async sendPending() {
-    for (const rec of this.getLocal().filter(r => r.pending).slice(0, LB_SEND_LIMIT)) {
+    // Кар'єра в рейтингу більше не бере участі: рахунки, що чекали на зв'язок від старих версій, лишаються на телефоні
+    for (const rec of this.getLocal().filter(r => r.pending && r.mode !== 'career').slice(0, LB_SEND_LIMIT)) {
       const { nickname, mode, seed, score, bestLift, delivered, cleanTrips, day } = rec;
       let status;
       try {
@@ -165,10 +166,10 @@ function escapeHtml(s) {
   return String(s).replace(/[&<>"']/g, m => ({ '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;' }[m]));
 }
 
-// Чия таблиця «Ця зміна»: поточної гри, виклику друга, а в меню - зміни дня. null - у меню такої таблиці немає
+// Чия таблиця «Ця зміна»: поточної гри, виклику друга, а в меню - зміни дня. null - такої таблиці немає
 function getLbSeed() {
-  if (state && !state.isDemo) return state.seed;
-  if (incomingChallenge) return incomingChallenge.seed;
+  if (state && !state.isDemo) return state.mode === 'career' ? null : state.seed;
+  if (incomingChallenge && incomingChallenge.mode !== 'career') return incomingChallenge.seed;
   return DAILY_ON && currentLbTab === 'shift' ? getDailyCode() : null;
 }
 
@@ -199,13 +200,12 @@ async function renderLeaderboardModal() {
   const offlineNote = isOffline ? '<div class="lb-note">Спільний рейтинг зараз недоступний. Це результати з цього пристрою.</div>' : '';
   listEl.innerHTML = offlineNote + filtered.map((r, i) => {
     const isMe = myNick && r.nickname.toLowerCase() === myNick;
-    const dayPart = r.mode === 'career' ? `, день ${r.day}` : '';
     return `
       <div class="lb-row ${isMe ? 'is-me' : ''}">
         <span class="lb-place">${i + 1}</span>
         <div class="min-w-0 flex-1">
           <div class="lb-nick truncate">${escapeHtml(r.nickname)}${isMe ? ' (ти)' : ''}</div>
-          <div class="lb-info">${escapeHtml(getCurrentLiftName(r.bestLift))}, пасажирів: ${r.delivered}${dayPart}</div>
+          <div class="lb-info">${escapeHtml(getCurrentLiftName(r.bestLift))}, пасажирів: ${r.delivered}</div>
         </div>
         <span class="lb-score">${r.score}</span>
       </div>

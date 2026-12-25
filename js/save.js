@@ -18,6 +18,7 @@ function commitCareerCheckpoint() {
     seed: state.seed,
     duel: state.duel ? { nick: state.duel.nick, score: state.duel.score } : null,
     day: state.day,
+    failedDays: state.failedDays,
     hearts: state.hearts,
     coins: state.coins,
     totalEarned: state.totalEarned,
@@ -35,6 +36,14 @@ function commitCareerCheckpoint() {
 function saveCareerProgress() {
   if (!state || state.isDemo || state.mode !== 'career' || state.gameOver || !state.checkpoint) return;
   lsSet(CAREER_SLOTS[state.careerSlot], JSON.stringify(state.checkpoint));
+}
+function isOwnCareer() { return state.mode === 'career' && state.careerSlot === 'main'; }
+// Серця скінчилися у власній кар'єрі: зірвано лише день, а не кар'єру. На гравця чекає ранок цього самого дня.
+// Записуємо одразу, щоб зі звіту можна було просто закрити гру
+function failCareerDay() {
+  const { checkpoint } = state;
+  state.checkpoint = { ...checkpoint, hearts: Math.max(CAREER_RETRY_HEARTS, checkpoint.hearts), failedDays: checkpoint.failedDays + 1 };
+  lsSet(CAREER_SLOTS.main, JSON.stringify(state.checkpoint));
 }
 function clearCareerSave(slot = 'main') {
   try { localStorage.removeItem(CAREER_SLOTS[slot]); } catch {}

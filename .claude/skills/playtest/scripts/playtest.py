@@ -690,6 +690,8 @@ def main():
         page.click('#btnStartCareer')
         t.check('У продовженому виклику лишається суперник', page.evaluate('state.day === 3 && state.duel && state.duel.nick === "Олег"'))
         page.evaluate('() => { state.hearts = 1; handleLostPassenger(0, 0); }')
+        t.check('Виклик друга в кар’єрі грає за старими правилами: без сердець гру закінчено', page.evaluate('loadCareerSave("challenge") === null') and not page.is_visible('#endFailed')
+                and page.is_visible('#endSubtitle') and not page.is_visible('#btnShareChallenge') and page.inner_text('#btnReplaySameSeed') == '↺ Переграти')
         page.click('#btnPlayNewSeed')
         t.check('«Нова зміна» після виклику повертає до власної кар’єри', page.evaluate('state.day === 6 && state.careerSlot === "main"'))
 
@@ -714,7 +716,37 @@ def main():
                 page.evaluate('(() => { const s = loadCareerSave("main"); return s.day === 5 && s.coins === window.__coins && s.score === 1250 && s.upgrades.coffee === 1; })()'),
                 page.evaluate('JSON.stringify(loadCareerSave("main"))'))
 
-        # --- Почати спочатку й завершена власна кар'єра
+        # --- Програш у власній кар'єрі повторює день, а не стирає кар'єру
+        brief = "(s => [s.day, s.coins, s.score, s.hearts, s.failedDays, s.lost, s.upgrades.coffee, s.shafts.map(x => x.brandId).join()])"
+        keys = "() => [...document.querySelectorAll('.report-keys button')].filter(b => b.offsetParent).map(b => b.textContent.trim())"
+        page = new_page(); open_game(page); page.evaluate("() => { startGame('career', { seed: 'RETRY' }); state.day = 6; state.timeElapsed = 5 * CAREER_DAY_DURATION; }")
+        page.evaluate("() => { Object.assign(state, { coins: 2222, score: 5000, hearts: 1, lost: 4 }); state.shafts[0].brandId = 'otis'; commitCareerCheckpoint(); saveCareerProgress(); }")
+        page.reload(wait_until='load'); page.click('#btnStartCareer')
+        offer = page.evaluate('state.cardOffer.join()')
+        first = page.evaluate(RUN, {'seconds': 40, 'fps': 60, 'active': False, 'card': 1})
+        page.evaluate("() => { state.coins = 90000; buyUpgrade('coffee'); state.score += 700; state.shield = 0; state.card = null; while (!state.gameOver) handleLostPassenger(0, 0); }")
+        want = [6, 2222, 5000, 3, 1, 4, 0, 'otis,,']
+        got = page.evaluate(f'{brief}(loadCareerSave())')
+        t.check('Без сердець зірвано день, а кар’єра лишається: ранкові гроші, ліфти й рахунок, 3 серця', got == want, str(got))
+        t.check('Звіт зірваного дня: лише «Спробувати ще» й «Меню», без рангу', page.evaluate(keys) == ['Спробувати ще', 'Меню'] and page.inner_text('#endFailedTitle').lower() == 'день 6 зірвано'
+                and '3 серцями' in page.inner_text('#endFailedText') and not page.is_visible('#endRankText') and 'ранг' not in page.evaluate("gameOverModal.textContent.toLowerCase().split('до рангу')[0]"), str(page.evaluate(keys)))
+        t.check('Кар’єра не йде ні в рейтинг, ні в таблицю на телефоні', page.evaluate('LeaderboardService.getLocal().length === 0') and page.evaluate("document.querySelectorAll('#leaderboardModal .key-tab').length") == 3)
+        page.wait_for_timeout(500); page.click('#btnReplaySameSeed')
+        t.check('«Спробувати ще» починає той самий день з тими самими картками', page.evaluate(f'{brief}(state)') == want and page.evaluate('state.cardOffer.join()') == offer and not page.is_visible('#gameOverModal'), str(page.evaluate(f'{brief}(state)')))
+        again = page.evaluate(RUN, {'seconds': 40, 'fps': 60, 'active': False, 'card': 1})
+        t.check('Повтор дня везе тих самих пасажирів', len(first['log']) > 10 and again == first, f"{len(first['log'])} і {len(again['log'])}")
+        page.evaluate('() => { state.shield = 0; while (!state.gameOver) handleLostPassenger(0, 0); }')
+        page.reload(wait_until='load')
+        t.check('Закрити гру на звіті зірваного дня можна: кар’єра чекає на тому самому дні', page.evaluate('[loadCareerSave().day, loadCareerSave().hearts, loadCareerSave().failedDays].join()') == '6,3,2' and not page.is_visible('#seedChallengeBanner'))
+        page.evaluate("() => { const s = loadCareerSave(); s.hearts = 5; delete s.failedDays; lsSet(LS_CAREER_SAVE, JSON.stringify(s)); }")
+        page.click('#btnStartCareer'); old = page.evaluate('state.failedDays')
+        page.evaluate('() => { while (!state.gameOver) handleLostPassenger(0, 0); }')
+        t.check('Старе збереження без лічильника зривів відкривається, а повні серця не зменшуються', old == 0 and page.evaluate('[loadCareerSave().hearts, loadCareerSave().failedDays].join()') == '5,1' and not page.errors, str(old))
+        page.wait_for_timeout(500); page.click('#btnReplaySameSeed')
+        page.evaluate("() => { pickDayCard(state.cardOffer[1]); state.breakdownRngs = state.breakdownRngs.map(() => () => 1); state.timeElapsed = state.day * CAREER_DAY_DURATION - 0.01; updateGame(0.02); }")
+        t.check('Після повтору кар’єра йде далі, лічильник зривів лишається', page.evaluate('[loadCareerSave().day, loadCareerSave().failedDays].join()') == '7,1')
+
+        # --- Почати спочатку й зірваний день власної кар'єри
         page = new_page(); open_game(page); page.click('#btnStartCareer')
         page.evaluate('() => { state.day = 6; state.timeElapsed = 5 * CAREER_DAY_DURATION; commitCareerCheckpoint(); saveCareerProgress(); }')
         saved_day = 'JSON.parse(localStorage.getItem(LS_CAREER_SAVE)).day'
@@ -728,7 +760,7 @@ def main():
         page.click('#btnStartShift'); page.click('#btnPause'); page.click('#btnMenuFromPause')  # між іграми був спринт
         page.click('#btnStartCareer'); page.evaluate('() => { state.hearts = 1; handleLostPassenger(0, 0); }')
         page.reload(wait_until='load')
-        t.check('Завершена власна кар’єра після перезавантаження не вважається викликом', not page.is_visible('#seedChallengeBanner'))
+        t.check('Власна кар’єра після зірваного дня й перезавантаження не вважається викликом', not page.is_visible('#seedChallengeBanner'))
 
         # --- Чесність дуелей
         for mode, seconds in (('shift', 179), ('career', 300)):
@@ -1054,7 +1086,7 @@ def main():
           { nickname: 'Оля', mode: 'blitz', seed: 'AB23', score: 9900, bestLift: 'Вжух Про', delivered: 20, cleanTrips: 2, day: 1, ts: 1 },
           { nickname: 'Оля', mode: 'shift', seed: 'AB23', score: 700, bestLift: 'Вжух Про', delivered: 20, cleanTrips: 2, day: 1, ts: 2 }])); refreshMenu(); }""")
         led = page.evaluate('getMenuLedLines().join()'); tables = []
-        for tab in ('shift', 'career'):
+        for tab in ('shift',):
             for scope in ('global', 'seed'):
                 page.evaluate('([tab, scope]) => openLeaderboard(tab, scope)', [tab, scope]); page.wait_for_function("!leaderboardList.textContent.includes('Завантаження')", polling=50)
                 tables.append(page.inner_text('#leaderboardList'))
@@ -1062,10 +1094,10 @@ def main():
         kept = page.evaluate("LeaderboardService.getLocal().filter(r => r.mode === 'blitz' && r.score === 9900).length")
         t.check('Старий рекорд бліцу не плутається зі спринтом і не губиться', 'Рекорд спринту 700' in led and '9900' not in led + ''.join(tables) and '700' in tables[0]
                 and page.is_visible('#endNewRecord') and kept == 1 and not page.errors, str([led, tables, kept, page.errors]))
-        page = new_page(daily=True); open_game(page); page.evaluate("async () => { startDailyShift(); openLeaderboard('career', 'seed'); }")
+        page = new_page(daily=True); open_game(page); page.evaluate("async () => { startDailyShift(); startGame('career'); openLeaderboard('shift', 'seed'); }")
         t.check('«Зміна дня» в таблиці - лише про спринт', page.inner_text('#lbScopeSeed') == 'Ця зміна', page.inner_text('#lbScopeSeed'))
         page = new_page(); open_game(page)
-        t.check('Бліцу немає ні в меню, ні в таблиці', 'Бліц' not in page.content() and page.evaluate("document.querySelectorAll('#leaderboardModal .key-tab').length") == 4)
+        t.check('Бліцу немає ні в меню, ні в таблиці', 'Бліц' not in page.content() and page.evaluate("document.querySelectorAll('#leaderboardModal .key-tab').length") == 3)
 
         # --- Посилання
         page = new_page(); open_game(page, '#shift=ABCD&beat=100%:500')
@@ -1121,8 +1153,7 @@ def main():
             ('краще лише в цій зміні', ['shift', 'BBBB', 2000, 0], 'До рангу B забракло 1000 очок | До власного рекорду 3000 забракло 1000 очок |  | 0'),
             ('рекорд повторено', ['shift', 'CCCC', 3000, 0], 'До рангу A забракло 3000 очок | Власний рекорд 3000 повторено |  | 0'),
             ('новий рекорд', ['shift', 'CCCC', 8500, 0], 'Найвищий ранг! | Попередній рекорд: 3000 | рекорд | 0'),
-            ('за крок до рангу', ['shift', 'DDDD', 8499, 0], 'До рангу S забракло 1 очка | До власного рекорду 8500 забракло 1 очка |  | 0'),
-            ('кар’єра рахує рекорд окремо', ['career', 'AAAA', 0, 5], 'До рангу B забракло 5000 очок |  |  | 5')):
+            ('за крок до рангу', ['shift', 'DDDD', 8499, 0], 'До рангу S забракло 1 очка | До власного рекорду 8500 забракло 1 очка |  | 0')):
             page.evaluate('() => { LeaderboardService.isRealistic = () => true; }')
             got = page.evaluate(report, args)
             t.check(f'Звіт: {name}', got == want, got)
@@ -1512,7 +1543,11 @@ def main():
         t.check('Лічильник гравців: назавтра та сама людина рахується знову, але вже не як нова', counted(page)['2026-12-26'] == {'people': 1}, str(stats))
         stats.clear(); page = stats_page('2026-12-25T10:00:00Z', known=True); page.click('#btnStartCareer')
         page.evaluate('() => { state.timeElapsed = CAREER_DAY_DURATION - 0.01; updateGame(0.05); pickDayCard(state.cardOffer.find(id => state.coins >= getCardPrice(CARD_MAP[id], state.day))); }')
-        t.check("Лічильник гравців: завершений день кар'єри - це дограна зміна, а давній гравець - не новий", counted(page) == {'2026-12-25': {'people': 1, 'finished': 1}}, str(stats))
+        day_done = counted(page)
+        stats.clear(); page = stats_page('2026-12-25T10:00:00Z', known=True); page.click('#btnStartCareer')
+        page.evaluate('() => { while (!state.gameOver) handleLostPassenger(0, 0); }'); page.wait_for_timeout(500); page.click('#btnReplaySameSeed')
+        t.check("Лічильник гравців: повтор зірваного дня кар'єри - не нова гра", counted(page) == {'2026-12-25': {'people': 1, 'finished': 1}} and page.evaluate('state.failedDays === 1 && !state.gameOver'), str(stats))
+        t.check("Лічильник гравців: завершений день кар'єри - це дограна зміна, а давній гравець - не новий", day_done == {'2026-12-25': {'people': 1, 'finished': 1}}, str(day_done))
         stats.clear(); page = stats_page('2026-12-25T21:58:00Z', handler=lambda r: r.abort())  # за дві хвилини до київської півночі
         page.click('#btnStartShift'); page.click('#btnCoachClose'); counted(page)
         set_date(page, '2026-12-25T22:01:00Z'); page.evaluate("getDailyDay = () => Date.UTC(2026, 11, 26) / 864e5")

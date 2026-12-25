@@ -71,6 +71,7 @@ function createState(mode, { isDemo = false, seed = generateSeedCode(), duel = n
     timeElapsed: startsAt,
     timeLeft: mode === 'career' ? CAREER_DAY_DURATION : SHIFT_DURATION,
     day, hearts: 5, maxHearts: 5,
+    failedDays: 0, // скільки разів за кар'єру день зірвано й почато знову
     card: null, cardOffer: null, shield: 0, // картка дня, три картки на вибір і невикористана страховка
     newResidents: [], // чиї картки з'явилися в альбомі за цю гру
     openingCount: 0, // скільки людей уже чекатимуть, коли гравець вибере картку в продовженій кар'єрі

@@ -180,7 +180,7 @@ function takeNickname() {
   return true;
 }
 
-function startGame(mode, { seed = null, duel = null, save = null, careerSlot = 'main' } = {}) {
+function startGame(mode, { seed = null, duel = null, save = null, careerSlot = 'main', isRetry = false } = {}) {
   if (!takeNickname()) return;
   if (scoreAnimRaf) { cancelAnimationFrame(scoreAnimRaf); scoreAnimRaf = null; }
   flyingCoins = [];
@@ -205,6 +205,7 @@ function startGame(mode, { seed = null, duel = null, save = null, careerSlot = '
   if (rareGuest) loadRareLook(rareGuest.arch);
 
   if (save) {
+    state.failedDays = save.failedDays || 0; // до версії, яка їх рахує, такого поля не було
     state.hearts = save.hearts;
     state.coins = save.coins;
     state.totalEarned = save.totalEarned;
@@ -243,9 +244,15 @@ function startGame(mode, { seed = null, duel = null, save = null, careerSlot = '
   updateHUD(true);
 
   if (mode === 'career') { commitCareerCheckpoint(); saveCareerProgress(); }
-  countShiftStart(); // до уроку: з його позначки видно, чи грали тут раніше
+  countShiftStart(isRetry); // до уроку: з його позначки видно, чи грали тут раніше
   startCoach();
   if (mode === 'career' && state.day > 1) offerDayCards();
+}
+
+// Зірваний день з ранку: ті самі пасажири, гроші й ліфти. Знімок уже поправив failCareerDay
+function retryCareerDay() {
+  const save = state.checkpoint;
+  startGame('career', { save, duel: save.duel, isRetry: true });
 }
 
 function pointsWord(n) { return n % 10 === 1 && n % 100 !== 11 ? 'очка' : 'очок'; } // «забракло 1 очка, 5 очок»
@@ -277,9 +284,11 @@ function endGame() {
   hasPlayed = true;
   countShiftEnd();
   clearActiveEvent();
-  if (state.mode === 'career') clearCareerSave(state.careerSlot);
+  const isCareer = state.mode === 'career', isFailedDay = isOwnCareer();
+  if (isFailedDay) failCareerDay();
+  else if (isCareer) clearCareerSave(state.careerSlot); // виклик друга грає за старими правилами: без сердець гру закінчено
 
-  const grade = getRank(state.mode, state.score).id;
+  const grade = isCareer ? null : getRank(state.mode, state.score).id;
 
   const activeShafts = state.shafts.filter(s => !s.locked && s.brandId);
   let mvpShaft = activeShafts[0] || state.shafts[0];
@@ -294,12 +303,24 @@ function endGame() {
 
   const multStr = getScoreMult(state.maxCombo).toFixed(2).replace(/\.00$/, '.0').replace(/(\.\d)0$/, '$1');
   const subtitleEl = document.getElementById('endSubtitle');
-  subtitleEl.classList.toggle('hidden', !state.duel);
+  subtitleEl.classList.toggle('hidden', !state.duel || isFailedDay);
   if (state.duel) {
     subtitleEl.textContent = state.duel.beaten ? `Дуель виграно! Побито рекорд ${state.duel.nick}` : `Дуель проти ${state.duel.nick} (${state.duel.score})`;
   }
 
-  document.getElementById('endGrade').textContent = grade;
+  // У кар'єрі немає рангу, рекорду, виклику друга й рейтингу, а зірваний день можна лише повторити
+  const modalEl = document.getElementById('gameOverModal'), retryBtn = document.getElementById('btnReplaySameSeed');
+  modalEl.classList.toggle('is-career', isCareer);
+  modalEl.classList.toggle('is-failed', isFailedDay);
+  retryBtn.textContent = isFailedDay ? 'Спробувати ще' : '↺ Переграти';
+  retryBtn.classList.toggle('key-main', isFailedDay);
+  retryBtn.classList.toggle('key-big', isFailedDay);
+  if (isFailedDay) {
+    document.getElementById('endFailedTitle').textContent = `День ${state.day} зірвано`;
+    document.getElementById('endFailedText').textContent = `Кар'єра на місці! Почнеш цей день знову: з ранковими грошима, ліфтами й ${state.checkpoint.hearts} серцями.`;
+  }
+
+  document.getElementById('endGrade').textContent = grade ? `, ранг ${grade}` : '';
   document.getElementById('endDelivered').textContent = state.delivered;
   document.getElementById('endLost').textContent = state.lost ?? '-';
   document.getElementById('endEarned').textContent = `${state.totalEarned} ₴`;
@@ -318,6 +339,7 @@ function endGame() {
     seed: state.seed,
     score: state.score,
     grade,
+    stamp: isFailedDay ? 'ЗІРВАНО' : grade, // що б'є печатка на картинці
     delivered: state.delivered,
     bestLift: bestTierBrand.name,
     day: state.day,
@@ -334,9 +356,9 @@ function endGame() {
   const endScoreSnapshot = state.score;
   if (state.dailyDay) recordLeagueDay(state.dailyDay, { score: state.score, bestLift: bestTierBrand.name, delivered: state.delivered, cleanTrips: state.cleanTrips });
   // Рекорд читаємо до запису цього результату, інакше порівнювали б його із самим собою
-  const ownBest = getOwnBest(state.mode, playerNickname);
-  document.getElementById('endNewRecord').classList.toggle('hidden', endScoreSnapshot <= (ownBest || 0));
-  LeaderboardService.submit({
+  const ownBest = isCareer ? null : getOwnBest(state.mode, playerNickname);
+  document.getElementById('endNewRecord').classList.toggle('hidden', isCareer || endScoreSnapshot <= (ownBest || 0));
+  if (!isCareer) LeaderboardService.submit({
     nickname: playerNickname,
     mode: state.mode,
     seed: state.seed,
@@ -349,17 +371,17 @@ function endGame() {
 
   document.getElementById('shopModal').classList.add('hidden');
   document.getElementById('pauseOverlay').classList.add('hidden');
-  document.getElementById('gameOverModal').classList.remove('hidden');
+  modalEl.classList.remove('hidden');
   ignoreTaps('gameOverModal'); // дотик, призначений ліфту, не має натискати кнопку звіту
-  renderEndGoals(state.mode, endScoreSnapshot, ownBest);
+  if (!isCareer) renderEndGoals(state.mode, endScoreSnapshot, ownBest);
   renderEndAlbum();
   renderEndLeague();
 
   document.getElementById('endScoreAnim').textContent = endScoreSnapshot;
   document.getElementById('endQuote').textContent = `${lastEndSummary.quote.who}: «${lastEndSummary.quote.text}»`;
-  // Дуель, рекорд дня, ліга й альбом є не в кожному звіті. Їхнє місце віддає картинка, щоб звіт не доводилося прокручувати
-  const extra = ['endSubtitle', 'endDaily', 'endLeague', 'btnEndAlbum'].map(id => document.getElementById(id).getBoundingClientRect().height)
-    .reduce((sum, h, i) => sum + (h ? h + [10, 1, 1, 12][i] : 0), 0);
+  // Дуель, зірваний день, рекорд дня, ліга й альбом є не в кожному звіті. Їхнє місце віддає картинка, щоб звіт не доводилося прокручувати
+  const extra = ['endSubtitle', 'endFailed', 'endDaily', 'endLeague', 'btnEndAlbum'].map(id => document.getElementById(id).getBoundingClientRect().height)
+    .reduce((sum, h, i) => sum + (h ? h + [10, 10, 1, 1, 12][i] : 0), 0);
   document.getElementById('endPicture').style.setProperty('--end-extra', `${Math.ceil(extra)}px`);
   showProtocol(lastEndSummary);
   refreshMenu();
@@ -427,7 +449,7 @@ function openLeaderboard(tab = null, scope = 'global') {
     playerNickname = typedNick;
     lsSet(LS_NICK, typedNick);
   }
-  currentLbTab = tab || (state && !state.isDemo ? state.mode : 'shift');
+  currentLbTab = tab || 'shift';
   currentLbScope = scope;
   updateLbTabStyles();
   document.getElementById('leaderboardModal').classList.remove('hidden');
@@ -439,14 +461,14 @@ function closeLeaderboard() {
 }
 
 function updateLbTabStyles() {
-  const on = { lbTabShift: currentLbTab === 'shift', lbTabCareer: currentLbTab === 'career', lbScopeGlobal: currentLbScope === 'global', lbScopeSeed: currentLbScope === 'seed' };
+  const on = { lbTabShift: currentLbTab === 'shift', lbScopeGlobal: currentLbScope === 'global', lbScopeSeed: currentLbScope === 'seed' };
   for (const [id, isOn] of Object.entries(on)) document.getElementById(id).classList.toggle('is-on', isOn);
 }
 
 function buildChallengeText(s) {
   const hash = `#${s.mode}=${s.seed}&beat=${encodeURIComponent(playerNickname)}:${s.score}`;
   const url = getShareUrl(hash);
-  const modeName = s.dailyDay ? `Зміна дня, ${getDailyDate(s.dailyDay)}` : s.mode === 'career' ? `Кар'єра (день ${s.day})` : 'Спринт 3:00';
+  const modeName = s.dailyDay ? `Зміна дня, ${getDailyDate(s.dailyDay)}` : 'Спринт 3:00';
   return [
     `ГОДИНА ПІК: ЛІФТЕР - ${modeName}`,
     `Ранг: ${s.grade} | Рахунок: ${s.score} | Пасажирів: ${s.delivered}`,

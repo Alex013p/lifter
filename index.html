@@ -255,8 +255,7 @@
         <button id="btnCloseLeaderboard" class="key key-close" aria-label="Закрити таблицю">✕</button>
       </div>
       <div class="grid grid-cols-2 gap-2 mb-2 shrink-0">
-        <button id="lbTabShift" class="key key-tab">Спринт</button>
-        <button id="lbTabCareer" class="key key-tab">Кар'єра</button>
+        <button id="lbTabShift" class="key key-tab col-span-2">Спринт</button>
         <button id="lbScopeGlobal" class="key key-tab">Зал слави</button>
         <button id="lbScopeSeed" class="key key-tab">Ця зміна</button>
       </div>
@@ -306,18 +305,25 @@
     <div class="sheet">
       <div class="paper report">
         <p id="endSubtitle" class="hidden red-ink truncate"></p>
+        <!-- Зірваний день кар'єри: прогрес лишається, день можна почати знову -->
+        <div id="endFailed">
+          <h2 id="endFailedTitle" class="paper-title"></h2>
+          <p id="endFailedText"></p>
+        </div>
         <!-- Картинку малює js/protocol.js, її ж надсилає «Поділитися з друзями». Текст під нею - для читачів екрана -->
         <canvas id="endPicture" aria-hidden="true"></canvas>
         <div class="sr-only">
           <h2>Протокол зміни</h2>
-          <p>Рахунок: <span id="endScoreAnim">0</span>, ранг <span id="endGrade"></span>. Перевезено: <span id="endDelivered">0</span>, втрачено: <span id="endLost">0</span>.</p>
+          <p>Рахунок: <span id="endScoreAnim">0</span><span id="endGrade"></span>. Перевезено: <span id="endDelivered">0</span>, втрачено: <span id="endLost">0</span>.</p>
           <p id="endQuote"></p>
         </div>
-        <div class="report-bar"><div id="endRankFill"></div></div>
-        <div id="endRankText"></div>
-        <div class="flex items-center gap-2">
-          <div id="endNewRecord" class="hidden red-ink shrink-0">Новий рекорд!</div>
-          <div id="endBestText"></div>
+        <div class="report-goals">
+          <div class="report-bar"><div id="endRankFill"></div></div>
+          <div id="endRankText"></div>
+          <div class="flex items-center gap-2">
+            <div id="endNewRecord" class="hidden red-ink shrink-0">Новий рекорд!</div>
+            <div id="endBestText"></div>
+          </div>
         </div>
         <div id="endDaily" class="hidden"></div>
         <div id="endLeague" class="hidden truncate"></div>

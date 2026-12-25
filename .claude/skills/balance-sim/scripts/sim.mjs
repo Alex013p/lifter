@@ -54,7 +54,7 @@ const pct = (list, q) => list.length ? list[Math.min(list.length - 1, Math.floor
 const share = (rows, f) => Math.round(100 * rows.filter(f).length / rows.length);
 const labels = vm.runInContext('({ skills: BOT_SKILLS, plans: BOT_PLANS, cards: BOT_CARDS })', context);
 const tiers = vm.runInContext('ELEVATOR_BRANDS.map(b => b.id)', context);
-const ranks = vm.runInContext('RANKS', context)[mode].map(r => r.id);
+const ranks = (vm.runInContext('RANKS', context)[mode] || []).map(r => r.id);
 
 const skills = arg('skill') ? [arg('skill')] : ['novice', 'average', 'master'];
 const plans = arg('plan') ? [arg('plan')] : ['none', 'cheap', 'panel', 'steady', 'rush', 'otis'];

@@ -20,8 +20,10 @@ function closeModeInfo() {
 
 function renderModeInfo() {
   const save = shownMode === 'career' ? getCareerStartPlan().save : null;
-  document.getElementById('modeTitle').textContent = MODE_INFO[shownMode].title;
-  document.getElementById('modeLines').innerHTML = MODE_INFO[shownMode].lines.map(line => `<li>${line}</li>`).join('');
+  const { title, lines, challengeLines } = MODE_INFO[shownMode];
+  const isChallenge = incomingChallenge && incomingChallenge.mode === shownMode;
+  document.getElementById('modeTitle').textContent = title;
+  document.getElementById('modeLines').innerHTML = (isChallenge && challengeLines || lines).map(line => `<li>${line}</li>`).join('');
   document.getElementById('modeLed').textContent = getModeLed(save);
   document.getElementById('btnModeGo').textContent = save ? `Їдемо, день ${save.day}` : 'Їдемо';
   resetCareerAsk(!save);

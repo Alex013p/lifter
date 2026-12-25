@@ -3,6 +3,7 @@
 // =========================================================================
 // У базу йде лише «плюс один» до числа за день: ні ніка, ні позначки телефона, ні рахунку.
 // Що сьогодні вже пораховано, пам'ятає сам телефон, тому одна людина за день - це одиниця, а не десять.
+// Повтор зірваного дня кар'єри - та сама гра, а не «ще раз».
 //   people - почали зміну, fresh - з них уперше, finished - дограли хоча б одну, again - дограли й почали ще
 // Дограти - це дійти до звіту. Кар'єра може тривати довго, тому в ній досить і завершеного дня.
 
@@ -58,7 +59,7 @@ async function sendStats() {
 }
 
 // Лічильник ніколи не має зупинити гру, тому помилку в ньому гравець не помітить
-function countShiftStart() {
+function countShiftStart(isRetry) {
   if (!STATS_DB_URL) return;
   try {
     // Телефон без пам'яті щоразу здавався б новою людиною, тому його не рахуємо: setItem кине помилку
@@ -67,7 +68,7 @@ function countShiftStart() {
     const stats = loadStats();
     const isFresh = !stats && !lsGet(LS_TUT, '') && !LeaderboardService.getLocal().length;
     countStat(day, 'people', ...(isFresh ? ['fresh'] : []));
-    if (stats && stats.day === day && stats.done.includes('finished')) countStat(day, 'again');
+    if (stats && stats.day === day && stats.done.includes('finished') && !isRetry) countStat(day, 'again');
     flushStats();
   } catch {}
 }
