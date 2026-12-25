@@ -7,6 +7,7 @@ description: Бот грає сотні змін на справжньому к�
 
 ```bash
 node .claude/skills/balance-sim/scripts/sim.mjs                                  # спринт, усі стратегії, близько 40 с
+node .claude/skills/balance-sim/scripts/sim.mjs --mode blitz                     # бліц, до 20 с
 node .claude/skills/balance-sim/scripts/sim.mjs --mode career --games 60         # кар'єра, близько хвилини
 node .claude/skills/balance-sim/scripts/sim.mjs --skill average --plan steady    # один рядок, кілька секунд
 ```

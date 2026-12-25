@@ -159,8 +159,8 @@ body:not(.sky-light) #hudPanel { --metal-hi: #a9afba; --metal: #858c99; --metal-
   color: #ffe2a1; text-shadow: 0 2px 0 #7a4300, 0 0 22px rgba(255, 160, 40, 0.75), 0 3px 12px rgba(4, 7, 18, 0.6);
 }
 .menu-title span { display: block; margin-top: 6px; font-size: 0.42em; letter-spacing: 0.42em; text-indent: 0.42em; color: #ffffff; text-shadow: 0 1px 6px rgba(4, 7, 18, 0.9); }
-.menu-wall { flex: 1; display: flex; align-items: flex-start; gap: 14px; min-height: 0; width: 100%; max-width: 73.5rem; margin: 0 auto; padding: 62px 12px 10px; }
-.menu-notice { width: min(56%, 230px); padding: 14px 13px 11px; transform: rotate(-2deg); font-size: 14px; font-weight: 600; line-height: 1.35; overflow-wrap: anywhere; }
+.menu-wall { flex: 1; display: grid; grid-template-columns: minmax(0, 1fr) auto; align-content: start; align-items: start; column-gap: 14px; min-height: 0; width: 100%; max-width: 73.5rem; margin: 0 auto; padding: 62px 12px 10px; }
+.menu-notice { width: 100%; max-width: min(53vw, 230px); padding: 14px 13px 11px; transform: rotate(-2deg); font-size: 14px; font-weight: 600; line-height: 1.35; overflow-wrap: anywhere; }
 .menu-notice .paper-title { font-size: 14px; margin-bottom: 4px; overflow-wrap: normal; }
 .menu-notice .link { padding: 0; margin-bottom: -10px; }
 .menu-console { align-self: center; flex: none; }
@@ -173,6 +173,11 @@ body:not(.sky-light) #hudPanel { --metal-hi: #a9afba; --metal: #858c99; --metal-
 .dial-main .key-round { font-size: 23px; text-transform: uppercase; }
 .dial-label { margin-top: 8px; font-weight: 800; font-size: 14px; line-height: 1.2; text-align: center; white-space: nowrap; }
 .dial-main .dial-label { margin-top: 11px; }
+/* Спринт і бліц - дві менші кнопки одна під одною, разом такі заввишки, як велика */
+.dial-pair { padding-top: 0; }
+.dial-pair .key-round { width: 60px; height: 60px; font-size: 15px; }
+.dial-pair .dial-label { margin-top: 5px; }
+.dial-pair .dial-label + .key-round { margin-top: 7px; }
 .dial-side .link { margin-bottom: -22px; min-height: 44px; padding: 0 4px; white-space: nowrap; }
 #btnResetCareerSave.is-asking { color: #a3141f; }
 #nicknameError { margin-bottom: 6px; font-weight: 800; font-size: 14px; color: #a3141f; }
@@ -189,9 +194,12 @@ body:not(.sky-light) #hudPanel { --metal-hi: #a9afba; --metal: #858c99; --metal-
   .dial-side { padding-top: 16px; }
   .dial-side .link { margin-bottom: -14px; }
   .dial-side .key-round { font-size: 14px; }
+  .dial-pair { padding-top: 0; }
+  .dial-pair .key-round { width: 50px; height: 50px; font-size: 13px; }
+  .dial-pair .dial-label { margin-top: 4px; }
   .dial-main .key-round { font-size: 20px; }
   .menu-wall { padding-top: 34px; }
-  .menu-notice { width: 62%; max-width: 250px; padding: 13px 12px 8px; font-size: 13px; line-height: 1.3; }
+  .menu-notice { max-width: min(58vw, 250px); padding: 13px 12px 8px; font-size: 13px; line-height: 1.3; }
 }
 /* Низький екран: табло поступається місцем оголошенню */
 @media (max-height: 620px) and (max-width: 559px) {
@@ -267,6 +275,9 @@ body:not(.sky-light) #hudPanel { --metal-hi: #a9afba; --metal: #858c99; --metal-
 .lamps i.is-on { border-color: var(--amber-dark); background: var(--amber); box-shadow: 0 0 6px rgba(255, 176, 46, 0.9); }
 
 /* ---------- Таблиця лідерів ---------- */
+.lb-tabs { flex: none; display: grid; grid-template-columns: repeat(6, 1fr); gap: 8px; margin-bottom: 8px; }
+.lb-tabs .key { grid-column: span 2; padding-inline: 4px; }
+.lb-tabs [id^='lbScope'] { grid-column: span 3; }
 .lb-row { display: flex; align-items: center; gap: 10px; padding: 9px 12px; border-bottom: 1px solid rgba(255, 163, 71, 0.2); }
 .lb-row.is-me { background: rgba(255, 163, 71, 0.16); }
 .lb-place, .lb-score { flex: none; font-family: 'JetBrains Mono', monospace; font-weight: 800; font-size: 17px; }
@@ -332,19 +343,54 @@ body:not(.sky-light) #hudPanel { --metal-hi: #a9afba; --metal: #858c99; --metal-
 .menu-album { flex: none; width: clamp(92px, 27vw, 118px); margin-left: auto; transform: rotate(3deg); }
 .menu-album .album-name { min-height: 0; margin-top: 5px; font-size: 14px; }
 #albumBtnCount { font-weight: 700; font-size: 12px; line-height: 1.25; }
-@media (max-height: 460px) and (min-width: 560px) { .menu-wall { gap: 10px; } .menu-album { width: clamp(72px, 12vw, 104px); } }
+@media (max-height: 460px) and (min-width: 560px) { .menu-wall { column-gap: 10px; } .menu-album { width: clamp(72px, 12vw, 104px); } }
+
+/* ---------- Ліга під'їзду: латунна табличка на стіні й вікно з таблицею тижня ---------- */
+.league-plate {
+  --metal-hi: #f3dfae; --metal: #d9b870; --metal-lo: #b98f45;
+  position: relative; grid-column: 1 / -1; max-width: 460px; display: flex; align-items: center; gap: 10px; min-height: 50px; margin-top: 14px; padding: 5px 12px;
+  border: 2px solid #7c5a22; border-radius: 9px; text-align: left; box-shadow: inset 0 1px 0 #fff3d2, 0 5px 14px rgba(4, 7, 18, 0.5);
+}
+@media (max-height: 720px) { .league-plate { min-height: 46px; margin-top: 4px; padding-top: 3px; padding-bottom: 3px; } }
+@media (max-height: 340px) { .league-plate { display: none; } } /* найнижчий телефон боком: стіни вистачає лише на оголошення */
+.league-plate:active { transform: translateY(1px); }
+.league-plate:focus-visible { outline: 3px solid #1f6feb; outline-offset: 2px; }
+.league-plate-text { flex: 1; min-width: 0; display: flex; flex-direction: column; line-height: 1.25; }
+.league-plate-text > * { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.league-plate-text b { font-weight: 800; font-size: 15px; }
+.league-plate-text span { font-weight: 700; font-size: 13px; }
+.league-plate-go { font-size: 24px; font-weight: 800; line-height: 1; }
+.league-inside { display: flex; flex-direction: column; min-height: 0; }
+.league-winner { flex: none; display: flex; flex-direction: column; margin-bottom: 8px; padding: 8px 14px; font-size: 14px; line-height: 1.35; overflow-wrap: anywhere; }
+.league-winner b { color: var(--stamp); font-weight: 800; }
+.league-winner span { font-weight: 800; font-size: 16px; }
+.league-days { display: flex; align-items: center; gap: 8px; white-space: nowrap; }
+.league-days .lamps { flex: none; gap: 3px; }
+.league-days > :last-child { overflow: hidden; text-overflow: ellipsis; }
+.league-days .lamps i { width: 9px; height: 9px; background: #3a2a20; border-color: #7a5c46; }
+.league-days .lamps i.is-on { background: var(--amber); }
+.league-star { color: #ffd34d; }
+.league-note { padding: 10px 14px; font-weight: 600; font-size: 13px; line-height: 1.35; color: #e2c4a6; }
+.league-rules { flex: none; margin: 8px 2px; font-weight: 600; font-size: 13px; line-height: 1.35; }
+.league-about { margin-bottom: 12px; padding: 12px 14px; font-weight: 600; font-size: 15px; line-height: 1.35; }
+.league-about p + p { margin-top: 6px; }
+#btnLeagueLeave { margin: 2px auto -8px; }
+@media (max-height: 700px) { /* невисокий екран: прокручується все вікно, а не щілина зі списком */
+  .league-inside { overflow-y: auto; }
+  .league-inside .scroll-area { flex: none; overflow: visible; }
+}
 
 /* ---------- Звіт ---------- */
 .report { padding: 14px 14px 10px; }
 #endSubtitle { margin-bottom: 8px; text-align: center; font-weight: 800; font-size: 14px; line-height: 1.4; }
 /* Картинка займає стільки, скільки лишають рядки й кнопки, щоб звіт не доводилося прокручувати.
-   --end-rest - висота всього іншого, --end-extra - дуель, рекорд дня й альбом: їх рахує endGame */
+   --end-rest - висота всього іншого, --end-extra - дуель, рекорд дня, ліга й альбом: їх рахує endGame */
 #endPicture { --end-rest: 350px; display: block; width: min(100%, calc((100dvh - var(--end-rest) - var(--end-extra, 0px)) * 0.8)); min-width: 176px; margin: 0 auto; aspect-ratio: 4 / 5; border: 1px solid #d9cfb2; }
 .report-bar { height: 9px; margin: 9px 0 4px; border: 1px solid #a89f86; background: #eee3c5; }
 #endRankFill { height: 100%; background: var(--stamp); transition: width 1s ease-out; }
 #endRankText { font-weight: 800; font-size: 15px; line-height: 1.35; }
 #endNewRecord { font-weight: 800; font-size: 13px; }
-#endBestText, #endDaily { font-weight: 700; font-size: 13px; line-height: 1.4; }
+#endBestText, #endDaily, #endLeague { font-weight: 700; font-size: 13px; line-height: 1.4; }
 #endDaily { white-space: pre-line; }
 #endStats { margin-top: 2px; font-weight: 600; font-size: 13px; line-height: 1.4; color: #55524a; }
 .report-keys { display: grid; grid-template-columns: 1fr 1fr; gap: 9px; padding: 13px; border-radius: 0 0 18px 18px; }

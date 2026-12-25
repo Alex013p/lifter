@@ -209,7 +209,7 @@ function arriveAtFloor(shaft, floor) {
         floorScore += Math.round((fast ? 30 : 15) * vipScoreMult * scoreMult * getCardFx('score'));
 
         const comboTipMult = 1 + (state.combo - 1) * 0.10;
-        const modeBoost = state.mode === 'shift' ? 1.25 : 1.0;
+        const modeBoost = state.mode === 'career' ? 1.0 : 1.25;
         const baseTip = (fast ? 18 : 11) * spec.tipMult * modeBoost * evTipMult * getCardFx('tips');
         floorTips += Math.round(baseTip * comboTipMult * brand.tipMult);
       }
@@ -313,7 +313,7 @@ function handleLostPassenger(x, y) {
   state.comboTimer = 0;
   sfx.angry();
   sfx.vibrate(35);
-  if (state.mode === 'shift') {
+  if (state.mode !== 'career') {
     state.score = Math.max(0, state.score - 50);
     addPopup(x, y, '-50', '#fb7185');
   } else if (state.shield > 0) {
@@ -378,7 +378,7 @@ function updateGame(dt) {
   }
 
   if (!state.isDemo) {
-    const endsAt = state.mode === 'career' ? state.day * CAREER_DAY_DURATION : SHIFT_DURATION;
+    const endsAt = getModeDuration(state.mode) * state.day;
     state.timeLeft = endsAt - state.timeElapsed;
     if (state.combo > 1) {
       state.comboTimer -= dt;
@@ -388,7 +388,7 @@ function updateGame(dt) {
     syncOsbbEvent();
 
     if (state.timeLeft <= 0) {
-      if (state.mode === 'shift') {
+      if (state.mode !== 'career') {
         state.timeLeft = 0;
         endGame();
         return;

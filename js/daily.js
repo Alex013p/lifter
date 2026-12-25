@@ -40,9 +40,6 @@ function streakSuffix(streak) {
   return streak > 1 ? ` • ${formatDays(streak)} поспіль` : '';
 }
 
-// Тиждень від понеділка: 01.01.1970 був четвер
-function getWeek(day) { return Math.floor((day + 3) / 7); }
-
 // { day, best, streak, sick }: останній зіграний день, найкращий рахунок за нього, скільки днів поспіль
 // і останній пропущений день, який закрив лікарняний (0 - такого ще не було, у старих збереженнях поля немає)
 function loadDaily() {
@@ -52,12 +49,13 @@ function loadDaily() {
   } catch { return null; }
 }
 
-// Лікарняний: один пропущений день на тиждень не перериває серію. Закриває всі пропуски від останньої зміни до day
-// й повертає останній із них, а якщо лікарняних не вистачило - null. Один зіграний день ще не серія, на нього не витрачаємо
+// Лікарняний: один пропущений день на тиждень, від понеділка, як у лізі, не перериває серію. Закриває всі пропуски
+// від останньої зміни до day й повертає останній із них, а якщо лікарняних не вистачило - null.
+// Один зіграний день ще не серія, на нього не витрачаємо
 function coverMissedDays(saved, day) {
   let sick = saved.sick;
   for (let missed = saved.day + 1; missed < day; missed++) {
-    if (saved.streak < 2 || getWeek(missed) === getWeek(sick)) return null;
+    if (saved.streak < 2 || getWeekStart(missed) === getWeekStart(sick)) return null;
     sick = missed;
   }
   return sick;
@@ -94,14 +92,14 @@ function isStreakOnSickLeave() {
 // Чи закриє лікарняний найближчий день, який ще можна пропустити
 function getSickLeaveNote() {
   const saved = loadDaily();
-  return getWeek(Math.max(saved.day + 1, getDailyDay())) === getWeek(saved.sick) ? 'Новий лікарняний у понеділок' : 'Є лікарняний на один день';
+  return getWeekStart(Math.max(saved.day + 1, getDailyDay())) === getWeekStart(saved.sick) ? 'Новий лікарняний у понеділок' : 'Є лікарняний на один день';
 }
 
 function refreshDailyCard() {
   const today = getDailyDay(), saved = loadDaily();
   document.getElementById('dailyCardDate').textContent = getDailyDate(today);
   document.getElementById('dailyCardDesc').textContent = saved && saved.day === today ? `Твій рахунок: ${saved.best}`
-    : isStreakOnSickLeave() ? `Лікарняний береже серію: ${formatDays(saved.streak).replace(' ', '\u00a0')} поспіль. Зіграй сьогодні!` : 'Одна на добу, однакова для всіх.';
+    : isStreakOnSickLeave() ? 'Лікарняний береже твою серію. Зіграй сьогодні!' : 'Одна на добу, однакова для всіх.';
   refreshAlbumButton();
   refreshDailyTop();
 }

@@ -9,6 +9,7 @@
 """
 import argparse, functools, hashlib, http.server, json, os, re, subprocess, sys, threading
 from pathlib import Path
+from urllib.parse import parse_qs, urlparse
 
 ROOT = Path(__file__).resolve().parents[4]
 PHONE = {'width': 390, 'height': 844}
@@ -226,13 +227,13 @@ def main():
           const beats = [], ends = []; sfx.heartbeat = s => beats.push(s); sfx.timeUp = () => ends.push(1);
           const red = () => document.getElementById('hudTimePill').classList.contains('is-final');
           const play = sec => { for (let i = 0; i < sec * 60 && !state.gameOver; i++) { updateGame(1 / 60); updateFinale(); } updateFinale(); };
-          const length = mode === 'career' ? CAREER_DAY_DURATION : SHIFT_DURATION;
+          const length = getModeDuration(mode);
           state.timeElapsed = length - 11; state.passengerTimeline.takeUntil(length); state.waitingByFloor.forEach(q => q.splice(0));
           play(0.5); const early = red() || beats.length > 0; play(3); const during = red();
           state.paused = true; const had = beats.length; play(2); const held = beats.length === had; state.paused = false;
           play(8); return { beats: beats.join(), ends: ends.length, early, during, held, after: red() };
         }"""
-        for mode, want in (('Shift', '10,9,8,7,6,5,4,3,2,1'), ('Career', '')):
+        for mode, want in (('Shift', '10,9,8,7,6,5,4,3,2,1'), ('Blitz', '10,9,8,7,6,5,4,3,2,1'), ('Career', '')):
             page = new_page(); open_game(page); page.click(f'#btnStart{mode}')
             got = page.evaluate(FINALE, mode.lower())
             t.check(f'Останні 10 секунд: пульс, червоний час і сигнал кінця ({mode})' if want else "Кінець дня кар'єри без пульсу",
@@ -351,7 +352,7 @@ def main():
         # --- Нікнейм: без нього не пускає, збережений удруге не питає
         refused = 'state.isDemo && document.getElementById("nicknameInput") === document.activeElement'
         let_in = []
-        for hash_, btn in (('', 'Daily'), ('', 'Shift'), ('', 'Career'), ('#shift=ABCD&beat=Олег:900', 'Shift'), ('#career=ABCD', 'Career')):
+        for hash_, btn in (('', 'Daily'), ('', 'Shift'), ('', 'Blitz'), ('', 'Career'), ('#shift=ABCD&beat=Олег:900', 'Shift'), ('#career=ABCD', 'Career')):
             page = new_page(); page.goto(url + hash_, wait_until='load')
             for nick in ('', '   ', '\u200b\u2060', '\u3164\u2800'):
                 page.fill('#nicknameInput', nick); page.click(f'#btnStart{btn}')
@@ -372,10 +373,10 @@ def main():
 
         # --- Меню: велика кнопка запускає виклик друга, а без нього - зміну дня
         started = {}
-        for hash_ in ('', '#shift=ABCD&beat=Олег:900', '#career=ABCD&beat=Олег:900'):
+        for hash_ in ('', '#shift=ABCD&beat=Олег:900', '#blitz=ABCD&beat=Олег:900', '#career=ABCD&beat=Олег:900'):
             page = new_page(); open_game(page, hash_); label = page.inner_text('#mainStartLabel'); page.click('#btnStartDaily')
             started[hash_] = [label, *page.evaluate('[state.mode, state.dailyDay > 0, state.duel ? state.duel.score : 0]')]
-        t.check('Велика кнопка запускає те, що під нею написано', list(started.values()) == [['Зміна дня', 'shift', True, 0], ['Виклик друга', 'shift', False, 900], ['Виклик друга', 'career', False, 900]], str(started))
+        t.check('Велика кнопка запускає те, що під нею написано', list(started.values()) == [['Зміна дня', 'shift', True, 0], ['Виклик друга', 'shift', False, 900], ['Виклик друга', 'blitz', False, 900], ['Виклик друга', 'career', False, 900]], str(started))
         page = new_page(); open_game(page, '#shift=ABCD'); page.click('#btnClearSeed'); page.click('#btnStartDaily')
         t.check('Від виклику можна відмовитися й грати зміну дня', page.evaluate('state.dailyDay > 0'))
         page = new_page(); open_game(page); page.click('#btnStartCareer')
@@ -418,11 +419,14 @@ def main():
             page.evaluate("() => { const day = getDailyDay() - 2; lsSet(LS_DAILY, JSON.stringify({ day, best: 1, streak: 128 })); refreshMenu(); }")
             page.click('#btnClearSeed'); bad += page.evaluate(small, 'startModal')
             page.evaluate("() => { const el = document.getElementById('dailyTop'); el.textContent = 'Рекорд дня: 12900, Олександр Перший'; el.classList.remove('hidden'); dailyRareNote.classList.remove('hidden'); }")
-            if 'Лікарняний береже серію: 128 днів' not in page.inner_text('#dailyCardDesc').replace('\xa0', ' '): bad.append('немає напису про лікарняний')
+            if 'Лікарняний береже' not in page.inner_text('#dailyCardDesc'): bad.append('немає напису про лікарняний')
             if not page.evaluate(apart): bad.append('оголошення з лікарняним лежить на пульті')
+            if page.evaluate("btnStartLeague.getBoundingClientRect().bottom > document.querySelector('.menu-console').getBoundingClientRect().top + 1"): bad.append('табличка ліги лежить на пульті')
             bad += page.evaluate('''() => ['Є лікарняний на один день', 'Новий лікарняний у понеділок', 'Зіграй зміну дня сьогодні'].filter(s => { menuLed.textContent = s; return menuLed.scrollWidth > menuLed.clientWidth; }).map(s => `табло обрізає «${s}»`)''')
             if page.evaluate('menuLed.scrollWidth > menuLed.clientWidth'): bad.append('табло обрізає напис')
             page.evaluate('openLeaderboard()'); bad += page.evaluate(small, 'leaderboardModal'); page.evaluate('() => { closeLeaderboard(); lsSet(LS_CAREER_SAVE, ""); }')
+            page.evaluate('openLeague()'); bad += page.evaluate(small, 'leagueModal')
+            page.evaluate("() => { joinLeague('ABCDEF', 'Програмісти третього під'); openLeague(); }"); bad += page.evaluate(small, 'leagueModal'); page.evaluate('() => { lsSet(LS_LEAGUE, ''); closeLeague(); }')
             page.click('#btnStartShift'); page.evaluate('() => { state.coins = 99999; }'); bad += page.evaluate(small, 'hudPanel')
             page.evaluate('() => { startLesson(); updateCoach(0); }'); bad += page.evaluate(small, 'coachCard')
             page.click('#btnShop'); bad += page.evaluate(small, 'shopModal'); page.click('#shopTabUpgrades'); bad += page.evaluate(small, 'shopModal'); page.click('#btnCloseShop')
@@ -441,7 +445,7 @@ def main():
               const c = box('#btnStartAlbum');
               if (c.height && c.bottom > b.top + 1 && c.right > b.left + 6) bad.push('альбом на пульті');
               if (a.height && a.bottom > b.top + 1 && a.right > b.left + 1) bad.push(`оголошення на пульті ${Math.round(a.bottom - b.top)}`);
-              for (const id of ['btnStartDaily', 'btnStartShift', 'btnStartCareer', 'btnStartLb', 'nicknameInput', 'btnStartAlbum']) {
+              for (const id of ['btnStartDaily', 'btnStartShift', 'btnStartBlitz', 'btnStartCareer', 'btnStartLb', 'nicknameInput', 'btnStartAlbum']) {
                 const el = document.getElementById(id), r = el.getBoundingClientRect();
                 if (id === 'btnStartAlbum' && !r.height) continue; // над клавіатурою стіни не видно
                 if (!el.contains(document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2)) || r.right > innerWidth || r.bottom > innerHeight) bad.push(id);
@@ -454,7 +458,7 @@ def main():
         # --- Технічні підписи: коди режимів, позначки розробника, зайва англійська
         page = new_page(); open_game(page, '#shift=ABCD')
         seen = [page.inner_text('body')]
-        for mode in ('Shift', 'Career'):
+        for mode in ('Shift', 'Blitz', 'Career'):
             page.click(f'#btnStart{mode}'); seen.append(page.inner_text('body'))
             page.click('#btnPause'); seen.append(page.inner_text('#pauseOverlay')); page.click('#btnResume')
             page.evaluate('() => { state.coins = 99999; installLift(0, "otis"); }')
@@ -464,7 +468,7 @@ def main():
             page.evaluate('openAlbum()'); seen.append(page.inner_text('#albumModal')); page.evaluate('closeAlbum()')
             page.click('#btnEndLb'); page.wait_for_selector('#leaderboardList .truncate'); seen.append(page.inner_text('#leaderboardModal'))
             page.evaluate('() => { closeLeaderboard(); returnToMenu(); }')
-        tech = sorted(set(re.findall(r'#(?:shift|career|[A-Z0-9]{4})\S*|2\.5D|Trade\S*|\bLED\b|\bMVP\b|\bMAX\b|eView|Локально|Хмара|Демо\S*|undefined|NaN|\bnull\b', '\n'.join(seen))))
+        tech = sorted(set(re.findall(r'#(?:shift|blitz|career|[A-Z0-9]{4})\S*|2\.5D|Trade\S*|\bLED\b|\bMVP\b|\bMAX\b|eView|Локально|Хмара|Демо\S*|undefined|NaN|\bnull\b', '\n'.join(seen))))
         t.check('На екранах немає технічних підписів', not tech, ', '.join(tech))
         # Справжніх торгових марок гравець не бачить ніде, зокрема в тексті виклику й у старих записах рейтингу
         page.evaluate("() => { state.shafts[0].brandId = 'kone'; lsSet('liftrush_safe_v6', '1'); endGame(); }"); seen.append(page.evaluate('buildChallengeText(lastEndSummary)'))
@@ -609,7 +613,7 @@ def main():
 
         # --- Зміна дня. Дату підміняємо самі: page.clock ховає від гри, що сторінку перезавантажено
         def set_date(page, iso):
-            page.add_init_script(f"{{ const D = window.__RealDate = window.__RealDate || Date; window.Date = class extends D {{ constructor(...a) {{ super(...(a.length ? a : ['{iso}'])); }} }}; }}")
+            page.add_init_script(f"{{ const D = window.__RealDate = window.__RealDate || Date; window.Date = class extends D {{ constructor(...a) {{ super(...(a.length ? a : ['{iso}'])); }} static now() {{ return new D('{iso}').getTime(); }} }}; }}")
 
         def at(page, iso):
             set_date(page, iso)
@@ -641,7 +645,7 @@ def main():
         # Лікарняний: один пропуск на тиждень не перериває серію. 25.12.2026 - п'ятниця, 28.12 - понеділок
         t.check('Лікарняний: табло каже, що він є', 'Є лікарняний на один день' in page.evaluate('getMenuLedLines()'))
         at(page, '2026-12-27T10:00:00Z')
-        t.check('Лікарняний: після одного пропуску оголошення кличе врятувати серію', 'Лікарняний береже серію: 2 дні поспіль' in page.inner_text('#dailyCardDesc').replace('\xa0', ' ') and '2 дні поспіль' in page.evaluate('getMenuLedLines()'), page.inner_text('#dailyCardDesc'))
+        t.check('Лікарняний: після одного пропуску оголошення кличе врятувати серію', 'Лікарняний береже твою серію' in page.inner_text('#dailyCardDesc') and '2 дні поспіль' in page.evaluate('getMenuLedLines()'), page.inner_text('#dailyCardDesc'))
         open_game(page, '#shift=ABCD&beat=Олег:900')
         t.check('Лікарняний: табло нагадує про серію, навіть коли оголошення зайняте викликом друга', not page.is_visible('#dailyCardDesc') and 'Зіграй зміну дня сьогодні' in page.evaluate('getMenuLedLines()'))
         page.click('#btnClearSeed')
@@ -869,6 +873,39 @@ def main():
         }""")
         t.check('Валіза механіка зменшує поломки, а змащені двері заспокоюють тих, хто сів', upg == {'rate': [0.8, 0.6, 0.4], 'board': [9.5, 12.5, 18.5]}, str(upg))
 
+        # --- Бліц: хвилина, три ліфти одразу, одна подія, рекорд лише на пристрої
+        page = new_page(); open_game(page); page.evaluate("openLeaderboard('blitz')"); page.wait_for_function("!leaderboardList.textContent.includes('Завантаження')", polling=100)
+        text = page.inner_text('#leaderboardList')
+        t.check('Порожня таблиця бліцу теж каже, що спільного рейтингу немає', 'Спільного рейтингу бліцу ще немає' in text and 'Перше місце вільне' in text, text)
+        page.evaluate("async () => { closeLeaderboard(); startDailyShift(); openLeaderboard('blitz', 'seed'); }")
+        t.check('«Зміна дня» в таблиці - лише про спринт', page.inner_text('#lbScopeSeed') == 'Ця зміна', page.inner_text('#lbScopeSeed'))
+        page.evaluate("() => { closeLeaderboard(); returnToMenu(); }"); page.click('#btnStartBlitz')
+        notes = page.evaluate('''() => ['blitz', 'shift'].map(mode => { startGame(mode); startLesson(); state.delivered = 1; updateCoach(0); return coachDesc.textContent; })''')
+        t.check('Урок у бліці не радить купувати шахти', notes == ['Купуй за них кращі ліфти.', 'Купуй за них нові шахти й кращі ліфти.'], str(notes))
+        page.evaluate("() => { finishLesson(true); returnToMenu(); }"); page.click('#btnStartBlitz')
+        got = page.evaluate("[state.mode, state.timeLeft, state.shafts.filter(s => !s.locked && s.brandId === 'sovlift').length, document.getElementById('hudTimer').textContent, state.dailyDay]")
+        t.check('Бліц: хвилина на годиннику і три ліфти працюють одразу', got == ['blitz', 60, 3, '01:00', None], str(got))
+        runs = []
+        for fps, active in ((60, False), (24, True)):
+            page.evaluate("startGame('blitz', { seed: 'QWER' })"); runs.append(page.evaluate(RUN, {'seconds': 59, 'fps': fps, 'active': active}))
+        t.check(f'Бліц: однаковий код - однакові пасажири й подія ({len(runs[0]["log"])} пасажирів)', runs[0] == runs[1] and len(runs[0]['log']) > 25, str(runs))
+        kinds = page.evaluate("""() => { const out = new Set(); for (let i = 0; i < 300; i++) { const at = createEventTimeline('blitz', 'b' + i).at, seen = [];
+          for (let t = 0; t <= 60; t += 0.5) { const ev = at(t); if (ev && !seen.includes(ev.id + ev.startsAt)) seen.push(ev.id + ev.startsAt); } out.add(seen.join()); } return [...out].sort(); }""")
+        t.check('Бліц: рівно одна подія, і це не блекаут', kinds == ['delivery22', 'vip_wave22'], str(kinds))
+        page.evaluate("() => { startGame('blitz', { seed: 'QWER' }); state.score = 100; handleLostPassenger(0, 0); }")
+        t.check('Бліц: утрачений пасажир коштує 50 очок, а не серце', page.evaluate('state.score === 50 && state.hearts === 5'))
+        page.evaluate('() => { playerNickname = "Тест"; state.delivered = 30; state.score = 1950; state.timeElapsed = 59.99; updateGame(0.05); }')
+        got = page.evaluate('[endRankText.textContent, buildChallengeText(lastEndSummary), getProtocolMode(lastEndSummary)]')
+        t.check('Бліц завершується звітом із власними рангами й викликом', page.is_visible('#gameOverModal') and got[0] == 'До рангу S забракло 750 очок'
+                and 'Бліц 1:00' in got[1] and '#blitz=QWER&beat=' in got[1] and ':1950' in got[1] and got[2] == 'Бліц', str(got))
+        page.click('#btnEndLb'); page.wait_for_selector('#leaderboardList .lb-row'); text = page.inner_text('#leaderboardList')
+        t.check('Таблиця бліцу показує рекорд і каже, що він лише на цьому пристрої', 'Тест' in text and '1950' in text and 'з цього пристрою' in text, text)
+        page.evaluate('() => { closeLeaderboard(); }'); page.click('#btnPlayNewSeed')
+        t.check('«Нова зміна» після бліцу - знову бліц з іншим кодом', page.evaluate('state.mode === "blitz" && state.seed !== "QWER" && state.timeLeft === 60'))
+        page.evaluate('() => { returnToMenu(); setIncomingChallenge({ mode: "blitz", seed: "QWER", duel: { nick: "Оля", score: 1950 } }); }')
+        text = page.inner_text('#seedChallengeText')
+        t.check('Запрошення на бліц каже, що це бліц', text == 'Дуель проти Оля: побий 1950 у бліці' and not page.errors, text + '; '.join(page.errors))
+
         # --- Посилання
         page = new_page(); open_game(page, '#shift=ABCD&beat=100%:500')
         t.check('Пошкоджене посилання не ламає запуск', not page.errors and page.is_visible('#seedChallengeBanner'), '; '.join(page.errors))
@@ -1055,6 +1092,14 @@ def main():
         t.check('Спільний рейтинг: другий телефон бачить найкращий результат одним рядком', text.count('Аня') == 1 and '1500' in text, text)
         t.check('Спільний рейтинг: завантажуються лише найкращі записи', all('orderBy=' in u and 'limitToLast=' in u for u in asked), str(asked))
         t.check('Спільний рейтинг: час запису ставить сервер', all(r['ts'] == {'.sv': 'timestamp'} for r in cloud['shift'].values()))
+        # Правила бази приймають лише спринт і кар'єру: бліц не надсилаємо й не питаємо, доки їх не оновлено
+        before = len(asked)
+        second.evaluate('''async () => { await LeaderboardService.submit({ nickname: 'Аня', mode: 'blitz', seed: 'AB23', score: 900, bestLift: 'Вжух Про', delivered: 20, cleanTrips: 2, day: 1 });
+          await LeaderboardService.pendingSubmit; openLeaderboard('blitz'); }''')
+        second.wait_for_selector('#leaderboardList .lb-row'); text = second.inner_text('#leaderboardList')
+        t.check('Спільний рейтинг: бліц лишається на пристрої й не йде в базу', list(cloud) == ['shift', 'career'] and len(asked) == before
+                and 'Спільного рейтингу бліцу ще немає' in text and '900' in text and not second.errors, text)
+        board(second)
         if shots: second.screenshot(path=str(shots / '5-leaderboard.png'))
         offline = cloud_page(lambda r: r.abort())
         text = board(offline)
@@ -1076,6 +1121,124 @@ def main():
           for (const score of [700, 800]) await LeaderboardService.submit({ ...rec, score }); await LeaderboardService.pendingSubmit; }''')
         t.check('Спільний рейтинг: найкращий результат, зіграний до запуску, теж потрапляє в хмару',
                 [r['score'] for r in cloud['shift'].values() if r['nickname'] == 'Богдан'] == [2000], str(cloud['shift']))
+
+        # --- Ліга під'їзду: три телефони, один підроблений Firebase, дату підміняємо
+        league_db, puts = {}, []
+        def league_cloud(route):
+            req = route.request; u = urlparse(req.url)
+            head = {**cors, 'Access-Control-Allow-Methods': '*', 'Access-Control-Allow-Headers': '*'}
+            if req.method == 'OPTIONS': return route.fulfill(status=200, headers=head)
+            if req.method in ('PUT', 'POST'):
+                rec = {**json.loads(req.post_data), 'ts': 1000 + len(league_db)}
+                rec_id = u.path.split('/')[-1].replace('.json', '') if req.method == 'PUT' else f'-id{len(league_db)}'
+                if req.method == 'PUT': puts.append(rec_id)
+                league_db[rec_id] = rec
+                return route.fulfill(json=rec, headers=head)
+            q = {k: json.loads(v[0]) for k, v in parse_qs(u.query).items() if k in ('startAt', 'endAt', 'equalTo')}
+            rows = {k: r for k, r in league_db.items() if q.get('startAt', q.get('equalTo', '')) <= r['seed'] <= q.get('endAt', q.get('equalTo', '~'))}
+            route.fulfill(content_type='application/json', body=json.dumps(rows or None), headers=head)
+        def league_phone(iso, nick, hash_='', viewport=SMALL):
+            page = new_page(viewport=viewport); set_date(page, iso)
+            page.route('**/js/config.js*', lambda r: r.fulfill(content_type='text/javascript', body=config))
+            page.route('https://lifter.test/**', league_cloud)
+            open_game(page, hash_); page.fill('#nicknameInput', nick)
+            page.evaluate('() => { copyTextToClipboard = text => { window.__copied = text; }; }')
+            return page
+        settle = 'async () => { await loadLeagueTable(0); renderLeaguePlate(); }'
+        FRI, SUN, MON = '2026-12-25T10:00:00Z', '2026-12-27T10:00:00Z', '2026-12-28T10:00:00Z'
+        def play(page, score):
+            page.evaluate('() => { state.delivered = 150; state.cleanTrips = 50; }'); finish(page, score); page.evaluate(settle)
+        olia = league_phone(FRI, 'Диспетчер 1234')
+        t.check('Ліга: тиждень починається в понеділок, код таблиці не схожий на код зміни дня', olia.evaluate("""() => {
+          const mon = getDailyDay(new Date('2026-12-21T10:00:00Z')), codes = Array.from({ length: 300 }, (_, i) => getLeaguePrefix('ABCDEF', mon + i * 7));
+          return [0, 1, 6].every(i => getWeekStart(mon + i) === mon) && getWeekStart(mon + 7) === mon + 7 && codes.every(c => /^[A-Z][A-Z0-9]{4}$/.test(c)) && new Set(codes).size === 300; }"""))
+        olia.click('#btnStartDaily'); play(olia, 5000)  # зіграно ще до ліги
+        olia.click('#btnEndMenu'); olia.wait_for_timeout(450)
+        olia.fill('#nicknameInput', 'Оля')  # нікнейм змінено вже після гри
+        olia.click('#btnStartLeague'); olia.touchscreen.tap(180, 600)
+        t.check('Ліга: другий дотик подвійного не створює її', olia.evaluate('loadLeague() === null'))
+        olia.wait_for_timeout(450); olia.fill('#leagueNameInput', "Під'їзд <b>№2</b>"); olia.click('#btnLeagueCreate'); olia.evaluate(settle)
+        invite = olia.evaluate('window.__copied'); link = invite.split('/index.html')[1]
+        t.check('Ліга: запрошення має назву й посилання, яке не обірветься на апострофі', "«Під'їзд <b>№2</b>»" in invite and link.startswith('#liga=') and not re.search("['<>() ]", link) and '—' not in invite, invite)
+        oleh = league_phone(FRI, 'Олег', link)
+        t.check('Ліга: посилання кличе в лігу, а не на дуель', oleh.is_visible('#leagueInviteBanner') and not oleh.is_visible('#seedChallengeBanner') and "Під'їзд <b>№2</b>" in oleh.inner_text('#leagueInviteText'), oleh.inner_text('#leagueInviteText'))
+        oleh.click('#btnStartDaily')
+        t.check('Ліга: «Їдемо» за запрошенням вводить у лігу й починає зміну дня', oleh.evaluate('state.dailyDay > 0 && loadLeague().code') == link[6:12])
+        play(oleh, 7000)
+        t.check('Ліга: звіт показує місце', 'місце 1 з 2, відрив 2000' in oleh.inner_text('#endLeague'), oleh.inner_text('#endLeague'))
+        oleh.click('#btnReplaySameSeed'); play(oleh, 6000)
+        t.check('Ліга: гірший повтор у базу не йде', sum(r['score'] == 6000 for k, r in league_db.items() if k[0] == 'L') == 0)
+        oleh.click('#btnPlayNewSeed'); play(oleh, 9999)
+        t.check('Ліга: звичайний спринт не рахується', not oleh.is_visible('#endLeague') and all(r['score'] != 9999 for k, r in league_db.items() if k[0] == 'L') and oleh.inner_text('#btnEndLb') == 'Лідери')
+        at(oleh, SUN); oleh.click('#btnStartDaily'); play(oleh, 1000)
+        oleh.evaluate('returnToMenu()'); oleh.fill('#nicknameInput', 'Олег Великий'); oleh.evaluate('openLeague()'); oleh.evaluate(settle); oleh.wait_for_timeout(100)
+        text = oleh.inner_text('#leagueList')
+        t.check('Ліга: дні додаються, новий нікнейм не дає другого рядка', text.count('Олег') == 1 and 'Олег Великий (ти)' in text and '8000' in text and '5000' in text and 'фінал' in oleh.inner_text('#leagueWeek').lower(), text)
+        if shots: oleh.screenshot(path=str(shots / '9-league.png'))
+        t.check('Ліга: записи мають вигляд, який приймають правила бази', all(re.fullmatch(r'L[A-Za-z0-9]{19}', k) for k in puts) and all(re.fullmatch('[A-Z0-9]{6}', r['seed']) and r['mode'] == 'shift' for k, r in league_db.items() if k[0] == 'L'))
+        t.check('Ліга: код ліги в базу не потрапляє', link[6:12] not in json.dumps(league_db))
+        rows = olia.evaluate("async () => (await LeaderboardService.fetchRecords('shift')).map(r => [r.nickname, r.score, r.seed])")
+        t.check('Ліга: її записів немає у спільній таблиці лідерів', all(r[1] > 0 and re.fullmatch('[0-9]{6}|[A-Z0-9]{4}', r[2]) for r in rows), str(rows))
+        best = olia.evaluate("""() => { const w = getWeekStart(), p = 'QABCD', data = {};
+          [100, 200, 300, 400, 500, 600, 700].forEach((score, i) => { data['Laaaaaaaaa' + '000000000' + i] = { nickname: 'А', mode: 'shift', seed: p + (i + 1), score, delivered: 90, cleanTrips: 1, day: 1, bestLift: '', ts: i }; });
+          data.Lzzzzzzzzz0000000000 = { nickname: 'Б', mode: 'shift', seed: p + 1, score: 99999, delivered: 1, cleanTrips: 0, day: 1, bestLift: '', ts: 1 };
+          data.L = null; return buildLeagueRows(data, p, w, w + 6).map(r => [r.nick, r.total]); }""")
+        t.check('Ліга: у залік ідуть 5 найкращих днів, неможливий рахунок відкинуто', best == [['А', 2500]], str(best))
+        at(olia, MON); olia.evaluate(settle)
+        t.check('Ліга: у понеділок меню оголошує Диспетчера тижня', 'Диспетчер тижня: Олег Великий' in olia.inner_text('#btnStartLeague') and olia.is_visible('#leaguePlateNew'), olia.inner_text('#btnStartLeague'))
+        olia.click('#btnStartLeague'); olia.evaluate(settle); olia.wait_for_timeout(450); text = olia.inner_text('#leagueModal')
+        t.check('Ліга: новий тиждень починається з нуля, видно, хто ще не заходив', 'Олег Великий, 8000' in text and 'ще не заходили: Олег Великий' in text and '5000' not in text, text)
+        olia.click('#btnCloseLeague'); olia.wait_for_timeout(450)
+        t.check('Ліга: переглянутий підсумок більше не «Нове!»', not olia.is_visible('#leaguePlateNew'))
+        olia.unroute('https://lifter.test/**'); olia.route('https://lifter.test/**', lambda r: r.abort())
+        olia.click('#btnStartDaily'); play(olia, 3000)
+        t.check("Ліга: без зв'язку звіт обіцяє надіслати результат пізніше", 'щойно буде' in olia.inner_text('#endLeague'), olia.inner_text('#endLeague'))
+        olia.unroute('https://lifter.test/**'); olia.route('https://lifter.test/**', league_cloud); olia.evaluate(settle)
+        t.check("Ліга: результат без зв'язку надходить згодом", sum(r['score'] == 3000 for k, r in league_db.items() if k[0] == 'L') == 1)
+        olia.unroute('https://lifter.test/**'); olia.route('https://lifter.test/**', lambda r: r.fulfill(status=401, json={}, headers=cors) if r.request.method != 'OPTIONS' else league_cloud(r))
+        olia.click('#btnReplaySameSeed'); play(olia, 4000)
+        olia.unroute('https://lifter.test/**'); olia.route('https://lifter.test/**', league_cloud); olia.evaluate(settle)
+        t.check('Ліга: після відмови бази результат не губиться', sum(r['score'] == 4000 for k, r in league_db.items() if k[0] == 'L') == 1)
+        olia.evaluate("() => { returnToMenu(); state.gameOver = false; startDailyShift(); state.dailyDay -= 1; }"); play(olia, 2000)
+        olia.wait_for_timeout(100)
+        t.check('Ліга: зміна, дограна після півночі неділі, йде в минулий тиждень', 'минулий тиждень' in olia.inner_text('#endLeague') and olia.evaluate("getLeagueRows(loadLeague(), getWeekStart() - 7).find(r => r.nick === 'Оля').days[6]") == 2000, olia.inner_text('#endLeague'))
+        at(oleh, MON); oleh.fill('#nicknameInput', 'Олежик'); oleh.evaluate('openLeague()'); oleh.evaluate(settle); oleh.wait_for_timeout(100); text = oleh.inner_text('#leagueList')
+        t.check('Ліга: переможця з новим нікнеймом гра впізнає', '★ Олежик (ти)' in text and 'не заходили' not in text, text)
+        twin = league_phone(MON, 'олежик', link); twin.click('#btnStartDaily'); play(twin, 12345); twin.click('#btnEndLb'); twin.evaluate(settle); twin.wait_for_timeout(100); text = twin.inner_text('#leagueList')
+        t.check('Ліга: про двох гравців з одним нікнеймом є попередження', 'з двох пристроїв' in text and text.lower().count('олежик') == 2, text)
+        crowd = '''() => { const w = getWeekStart(), l = loadLeague(), days = [15432, 0, 0, 0, 0, 0, 0];
+          for (const week of [w, w - 7]) leagueWeeks[getLeaguePrefix(l.code, week)] = { at: performance.now(), rows: Array.from({ length: 15 }, (_, i) => ({ nick: `Гравець номер ${i}`, tags: [i ? `t${i}` : l.tag], days: i % 2 ? days : [0, ...days.slice(0, 6)], total: 65432 })) };
+          renderLeagueTable(l, true); const list = document.getElementById('leagueList').getBoundingClientRect(), bad = [];
+          for (const row of document.querySelectorAll('#leagueList .lb-row')) { const a = row.querySelector('.league-days').getBoundingClientRect(), b = row.querySelector('.lb-score').getBoundingClientRect(); if (a.right > b.left || b.right > innerWidth) bad.push('рахунок накладається'); }
+          const last = document.getElementById('btnLeagueLeave'); last.scrollIntoView(); const r = last.getBoundingClientRect(); if (r.bottom > innerHeight + 9 || r.top < 0) bad.push('вихід не видно');
+          if (list.height < 110) bad.push(`список ${Math.round(list.height)}`); return [...new Set(bad)]; }'''
+        tight = []
+        for w, h in ((360, 560), (360, 640), (390, 844), (412, 915), (740, 360), (667, 375), (1280, 720)):
+            twin.set_viewport_size({'width': w, 'height': h}); tight += [f'{w}×{h}: {b}' for b in twin.evaluate(crowd)]
+            if shots: twin.screenshot(path=str(shots / f'9-league-{w}x{h}.png'))
+        t.check('Ліга: таблицю з 15 гравцями видно на всіх екранах', not tight, '; '.join(tight))
+        olia.evaluate('() => { returnToMenu(); openLeague(); }'); olia.wait_for_timeout(450)
+        olia.click('#btnLeagueLeave'); asked_first = olia.evaluate('Boolean(loadLeague())'); olia.wait_for_timeout(450); olia.click('#btnLeagueLeave')
+        tag = olia.evaluate('readLeague().tag'); olia.evaluate("joinLeague(readLeague().code, 'Знову')")
+        t.check('Ліга: хто повернувся, лишається тим самим гравцем', olia.evaluate('loadLeague().tag') == tag); olia.evaluate('saveLeague({ ...loadLeague(), left: true })')
+        t.check('Ліга: вихід перепитує', asked_first and olia.evaluate('loadLeague() === null') and not olia.is_visible('#leagueModal'))
+        for bad_hash in ('#liga=', '#liga=AB', '#liga=ABCDEF&name=%E0%A4%A', '#liga=ABCDEF&name=' + 'Я' * 200):
+            olia.goto('about:blank'); olia.goto(url + bad_hash, wait_until='load')
+        t.check('Ліга: пошкоджене посилання гру не ламає', len(olia.evaluate('leagueInvite.name')) == 24 and not olia.errors and not oleh.errors, '; '.join(olia.errors + oleh.errors))
+        olia.evaluate("lsSet(LS_LEAGUE, '{\"code\":5}')"); olia.goto('about:blank'); olia.goto(url, wait_until='load')
+        t.check('Ліга: пошкоджене збереження гру не ламає', olia.is_visible('#btnStartLeague') and not olia.errors, '; '.join(olia.errors))
+        blocked = []
+        for w, h in ((360, 560), (360, 640), (375, 667), (390, 844), (412, 915), (740, 360), (1280, 720)):
+            page = new_page(viewport={'width': w, 'height': h}); open_game(page)
+            page.evaluate("""() => { saveLeague({ code: 'ZZZZZZ', name: 'Програмісти третього під', tag: 'abcdefghi', from: 0, here: '', sent: {}, seen: 0 }); refreshMenu();
+              for (const id of ['dailyTop', 'dailyRareNote']) document.getElementById(id).classList.remove('hidden');
+              document.getElementById('dailyTop').textContent = 'Рекорд дня: 18120, Олександр Довгий'; }""")
+            page.evaluate('document.fonts.ready')
+            hit = page.evaluate("""() => { const box = q => document.querySelector(q).getBoundingClientRect(), a = box('#btnStartLeague');
+              return ['.menu-notice', '#btnStartAlbum', '.menu-console'].filter(q => { const b = box(q); return a.left < b.right - 1 && b.left < a.right - 1 && a.top < b.bottom - 1 && b.top < a.bottom - 1; }).concat(a.bottom > innerHeight || a.height < 44 ? ['екран'] : []); }""")
+            if hit: blocked.append(f'{w}×{h}: {", ".join(hit)}')
+            page.context.close()
+        t.check('Ліга: табличка в меню нічого не перекриває', not blocked, '; '.join(blocked))
 
         # --- Лічильник гравців: замість бази відповідає тест
         page = new_page(viewport=SMALL); open_game(page)
@@ -1265,12 +1428,12 @@ def main():
             page.context.close()
         for vp in (SMALL, PHONE, {'width': 412, 'height': 915}, {'width': 1280, 'height': 720}):
             covered = []
-            for mode in ('Shift', 'Career'):
+            for mode in ('Shift', 'Blitz', 'Career'):
                 page = new_page(viewport=vp); open_game(page); page.click(f'#btnStart{mode}')
                 page.evaluate('document.fonts.ready'); page.wait_for_timeout(200)
                 covered += page.evaluate(COVERED, mode)
                 covered += page.evaluate('''() => { state.activeEvent = null; const el = document.getElementById('infoStripTitle');
-                  return SHIFT_PHASES.filter(p => { state.timeElapsed = p.end - 1; updateInfoStrip(); return el.scrollWidth > el.clientWidth; }).map(p => 'назву обрізано: ' + p.name); }''')
+                  return [...SHIFT_PHASES, ...BLITZ_PHASES].filter(p => { state.timeElapsed = p.end - 1; updateInfoStrip(); return el.scrollWidth > el.clientWidth; }).map(p => 'назву обрізано: ' + p.name); }''')
                 page.context.close()
             t.check(f'Гроші, рахунок, час, серця й кнопки видно повністю ({vp["width"]}×{vp["height"]})', not covered, ', '.join(covered))
         browser.close()

@@ -48,7 +48,7 @@ function searchStyle(rnd, plans) {
 // Втрата - це і той, хто не дочекався, і той, хто не прийшов, бо на поверсі вже шестеро: у грі за нього не карають, але це теж перевантаження
 function searchTry({ mode, seed, fromDay, days, park, upgrades, gap }, style, rnd, limit) {
   const start = mode === 'career' ? (fromDay - 1) * CAREER_DAY_DURATION : 0;
-  const end = mode === 'career' ? start + days * CAREER_DAY_DURATION : SHIFT_DURATION;
+  const end = mode === 'career' ? start + days * CAREER_DAY_DURATION : getModeDuration(mode);
   state = createState(mode, { seed, day: mode === 'career' ? fromDay : 1 });
   state.hearts = state.maxHearts = 1e9; // рахуємо всі втрати, а не лише до програшу
   if (park) park.forEach((id, i) => { state.shafts[i].brandId = id; state.shafts[i].locked = !id; });
