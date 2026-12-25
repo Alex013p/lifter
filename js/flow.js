@@ -95,7 +95,7 @@ function getMenuLedLines() {
   const lines = [], streak = getDailyStreak(), save = loadCareerSave('main'), best = getOwnBest('shift', playerNickname);
   if (streak > 1) {
     lines.push(`${formatDays(streak)} поспіль`);
-    if (!isStreakOnSickLeave()) lines.push(getSickLeaveNote());
+    lines.push(isStreakOnSickLeave() ? 'Зіграй зміну дня сьогодні' : getSickLeaveNote());
   }
   if (save) lines.push(`Кар'єра: день ${save.day}, ${save.coins} ₴`);
   if (best) lines.push(`Рекорд спринту ${best}`);

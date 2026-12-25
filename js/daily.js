@@ -85,7 +85,7 @@ function getDailyStreak() {
   return saved && coverMissedDays(saved, getDailyDay()) !== null ? saved.streak : 0;
 }
 
-// Є пропуск, і серію врятує лише сьогоднішня зміна
+// Є пропуск, який закриє лікарняний, щойно гравець дограє зміну
 function isStreakOnSickLeave() {
   const saved = loadDaily();
   return Boolean(saved) && saved.day < getDailyDay() - 1 && getDailyStreak() > 1;
