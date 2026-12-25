@@ -288,7 +288,7 @@ const HARDCORE = {
 const OSBB_EVENTS = [
   { id: 'blackout', iconKey: 'bolt',  title: 'МІНІБЛЕКАУТ',    sub: 'Чайові ×1.5 • Працює 1 ліфт', noTips: 'Працює 1 ліфт', color: '#f59e0b', dur: 15 },
   { id: 'vip_wave', iconKey: 'crown', title: 'VIP-ДЕЛЕГАЦІЯ',   sub: 'Їдуть нагору!', color: '#facc15', dur: 15 },
-  { id: 'delivery', iconKey: 'box',   title: 'ГОДИНА ДОСТАВОК', sub: 'Чайові ×1.5', noTips: "Їдуть кур'єри!", color: '#fb923c', dur: 15 }
+  { id: 'delivery', iconKey: 'box',   title: 'ГОДИНА ДОСТАВОК', sub: 'Чайові ×1.5', noTips: "Кур'єри!", color: '#fb923c', dur: 15 }
 ];
 
 // Пізня кар'єра: після дня afterDay будинок щодня трохи важчий, і так без межі.
