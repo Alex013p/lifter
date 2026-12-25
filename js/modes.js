@@ -35,5 +35,5 @@ function getModeLed(save) {
   }
   if (shownMode === 'career') return save ? `День ${save.day}, ${save.coins} ₴, ${save.hearts} ♥` : 'Починаєш із дня 1';
   const best = getOwnBest(shownMode, playerNickname);
-  return `${SHIFT_DURATION / 60} хвилини, ${best ? `рекорд ${best}` : 'рекорду ще немає'}`;
+  return best ? `Твій рекорд ${best}` : 'Рекорду ще немає';
 }
