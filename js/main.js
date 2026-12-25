@@ -31,7 +31,7 @@ document.getElementById('btnResetCareerSave').addEventListener('click', () => {
   if (!confirmCareerReset()) return;
   clearCareerSave(getCareerStartPlan().careerSlot);
   refreshMenu();
-  showToast("Прогрес кар'єри скинуто");
+  showToast("Прогрес кар'єри скинуто", true);
 });
 
 document.getElementById('btnClearSeed').addEventListener('click', () => {

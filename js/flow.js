@@ -53,7 +53,7 @@ function applyIncomingHash(isBoot = false) {
   if (gone) {
     clearUrlHash();
     setIncomingChallenge(null);
-    showToast(gone);
+    showToast(gone, true); // угорі, щоб не закривати кнопок
     return;
   }
   const invite = parseLeagueInvite();

@@ -978,6 +978,7 @@ def main():
                 page = new_page(newcomer=newcomer); page.goto(url + hash_, wait_until='load')
                 got = page.evaluate("[incomingChallenge, menuNotice.classList.contains('hidden'), location.hash, toastContainer.textContent, leagueInvite]")
                 if got != [None, True, '', text, None]: bad.append(f'{hash_}: {got}')
+                if page.evaluate("toastContainer.getBoundingClientRect().bottom > document.querySelector('.menu-console').getBoundingClientRect().top"): bad.append(f'{hash_}: напис закриває кнопки')
                 page.click('#btnStartShift')
                 if not page.evaluate("state.mode === 'shift' && !state.duel") or page.errors: bad.append(f'{hash_}: не спринт; ' + '; '.join(page.errors))
                 page.context.close()
