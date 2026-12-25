@@ -293,15 +293,16 @@ class SoundEngine {
     this.tone(210, 'triangle', 0.13, 0.10, 75, 0, pan);
   }
   // Удар серця у фіналі. Що менше секунд, то гучніше й вище цокає годинник
+  // Хто вимкнув звук, не чекає, що телефон щосекунди дрижатиме
   heartbeat(secLeft) {
     const k = 1 - secLeft / 10;
-    this.vibrate(secLeft <= 3 ? [35, 110, 35] : [15, 130, 15]);
+    if (!this.muted) this.vibrate(secLeft <= 3 ? [35, 110, 35] : [15, 130, 15]);
     this.tone(190, 'triangle', 0.13, 0.11 + 0.05 * k, 62);
     this.tone(165, 'triangle', 0.14, 0.08 + 0.04 * k, 55, 0.16);
     this.tone(880 + 440 * k, 'triangle', 0.05, 0.03 + 0.03 * k);
   }
   timeUp() {
-    this.vibrate(60);
+    if (!this.muted) this.vibrate(60);
     [261.6, 523.3, 659.3, 784, 1046.5].forEach((f, i) => this.tone(f, 'triangle', 0.7, i ? 0.05 : 0.09, null, i * 0.02));
   }
   click() { this.tone(720, 'sine', 0.032, 0.038, 540); }

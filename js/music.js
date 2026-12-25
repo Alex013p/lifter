@@ -43,6 +43,7 @@ class MusicBox {
     this.game = null;     // для якої гри грає: нова гра починає мелодію спочатку
     this.playing = false;
     this.step = 0;        // номер восьмої від початку гри
+    this.finalNote = -1;  // остання зіграна нота фіналу
     this.nextAt = 0;      // коли прозвучить наступна нота за годинником звуку
   }
   setup() {
@@ -85,14 +86,19 @@ class MusicBox {
       const heat = clamp01(1 - left / total);
       const eighth = 30 / (slow + (fast - slow) * Math.pow(heat, 1.3));
       if (state.mode === 'shift' && left <= FINAL_SECONDS + eighth * 0.7) {
-        const k = Math.max(0, Math.round((FINAL_SECONDS - left) * FINAL_RATE));
+        const k = Math.max(this.finalNote + 1, Math.round((FINAL_SECONDS - left) * FINAL_RATE));
         if (k >= FINAL_SECONDS * FINAL_RATE) return;
         // Тримаємося ігрового часу, щоб мелодія не розійшлася з пульсом
         const exact = now + state.timeLeft - FINAL_SECONDS + k / FINAL_RATE;
-        this.nextAt = k === 0 ? Math.max(now, exact) : this.nextAt + (exact - this.nextAt) * 0.3;
+        // На слабкому телефоні час гри йде повільніше: чекаємо, а не граємо ту саму ноту двічі
+        const late = exact - this.nextAt > 0.5 / FINAL_RATE;
+        this.nextAt = k === 0 || late ? Math.max(now, exact) : this.nextAt + (exact - this.nextAt) * 0.3;
+        if (this.nextAt >= now + MUSIC_AHEAD) return;
+        this.finalNote = k;
         this.playFinal(k, this.nextAt);
         this.nextAt += 1 / FINAL_RATE;
       } else {
+        this.finalNote = -1;
         this.playStep(this.step++, this.nextAt, eighth, heat);
         this.nextAt += eighth;
       }
@@ -194,6 +200,7 @@ function updateFinale() {
   if (!sec) return;
   sfx.heartbeat(sec);
   if (reducedMotion.matches || !pill.animate) return;
-  pill.animate([{ transform: 'scale(1.1)' }, { transform: 'scale(1)' }], { duration: 420, easing: 'ease-out' });
+  // Росте лише сам час: уся плашка на широкому екрані перекрила б гроші
+  pill.querySelector('.hud-value').animate([{ transform: 'scale(1.18)' }, { transform: 'scale(1)' }], { duration: 420, easing: 'ease-out' });
   glow.animate([{ opacity: 1 }, { opacity: 0.3 }], { duration: 850, easing: 'ease-out' });
 }

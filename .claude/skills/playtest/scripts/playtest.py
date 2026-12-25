@@ -209,6 +209,10 @@ def main():
             if (end.map(e => e[0]).join() !== Array.from({ length: 80 }, (_, k) => k).join()) bad.push(`${fps}: у фіналі ${end.length} нот`);
             if (end.some(([k, at]) => Math.abs(at - 170 - k / 8) > 0.03)) bad.push(`${fps}: фінал не збігається з пульсом`);
           }
+          notes = []; music.nextAt = 0; // 12 кадрів на секунду: час гри відстає від справжнього
+          for (let now = 0, left = 14; left > 0; now += 1 / 12, left -= 0.05) { state.timeLeft = left; music.schedule(now); }
+          const slowEnd = notes.filter(Array.isArray).map(e => e[0]);
+          if (slowEnd.length < 70 || slowEnd.some((k, i) => i && k <= slowEnd[i - 1])) bad.push(`слабкий телефон: ноти фіналу повторюються або губляться, ${slowEnd.length}`);
           if (run(60, 'career', CAREER_DAY_DURATION).some(Array.isArray)) bad.push("фінал у кар'єрі");
           music.playStep = step; music.playFinal = final;
           returnToMenu(); if (plays()) bad.push('грає в меню');
@@ -249,8 +253,12 @@ def main():
             for (let i = 0; i < 120; i++) { updateGame(1 / 60); low = Math.max(low, sh.springOffset); }
             out.push([early, dings, inside, low > 0.3]);
           }
+          Object.assign(sh, { y: 1, state: 'idle', queue: [], passengers: [] }); dings = 0; // повну кабіну одразу перетягнули
+          for (let i = 0; i < cap; i++) state.waitingByFloor[1].push({ id: 9100 + i, arch: light, fromFloor: 1, toFloor: 8, patience: 30, maxPatience: 30, bobPhase: 0 });
+          arriveAtFloor(sh, 1); dispatchShaftToFloor(0, 6, true); for (let i = 0; i < 90; i++) updateGame(1 / 60);
+          out.push(dings);
           return out; }""")
-        t.check('Повна кабіна дзенькає один раз і осідає, напівпорожня - ні', got == [[0, 0, 0, False], [0, 1, 0, True], [0, 1, 0, True]] and not page.errors, str(got + page.errors))
+        t.check('Повна кабіна дзенькає один раз і осідає, напівпорожня - ні', got == [[0, 0, 0, False], [0, 1, 0, True], [0, 1, 0, True], 0] and not page.errors, str(got + page.errors))
 
         # --- Кнопка звуку: три стани, вибір переживає перезавантаження, старе «без звуку» діє
         page.click('#btnPause'); label = lambda: page.inner_text('#muteLabel').strip(); seen = [label()]

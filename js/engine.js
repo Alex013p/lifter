@@ -451,7 +451,8 @@ function updateGame(dt) {
     if (shaft.shakeTimer > 0) shaft.shakeTimer = Math.max(0, shaft.shakeTimer - dt);
     if (shaft.fullTimer > 0) {
       shaft.fullTimer -= dt;
-      if (shaft.fullTimer <= 0) {
+      if (shaft.state === 'moving') shaft.fullTimer = 0; // кабіну відправили, не дочекавшись: на ходу не дзенькає
+      else if (shaft.fullTimer <= 0) {
         shaft.fullTimer = 0;
         shaft.springVel += FULL_CAB_KICK;
         sfx.cabFull(shaft.index);
