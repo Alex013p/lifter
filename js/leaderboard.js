@@ -1,18 +1,6 @@
 // =========================================================================
-// 4. UNIVERSAL LEADERBOARD SERVICE (Firebase REST + LocalStorage + Seed)
+// 4. UNIVERSAL LEADERBOARD SERVICE (Firebase REST + LocalStorage)
 // =========================================================================
-const SEED_RECORDS = [
-  { nickname: 'Олександр', mode: 'shift',  seed: 'TOP1', score: 5650,  bestLift: 'KONE DX',        delivered: 112, day: 1 },
-  { nickname: 'Ілля',      mode: 'shift',  seed: 'TOP2', score: 4280,  bestLift: 'Schindler 5500', delivered: 94,  day: 1 },
-  { nickname: 'Марина',    mode: 'shift',  seed: 'TOP3', score: 3150,  bestLift: 'Otis Gen3',      delivered: 76,  day: 1 },
-  { nickname: 'Дмитро',    mode: 'shift',  seed: 'TOP4', score: 2240,  bestLift: 'Хунь-Янь-3000',  delivered: 58,  day: 1 },
-  { nickname: 'Тарас',     mode: 'shift',  seed: 'TOP5', score: 1650,  bestLift: 'СовЛіфт-79',     delivered: 44,  day: 1 },
-  { nickname: 'Олександр', mode: 'career', seed: 'CAR1', score: 12400, bestLift: 'KONE DX',        delivered: 245, day: 7 },
-  { nickname: 'Марина',    mode: 'career', seed: 'CAR2', score: 8650,  bestLift: 'Schindler 5500', delivered: 180, day: 5 },
-  { nickname: 'Ілля',      mode: 'career', seed: 'CAR3', score: 5400,  bestLift: 'Otis Gen3',      delivered: 122, day: 4 },
-  { nickname: 'Тарас',     mode: 'career', seed: 'CAR4', score: 3400,  bestLift: 'Хунь-Янь-3000',  delivered: 82,  day: 2 }
-];
-
 let playerNickname = lsGet(LS_NICK, '');
 let currentLbTab = 'shift';
 let currentLbScope = 'global';
@@ -21,6 +9,7 @@ let lbRenderId = 0; // щоб повільна відповідь для ста�
 const LB_FETCH_LIMIT = 100;   // скільки найкращих записів тягнемо з бази
 const LB_SEED_LIMIT = 200;    // скільки записів тягнемо для однієї зміни
 const LB_SHOW_LIMIT = 30;     // скільки рядків показуємо
+const LB_SEND_LIMIT = 5;      // скільки ненадісланих результатів відправляємо за раз
 const LB_TIMEOUT_MS = 8000;
 
 function fetchWithTimeout(url, options = {}) {
@@ -33,17 +22,18 @@ const LeaderboardService = {
   isCloud: Boolean(FIREBASE_DB_URL && FIREBASE_DB_URL.trim().startsWith('http')),
   // Звідки взято останній показаний список: 'cloud', 'local' або 'offline' (хмара ввімкнена, але не відповіла)
   lastSource: 'local',
-  // Надсилання останнього результату: таблиця чекає на нього, а звіт про зміну - ні
+  // Надсилання результатів: таблиця чекає, доки воно скінчиться, а звіт про зміну - ні
   pendingSubmit: Promise.resolve(),
   baseUrl() {
     return FIREBASE_DB_URL.trim().replace(/\/+$/, '');
   },
-  isDemoRecord(r) {
-    return SEED_RECORDS.some(d => d.mode === r.mode && d.seed === r.seed && d.nickname === r.nickname && d.score === r.score);
-  },
+  // Записи без ts - це вигадані гравці, яких старі версії гри зберігали разом зі справжніми
   getLocal() {
-    try { const raw = localStorage.getItem(LS_LB); if (raw) return JSON.parse(raw); } catch {}
-    return [...SEED_RECORDS];
+    try {
+      const records = JSON.parse(localStorage.getItem(LS_LB));
+      if (Array.isArray(records)) return records.filter(r => r && r.ts && typeof r.nickname === 'string');
+    } catch {}
+    return [];
   },
   saveLocal(records) {
     lsSet(LS_LB, JSON.stringify(records));
@@ -98,20 +88,42 @@ const LeaderboardService = {
     return [...best.values()];
   },
   async fetchRecords(mode, seedFilter = null) {
-    if (this.isCloud) await this.pendingSubmit;
+    if (this.isCloud) await this.flushPending();
     let records = this.isCloud ? await this.fetchCloud(mode, seedFilter) : null;
     if (records) {
       this.lastSource = 'cloud';
     } else {
       this.lastSource = this.isCloud ? 'offline' : 'local';
-      records = this.getLocal().filter(r => r && r.mode === mode && (!seedFilter || r.seed === seedFilter));
-      // Коли хмара ввімкнена, вигаданих гравців не показуємо навіть без зв'язку.
-      if (this.isCloud) records = records.filter(r => !this.isDemoRecord(r));
+      records = this.getLocal().filter(r => r.mode === mode && (!seedFilter || r.seed === seedFilter));
     }
-    // Без хмари лишаємо всі рядки: тезка вигаданого гравця має бачити й свій результат.
-    return (this.isCloud ? this.bestPerPlayer(records) : records)
+    return this.bestPerPlayer(records)
       .sort((a, b) => b.score - a.score)
       .slice(0, LB_SHOW_LIMIT);
+  },
+  // Надсилає результати, які ще не в хмарі, зокрема зіграні без інтернету. Черга одна, тому дублів немає.
+  flushPending() {
+    this.pendingSubmit = this.pendingSubmit.then(() => this.sendPending()).catch(() => {});
+    return this.pendingSubmit;
+  },
+  async sendPending() {
+    for (const rec of this.getLocal().filter(r => r.pending).slice(0, LB_SEND_LIMIT)) {
+      const { nickname, mode, seed, score, bestLift, delivered, cleanTrips, day } = rec;
+      let status;
+      try {
+        const res = await fetchWithTimeout(`${this.baseUrl()}/scores/${mode}.json`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          // Час ставить сервер Firebase: годиннику телефона правила не довіряють.
+          body: JSON.stringify({ nickname, mode, seed, score, bestLift, delivered, cleanTrips, day, ts: { '.sv': 'timestamp' } })
+        });
+        status = res.status;
+      } catch { return; } // немає зв'язку: спробуємо наступного разу
+      if (status === 429 || status >= 500) return;
+      // Прийнято або відхилено правилами: удруге не надсилаємо. Таблицю читаємо знову, бо за цей час вона могла змінитися.
+      const local = this.getLocal();
+      const same = local.find(r => r.ts === rec.ts && r.mode === mode && r.seed === seed && r.nickname === nickname && r.score === score);
+      if (same) { delete same.pending; same.sent = true; this.saveLocal(local); }
+    }
   },
   async submit(rec) {
     if (!this.isRealistic(rec)) return false;
@@ -121,36 +133,28 @@ const LeaderboardService = {
     const local = this.getLocal();
     const idx = local.findIndex(r => r.mode === entry.mode && r.nickname.toLowerCase() === nick.toLowerCase() && (r.seed === entry.seed || !entry.seed));
     let isNewLocal = false;
-    let improvesSeedBest = true; // чи варто слати результат у хмару
     if (idx >= 0) {
       if (entry.score > local[idx].score) { local[idx] = entry; isNewLocal = true; }
-      else improvesSeedBest = false;
     } else {
-      const bestSameNick = local.find(r => !this.isDemoRecord(r) && r.mode === entry.mode && r.nickname.toLowerCase() === nick.toLowerCase());
+      const bestSameNick = local.find(r => r.mode === entry.mode && r.nickname.toLowerCase() === nick.toLowerCase());
       if (!bestSameNick || entry.score > bestSameNick.score) isNewLocal = true;
       local.push(entry);
     }
+    // У хмару йде найкращий результат гравця в цій зміні, лише раз і лише з очками, щоб не засмічувати базу.
+    const best = idx >= 0 ? local[idx] : entry;
+    if (this.isCloud && best.score > 0 && !best.sent) best.pending = true;
     this.saveLocal(local);
-
-    // У хмару йде лише новий найкращий результат гравця в цій зміні й лише з очками, щоб не засмічувати базу.
-    if (this.isCloud && improvesSeedBest && entry.score > 0) {
-      // Час ставить сервер Firebase: годиннику телефона правила не довіряють.
-      this.pendingSubmit = fetchWithTimeout(`${this.baseUrl()}/scores/${entry.mode}.json`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ ...entry, ts: { '.sv': 'timestamp' } })
-      }).catch(() => {});
-    }
+    if (this.isCloud) this.flushPending();
     return isNewLocal;
   }
 };
 
-// Власний рекорд гравця в режимі або null. Вигадані гравці не мають ts, тому тезка не отримає чужий рекорд
+// Власний рекорд гравця в режимі або null
 function getOwnBest(mode, nickname) {
   try {
     const nick = nickname.trim().slice(0, 16).toLowerCase();
     const scores = LeaderboardService.getLocal()
-      .filter(r => r.ts && r.score > 0 && r.mode === mode && r.nickname.toLowerCase() === nick)
+      .filter(r => r.score > 0 && r.mode === mode && r.nickname.toLowerCase() === nick)
       .map(r => r.score);
     return scores.length ? Math.max(...scores) : null;
   } catch { return null; } // пошкоджена таблиця в пам'яті не має ховати звіт
