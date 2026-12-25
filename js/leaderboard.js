@@ -180,7 +180,7 @@ async function renderLeaderboardModal() {
   const listEl = document.getElementById('leaderboardList');
 
   const activeSeed = getLbSeed();
-  document.getElementById('lbScopeSeed').textContent = activeSeed === getDailyCode() ? 'Зміна дня' : 'Ця зміна';
+  document.getElementById('lbScopeSeed').textContent = currentLbTab === 'shift' && activeSeed === getDailyCode() ? 'Зміна дня' : 'Ця зміна';
 
   listEl.innerHTML = '<div class="lb-note">Завантаження рейтингу...</div>';
   const filtered = await LeaderboardService.fetchRecords(currentLbTab, currentLbScope === 'seed' ? activeSeed : null);
@@ -189,17 +189,18 @@ async function renderLeaderboardModal() {
   const myNick = (playerNickname || '').trim().toLowerCase();
   document.getElementById('lbPlayerSummary').textContent = playerNickname ? `Твій нік: ${playerNickname}` : 'Нікнейм ще не вказано';
 
+  // Бліц поки не має спільної таблиці. Кажемо це й тоді, коли рекордів ще немає
+  const localNote = RATING_MODES.includes(currentLbTab) ? '' : '<div class="lb-note">Спільного рейтингу бліцу ще немає. Це результати з цього пристрою.</div>';
   if (filtered.length === 0) {
     const emptyText = isOffline ? 'Спільний рейтинг зараз недоступний.'
       : currentLbScope === 'seed' ? 'У цій зміні ще немає записів. Твій може бути першим!'
       : 'Записів ще немає. Перше місце вільне!';
-    listEl.innerHTML = `<div class="lb-note">${emptyText}</div>`;
+    listEl.innerHTML = `${localNote}<div class="lb-note">${emptyText}</div>`;
     return;
   }
 
   // Без зв'язку показуємо результати з цього телефона, але прямо про це кажемо.
-  const offlineNote = isOffline ? '<div class="lb-note">Спільний рейтинг зараз недоступний. Це результати з цього пристрою.</div>'
-    : !RATING_MODES.includes(currentLbTab) ? '<div class="lb-note">Спільного рейтингу бліцу ще немає. Це результати з цього пристрою.</div>' : '';
+  const offlineNote = isOffline ? '<div class="lb-note">Спільний рейтинг зараз недоступний. Це результати з цього пристрою.</div>' : localNote;
   listEl.innerHTML = offlineNote + filtered.map((r, i) => {
     const isMe = myNick && r.nickname.toLowerCase() === myNick;
     const dayPart = r.mode === 'career' ? `, день ${r.day}` : '';

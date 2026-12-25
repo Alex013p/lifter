@@ -39,7 +39,7 @@ function startLesson() {
 
 function finishLesson(skipped) {
   coach.lesson = null;
-  coach.note = skipped ? null : { ...LESSON_TEXTS.done(), ttl: 5 };
+  coach.note = skipped ? null : { ...LESSON_TEXTS.done(Boolean(getNextShaftOffer())), ttl: 5 };
   coach.gap = HINT_GAP;
   lessonPassed = true;
   lsSet(LS_TUT, '1');

@@ -834,7 +834,15 @@ def main():
         t.check('Валіза механіка зменшує поломки, а змащені двері заспокоюють тих, хто сів', upg == {'rate': [0.8, 0.6, 0.4], 'board': [9.5, 12.5, 18.5]}, str(upg))
 
         # --- Бліц: хвилина, три ліфти одразу, одна подія, рекорд лише на пристрої
-        page = new_page(); open_game(page); page.click('#btnStartBlitz')
+        page = new_page(); open_game(page); page.evaluate("openLeaderboard('blitz')"); page.wait_for_function("!leaderboardList.textContent.includes('Завантаження')", polling=100)
+        text = page.inner_text('#leaderboardList')
+        t.check('Порожня таблиця бліцу теж каже, що спільного рейтингу немає', 'Спільного рейтингу бліцу ще немає' in text and 'Перше місце вільне' in text, text)
+        page.evaluate("async () => { closeLeaderboard(); startDailyShift(); openLeaderboard('blitz', 'seed'); }")
+        t.check('«Зміна дня» в таблиці - лише про спринт', page.inner_text('#lbScopeSeed') == 'Ця зміна', page.inner_text('#lbScopeSeed'))
+        page.evaluate("() => { closeLeaderboard(); returnToMenu(); }"); page.click('#btnStartBlitz')
+        notes = page.evaluate('''() => ['blitz', 'shift'].map(mode => { startGame(mode); startLesson(); state.delivered = 1; updateCoach(0); return coachDesc.textContent; })''')
+        t.check('Урок у бліці не радить купувати шахти', notes == ['Купуй за них кращі ліфти.', 'Купуй за них нові шахти й кращі ліфти.'], str(notes))
+        page.evaluate("() => { finishLesson(true); returnToMenu(); }"); page.click('#btnStartBlitz')
         got = page.evaluate("[state.mode, state.timeLeft, state.shafts.filter(s => !s.locked && s.brandId === 'sovlift').length, document.getElementById('hudTimer').textContent, state.dailyDay]")
         t.check('Бліц: хвилина на годиннику і три ліфти працюють одразу', got == ['blitz', 60, 3, '01:00', None], str(got))
         runs = []
