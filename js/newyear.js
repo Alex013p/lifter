@@ -57,8 +57,12 @@ function paintSnow(c, T, x, y, w, h) {
 function paintNewYearRoof(c, T) {
   if (!newYear) return;
   const { roofH } = layout, tree = getRoofTree();
-  for (let s = 0; s < state.shafts.length; s++) if (getShaftW(s) > 16) paintSnow(c, T, getShaftX(s) + 3, 9, getShaftW(s) - 6, 5);
-  paintSnow(c, T, 0, roofH - 6, layout.w, 4);
+  for (let s = 0; s < state.shafts.length; s++) {
+    if (getShaftW(s) < 16) continue;
+    const room = getMachineRoom(s);
+    paintSnow(c, T, room.x - 1, room.y + 1, room.w + 2, 5);
+  }
+  paintSnow(c, T, 0, roofH - 4, layout.w, 4);
   if (tree) {
     const pic = lookPics.get('roof');
     const shaded = getSprite(`roof${T.grade}`, pic.width, pic.height, 1, q => {

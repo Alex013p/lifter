@@ -52,10 +52,10 @@ for b in 'sovlift huinyan otis schindler kone'.split():
         Image.open(f'{S}lifts/{b}-in{i}.png').convert('RGB').save(f'{O}{b}-in{i}.webp',quality=80,method=6)
         Image.open(f'{S}lifts/{b}-fr{i}.png').save(f'{O}{b}-frame{i}.webp',quality=82,method=6)
     Image.open(f'{S}lifts/{b}-door.png').save(f'{O}{b}-door.webp',quality=84,method=6)
-for n in('shaft0','shaft1','shaft2','basement','pit'):
+for n in('shaft','basement','pit'):
     if not os.path.exists(f'{S}lifts/{n}.png'): continue
     im=Image.open(f'{S}lifts/{n}.png').convert('RGB')
-    if n!='basement': im=im.point(lambda v:min(255,int(255*(v/255)**.72*1.12)))
+    if n=='pit': im=im.point(lambda v:min(255,int(255*(v/255)**.72*1.12)))
     im.save(f'{O}{n}.webp',quality=76,method=6)
 if os.path.exists(f'{S}lifts/ny-basement.png'): Image.open(f'{S}lifts/ny-basement.png').convert('RGB').save(f'{O}ny/basement.webp',quality=76,method=6)
 if os.path.exists(f'{S}newyear/roof-amb.png'):
