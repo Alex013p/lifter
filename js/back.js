@@ -65,6 +65,7 @@ window.addEventListener('hashchange', () => {
 for (const type of ['click', 'keydown']) document.addEventListener(type, () => setTimeout(syncBackGuard), true);
 
 // Дзвінок чи інший застосунок: гра чекає на паузі, а не біжить одразу після повернення
-document.addEventListener('visibilitychange', () => {
+function pauseIfHidden() {
   if (document.hidden && state && !state.isDemo && !state.gameOver && !state.paused && !state.cardOffer) togglePause(false);
-});
+}
+document.addEventListener('visibilitychange', pauseIfHidden);

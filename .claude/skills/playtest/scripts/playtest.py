@@ -780,6 +780,13 @@ def main():
         page.click('#btnMenuFromPause'); page.wait_for_timeout(200)
         t.check('Недограний виклик друга у спринті лишається в меню', page.is_visible('#seedChallengeBanner') and page.evaluate('incomingChallenge.duel.score === 900'))
         page.evaluate('() => { __hide(true); __hide(false); }'); t.check('У меню згортання паузи не вмикає', not page.is_visible('#pauseOverlay'))
+        page.evaluate("location.hash = '#shift=QWER'"); page.wait_for_timeout(450); page.click('#btnStartShift')
+        page.click('#btnPause'); page.click('#btnRestartFromPause'); page.wait_for_timeout(600); page.click('#btnRestartFromPause')
+        page.click('#btnPause'); page.click('#btnMenuFromPause'); page.wait_for_timeout(200)
+        t.check('Зміна з посилання без рахунку теж лишається в меню', page.evaluate("incomingChallenge && incomingChallenge.seed === 'QWER'"))
+        page.click('#btnClearSeed'); page.click('#btnStartCareer'); page.evaluate('() => { state.day = 3; offerDayCards(); }'); page.wait_for_timeout(700)
+        page.click('#cardsList button'); page.evaluate('() => { __hide(true); }'); page.wait_for_timeout(700); page.evaluate('() => { __hide(false); }')
+        t.check('Гру згорнули одразу після вибору картки: вона теж чекає на паузі', page.is_visible('#pauseOverlay') and not page.evaluate('Boolean(state.cardOffer)'))
 
         # --- Чесність дуелей
         for mode, seconds in (('shift', 179), ('career', 300)):
