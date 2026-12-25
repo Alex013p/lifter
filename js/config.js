@@ -1,7 +1,7 @@
 // =========================================================================
 // 0. CLOUD LEADERBOARD CONFIG (Optional Firebase Realtime DB REST URL)
 // =========================================================================
-const GAME_VERSION = '6.7.0';
+const GAME_VERSION = '6.7.1';
 const PUBLIC_URL = 'https://alex013p.github.io/lifter/';
 const FIREBASE_DB_URL = ''; // Вставте URL Firebase Realtime DB (напр. https://your-app-default-rtdb.europe-west1.firebasedatabase.app)
 
@@ -193,7 +193,7 @@ const OSBB_EVENTS = [
 const CAREER_LATE = {
   afterDay: 8,
   intervalStep: 0.03,   // на стільки секунд щодня частіше з'являються пасажири
-  intervalMin: 0.70,    // частіше вже не буде: на поверхах просто не лишиться місця
+  intervalMin: 1.00,    // частіше вже не буде: інакше на поверхах не лишається місця й людей неможливо встигнути забрати
   wearPerDay: 0.004,    // на стільки щодня росте шанс поломки на поверх, однаково для всіх ліфтів
   eventGapMin: 18,      // пауза між подіями: разом із тривалістю виходить дві події за день
   eventGapSpread: 9
