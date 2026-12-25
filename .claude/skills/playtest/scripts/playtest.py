@@ -281,6 +281,13 @@ def main():
         t.check('На екранах немає справжніх марок ліфтів і перемикача назв', not brands and page.locator('#chkSafeNames').count() == 0, ', '.join(brands))
         t.check('Старі записи рейтингу показують нинішні назви ліфтів', all(rows.count(n) == 2 for n in ('Вжух Про', 'Шеф-700', 'Сяйво Люкс')) and '<b>x</b>' in rows, rows)
 
+        # --- Звертання: лише на «ти». Дивимося самі файли, бо частину текстів видно тільки в рідкісну мить
+        formal = []
+        for f in [ROOT / 'index.html', *sorted((ROOT / 'js').glob('*.js'))]:
+            text = re.sub(r'<!--.*?-->|/\*.*?\*/|(?<!:)//[^\n]*', '', f.read_text(encoding='utf-8'), flags=re.S)
+            formal += [f'{f.name}: {w}' for w in re.findall(r"(?i)\b(?:ви|вас|вам|вами|ваш\w*|[\w']+(?:іть|йте|ьте)(?:ся)?)\b", text) if w.lower() != 'навіть']
+        t.check('Гра звертається до гравця лише на «ти»', not formal, ', '.join(formal))
+
         # --- Урок і підказки: __frame - один кадр справжнього циклу, час рухає тест
         page = new_page(); page.goto(url + '#shift=ABCD', wait_until='load')
         page.fill('#nicknameInput', 'Новачок')
@@ -547,6 +554,15 @@ def main():
         } return bad; }""")
         t.check('Картки не повторюються два дні поспіль, а перші дні без найважчих', not offers, str(offers[:3]))
         t.check('Екран карток без помилок у консолі', not page.errors, '; '.join(page.errors))
+
+        upg = page.evaluate("""() => {
+          state = createState('career', { seed: 'UPG', day: 12 }); state.card = null;
+          const rate = lvl => { state.upgrades.toolkit = lvl; return getBreakdownRate(BRAND_MAP.sovlift); };
+          const board = lvl => { state.upgrades.doors = lvl; const s = state.shafts[0]; s.passengers = []; state.waitingByFloor[4] = [];
+            spawnPassenger({ fromFloor: 4, toFloor: 1, arch: 'manager', bobPhase: 0 }); state.waitingByFloor[4][0].patience = 5; arriveAtFloor(s, 4); return s.passengers[0].patience; };
+          return { rate: [1, 2, 3].map(l => +(rate(l) / rate(0)).toFixed(2)), board: [0, 1, 3].map(board) };
+        }""")
+        t.check('Валіза механіка зменшує поломки, а змащені двері заспокоюють тих, хто сів', upg == {'rate': [0.8, 0.6, 0.4], 'board': [9.5, 12.5, 18.5]}, str(upg))
 
         # --- Посилання
         page = new_page(); open_game(page, '#shift=ABCD&beat=100%:500')
