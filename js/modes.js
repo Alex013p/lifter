@@ -29,11 +29,11 @@ function renderModeInfo() {
 
 // Що гравець уже має в цьому режимі або що кинув виклик друг
 function getModeLed(save) {
-  const progress = save ? `День ${save.day}, ${save.coins} ₴, ${save.hearts} ♥` : '';
   if (incomingChallenge && incomingChallenge.mode === shownMode) {
-    return progress || (incomingChallenge.duel ? `Виклик: побий ${incomingChallenge.duel.score}` : 'Виклик друга');
+    const { duel } = incomingChallenge, goal = duel ? `Виклик: побий ${duel.score}` : 'Виклик друга';
+    return save ? `${goal}, день ${save.day}` : goal;
   }
-  if (shownMode === 'career') return progress || 'Починаєш із дня 1';
+  if (shownMode === 'career') return save ? `День ${save.day}, ${save.coins} ₴, ${save.hearts} ♥` : 'Починаєш із дня 1';
   const best = getOwnBest(shownMode, playerNickname);
-  return best ? `Твій рекорд ${best}` : 'Рекорду ще немає';
+  return `${SHIFT_DURATION / 60} хвилини, ${best ? `рекорд ${best}` : 'рекорду ще немає'}`;
 }

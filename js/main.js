@@ -31,8 +31,9 @@ document.getElementById('btnResetCareerSave').addEventListener('click', () => {
   if (!confirmCareerReset()) return;
   clearCareerSave(getCareerStartPlan().careerSlot);
   refreshMenu();
-  renderModeInfo();
-  showToast("Прогрес кар'єри скинуто");
+  closeModeInfo(); // вікно без цієї кнопки нижче, і «Їдемо» опинилася б просто під пальцем
+  ignoreTaps('startModal');
+  showToast(incomingChallenge ? 'Прогрес у виклику скинуто' : "Прогрес кар'єри скинуто", true);
 });
 
 document.getElementById('btnModeClose').addEventListener('click', () => { if (takeWindowTap()) closeModeInfo(); });

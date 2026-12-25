@@ -472,8 +472,14 @@ def main():
         page.evaluate('() => { state.day = 6; state.timeElapsed = 5 * CAREER_DAY_DURATION; commitCareerCheckpoint(); saveCareerProgress(); returnToMenu(); }')
         page.tap('#btnStartCareer'); page.dblclick('#btnResetCareerSave')
         t.check('«Почати кар’єру заново» перепитує, подвійний дотик не стирає прогрес', page.evaluate('loadCareerSave().day === 6'))
-        page.wait_for_timeout(600); page.click('#btnResetCareerSave')
-        t.check('Друге натискання стирає кар’єру', page.evaluate('loadCareerSave() === null') and not page.is_visible('#btnResetCareerSave') and page.inner_text('#btnModeGo') == 'Їдемо' and 'дня 1' in page.inner_text('#modeLed').lower())
+        go = page.locator('#btnModeGo').bounding_box(); x, y = go['x'] + go['width'] / 2, go['y'] + go['height']
+        for dy in (4, 30):  # одразу під «Їдемо» і по самому напису
+            for _ in range(6): page.touchscreen.tap(x, y + dy); page.wait_for_timeout(300)
+        t.check('Швидка серія дотиків під «Їдемо» не стирає кар’єру й не починає гру', page.evaluate('state.isDemo && loadCareerSave().day === 6'))
+        page.wait_for_timeout(600); page.click('#btnResetCareerSave'); page.touchscreen.tap(x, y)
+        t.check('Друге натискання стирає кар’єру й повертає в меню', page.evaluate('loadCareerSave() === null && state.isDemo') and not page.is_visible('#modeModal'))
+        page.wait_for_timeout(450); page.tap('#btnStartCareer')
+        t.check('Стерта кар’єра починається з дня 1', page.inner_text('#btnModeGo') == 'Їдемо' and 'дня 1' in page.inner_text('#modeLed').lower() and not page.is_visible('#btnResetCareerSave'))
 
         # --- «Спринт» і «Кар'єра» спершу пояснюють режим, гру починає лише «Їдемо»
         bad = []
@@ -1012,6 +1018,7 @@ def main():
                 page = new_page(newcomer=newcomer); page.goto(url + hash_, wait_until='load')
                 got = page.evaluate("[incomingChallenge, menuNotice.classList.contains('hidden'), location.hash, toastContainer.textContent, leagueInvite]")
                 if got != [None, True, '', text, None]: bad.append(f'{hash_}: {got}')
+                if page.evaluate("toastContainer.getBoundingClientRect().bottom > document.querySelector('.menu-console').getBoundingClientRect().top"): bad.append(f'{hash_}: напис закриває кнопки')
                 page.click('#btnStartShift')
                 if not page.evaluate("state.mode === 'shift' && !state.duel") or page.errors: bad.append(f'{hash_}: не спринт; ' + '; '.join(page.errors))
                 page.context.close()
@@ -1288,7 +1295,7 @@ def main():
         t.check('Кнопка міняє ліфт саме у своїй шахті, дві різні можна натиснути поспіль', page.evaluate(brands) == 'schindler,huinyan,huinyan', page.evaluate(brands))
         page.wait_for_timeout(950); page.evaluate("() => { installLift(0, 'kone'); updateHUD(); }")
         t.check('Під найкращим ліфтом купувати вже нічого', 'Найкращий' in page.inner_text('[data-buy-next="0"]') and page.is_disabled('[data-buy-next="0"]') and not page.errors, '; '.join(page.errors))
-        page = new_page(viewport=SMALL); open_game(page); page.click('#btnStartShift'); page.evaluate("() => { for (const s of state.shafts) Object.assign(s, { locked: false, brandId: 'sovlift' }); }"); give(5000); page.wait_for_timeout(650)  # «Їдемо» натиснуто над кнопками ліфтів, швидкий дотик слідом не купує
+        page = new_page(viewport=SMALL); open_game(page); page.click('#btnStartShift'); page.evaluate("() => { for (const s of state.shafts) Object.assign(s, { locked: false, brandId: 'sovlift' }); placeShafts(); }"); give(5000); page.wait_for_timeout(650)  # «Їдемо» натиснуто над кнопками ліфтів, швидкий дотик слідом не купує
         for i in range(3): press(i)
         t.check('Три ліфти купуються трьома дотиками поспіль', page.evaluate(brands) == 'huinyan,huinyan,huinyan' and page.evaluate('!state.paused') and not page.errors, page.evaluate(brands))
         for vp in (SMALL, PHONE, {'width': 412, 'height': 915}):  # ремонт на першому поверсі, а палець потроху сповзає на кнопку
