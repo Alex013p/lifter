@@ -16,9 +16,9 @@
   <meta name="twitter:card" content="summary_large_image" />
   <link rel="preload" href="fonts/unbounded-cyrillic.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="preload" href="fonts/manrope-cyrillic.woff2" as="font" type="font/woff2" crossorigin>
-  <link rel="stylesheet" href="css/style.css?v=7.22.1">
-  <link rel="stylesheet" href="css/tailwind.css?v=7.22.1">
-  <link rel="stylesheet" href="css/panel.css?v=7.22.1">
+  <link rel="stylesheet" href="css/style.css?v=7.22.2">
+  <link rel="stylesheet" href="css/tailwind.css?v=7.22.2">
+  <link rel="stylesheet" href="css/panel.css?v=7.22.2">
 </head>
 <body class="in-menu flex flex-col h-[100dvh] w-screen overflow-hidden select-none">
 
@@ -98,6 +98,7 @@
           </div>
           <button id="btnMenuFromPause" class="key">Головне меню</button>
         </div>
+        <p id="pauseCareerNote" class="hidden fine-print">Вийдеш із гри - день почнеться з ранку, але втрачені серця не повернуться.</p>
         <p id="pauseSeedInfo" class="fine-print"></p>
       </div>
     </div>
@@ -177,10 +178,10 @@
           <button id="btnStartDaily" class="ride ride-daily is-lit"><span>Їдемо</span><small id="mainStartLabel"></small></button>
         </div>
         <div class="dial-side">
-          <button id="btnStartShift" class="ride ride-shift"><i class="ride-person"><img src="img/look/courier-menu.webp?v=7.22.1" alt="" draggable="false"></i><span>Спринт</span></button>
+          <button id="btnStartShift" class="ride ride-shift"><i class="ride-person"><img src="img/look/courier-menu.webp?v=7.22.2" alt="" draggable="false"></i><span>Спринт</span></button>
         </div>
         <div class="dial-side">
-          <button id="btnStartCareer" class="ride ride-career"><i class="ride-person"><img src="img/look/builder-menu.webp?v=7.22.1" alt="" draggable="false"></i><span>Кар'єра</span></button>
+          <button id="btnStartCareer" class="ride ride-career"><i class="ride-person"><img src="img/look/builder-menu.webp?v=7.22.2" alt="" draggable="false"></i><span>Кар'єра</span></button>
         </div>
       </div>
       <p id="nicknameError" role="alert" class="hidden">Щоб почати гру, потрібен нікнейм</p>
@@ -351,31 +352,31 @@
   <!-- TOAST -->
   <div id="toastContainer" class="fixed bottom-24 left-1/2 -translate-x-1/2 z-[70] pointer-events-none"></div>
 
-  <script src="js/config.js?v=7.22.1"></script>
-  <script src="js/timeline.js?v=7.22.1"></script>
-  <script src="js/audio.js?v=7.22.1"></script>
-  <script src="js/music.js?v=7.22.1"></script>
-  <script src="js/leaderboard.js?v=7.22.1"></script>
-  <script src="js/save.js?v=7.22.1"></script>
-  <script src="js/daily.js?v=7.22.1"></script>
-  <script src="js/league.js?v=7.22.1"></script>
-  <script src="js/album.js?v=7.22.1"></script>
-  <script src="js/stats.js?v=7.22.1"></script>
-  <script src="js/state.js?v=7.22.1"></script>
-  <script src="js/cards.js?v=7.22.1"></script>
-  <script src="js/engine.js?v=7.22.1"></script>
-  <script src="js/newyear.js?v=7.22.1"></script>
-  <script src="js/scene.js?v=7.22.1"></script>
-  <script src="js/actors.js?v=7.22.1"></script>
-  <script src="js/render.js?v=7.22.1"></script>
-  <script src="js/input.js?v=7.22.1"></script>
-  <script src="js/hud.js?v=7.22.1"></script>
-  <script src="js/liftbar.js?v=7.22.1"></script>
-  <script src="js/shop.js?v=7.22.1"></script>
-  <script src="js/tutorial.js?v=7.22.1"></script>
-  <script src="js/protocol.js?v=7.22.1"></script>
-  <script src="js/flow.js?v=7.22.1"></script>
-  <script src="js/modes.js?v=7.22.1"></script>
-  <script src="js/main.js?v=7.22.1"></script>
+  <script src="js/config.js?v=7.22.2"></script>
+  <script src="js/timeline.js?v=7.22.2"></script>
+  <script src="js/audio.js?v=7.22.2"></script>
+  <script src="js/music.js?v=7.22.2"></script>
+  <script src="js/leaderboard.js?v=7.22.2"></script>
+  <script src="js/save.js?v=7.22.2"></script>
+  <script src="js/daily.js?v=7.22.2"></script>
+  <script src="js/league.js?v=7.22.2"></script>
+  <script src="js/album.js?v=7.22.2"></script>
+  <script src="js/stats.js?v=7.22.2"></script>
+  <script src="js/state.js?v=7.22.2"></script>
+  <script src="js/cards.js?v=7.22.2"></script>
+  <script src="js/engine.js?v=7.22.2"></script>
+  <script src="js/newyear.js?v=7.22.2"></script>
+  <script src="js/scene.js?v=7.22.2"></script>
+  <script src="js/actors.js?v=7.22.2"></script>
+  <script src="js/render.js?v=7.22.2"></script>
+  <script src="js/input.js?v=7.22.2"></script>
+  <script src="js/hud.js?v=7.22.2"></script>
+  <script src="js/liftbar.js?v=7.22.2"></script>
+  <script src="js/shop.js?v=7.22.2"></script>
+  <script src="js/tutorial.js?v=7.22.2"></script>
+  <script src="js/protocol.js?v=7.22.2"></script>
+  <script src="js/flow.js?v=7.22.2"></script>
+  <script src="js/modes.js?v=7.22.2"></script>
+  <script src="js/main.js?v=7.22.2"></script>
 </body>
 </html>
