@@ -45,7 +45,8 @@ const LOOK_NAMES = [
   ...LOOK_BRANDS.flatMap(b => ['in0', 'in1', 'in2', 'frame0', 'frame1', 'frame2', 'door'].map(p => `${b}-${p}`)),
   'basement', 'pit',
   ...['lamp', 'low', 'high', 'side'].flatMap(l => LOOK_FLOORS.map(f => `floor${f}-${l}`)),
-  ...LOOK_PEOPLE.map(a => `${a}-rim`)
+  ...LOOK_PEOPLE.map(a => `${a}-rim`),
+  ...(newYear ? ['roof', 'roof-gl0', 'roof-gl1', ...LOOK_FLOORS.flatMap(f => [`floor${f}-gl0`, `floor${f}-gl1`])] : [])
 ];
 const LOOK_REPAINT_MS = 700; // на повільній мережі тло оновлюється так часто, доки не довантажиться все
 const lookPics = new Map();
@@ -57,7 +58,7 @@ function loadLook() {
     const done = () => { if (--lookWaiting === 0) loadCabLook(LOOK_PEOPLE); };
     img.onload = () => { lookPics.set(name, img); backdrop.stale = true; done(); };
     img.onerror = done; // без картинки гра йде далі, лише простіша
-    img.src = `img/look/${name}.webp?v=${GAME_VERSION}`;
+    img.src = getLookUrl(name);
   }
 }
 
@@ -67,7 +68,7 @@ function loadCabLook(people) {
     if (lookPics.has(name)) continue;
     const img = new Image();
     img.onload = () => lookPics.set(name, img);
-    img.src = `img/look/${name}.webp?v=${GAME_VERSION}`;
+    img.src = getLookUrl(name);
   }
 }
 
@@ -77,7 +78,7 @@ function loadRareLook(arch) {
     if (lookPics.has(name)) continue;
     const img = new Image();
     img.onload = () => lookPics.set(name, img);
-    img.src = `img/look/${name}.webp?v=${GAME_VERSION}`;
+    img.src = getLookUrl(name);
   }
   loadCabLook([arch]);
 }
@@ -338,6 +339,7 @@ function paintRoof(c, T) {
     }
   }
   c.fillStyle = linGrad(c, 0, roofH - 7, 0, roofH, T.slabHi, T.slab, darken(T.slab, 0.5)); c.fillRect(0, roofH - 7, w, 7);
+  paintNewYearRoof(c, T);
 }
 
 // Фундамент: комора з консервацією й котом, а під шахтами приямки з буферами

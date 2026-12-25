@@ -80,6 +80,7 @@ function render() {
   const live = state.shafts.filter(isShaftLive);
   for (let f = 1; f <= NUM_FLOORS; f++) drawCorridorLight(f, light, live, now);
   for (const shaft of live) drawShaftLight(shaft, light, now);
+  drawNewYearRoof(light, now);
   drawEmergencyLight();
   drawRareFloor(now);
   for (let f = 1; f <= NUM_FLOORS; f++) drawWaiting(f, light, now);
@@ -98,6 +99,7 @@ function drawCorridorLight(f, light, live, now) {
 
   ctx.globalCompositeOperation = 'screen'; // додає світло, але не засвічує світле до білих плям
   if (lamp > 0.02) { ctx.globalAlpha = light.lamp * lamp; drawCorridorPic(ctx, lookPics.get(`floor${f}-lamp`), top, w, h); }
+  drawGarlandLight(f, light, now, top, w, h);
   if (state.waitingByFloor[f].some(p => getMood(p) === 2)) { // комусь уривається терпець
     ctx.globalAlpha = (reducedMotion.matches ? 0.3 : 0.22 + 0.13 * Math.sin(now * 7)) * (light.theme.light ? 0.7 : 1);
     ctx.drawImage(sideLightSprite('#ff4d5e'), 0, top, w, h);
