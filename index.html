@@ -16,32 +16,17 @@
   <meta name="twitter:card" content="summary_large_image" />
   <link rel="preload" href="fonts/unbounded-cyrillic.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="preload" href="fonts/manrope-cyrillic.woff2" as="font" type="font/woff2" crossorigin>
-  <link rel="stylesheet" href="css/style.css?v=7.14.0">
-  <link rel="stylesheet" href="css/tailwind.css?v=7.14.0">
-  <link rel="stylesheet" href="css/panel.css?v=7.14.0">
+  <link rel="stylesheet" href="css/style.css?v=7.15.0">
+  <link rel="stylesheet" href="css/tailwind.css?v=7.15.0">
+  <link rel="stylesheet" href="css/panel.css?v=7.15.0">
 </head>
 <body class="in-menu flex flex-col h-[100dvh] w-screen overflow-hidden select-none">
 
   <!-- Металева панель над будинком. У меню її не видно, на її місці назва гри -->
   <div id="hudPanel" class="metal shrink-0 w-full">
-  <!-- Гроші й магазин однією кнопкою, час, рахунок, пауза -->
+  <!-- Час, рахунок, пауза -->
   <header class="w-full px-2 sm:px-3 pt-1.5 pb-1.5">
     <div class="hud-row max-w-6xl mx-auto">
-      <button id="btnShop" class="key hud-shop" aria-label="Магазин">
-        <svg width="28" height="28" viewBox="0 0 30 30" aria-hidden="true">
-          <defs><linearGradient id="coinGrad" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#fff3b8"/><stop offset=".5" stop-color="#ffc21f"/><stop offset="1" stop-color="#d97a00"/></linearGradient></defs>
-          <circle cx="15" cy="15" r="13.5" fill="url(#coinGrad)" stroke="#a35a00" stroke-width="1.4"/>
-          <circle cx="15" cy="15" r="10" fill="none" stroke="#a35a00" stroke-opacity=".45"/>
-          <text x="15" y="20.5" text-anchor="middle" font-size="15" font-weight="800" font-family="Manrope, sans-serif" fill="#6b3600">₴</text>
-        </svg>
-        <span class="hud-shop-text">
-          <span id="hudCashPill"><span id="hudCoins">0</span></span>
-          <span class="hud-label">Магазин</span>
-        </span>
-        <span class="hud-shop-goal"><span id="shopProgressBar" style="width:0%"></span></span>
-        <span id="shopBadge" class="hidden">!</span>
-      </button>
-
       <div id="hudTimePill" class="led hud-cell hud-time">
         <span class="hud-value"><span id="hudSkyIcon"></span><span id="hudTimer">03:00</span></span>
         <span class="hud-bar"><span id="hudTimeBar" style="width:0%"></span></span>
@@ -92,29 +77,41 @@
           <button id="btnCoachClose" class="link"></button>
         </div>
       </div>
+    </div>
 
-      <!-- Пауза -->
-      <div id="pauseOverlay" class="hidden window !absolute !z-30">
-        <div class="metal console">
-          <div class="led led-line mb-3"><h2>ПАУЗА</h2><span class="truncate">Пасажири чекають</span></div>
-          <div class="flex flex-col gap-2.5">
-            <button id="btnResume" class="key key-main key-big">Продовжити</button>
-            <button id="btnRestartFromPause" class="key">↺ Почати спочатку</button>
-            <div class="grid grid-cols-2 gap-2.5">
-              <button id="btnHelp" class="key">
-                <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><path d="M9.1 9a3 3 0 0 1 5.8 1c0 2-3 3-3 3"/><path d="M12 17h.01"/></svg>
-                <span>Як грати</span>
-              </button>
-              <button id="btnMute" class="key">
-                <svg id="iconSoundOn" class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><path d="M15.54 8.46a5 5 0 0 1 0 7.07"/><path d="M19.07 4.93a10 10 0 0 1 0 14.14"/></svg>
-                <svg id="iconSoundOff" class="hidden w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><line x1="23" y1="9" x2="17" y2="15"/><line x1="17" y1="9" x2="23" y2="15"/></svg>
-                <span id="muteLabel">Звук є</span>
-              </button>
-            </div>
-            <button id="btnMenuFromPause" class="key">Головне меню</button>
+    <!-- Пульт під будинком: гроші з апгрейдами, а під кожною шахтою кнопка наступного ліфта (js/liftbar.js) -->
+    <div id="liftBar" class="metal">
+      <button id="btnShop" class="key hud-shop" aria-label="Апгрейди будинку">
+        <span class="hud-shop-text">
+          <span id="hudCashPill"><span id="hudCoins">0</span></span>
+          <span class="hud-label">Апгрейди</span>
+        </span>
+        <span class="hud-shop-goal"><span id="shopProgressBar" style="width:0%"></span></span>
+        <span id="shopBadge" class="hidden">!</span>
+      </button>
+    </div>
+
+    <!-- Пауза -->
+    <div id="pauseOverlay" class="hidden window !absolute !z-30">
+      <div class="metal console">
+        <div class="led led-line mb-3"><h2>ПАУЗА</h2><span class="truncate">Пасажири чекають</span></div>
+        <div class="flex flex-col gap-2.5">
+          <button id="btnResume" class="key key-main key-big">Продовжити</button>
+          <button id="btnRestartFromPause" class="key">↺ Почати спочатку</button>
+          <div class="grid grid-cols-2 gap-2.5">
+            <button id="btnHelp" class="key">
+              <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><path d="M9.1 9a3 3 0 0 1 5.8 1c0 2-3 3-3 3"/><path d="M12 17h.01"/></svg>
+              <span>Як грати</span>
+            </button>
+            <button id="btnMute" class="key">
+              <svg id="iconSoundOn" class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><path d="M15.54 8.46a5 5 0 0 1 0 7.07"/><path d="M19.07 4.93a10 10 0 0 1 0 14.14"/></svg>
+              <svg id="iconSoundOff" class="hidden w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><line x1="23" y1="9" x2="17" y2="15"/><line x1="17" y1="9" x2="23" y2="15"/></svg>
+              <span id="muteLabel">Звук є</span>
+            </button>
           </div>
-          <p id="pauseSeedInfo" class="fine-print"></p>
+          <button id="btnMenuFromPause" class="key">Головне меню</button>
         </div>
+        <p id="pauseSeedInfo" class="fine-print"></p>
       </div>
     </div>
   </main>
@@ -361,28 +358,29 @@
   <!-- TOAST -->
   <div id="toastContainer" class="fixed bottom-24 left-1/2 -translate-x-1/2 z-[70] pointer-events-none"></div>
 
-  <script src="js/config.js?v=7.14.0"></script>
-  <script src="js/timeline.js?v=7.14.0"></script>
-  <script src="js/audio.js?v=7.14.0"></script>
-  <script src="js/music.js?v=7.14.0"></script>
-  <script src="js/leaderboard.js?v=7.14.0"></script>
-  <script src="js/save.js?v=7.14.0"></script>
-  <script src="js/daily.js?v=7.14.0"></script>
-  <script src="js/league.js?v=7.14.0"></script>
-  <script src="js/album.js?v=7.14.0"></script>
-  <script src="js/stats.js?v=7.14.0"></script>
-  <script src="js/state.js?v=7.14.0"></script>
-  <script src="js/cards.js?v=7.14.0"></script>
-  <script src="js/engine.js?v=7.14.0"></script>
-  <script src="js/scene.js?v=7.14.0"></script>
-  <script src="js/actors.js?v=7.14.0"></script>
-  <script src="js/render.js?v=7.14.0"></script>
-  <script src="js/input.js?v=7.14.0"></script>
-  <script src="js/hud.js?v=7.14.0"></script>
-  <script src="js/shop.js?v=7.14.0"></script>
-  <script src="js/tutorial.js?v=7.14.0"></script>
-  <script src="js/protocol.js?v=7.14.0"></script>
-  <script src="js/flow.js?v=7.14.0"></script>
-  <script src="js/main.js?v=7.14.0"></script>
+  <script src="js/config.js?v=7.15.0"></script>
+  <script src="js/timeline.js?v=7.15.0"></script>
+  <script src="js/audio.js?v=7.15.0"></script>
+  <script src="js/music.js?v=7.15.0"></script>
+  <script src="js/leaderboard.js?v=7.15.0"></script>
+  <script src="js/save.js?v=7.15.0"></script>
+  <script src="js/daily.js?v=7.15.0"></script>
+  <script src="js/league.js?v=7.15.0"></script>
+  <script src="js/album.js?v=7.15.0"></script>
+  <script src="js/stats.js?v=7.15.0"></script>
+  <script src="js/state.js?v=7.15.0"></script>
+  <script src="js/cards.js?v=7.15.0"></script>
+  <script src="js/engine.js?v=7.15.0"></script>
+  <script src="js/scene.js?v=7.15.0"></script>
+  <script src="js/actors.js?v=7.15.0"></script>
+  <script src="js/render.js?v=7.15.0"></script>
+  <script src="js/input.js?v=7.15.0"></script>
+  <script src="js/hud.js?v=7.15.0"></script>
+  <script src="js/liftbar.js?v=7.15.0"></script>
+  <script src="js/shop.js?v=7.15.0"></script>
+  <script src="js/tutorial.js?v=7.15.0"></script>
+  <script src="js/protocol.js?v=7.15.0"></script>
+  <script src="js/flow.js?v=7.15.0"></script>
+  <script src="js/main.js?v=7.15.0"></script>
 </body>
 </html>
