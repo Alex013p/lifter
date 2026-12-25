@@ -175,7 +175,7 @@ function renderShopPreviews(now) {
     c.clearRect(0, 0, 64, 64);
     c.fillStyle = '#060a14';
     c.fillRect(0, 0, 64, 64);
-    drawElevatorCab(c, item.brandId, 32, 33, 48, 50, {
+    drawElevatorCab(c, item.brandId, 32, 37, 48, 50, {
       doorProgress: door, floorNum: 8, passengers: [], isBroken: false,
       arrivalPulse: item.brandId === 'kone' && door > 0.7 ? 0.85 : 0, now
     });

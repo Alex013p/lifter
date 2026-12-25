@@ -54,8 +54,19 @@ let lookWaiting = LOOK_NAMES.length;
 function loadLook() {
   for (const name of LOOK_NAMES) {
     const img = new Image();
-    img.onload = () => { lookPics.set(name, img); lookWaiting--; backdrop.stale = true; };
-    img.onerror = () => { lookWaiting--; }; // без картинки гра йде далі, лише простіша
+    const done = () => { if (--lookWaiting === 0) loadCabLook(LOOK_PEOPLE); };
+    img.onload = () => { lookPics.set(name, img); backdrop.stale = true; done(); };
+    img.onerror = done; // без картинки гра йде далі, лише простіша
+    img.src = `img/look/${name}.webp?v=${GAME_VERSION}`;
+  }
+}
+
+// Живі люди в кабіні вантажаться останніми, щоб не затримувати запуск. Доти в кабіні стоять спокійні
+function loadCabLook(people) {
+  for (const name of people.map(a => `${a}-cab`)) {
+    if (lookPics.has(name)) continue;
+    const img = new Image();
+    img.onload = () => lookPics.set(name, img);
     img.src = `img/look/${name}.webp?v=${GAME_VERSION}`;
   }
 }
@@ -68,6 +79,7 @@ function loadRareLook(arch) {
     img.onload = () => lookPics.set(name, img);
     img.src = `img/look/${name}.webp?v=${GAME_VERSION}`;
   }
+  loadCabLook([arch]);
 }
 
 const reducedMotion = window.matchMedia ? window.matchMedia('(prefers-reduced-motion: reduce)') : { matches: false };

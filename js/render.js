@@ -247,7 +247,8 @@ function drawShaftCab(shaft, now) {
     passengers: shaft.passengers.filter(p => !state.walkingIds.has(p.id)),
     isBroken: shaft.state === 'broken', brokenProg: shaft.brokenClicks / shaft.brokenClicksNeeded,
     arrivalPulse: shaft.arrivalPulse, isSelected: s === selectedShaftIdx && !state.isDemo,
-    blackoutPaused: shaft.blackoutPaused, power: cabPower[s], load: getShaftWeight(shaft), capacity: brand.weightCap, now
+    blackoutPaused: shaft.blackoutPaused, power: cabPower[s], load: getShaftWeight(shaft), capacity: brand.weightCap, now,
+    playTime: state.timeElapsed, targetFloor: shaft.targetFloor, arrivesIn: gap ? Math.abs(gap) / (brand.speed * getCardFx('speed')) : Infinity
   });
 }
 
