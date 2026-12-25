@@ -121,7 +121,7 @@ function findHints() {
 
   // У спринті, а також із єдиним ліфтом спершу вигідніша нова шахта, тому кращу кабіну радимо після неї
   const lift = getLiftOffer();
-  const shaftFirst = shaft && (state.mode === 'shift' || state.shafts.filter(s => !s.locked).length === 1);
+  const shaftFirst = shaft && (state.mode !== 'career' || state.shafts.filter(s => !s.locked).length === 1);
   if (lift && state.coins >= lift.cost && !shaftFirst) {
     out.push({ id: 'lift', kind: 'lift', action: () => openShop('lifts', lift.shaftIdx) });
   }

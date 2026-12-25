@@ -180,9 +180,11 @@
     <div class="metal console menu-console">
       <div class="led led-line"><i class="led-arrow" aria-hidden="true"></i><span id="menuLed" class="flex-1 truncate text-center"></span></div>
       <div class="menu-dial">
-        <div class="dial-side">
+        <div class="dial-side dial-pair">
           <button id="btnStartShift" class="key key-round" aria-label="Спринт, 3 хвилини">3:00</button>
           <span class="dial-label">Спринт</span>
+          <button id="btnStartBlitz" class="key key-round" aria-label="Бліц, 1 хвилина">1:00</button>
+          <span class="dial-label">Бліц</span>
         </div>
         <div class="dial-main">
           <button id="btnStartDaily" class="key key-round is-lit" aria-describedby="mainStartLabel">Їдемо</button>
@@ -234,8 +236,9 @@
         <h2 class="panel-title flex-1">Таблиця лідерів</h2>
         <button id="btnCloseLeaderboard" class="key key-close" aria-label="Закрити таблицю">✕</button>
       </div>
-      <div class="grid grid-cols-2 gap-2 mb-2 shrink-0">
+      <div class="lb-tabs">
         <button id="lbTabShift" class="key key-tab">Спринт</button>
+        <button id="lbTabBlitz" class="key key-tab">Бліц</button>
         <button id="lbTabCareer" class="key key-tab">Кар'єра</button>
         <button id="lbScopeGlobal" class="key key-tab">Зал слави</button>
         <button id="lbScopeSeed" class="key key-tab">Ця зміна</button>

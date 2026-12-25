@@ -14,6 +14,7 @@ const NUM_FLOORS = 8;
 const NUM_SHAFTS = 3;
 const SHIFT_DURATION = 180;
 const CAREER_DAY_DURATION = 75;
+const BLITZ_DURATION = 60;
 const COMBO_DURATION = 6.0;
 
 const LS_TUT = 'liftrush_tut_v6';
@@ -132,6 +133,19 @@ const OLD_LIFT_NAMES = new Map([
 ]);
 function getCurrentLiftName(name) { return OLD_LIFT_NAMES.has(name) ? BRAND_MAP[OLD_LIFT_NAMES.get(name)].name : name; }
 
+// Як режим називається в різних реченнях: на картинці й у виклику, «побий рекорд у ...», «виклик друга: ...»
+const MODE_NAMES = {
+  shift:  { name: 'Спринт', share: 'Спринт 3:00', where: 'спринті', same: 'спринт із тими самими' },
+  blitz:  { name: 'Бліц', share: 'Бліц 1:00', where: 'бліці', same: 'бліц із тими самими' },
+  career: { where: "кар'єрі", same: "кар'єра з тими самими" } // на картинці й у виклику кар'єра завжди з номером дня
+};
+// Режими, які приймає спільна база (docs/firebase.rules.json). Рекорди решти лишаються на пристрої.
+// Новий режим додавай сюди лише після того, як власник опублікує правила
+const RATING_MODES = ['shift', 'career'];
+
+// Скільки триває зміна, а в кар'єрі - один день
+function getModeDuration(mode) { return mode === 'career' ? CAREER_DAY_DURATION : mode === 'blitz' ? BLITZ_DURATION : SHIFT_DURATION; }
+
 function getBrandCost(brand, mode) { return mode === 'career' ? brand.costCareer : brand.costShift; }
 // Гра починається з однією шахтою, решту відкривають по черзі. Перше число - для стартової шахти
 const SHAFT_COSTS = { shift: [0, 80, 200], career: [0, 100, 450] };
@@ -173,7 +187,8 @@ function getUpgradeCost(upg, lvl, mode) {
 // Ранги у звіті: від найвищого до найнижчого, from - найменший рахунок для рангу
 const RANKS = {
   shift:  [{ id: 'S', from: 8500 },  { id: 'A', from: 6000 },  { id: 'B', from: 3000 }, { id: 'C', from: 0 }],
-  career: [{ id: 'S', from: 50000 }, { id: 'A', from: 20000 }, { id: 'B', from: 5000 }, { id: 'C', from: 0 }]
+  career: [{ id: 'S', from: 50000 }, { id: 'A', from: 20000 }, { id: 'B', from: 5000 }, { id: 'C', from: 0 }],
+  blitz:  [{ id: 'S', from: 2700 },  { id: 'A', from: 1900 },  { id: 'B', from: 1000 }, { id: 'C', from: 0 }]
 };
 function getRank(mode, score) { return RANKS[mode].find(r => score >= r.from); }
 function getNextRank(mode, score) { return RANKS[mode].filter(r => r.from > score).pop() || null; }
@@ -230,6 +245,19 @@ const SHIFT_PHASES = [
   { end: 140, name: 'Вечірній наплив',interval: 1.70, bias: 'evening', vip: 0.24 },
   { end: 185, name: 'ФІНАЛЬНИЙ АВРАЛ',interval: 1.35, bias: 'mixed',   vip: 0.32 }
 ];
+
+// Бліц: ціла зміна за хвилину. Усі три шахти вже працюють, перша подія раніше, а друга вже не встигає початися.
+// Ціни, чайові й штраф за втраченого ті самі, що у спринті
+const BLITZ_PHASES = [
+  { end: 20, name: 'Ранковий виїзд',  interval: 1.90, bias: 'morning', vip: 0.15 },
+  { end: 40, name: 'Вечірній наплив', interval: 1.70, bias: 'evening', vip: 0.22 },
+  { end: 65, name: 'ФІНАЛЬНИЙ АВРАЛ', interval: 1.35, bias: 'mixed',   vip: 0.32 }
+];
+const BLITZ_EVENT_AT = 22;
+// Без блекауту: він на чверть бліцу спинив би два ліфти з трьох, і грати було б нічим
+const BLITZ_EVENTS = ['vip_wave', 'delivery'];
+// З якими ліфтами починається гра, null - шахту ще зачинено
+const START_LIFTS = { shift: ['sovlift', null, null], career: ['sovlift', null, null], blitz: ['sovlift', 'sovlift', 'sovlift'] };
 
 const OSBB_EVENTS = [
   { id: 'blackout', iconKey: 'bolt',  title: 'МІНІБЛЕКАУТ',    sub: 'Чайові ×1.5 • Працює 1 ліфт', color: '#f59e0b', dur: 15 },

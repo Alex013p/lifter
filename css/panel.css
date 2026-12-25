@@ -173,6 +173,11 @@ body:not(.sky-light) #hudPanel { --metal-hi: #a9afba; --metal: #858c99; --metal-
 .dial-main .key-round { font-size: 23px; text-transform: uppercase; }
 .dial-label { margin-top: 8px; font-weight: 800; font-size: 14px; line-height: 1.2; text-align: center; white-space: nowrap; }
 .dial-main .dial-label { margin-top: 11px; }
+/* Спринт і бліц - дві менші кнопки одна під одною, разом такі заввишки, як велика */
+.dial-pair { padding-top: 0; }
+.dial-pair .key-round { width: 60px; height: 60px; font-size: 15px; }
+.dial-pair .dial-label { margin-top: 5px; }
+.dial-pair .dial-label + .key-round { margin-top: 7px; }
 .dial-side .link { margin-bottom: -22px; min-height: 44px; padding: 0 4px; white-space: nowrap; }
 #btnResetCareerSave.is-asking { color: #a3141f; }
 #nicknameError { margin-bottom: 6px; font-weight: 800; font-size: 14px; color: #a3141f; }
@@ -189,6 +194,9 @@ body:not(.sky-light) #hudPanel { --metal-hi: #a9afba; --metal: #858c99; --metal-
   .dial-side { padding-top: 16px; }
   .dial-side .link { margin-bottom: -14px; }
   .dial-side .key-round { font-size: 14px; }
+  .dial-pair { padding-top: 0; }
+  .dial-pair .key-round { width: 50px; height: 50px; font-size: 13px; }
+  .dial-pair .dial-label { margin-top: 4px; }
   .dial-main .key-round { font-size: 20px; }
   .menu-wall { padding-top: 34px; }
   .menu-notice { width: 62%; max-width: 250px; padding: 13px 12px 8px; font-size: 13px; line-height: 1.3; }
@@ -267,6 +275,9 @@ body:not(.sky-light) #hudPanel { --metal-hi: #a9afba; --metal: #858c99; --metal-
 .lamps i.is-on { border-color: var(--amber-dark); background: var(--amber); box-shadow: 0 0 6px rgba(255, 176, 46, 0.9); }
 
 /* ---------- Таблиця лідерів ---------- */
+.lb-tabs { flex: none; display: grid; grid-template-columns: repeat(6, 1fr); gap: 8px; margin-bottom: 8px; }
+.lb-tabs .key { grid-column: span 2; padding-inline: 4px; }
+.lb-tabs [id^='lbScope'] { grid-column: span 3; }
 .lb-row { display: flex; align-items: center; gap: 10px; padding: 9px 12px; border-bottom: 1px solid rgba(255, 163, 71, 0.2); }
 .lb-row.is-me { background: rgba(255, 163, 71, 0.16); }
 .lb-place, .lb-score { flex: none; font-family: 'JetBrains Mono', monospace; font-weight: 800; font-size: 17px; }

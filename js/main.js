@@ -1,10 +1,13 @@
 // =========================================================================
 // 12. UI EVENT LISTENERS & MAIN ANIMATION LOOP
 // =========================================================================
-function startSprint() {
-  const challenge = incomingChallenge && incomingChallenge.mode === 'shift' ? incomingChallenge : null;
-  startGame('shift', challenge ? { seed: challenge.seed, duel: challenge.duel } : {});
+// Спринт або бліц. Якщо друг кликав саме в цей режим, береться його зміна
+function startTimed(mode) {
+  const challenge = incomingChallenge && incomingChallenge.mode === mode ? incomingChallenge : null;
+  startGame(mode, challenge ? { seed: challenge.seed, duel: challenge.duel } : {});
 }
+function startSprint() { startTimed('shift'); }
+function startBlitz() { startTimed('blitz'); }
 function startCareer() {
   const { careerSlot, challenge, save } = getCareerStartPlan();
   startGame('career', {
@@ -14,10 +17,11 @@ function startCareer() {
   });
 }
 document.getElementById('btnStartShift').addEventListener('click', () => { sfx.init(); sfx.click(); startSprint(); });
+document.getElementById('btnStartBlitz').addEventListener('click', () => { sfx.init(); sfx.click(); startBlitz(); });
 document.getElementById('btnStartCareer').addEventListener('click', () => { sfx.init(); sfx.click(); startCareer(); });
 document.getElementById('btnStartDaily').addEventListener('click', () => {
   sfx.init(); sfx.click();
-  ({ daily: startDailyShift, shift: startSprint, career: startCareer })[getMainStart()]();
+  ({ daily: startDailyShift, shift: startSprint, blitz: startBlitz, career: startCareer })[getMainStart()]();
 });
 setInterval(() => { if (state.isDemo) { menuLedStep++; showMenuLed(); } }, 3500);
 // Гру могли лишити відкритою до наступного дня
@@ -73,6 +77,7 @@ document.getElementById('residentView').addEventListener('click', () => { if (ta
 document.getElementById('btnAlbumDaily').addEventListener('click', () => { if (takeAlbumTap()) { closeAlbum(); startDailyShift(); } });
 document.getElementById('btnCloseLeaderboard').addEventListener('click', () => { sfx.click(); closeLeaderboard(); });
 document.getElementById('lbTabShift').addEventListener('click', () => { sfx.click(); currentLbTab = 'shift'; updateLbTabStyles(); renderLeaderboardModal(); });
+document.getElementById('lbTabBlitz').addEventListener('click', () => { sfx.click(); currentLbTab = 'blitz'; updateLbTabStyles(); renderLeaderboardModal(); });
 document.getElementById('lbTabCareer').addEventListener('click', () => { sfx.click(); currentLbTab = 'career'; updateLbTabStyles(); renderLeaderboardModal(); });
 document.getElementById('lbScopeGlobal').addEventListener('click', () => { sfx.click(); currentLbScope = 'global'; updateLbTabStyles(); renderLeaderboardModal(); });
 document.getElementById('lbScopeSeed').addEventListener('click', () => { sfx.click(); currentLbScope = 'seed'; updateLbTabStyles(); renderLeaderboardModal(); });

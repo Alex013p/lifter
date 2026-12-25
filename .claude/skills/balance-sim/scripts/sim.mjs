@@ -2,6 +2,7 @@
 // Бот грає сотні змін на справжньому коді гри й показує, як працює баланс.
 //   node .claude/skills/balance-sim/scripts/sim.mjs                      спринт, усі стратегії
 //   node .claude/skills/balance-sim/scripts/sim.mjs --mode career        кар'єра
+//   node .claude/skills/balance-sim/scripts/sim.mjs --mode blitz         бліц
 //   параметри: --games 200  --skill novice|average|master  --plan none|cheap|steady|rush|otis  --days 30  --json
 //   темп гравця: --think 2.4 (секунд між командами замість звичайних для рівня)
 //   зміна дня з рідкісними сусідами: --daily (коди від 01.01.2027 замість випадкових), --daily off - ті самі зміни без них
@@ -76,16 +77,16 @@ for (const skill of skills) for (const plan of plans) {
     const rare = rows.filter(r => r.rare !== null);
     row['рідкісного довезено'] = rare.length ? `${share(rare, r => r.rare)}% із ${rare.length}` : '-';
   }
-  if (mode === 'shift') row['знайомих за зміну, із 7'] = pct(sorted(rows, r => r.met), 0.5);
+  if (mode !== 'career') row['знайомих за зміну, із 7'] = pct(sorted(rows, r => r.met), 0.5);
   row['шахта 2'] = when('shaft2');
   row['шахта 3'] = when('shaft3');
   row['Сяйво Люкс'] = when('kone');
-  if (mode === 'shift') row[`ранги ${ranks.join('/')}, %`] = ranks.map(id => share(rows, r => vm.runInContext('getRank', context)(mode, r.score).id === id)).join('/');
+  if (mode !== 'career') row[`ранги ${ranks.join('/')}, %`] = ranks.map(id => share(rows, r => vm.runInContext('getRank', context)(mode, r.score).id === id)).join('/');
   report.push(row);
 }
 if (process.argv.includes('--json')) console.log(JSON.stringify(report, null, 1));
 else {
-  console.log(`${mode === 'career' ? `Кар'єра (до дня ${maxDays}, картки: ${labels.cards[cards].label})` : 'Спринт'}: ${games} ігор на рядок, ліфти: ${tiers.join(', ')}\n`);
+  console.log(`${mode === 'career' ? `Кар'єра (до дня ${maxDays}, картки: ${labels.cards[cards].label})` : mode === 'blitz' ? 'Бліц' : 'Спринт'}: ${games} ігор на рядок, ліфти: ${tiers.join(', ')}\n`);
   const keys = Object.keys(report[0]);
   console.log(`| ${keys.join(' | ')} |\n| ${keys.map(() => '---').join(' | ')} |`);
   for (const r of report) console.log(`| ${keys.map(k => r[k]).join(' | ')} |`);

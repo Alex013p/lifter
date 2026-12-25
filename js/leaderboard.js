@@ -24,6 +24,8 @@ const LeaderboardService = {
   lastSource: 'local',
   // Надсилання результатів: таблиця чекає, доки воно скінчиться, а звіт про зміну - ні
   pendingSubmit: Promise.resolve(),
+  // Чи є в цього режиму спільна таблиця
+  isShared(mode) { return this.isCloud && RATING_MODES.includes(mode); },
   baseUrl() {
     return FIREBASE_DB_URL.trim().replace(/\/+$/, '');
   },
@@ -88,12 +90,13 @@ const LeaderboardService = {
     return [...best.values()];
   },
   async fetchRecords(mode, seedFilter = null) {
-    if (this.isCloud) await this.flushPending();
-    let records = this.isCloud ? await this.fetchCloud(mode, seedFilter) : null;
+    const isCloud = this.isShared(mode);
+    if (isCloud) await this.flushPending();
+    let records = isCloud ? await this.fetchCloud(mode, seedFilter) : null;
     if (records) {
       this.lastSource = 'cloud';
     } else {
-      this.lastSource = this.isCloud ? 'offline' : 'local';
+      this.lastSource = isCloud ? 'offline' : 'local';
       records = this.getLocal().filter(r => r.mode === mode && (!seedFilter || r.seed === seedFilter));
     }
     return this.bestPerPlayer(records)
@@ -142,9 +145,10 @@ const LeaderboardService = {
     }
     // У хмару йде найкращий результат гравця в цій зміні, лише раз і лише з очками, щоб не засмічувати базу.
     const best = idx >= 0 ? local[idx] : entry;
-    if (this.isCloud && best.score > 0 && !best.sent) best.pending = true;
+    const isCloud = this.isShared(entry.mode);
+    if (isCloud && best.score > 0 && !best.sent) best.pending = true;
     this.saveLocal(local);
-    if (this.isCloud) this.flushPending();
+    if (isCloud) this.flushPending();
     return isNewLocal;
   }
 };
@@ -194,7 +198,8 @@ async function renderLeaderboardModal() {
   }
 
   // Без зв'язку показуємо результати з цього телефона, але прямо про це кажемо.
-  const offlineNote = isOffline ? '<div class="lb-note">Спільний рейтинг зараз недоступний. Це результати з цього пристрою.</div>' : '';
+  const offlineNote = isOffline ? '<div class="lb-note">Спільний рейтинг зараз недоступний. Це результати з цього пристрою.</div>'
+    : !RATING_MODES.includes(currentLbTab) ? '<div class="lb-note">Спільного рейтингу бліцу ще немає. Це результати з цього пристрою.</div>' : '';
   listEl.innerHTML = offlineNote + filtered.map((r, i) => {
     const isMe = myNick && r.nickname.toLowerCase() === myNick;
     const dayPart = r.mode === 'career' ? `, день ${r.day}` : '';

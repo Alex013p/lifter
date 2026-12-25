@@ -7,7 +7,7 @@ const MUSIC_LEVEL = 0.85;       // загальна гучність музик�
 const MUSIC_AHEAD = 0.15;       // на скільки секунд наперед ставимо ноти
 const FINAL_SECONDS = 10;       // останні секунди спринту: пульс і біг угору
 const FINAL_RATE = 8;           // нот на секунду у фіналі, перша з кожних восьми збігається з ударом пульсу
-const MUSIC_BPM = { shift: [100, 164], career: [100, 132] }; // темп на початку й наприкінці зміни або дня
+const MUSIC_BPM = { shift: [100, 164], career: [100, 132], blitz: [120, 164] }; // темп на початку й наприкінці зміни або дня
 
 const MUSIC_NOTES = { C: 0, D: 2, E: 4, F: 5, G: 7, A: 9, B: 11 };
 function noteHz(name) { return 440 * Math.pow(2, (MUSIC_NOTES[name[0]] - 9) / 12 + Number(name[1]) - 4); }
@@ -79,13 +79,13 @@ class MusicBox {
   }
   schedule(now) {
     if (this.nextAt < now) this.nextAt = now + 0.02; // телефон пригальмував: пропущене не наздоганяємо
-    const total = state.mode === 'career' ? CAREER_DAY_DURATION : SHIFT_DURATION;
+    const total = getModeDuration(state.mode);
     const [slow, fast] = MUSIC_BPM[state.mode];
     while (this.nextAt < now + MUSIC_AHEAD) {
       const left = state.timeLeft - (this.nextAt - now); // скільки часу зміни лишиться, коли нота прозвучить
       const heat = clamp01(1 - left / total);
       const eighth = 30 / (slow + (fast - slow) * Math.pow(heat, 1.3));
-      if (state.mode === 'shift' && left <= FINAL_SECONDS + eighth * 0.7) {
+      if (state.mode !== 'career' && left <= FINAL_SECONDS + eighth * 0.7) {
         const k = Math.max(this.finalNote + 1, Math.round((FINAL_SECONDS - left) * FINAL_RATE));
         if (k >= FINAL_SECONDS * FINAL_RATE) return;
         // Тримаємося ігрового часу, щоб мелодія не розійшлася з пульсом
@@ -188,7 +188,7 @@ function cycleSound() {
 let finalSecond = 0; // яку секунду вже відбито, 0 - фіналу немає
 function updateFinale() {
   if (state && state.paused && !state.gameOver) return;
-  const on = state && !state.isDemo && state.mode === 'shift' && !state.gameOver && state.timeLeft <= FINAL_SECONDS;
+  const on = state && !state.isDemo && state.mode !== 'career' && !state.gameOver && state.timeLeft <= FINAL_SECONDS;
   const sec = on ? Math.ceil(state.timeLeft) : 0;
   if (sec === finalSecond) return;
   const timeUp = !sec && state.gameOver && state.timeLeft <= 0;
