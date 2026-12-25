@@ -189,7 +189,7 @@ function arriveAtFloor(shaft, floor) {
 
   // 1. Unload passengers
   const remaining = [];
-  let unloaded = 0, floorScore = 0, floorTips = 0, hadVip = false;
+  let unloaded = 0, floorScore = 0, floorTips = 0, hadVip = false, hadFast = false;
   const evTipMult = (state.activeEvent && (state.activeEvent.id === 'blackout' || state.activeEvent.id === 'delivery')) ? 1.5 : 1.0;
 
   for (const p of shaft.passengers) {
@@ -207,6 +207,7 @@ function arriveAtFloor(shaft, floor) {
         if (!fast) noteTrouble(TRACK_NERVOUS);
         meetResident(p);
         if (fast) {
+          hadFast = true;
           state.combo = Math.min(5, state.combo + 1);
           state.comboTimer = COMBO_DURATION;
           if (state.combo > state.maxCombo) state.maxCombo = state.combo;
@@ -240,9 +241,11 @@ function arriveAtFloor(shaft, floor) {
     sfx.deliveryCombo(state.combo, shaft.index);
     launchFlyingCoins(pos.x, pos.y - 8, floorTips);
     spawnSparks(pos.x, pos.y, hadVip ? 18 : 8, '#fde047');
-    if (hadVip) {
-      addPopup(pos.x, pos.y - 36, 'VIP ×2!', '#fde047');
-    }
+    // Множники спливають тут, біля ліфта, а вгорі лише рахунок
+    let bonusY = pos.y - 46;
+    const addBonus = (text, color) => { addBonusPopup(pos.x, bonusY, text, color); bonusY -= 26; };
+    if (hadFast && state.combo > 1) addBonus(`Комбо ×${getScoreMult(state.combo)}`, AMBER);
+    if (hadVip) addBonus('VIP ×2', '#fde047');
     addPopup(pos.x, pos.y - 16, `+${floorScore}  +${floorTips} ₴`, hadVip ? '#fbbf24' : '#34d399');
 
     if (shaft.cleanRunDelivered >= 3) {
@@ -250,7 +253,7 @@ function arriveAtFloor(shaft, floor) {
       state.cleanTrips++;
       state.score += 60;
       sfx.fanfare();
-      addPopup(pos.x, pos.y - 52, 'ЧИСТИЙ РЕЙС +60!', '#38bdf8');
+      addPopup(pos.x, bonusY, 'ЧИСТИЙ РЕЙС +60!', '#7fd4ff');
     }
     checkDuelBeaten();
   }
@@ -543,7 +546,6 @@ function updateGame(dt) {
 
       const step = brand.speed * getCardFx('speed') * dt;
       shaft.travelAccum += step;
-      shaft.sheaveAngle += dir * step * 4.2;
 
       if (shaft.brandId === 'kone' && Math.random() < 0.78) {
         shaft.trail.push({ y: shaft.y, alpha: 0.62 });

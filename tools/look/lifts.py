@@ -86,20 +86,15 @@ def do(b):
         reset(); people._mats.clear(); frame(b,w); extl(); save(cam(w,CH,24,True),f'{b}-fr{i}')
     door(b)
 def shaft():
-    global PX
-    FHm=2.75; W=8.4
-    for v in range(3):
-        reset(); people._mats.clear()
-        con=noise_col(newmat('con'),(.40,.41,.43),(.56,.57,.58),1.7,.9,.6,38,bd=.012)
-        m=newmat('brick'); nt=m.node_tree; b=nt.nodes['Principled BSDF']; tc=nt.nodes.new('ShaderNodeTexCoord'); mp=nt.nodes.new('ShaderNodeMapping'); mp.inputs['Rotation'].default_value=(-math.pi/2,0,0); mp.inputs['Location'].default_value=(v*.37,v*.61,0); br=nt.nodes.new('ShaderNodeTexBrick'); br.inputs['Scale'].default_value=1; br.inputs['Brick Width'].default_value=.27; br.inputs['Row Height'].default_value=.095; br.inputs['Mortar Size'].default_value=.007
-        br.inputs['Color1'].default_value=(.19,.115,.085,1); br.inputs['Color2'].default_value=(.11,.075,.062,1); br.inputs['Mortar'].default_value=(.20,.19,.18,1); nz=nt.nodes.new('ShaderNodeTexNoise'); nz.inputs['Scale'].default_value=2.2; nz.inputs['Detail'].default_value=8; mx=nt.nodes.new('ShaderNodeMix'); mx.data_type='RGBA'; mx.blend_type='OVERLAY'; mx.inputs[0].default_value=.7
-        nt.links.new(tc.outputs['Object'],mp.inputs[0]); nt.links.new(mp.outputs[0],br.inputs['Vector']); nt.links.new(mp.outputs[0],nz.inputs['Vector']); nt.links.new(br.outputs[0],mx.inputs[6]); nt.links.new(nz.outputs[0],mx.inputs[7]); nt.links.new(mx.outputs[2],b.inputs['Base Color']); bp=nt.nodes.new('ShaderNodeBump'); bp.inputs['Strength'].default_value=.8; bp.inputs['Distance'].default_value=.02; bp.invert=True; nt.links.new(br.outputs[1],bp.inputs['Height']); nt.links.new(bp.outputs[0],b.inputs['Normal']); b.inputs['Roughness'].default_value=.9
-        box(m,-W/2-1,W/2+1,1.2,1.3,-1.5,4.5)
-        for k in(-1,0,1): box(con,-W/2-1,W/2+1,1.08,1.2,k*FHm-.02,k*FHm+.26,.01)
-        pi=plain('pipe',(.30,.31,.33),.45,.6)
-        for x in(-1.55+v*.2,1.35): cyl(pi,(x,1.12,1.3),.03,8); [box(pi,x-.06,x+.06,1.06,1.2,z,z+.04) for z in(.6,1.9)]
-        world(.45,(.86,.92,1)); area('k',(0,-3,4.5),(0,1,1),330,3)
-        s=cam(W,FHm,24,False,9,FHm/2); s.camera.location.x=0; save(s,f'shaft{v}')
+    """Гладкий бетон зі швом на рівні кожного поверху й слідами від опалубки"""
+    FHm=2.75; W=5.6; reset(); people._mats.clear()
+    con=noise_col(newmat('con'),(.55,.555,.56),(.68,.68,.675),1.1,.85,.35,30,bd=.01); jn=plain('jn',(.36,.36,.37),.9)
+    box(con,-W/2-1,W/2+1,1.2,1.3,-1.5,4.5); box(jn,-W/2-1,W/2+1,1.19,1.2,-.012,.012)
+    for x in(-1.4,1.4): box(jn,x-.008,x+.008,1.19,1.2,-1,4)
+    for x in(-2.4,-.4,.4,2.4):
+        for z in(.6,2.1): cyl(jn,(x,1.198,z),.03,.01,(math.pi/2,0,0))
+    world(.55,(.95,.97,1)); area('k',(0,-3,4.5),(0,1,1),260,3)
+    save(cam(W,FHm,32,False,9,FHm/2),'shaft')
 def basement(decor=None,name='basement'):
     BH=1.25; W=6.6
     reset(); people._mats.clear(); con=noise_col(newmat('con'),(.34,.32,.31),(.50,.48,.46),1.6,.92,.7,30,bd=.012)

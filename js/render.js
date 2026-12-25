@@ -64,7 +64,7 @@ function render() {
   const now = performance.now() / 1000;
   updateLights(now);
   const blend = getSkyBlend(), light = getSkyLight(blend);
-  syncSkyUi(blend, light.theme, blackoutLevel);
+  syncSkyUi(blend, blackoutLevel);
   // У темряві блекауту кабіна на генераторі світить найяскравіше
   light.spill = Math.max(light.spill, blackoutLevel * 0.95);
   light.glow = Math.max(light.glow, blackoutLevel * 1.1);
@@ -85,7 +85,7 @@ function render() {
   drawRareFloor(now);
   for (let f = 1; f <= NUM_FLOORS; f++) drawWaiting(f, light, now);
   for (const shaft of live) drawShaftCab(shaft, now);
-  for (const shaft of state.shafts) if (shaft.locked && getShaftW(shaft.index) >= 12) drawShaftPeek(ctx, shaft.index, now, light.theme);
+  for (const shaft of state.shafts) if (shaft.locked && getShaftW(shaft.index) >= 12) drawShaftPeek(ctx, shaft.index, now);
   drawWalkers(light, live);
   drawCatEyes(now);
   drawDragPreview();
@@ -112,19 +112,25 @@ function drawCorridorLight(f, light, live, now) {
   ctx.globalAlpha = 1; ctx.globalCompositeOperation = 'source-over';
 }
 
-// Номер поверху на табличці: читається за будь-якого світла. У тісній черзі табличка маленька, щоб не закрити обличчя.
-// Золота з зіркою - тут чекає рідкісний сусід
+// Номер поверху просто на стіні. У тісній черзі він маленький, на темній латці, щоб не закрити обличчя.
+// Золотий із зіркою - тут чекає рідкісний сусід
 function drawFloorPlate(f, light, small) {
-  const top = layout.roofH + (NUM_FLOORS - f) * layout.floorH, pale = light.theme.light && blackoutLevel < 0.5, rare = isRareWaiting(f);
-  const x = small ? 0 : 7, y = small ? top - 5 : top + 6, w = small ? 12 : 22, h = small ? 14 : 22;
-  fillRound(ctx, x, y, w, h, small ? 5 : 7, rare ? '#ffcf4a' : pale ? 'rgba(255,255,255,0.94)' : 'rgba(14,20,46,0.9)');
-  if (!small && !rare) fillRound(ctx, x + 2, y + 1, 18, 9, 5, pale ? '#ffffff' : 'rgba(255,255,255,0.16)');
-  ctx.font = `800 ${small ? 11 : 15}px Manrope, sans-serif`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-  ctx.fillStyle = rare ? '#3d2300' : pale ? '#24375f' : '#ffffff'; ctx.fillText(String(f), x + w / 2, y + h / 2 + 0.8);
-  if (!rare || small) return;
-  ctx.beginPath(); // зірка на розі таблички
-  for (let i = 0; i < 10; i++) { const a = -Math.PI / 2 + i * Math.PI / 5, r = i % 2 ? 3.8 : 8.5; ctx.lineTo(x + w + Math.cos(a) * r, y + 3 + Math.sin(a) * r); }
-  ctx.closePath(); ctx.fillStyle = '#fff3b0'; ctx.strokeStyle = '#7a4a00'; ctx.lineWidth = 1.4; ctx.lineJoin = 'round'; ctx.stroke(); ctx.fill();
+  const top = layout.roofH + (NUM_FLOORS - f) * layout.floorH, rare = isRareWaiting(f), text = String(f), size = small ? 11 : Math.min(18, layout.floorH * 0.42);
+  ctx.font = gameFont(size, small ? 800 : 700); ctx.textBaseline = 'middle'; ctx.textAlign = 'left';
+  if (small) {
+    const w = 5 + 7 * text.length;
+    fillRound(ctx, 0, top - 5, w, 14, 5, rare ? '#ffcf4a' : 'rgba(14,16,32,0.92)');
+    ctx.fillStyle = rare ? '#3d2300' : CREAM; ctx.fillText(text, 2.6, top + 2.8);
+    return;
+  }
+  const x = 9, y = top + size * 0.86;
+  ctx.fillStyle = 'rgba(8,9,22,0.8)'; ctx.fillText(text, x + 1, y + 1.2); ctx.fillText(text, x - 0.6, y + 0.4);
+  ctx.fillStyle = rare ? '#ffcf4a' : CREAM; ctx.fillText(text, x, y);
+  if (!rare) return;
+  const cx = x + ctx.measureText(text).width + 8;
+  ctx.beginPath();
+  for (let i = 0; i < 10; i++) { const a = -Math.PI / 2 + i * Math.PI / 5, r = i % 2 ? 2.6 : 6; ctx.lineTo(cx + Math.cos(a) * r, y - 1 + Math.sin(a) * r); }
+  ctx.closePath(); ctx.fillStyle = '#ffcf4a'; ctx.strokeStyle = '#3d2300'; ctx.lineWidth = 1; ctx.lineJoin = 'round'; ctx.stroke(); ctx.fill();
 }
 
 // Золоте світло на поверсі, де чекає рідкісний сусід
@@ -143,12 +149,12 @@ function drawShaftLight(shaft, light, now) {
   const cabY = getCabCenter(s, shaft.y).y, color = CAB_LOOKS[shaft.brandId].light, power = cabPower[s];
 
   ctx.save();
-  ctx.beginPath(); ctx.rect(x + 3.5, roofH, w - 7, shaftH + layout.baseH); ctx.clip();
-  ctx.globalCompositeOperation = 'color-dodge'; // проявляє цеглу, а не затягує її туманом
-  ctx.globalAlpha = Math.min(1, 0.95 * light.glow * power);
-  ctx.drawImage(glowSprite(darken(color, 0.42)), x - w * 0.35, cabY - floorH * 2.4, w * 1.7, floorH * 4.8);
-  ctx.globalCompositeOperation = 'lighter'; ctx.globalAlpha = Math.min(1, 0.16 * light.glow * power);
-  ctx.drawImage(glowSprite(color), x - w * 0.35, cabY - floorH * 1.8, w * 1.7, floorH * 3.6);
+  ctx.beginPath(); ctx.rect(x + 2.5, roofH, w - 5, shaftH + layout.baseH); ctx.clip();
+  ctx.globalCompositeOperation = 'color-dodge'; // проявляє бетон, а не затягує його туманом
+  ctx.globalAlpha = Math.min(1, light.glow * power);
+  ctx.drawImage(glowSprite(darken(color, 0.4)), x - w * 0.7, cabY - floorH * 2.6, w * 2.4, floorH * 5.2);
+  ctx.globalCompositeOperation = 'lighter'; ctx.globalAlpha = Math.min(1, 0.24 * light.glow * power);
+  ctx.drawImage(glowSprite(color), x - w * 0.5, cabY - floorH * 1.9, w * 2, floorH * 3.8);
   for (const tr of shaft.trail) { // шлейф швидкого ліфта
     ctx.globalAlpha = tr.alpha * 0.7;
     ctx.drawImage(glowSprite(color), x, getCabCenter(s, tr.y).y - floorH * 0.7, w, floorH * 1.4);
@@ -164,33 +170,33 @@ function drawShaftLight(shaft, light, now) {
     ctx.strokeStyle = `rgba(255,255,255,${Math.min(0.9, shaftHintTimer * 1.4)})`; ctx.lineWidth = 3;
     ctx.beginPath(); ctx.roundRect(x + 6, roofH + 4, w - 12, shaftH - 8, 10); ctx.stroke();
   }
-  drawShaftStops(shaft, x, w, color);
-  ctx.restore();
-
-  // Шків на даху
-  ctx.save();
-  ctx.translate(x + w / 2, roofH / 2 + 1); ctx.rotate(shaft.sheaveAngle);
-  fillDot(ctx, 0, 0, 9.5, '#d5deee'); fillDot(ctx, 0, 0, 6.6, '#5d6b8a');
-  ctx.fillStyle = '#d5deee'; ctx.fillRect(-7.6, -1.3, 15.2, 2.6); ctx.fillRect(-1.3, -7.6, 2.6, 15.2);
-  fillDot(ctx, 0, 0, 2.4, power > 0.5 ? color : '#7d8799');
+  ctx.fillStyle = 'rgba(214,218,230,0.32)'; // троси
+  ctx.fillRect(x + w / 2 - 4.5, roofH, 1.3, cabY - roofH); ctx.fillRect(x + w / 2 + 3.2, roofH, 1.3, cabY - roofH);
+  drawShaftStops(shaft, x, w);
   ctx.restore();
 }
 
-// Позначки поверхів у шахті. Яскрава - куди ліфт їде зараз, жовта - зупинка в черзі, крапки під номером
-// показують, яка вона за порядком. Темна - туди хоче хтось із кабіни
-function drawShaftStops(shaft, x, w, color) {
+// Кола в шахті: куди їде цей ліфт. Повне бурштинове - наступна зупинка, з бурштиновим обідком - зупинка в черзі
+// (крапки під номером показують, яка за порядком), зі світлим обідком - туди хоче хтось із кабіни
+function drawShaftStops(shaft, x, w) {
   const goals = new Set([...shaft.passengers.map(p => p.toFloor), ...shaft.queue]);
   if (shaft.targetFloor) goals.add(shaft.targetFloor);
-  ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.font = '800 12px Manrope, sans-serif';
+  const { roofH, floorH } = layout, big = Math.min(15, floorH * 0.36, w * 0.3), gx = x + w / 2;
+  ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
   for (const f of goals) {
     if (Math.abs(f - shaft.y) < 0.55) continue;
-    const gx = x + w - 17, gy = layout.roofH + (NUM_FLOORS - f) * layout.floorH + 13, isTarget = f === shaft.targetFloor, order = shaft.queue.indexOf(f) + 1;
-    ctx.globalCompositeOperation = 'lighter'; ctx.globalAlpha = isTarget ? 0.8 : 0.4;
-    ctx.drawImage(glowSprite(order && !isTarget ? '#ffc53d' : color), gx - 24, gy - 24, 48, 48);
-    ctx.globalCompositeOperation = 'source-over'; ctx.globalAlpha = 1;
-    fillRound(ctx, gx - 10, gy - 10, 20, order && !isTarget ? 24 : 20, 7, isTarget ? lighten(color, 0.3) : order ? '#ffcf4a' : '#141c36');
-    ctx.fillStyle = isTarget || order ? '#141c36' : '#ffffff'; ctx.fillText(String(f), gx, gy + 0.6);
-    if (order && !isTarget) for (let i = 0; i < order; i++) fillDot(ctx, gx + (i - (order - 1) / 2) * 5, gy + 9.5, 1.6, '#3d2300');
+    const gy = roofH + (NUM_FLOORS - f) * floorH + (floorH - SLAB_H) / 2, isTarget = f === shaft.targetFloor, order = isTarget ? 0 : shaft.queue.indexOf(f) + 1;
+    const r = isTarget ? big : big * 0.84;
+    if (isTarget) {
+      ctx.globalCompositeOperation = 'lighter'; ctx.globalAlpha = 0.45;
+      ctx.drawImage(glowSprite(AMBER), gx - r * 2.2, gy - r * 2.2, r * 4.4, r * 4.4);
+      ctx.globalCompositeOperation = 'source-over'; ctx.globalAlpha = 1;
+    }
+    fillDot(ctx, gx, gy, r, isTarget ? AMBER : 'rgba(14,16,32,0.88)');
+    if (!isTarget) { ctx.strokeStyle = order ? AMBER : 'rgba(255,233,207,0.6)'; ctx.lineWidth = order ? 2 : 1.4; ctx.stroke(); }
+    ctx.font = gameFont(Math.round(r * 1.05)); ctx.fillStyle = isTarget ? AMBER_INK : order ? AMBER : CREAM;
+    ctx.fillText(String(f), gx, gy + (order ? -1 : 0.8));
+    if (order) for (let i = 0; i < order; i++) fillDot(ctx, gx + (i - (order - 1) / 2) * 4.4, gy + r * 0.62, 1.4, AMBER);
   }
 }
 
@@ -236,13 +242,10 @@ function drawWalkers(light, live) {
 
 function drawShaftCab(shaft, now) {
   const s = shaft.index, w = getShaftW(s), center = getCabCenter(s, shaft.y), brand = BRAND_MAP[shaft.brandId];
-  const cabW = Math.max(20, Math.min(w - 16, layout.cabMax)), cabH = layout.floorH - (layout.floorH < 40 ? 9 : 11), still = reducedMotion.matches, y = center.y - 2 + (still ? 0 : shaft.springOffset * 10);
+  const cabW = Math.max(20, Math.min(w - 11, layout.cabMax)), cabH = layout.floorH - (layout.floorH < 40 ? 9 : 11), still = reducedMotion.matches, y = center.y - 2 + (still ? 0 : shaft.springOffset * 10);
   let x = center.x;
   if (shaft.brandId === 'sovlift' && shaft.state === 'moving' && !still) x += Math.sin(now * 48) * 0.8;
   if (shaft.shakeTimer > 0 && !still) x += (Math.random() - 0.5) * 6;
-
-  ctx.fillStyle = 'rgba(196,202,214,0.6)'; // троси
-  ctx.fillRect(center.x - 5, layout.roofH, 1.6, y - cabH / 2 - layout.roofH); ctx.fillRect(center.x + 3.4, layout.roofH, 1.6, y - cabH / 2 - layout.roofH);
 
   const gap = shaft.state === 'moving' && shaft.targetFloor ? shaft.targetFloor - shaft.y : 0;
   drawElevatorCab(ctx, shaft.brandId, x, y, cabW, cabH, {
@@ -256,29 +259,28 @@ function drawShaftCab(shaft, now) {
 }
 
 // Край наступної шахти з ціною. Коли грошей вистачає, табличка світиться золотом
-function drawShaftPeek(c, s, now, theme) {
+function drawShaftPeek(c, s, now) {
   const { cost } = getNextShaftOffer(), can = state.coins >= cost, { roofH, floorH } = layout, wallH = NUM_FLOORS * floorH;
   const x = getShaftX(s), width = getShaftW(s), plateW = Math.min(width - 4, 112), plateH = Math.min(156, Math.max(124, wallH * 0.36), wallH - 12);
   const cx = x + width / 2 + 1, cy = roofH + wallH / 2, left = cx - plateW / 2, top = cy - plateH / 2;
   c.save();
-  c.fillStyle = theme.light ? 'rgba(20,34,70,0.34)' : 'rgba(3,6,18,0.5)'; c.fillRect(x + 3, roofH, width - 3, wallH);
+  c.fillStyle = 'rgba(8,10,24,0.55)'; c.fillRect(x + 2.5, roofH, width - 2.5, wallH);
   if (can) {
-    c.globalCompositeOperation = 'lighter'; c.globalAlpha = 0.55 + (reducedMotion.matches ? 0 : 0.25 * Math.sin(now * 3.4));
-    c.drawImage(glowSprite('#ffc53d'), cx - plateW * 1.3, cy - plateH, plateW * 2.6, plateH * 2);
+    c.globalCompositeOperation = 'lighter'; c.globalAlpha = 0.5 + (reducedMotion.matches ? 0 : 0.22 * Math.sin(now * 3.4));
+    c.drawImage(glowSprite(AMBER), cx - plateW * 1.3, cy - plateH, plateW * 2.6, plateH * 2);
     c.globalCompositeOperation = 'source-over'; c.globalAlpha = 1;
   }
-  fillRound(c, left, top, plateW, plateH, 11, can ? linGrad(c, 0, top, 0, top + plateH, '#ffe48a', '#ffc83f', '#f7a81b') : linGrad(c, 0, top, 0, top + plateH, '#33406b', '#151d3a'));
-  fillRound(c, left + 2.5, top + 2.5, plateW - 5, plateH * 0.34, 9, linGrad(c, 0, top, 0, top + plateH * 0.36, `rgba(255,255,255,${can ? 0.7 : 0.26})`, 'rgba(255,255,255,0.02)'));
-  c.strokeStyle = can ? '#fff3c4' : 'rgba(255,207,74,0.75)'; c.lineWidth = 1.4; c.beginPath(); c.roundRect(left, top, plateW, plateH, 11); c.stroke();
+  fillRound(c, left, top, plateW, plateH, 12, can ? AMBER : '#1f2340');
+  if (!can) { c.strokeStyle = 'rgba(255,183,94,0.45)'; c.lineWidth = 1.2; c.beginPath(); c.roundRect(left, top, plateW, plateH, 12); c.stroke(); }
 
-  const ink = can ? '#3d2300' : '#ffdf8a';
+  const ink = can ? AMBER_INK : AMBER;
   c.strokeStyle = ink; c.lineWidth = 3; c.lineCap = 'round';
-  c.beginPath(); c.moveTo(cx - 6, top + 17); c.lineTo(cx + 6, top + 17); c.moveTo(cx, top + 11); c.lineTo(cx, top + 23); c.stroke();
-  c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillStyle = can ? ink : '#ffffff'; c.font = '800 13px Manrope, sans-serif';
+  c.beginPath(); c.moveTo(cx - 6, top + 18); c.lineTo(cx + 6, top + 18); c.moveTo(cx, top + 12); c.lineTo(cx, top + 24); c.stroke();
+  c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillStyle = can ? ink : CREAM; c.font = gameFont(13);
   if (plateH < 120) { /* назва не вміщується, досить плюса й ціни */ }
   else if (width < 90) { c.save(); c.translate(cx, cy + (plateH < 140 ? -5 : 1)); c.rotate(-Math.PI / 2); c.fillText(`Шахта ${s + 1}`, 0, 0); c.restore(); }
   else c.fillText(`Шахта ${s + 1}`, cx, cy);
-  c.fillStyle = ink; c.font = '800 13px Manrope, sans-serif';
+  c.fillStyle = ink; c.font = gameFont(13, 800);
   c.fillText(String(cost), cx, top + plateH - 27); c.fillText('₴', cx, top + plateH - 12);
   c.restore();
 }
@@ -300,11 +302,11 @@ function drawCatEyes(now) {
 function drawDragPreview() {
   if (!dragState.active || !dragState.dragging || dragState.targetFloor === null) return;
   const s = dragState.shaftIdx, x = getShaftX(s), w = getShaftW(s), top = layout.roofH + (NUM_FLOORS - dragState.targetFloor) * layout.floorH, h = layout.floorH - SLAB_H;
-  fillRound(ctx, x + 6, top + 2, w - 12, h - 3, 10, 'rgba(255,255,255,0.2)');
-  ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 2.5; ctx.beginPath(); ctx.roundRect(x + 6, top + 2, w - 12, h - 3, 10); ctx.stroke();
+  fillRound(ctx, x + 6, top + 2, w - 12, h - 3, 10, 'rgba(255,183,94,0.22)');
+  ctx.strokeStyle = AMBER; ctx.lineWidth = 2.5; ctx.beginPath(); ctx.roundRect(x + 6, top + 2, w - 12, h - 3, 10); ctx.stroke();
   const bx = s === 0 ? x + w + 20 : x - 20, by = top + h / 2;
-  fillRound(ctx, clampNum(bx, 20, layout.w - 20) - 17, by - 16, 34, 32, 10, '#ffffff');
-  ctx.fillStyle = '#141c36'; ctx.font = '800 18px Manrope, sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+  fillRound(ctx, clampNum(bx, 20, layout.w - 20) - 17, by - 16, 34, 32, 10, AMBER);
+  ctx.fillStyle = AMBER_INK; ctx.font = gameFont(18, 800); ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
   ctx.fillText(String(dragState.targetFloor), clampNum(bx, 20, layout.w - 20), by + 1);
 }
 
@@ -313,14 +315,29 @@ function drawEffects() {
     ctx.globalAlpha = Math.max(0, Math.min(1, pt.life / pt.maxLife));
     fillDot(ctx, pt.x, pt.y, pt.size, pt.color);
   }
-  ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.font = '800 12px Manrope, sans-serif';
+  ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
   for (const pop of state.popups) {
     ctx.globalAlpha = clampNum(pop.life / pop.maxLife * 2, 0, 1);
+    if (pop.bonus) { drawBonusPopup(pop); continue; }
+    ctx.font = gameFont(12.5);
     const half = ctx.measureText(pop.text).width / 2 + 9, x = clampNum(pop.x, half + 2, Math.max(half + 2, layout.w - half - 2));
-    fillRound(ctx, x - half, pop.y - 10, half * 2, 20, 10, 'rgba(10,16,38,0.9)');
+    fillRound(ctx, x - half, pop.y - 10, half * 2, 20, 10, 'rgba(14,16,32,0.92)');
     ctx.fillStyle = pop.color; ctx.fillText(pop.text, x, pop.y + 0.8);
   }
   ctx.globalAlpha = 1;
+}
+
+// Множник балів чи чайових: спливає великим біля ліфта, двічі блимає і зникає
+function drawBonusPopup(pop) {
+  const age = pop.maxLife - pop.life, still = reducedMotion.matches, grow = still ? 1 : 1 + 0.5 * Math.max(0, 1 - age / 0.18);
+  if (!still && age < 0.75) ctx.globalAlpha *= 0.65 + 0.35 * Math.cos(age * Math.PI * 2 / 0.375);
+  ctx.font = gameFont(20, 800);
+  const half = ctx.measureText(pop.text).width / 2 + 2, x = clampNum(pop.x, half + 4, Math.max(half + 4, layout.w - half - 4));
+  ctx.save();
+  ctx.translate(x, pop.y); ctx.scale(grow, grow);
+  ctx.lineJoin = 'round'; ctx.lineWidth = 5; ctx.strokeStyle = 'rgba(14,16,32,0.92)'; ctx.strokeText(pop.text, 0, 0);
+  ctx.fillStyle = pop.color; ctx.fillText(pop.text, 0, 0);
+  ctx.restore();
 }
 
 function updateAndRenderFlyingCoins(dt) {
