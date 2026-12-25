@@ -416,7 +416,13 @@ def main():
             bad = page.evaluate(small, 'startModal')
             apart = '''() => document.querySelector('.menu-notice').getBoundingClientRect().bottom <= document.querySelector('.menu-console').getBoundingClientRect().top + 1'''
             if not page.evaluate(apart): bad.append('оголошення лежить на пульті')
+            page.evaluate("() => { const day = getDailyDay() - 2; lsSet(LS_DAILY, JSON.stringify({ day, best: 1, streak: 128 })); refreshMenu(); }")
             page.click('#btnClearSeed'); bad += page.evaluate(small, 'startModal')
+            page.evaluate("() => { const el = document.getElementById('dailyTop'); el.textContent = 'Рекорд дня: 12900, Олександр Перший'; el.classList.remove('hidden'); dailyRareNote.classList.remove('hidden'); }")
+            if 'Лікарняний береже' not in page.inner_text('#dailyCardDesc'): bad.append('немає напису про лікарняний')
+            if not page.evaluate(apart): bad.append('оголошення з лікарняним лежить на пульті')
+            if page.evaluate("btnStartLeague.getBoundingClientRect().bottom > document.querySelector('.menu-console').getBoundingClientRect().top + 1"): bad.append('табличка ліги лежить на пульті')
+            bad += page.evaluate('''() => ['Є лікарняний на один день', 'Новий лікарняний у понеділок', 'Зіграй зміну дня сьогодні'].filter(s => { menuLed.textContent = s; return menuLed.scrollWidth > menuLed.clientWidth; }).map(s => `табло обрізає «${s}»`)''')
             if page.evaluate('menuLed.scrollWidth > menuLed.clientWidth'): bad.append('табло обрізає напис')
             page.evaluate('openLeaderboard()'); bad += page.evaluate(small, 'leaderboardModal'); page.evaluate('() => { closeLeaderboard(); lsSet(LS_CAREER_SAVE, ""); }')
             page.evaluate('openLeague()'); bad += page.evaluate(small, 'leagueModal')
@@ -636,10 +642,41 @@ def main():
         t.check('Зміна дня: наступний день додається до лічильника', page.evaluate('(d => d.best === 1000 && d.streak === 2)(loadDaily())') and '2 дні поспіль' in page.inner_text('#endDaily'), page.inner_text('#endDaily'))
         page.click('#btnPlayNewSeed'); finish(page, 9000)
         t.check('Зміна дня: звичайний спринт її не зачіпає', page.evaluate('loadDaily().best === 1000') and not page.is_visible('#endDaily'))
+        # Лікарняний: один пропуск на тиждень не перериває серію. 25.12.2026 - п'ятниця, 28.12 - понеділок
+        t.check('Лікарняний: табло каже, що він є', 'Є лікарняний на один день' in page.evaluate('getMenuLedLines()'))
         at(page, '2026-12-27T10:00:00Z')
-        t.check('Зміна дня: після пропуску лічильник починається заново', 'поспіль' not in page.evaluate('getMenuLedLines().join()'))
+        t.check('Лікарняний: після одного пропуску оголошення кличе врятувати серію', 'Лікарняний береже твою серію' in page.inner_text('#dailyCardDesc') and '2 дні поспіль' in page.evaluate('getMenuLedLines()'), page.inner_text('#dailyCardDesc'))
+        open_game(page, '#shift=ABCD&beat=Олег:900')
+        t.check('Лікарняний: табло нагадує про серію, навіть коли оголошення зайняте викликом друга', not page.is_visible('#dailyCardDesc') and 'Зіграй зміну дня сьогодні' in page.evaluate('getMenuLedLines()'))
+        page.click('#btnClearSeed')
         page.click('#btnStartDaily'); finish(page, 1000)
-        t.check('Зміна дня: після пропуску це знову перший день', page.evaluate('loadDaily().streak === 1'))
+        t.check('Лікарняний: зіграна зміна продовжує серію, а звіт це пояснює', page.evaluate('loadDaily().streak === 3') and page.inner_text('#endDaily') == 'Твій рекорд дня: 1000 • 3 дні поспіль\nЛікарняний урятував серію', page.inner_text('#endDaily'))
+        t.check('Лікарняний: у неділю після використаного вже чекає новий, бо завтра понеділок', 'Є лікарняний на один день' in page.evaluate('getMenuLedLines()'))
+        bad = page.evaluate('''() => {
+          const bad = [], mon = Date.UTC(2026, 11, 28) / 864e5, saved = lsGet(LS_DAILY, '');
+          // [що збережено, день гри від понеділка, якою має стати серія]
+          for (const [save, day, streak] of [
+            [{ day: 0, streak: 5 }, 1, 6], // без пропуску
+            [{ day: 0, streak: 5 }, 2, 6], [{ day: 0, streak: 5 }, 3, 1], // старе збереження без sick: один пропуск, два пропуски
+            [{ day: 2, streak: 5, sick: 1 }, 4, 1], [{ day: 5, streak: 5, sick: 1 }, 7, 1], // другий пропуск того самого тижня, зокрема в неділю
+            [{ day: 6, streak: 5, sick: 1 }, 8, 6], // новий тиждень
+            [{ day: 5, streak: 5 }, 8, 6], [{ day: 5, streak: 5, sick: 1 }, 8, 1], [{ day: 5, streak: 5 }, 9, 1], // неділя й понеділок - два різні тижні
+            [{ day: 0, streak: 1 }, 2, 1], // один день ще не серія
+            [{ day: 5, streak: 5 }, 0, 1], // годинник телефона перевели назад
+            [{ day: 0, streak: 5, sick: 'x' }, 2, 6], [{ day: -400, streak: 5 }, 2, 1],
+          ]) {
+            lsSet(LS_DAILY, JSON.stringify({ ...save, day: mon + save.day, best: 1, ...(Number.isFinite(save.sick) ? { sick: mon + save.sick } : {}) }));
+            const got = recordDaily(mon + day, 100).streak;
+            if (got !== streak) bad.push(`${JSON.stringify(save)} -> день ${day}: ${got}, а не ${streak}`);
+          }
+          lsSet(LS_DAILY, saved);
+          return bad; }''')
+        t.check('Лікарняний: один на тиждень, з понеділка новий, старі збереження живі', not bad, '; '.join(bad))
+        at(page, '2026-12-31T10:00:00Z')
+        t.check('Зміна дня: після кількох пропусків лічильник починається заново', 'поспіль' not in page.evaluate('getMenuLedLines().join()') and 'Лікарняний' not in page.inner_text('#dailyCardDesc'))
+        page.click('#btnStartDaily'); finish(page, 1000)
+        t.check('Зміна дня: після кількох пропусків це знову перший день', page.evaluate('loadDaily().streak === 1') and 'поспіль' not in page.inner_text('#endDaily'))
+        at(page, '2026-12-27T10:00:00Z')
         open_game(page, '#shift=271226&beat=Олег:900'); page.click('#btnStartDaily')
         t.check('Зміна дня: виклик друга на сьогодні стає дуеллю', page.evaluate('state.dailyDay > 0 && state.duel && state.duel.score === 900'))
         open_game(page, '#shift=261226&beat=Олег:900'); page.click('#btnStartShift')
