@@ -143,7 +143,8 @@ function repairShaftClick(shaftIdx) {
 // Шанс поломки на поверх. У пізній кар'єрі зношуються всі ліфти, навіть найкращі
 function getBreakdownRate(brand) {
   const wear = state.mode === 'career' ? getLateDays(state.day) * CAREER_LATE.wearPerDay : 0;
-  return (brand.breakdownRate + wear + getCardFx('wear')) * getCardFx('breakdown');
+  const care = 1 - state.upgrades.toolkit * UPGRADE_FX.toolkitBreakdown;
+  return (brand.breakdownRate + wear + getCardFx('wear')) * getCardFx('breakdown') * care;
 }
 
 function triggerBreakdown(shaft) {
@@ -259,7 +260,7 @@ function arriveAtFloor(shaft, floor) {
     const w = ARCHETYPES[p.arch].weight;
     if (getShaftWeight(shaft) + w <= brand.weightCap) {
       waiting.splice(i, 1);
-      p.patience = Math.min(p.maxPatience, p.patience + 4.5);
+      p.patience = Math.min(p.maxPatience, p.patience + 4.5 + state.upgrades.doors * UPGRADE_FX.doorsCalm);
       shaft.passengers.push(p);
       boardedAny = true;
       toBoard.push(p);
