@@ -536,6 +536,15 @@ def main():
         t.check('Картки не повторюються два дні поспіль, а перші дні без найважчих', not offers, str(offers[:3]))
         t.check('Екран карток без помилок у консолі', not page.errors, '; '.join(page.errors))
 
+        upg = page.evaluate("""() => {
+          state = createState('career', { seed: 'UPG', day: 12 }); state.card = null;
+          const rate = lvl => { state.upgrades.toolkit = lvl; return getBreakdownRate(BRAND_MAP.sovlift); };
+          const board = lvl => { state.upgrades.doors = lvl; const s = state.shafts[0]; s.passengers = []; state.waitingByFloor[4] = [];
+            spawnPassenger({ fromFloor: 4, toFloor: 1, arch: 'manager', bobPhase: 0 }); state.waitingByFloor[4][0].patience = 5; arriveAtFloor(s, 4); return s.passengers[0].patience; };
+          return { rate: [1, 2, 3].map(l => +(rate(l) / rate(0)).toFixed(2)), board: [0, 1, 3].map(board) };
+        }""")
+        t.check('Валіза механіка зменшує поломки, а змащені двері заспокоюють тих, хто сів', upg == {'rate': [0.8, 0.6, 0.4], 'board': [9.5, 12.5, 18.5]}, str(upg))
+
         # --- Посилання
         page = new_page(); open_game(page, '#shift=ABCD&beat=100%:500')
         t.check('Пошкоджене посилання не ламає запуск', not page.errors and page.is_visible('#seedChallengeBanner'), '; '.join(page.errors))
