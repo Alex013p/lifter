@@ -4,7 +4,6 @@
 // Як тут улаштоване світло. Будинок намальовано один раз для кожної пори дня, а гра лише плавно
 // змішує дві сусідні картинки. Світло від кабін і ламп - теж готові картинки, які додаються зверху.
 // Тому в кадрі немає розмиття, а гра лишається плавною на звичайному телефоні.
-const SLAB_H = 7;
 
 // sky - небо, grade - відтінок усього будинку, sun - сонце крізь вікна сходів: картинка, колір і сила.
 // light: денна тема, панелі гри білі. lamp, spill, glow: сила ламп, світла кабін у коридорі та в шахті
@@ -40,6 +39,7 @@ const LOOK_FLOORS = [1, 2, 3, 4, 5, 6, 7, 8];
 const LOOK_PEOPLE = Object.keys(ARCHETYPES).filter(a => !ARCHETYPES[a].rare); // рідкісного сусіда вантажить loadRareLook
 const LOOK_NAMES = [
   ...LOOK_PEOPLE.map(a => `${a}-body`),
+  ...LOOK_PEOPLE.map(a => `${a}-face`),
   ...LOOK_FLOORS.map(f => `floor${f}-amb`),
   'shaft0', 'shaft1', 'shaft2',
   ...LOOK_BRANDS.flatMap(b => ['in0', 'in1', 'in2', 'frame0', 'frame1', 'frame2', 'door'].map(p => `${b}-${p}`)),
@@ -62,7 +62,7 @@ function loadLook() {
 
 // Рідкісний сусід потрібен раз на кілька днів, тому його картинки вантажаться на початку саме його зміни
 function loadRareLook(arch) {
-  for (const name of [`${arch}-body`, `${arch}-rim`]) {
+  for (const name of [`${arch}-face`, `${arch}-body`, `${arch}-rim`]) {
     if (lookPics.has(name)) continue;
     const img = new Image();
     img.onload = () => lookPics.set(name, img);
