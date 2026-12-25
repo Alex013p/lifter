@@ -131,9 +131,27 @@ function renderAlbum(album) {
       <span class="album-name">${r.title}</span>
       ${albumFresh.includes(r.id) ? '<span class="album-new">Нове!</span>' : ''}
     </button>`;
-  }).join('');
+  }).join('') + (have || Object.keys(album.rides).length ? '<button id="btnResetAlbum" class="link album-reset">Обнулити альбом</button>' : '');
+  const reset = document.getElementById('btnResetAlbum');
+  if (reset) reset.addEventListener('click', () => askAlbumReset(reset));
   grid.querySelectorAll('[data-resident]').forEach(btn => btn.addEventListener('click', () => { if (takeWindowTap()) openResident(Number(btn.dataset.resident)); }));
   document.getElementById('albumHint').textContent = getAlbumHint(album);
+}
+
+// Фото вже не повернути, тому просить другого дотику. Випадковий подвійний не рахується
+const ALBUM_RESET_ASK_MS = 4000;
+function askAlbumReset(btn) {
+  if (!takeWindowTap()) return;
+  if (btn.classList.contains('is-asking')) {
+    lsSet(LS_ALBUM, '');
+    if (state) state.newResidents = [];
+    openAlbum();
+    showToast('Альбом обнулено', true);
+    return;
+  }
+  btn.classList.add('is-asking');
+  btn.textContent = 'Стерти всі фото й поїздки? Торкнися ще раз';
+  setTimeout(() => { btn.classList.remove('is-asking'); btn.textContent = 'Обнулити альбом'; }, ALBUM_RESET_ASK_MS);
 }
 
 // Під дошкою: до кого найближче
