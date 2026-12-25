@@ -158,7 +158,7 @@ def main():
         page.goto(url, wait_until='load')
         t.check('Запуск не чекає на чужі сервери', not foreign, ', '.join(foreign))
         fonts = page.evaluate("""async () => { const bad = [];
-          for (const f of ['Unbounded', 'Manrope', 'JetBrains Mono']) for (const text of ['Її', 'A1', ...(f === 'JetBrains Mono' ? [] : ['₴'])]) {
+          for (const f of ['Unbounded', 'Manrope', 'JetBrains Mono', 'Golos Text']) for (const text of ['Її', 'A1', ...(f === 'JetBrains Mono' ? [] : ['₴'])]) {
             const got = await document.fonts.load(`800 12px '${f}'`, text).catch(() => []);
             if (!got.length || got.some(x => x.status !== 'loaded')) bad.push(`${f} ${text}`); }
           return bad; }""")
@@ -319,6 +319,29 @@ def main():
           out.push(dings);
           return out; }""")
         t.check('Повна кабіна дзенькає один раз і осідає, напівпорожня - ні', got == [[0, 0, 0, False], [0, 1, 0, True], [0, 1, 0, True], 0] and not page.errors, str(got + page.errors))
+
+        # --- Угорі лише час і рахунок. Множники спливають у будинку й зникають самі
+        got = page.evaluate("""() => {
+          const top = () => document.getElementById('hudPanel').innerText, out = [], sh = state.shafts[0];
+          const ride = (fast, combo) => {
+            state.popups = []; state.combo = combo; sh.cleanRunDelivered = 0; state.waitingByFloor.forEach(q => q.splice(0));
+            Object.assign(sh, { y: 5, state: 'idle', queue: [], passengers: [{ id: 9200, arch: 'manager', fromFloor: 1, toFloor: 5, patience: fast ? 30 : 5, maxPatience: 30, bobPhase: 0 }] });
+            arriveAtFloor(sh, 5); updateHUD(true); render();
+            out.push([state.popups.filter(p => p.bonus).map(p => p.text).join(), top().includes('×')]);
+          };
+          ride(true, 1); ride(true, 5); ride(false, 1);
+          state.popups = []; startOsbbEvent({ ...OSBB_EVENTS[2], startsAt: state.timeElapsed, endsAt: state.timeElapsed + 15 });
+          out.push([state.popups.map(p => p.text).join(), top().includes('×')]); clearActiveEvent();
+          for (let i = 0; i < 120; i++) updateGame(1 / 60);
+          out.push(state.popups.filter(p => p.bonus).length);
+          // Найбільший стос написів під самим дахом: доки живе, за край не вилітає, рядки не злипаються
+          state.popups = []; state.combo = 5; state.waitingByFloor.forEach(q => q.splice(0));
+          Object.assign(sh, { y: 8, state: 'idle', queue: [], cleanRunDelivered: 2, passengers: [{ id: 9201, arch: 'vip', isVip: true, fromFloor: 1, toFloor: 8, patience: 30, maxPatience: 30, bobPhase: 0 }] });
+          arriveAtFloor(sh, 8); const ys = state.popups.map(p => p.y).sort((a, b) => a - b);
+          out.push([ys.length, ys.every((y, i) => !i || y - ys[i - 1] >= 20), state.popups.every(p => p.y - POPUP_RISE * p.maxLife >= 10)]);
+          return out; }""")
+        t.check('Угорі лише час і рахунок, а множники спливають біля ліфта й зникають',
+                got == [['Комбо ×1.25', False], ['Комбо ×2', False], ['', False], ['ЧАЙОВІ ×1.5', False], 0, [4, True, True]] and not page.errors, str(got + page.errors))
 
         # --- Кнопка звуку: три стани, вибір переживає перезавантаження, старе «без звуку» діє
         page.click('#btnPause'); label = lambda: page.inner_text('#muteLabel').strip(); seen = [label()]
@@ -1036,13 +1059,13 @@ def main():
           const hearts = [null, 'inspection', 'insurance'].map(lose); state.gameOver = false; state.running = true;
           const stop = (card, brand, doors) => { state.card = card; state.upgrades.doors = doors; const s = state.shafts[0]; s.brandId = brand; s.passengers = []; state.waitingByFloor[4] = []; arriveAtFloor(s, 4); return s.doorTimer; };
           const doors = [['sovlift', 0], ['kone', 3]].map(([b, d]) => [stop('polite', b, d) / stop(null, b, d), stop('sticky', b, d) / stop(null, b, d)].map(x => +x.toFixed(2)));
-          state.card = 'treat'; state.duel = { nick: 'Оля', score: 9e6 }; updateInfoStrip(); const duelSub = document.getElementById('duelCardLabel').textContent; state.duel = null;
-          state.card = 'insurance'; state.shield = 0; updateInfoStrip(); const spent = document.getElementById('infoStripSub').textContent;
+          state.card = 'treat'; togglePause(); const today = document.getElementById('pauseNote').textContent; togglePause();
+          state.card = 'insurance'; const golden = n => { state.shield = n; updateHUD(true); return document.querySelectorAll('#hudHeartsPill .text-amber-300').length; }, shields = [golden(2), golden(0)];
           const rate = card => { state.card = card; return getBreakdownRate(BRAND_MAP.sovlift); };
           const patience = card => { state.card = card; state.waitingByFloor[3] = []; spawnPassenger({ fromFloor: 3, toFloor: 1, arch: 'manager', bobPhase: 0 }); return state.waitingByFloor[3][0].maxPatience; };
-          return { hearts, doors, duelSub, spent, crew: rate('crew'), worse: rate('savings') > rate(null), patience: [patience('rush') < 27, patience(null) === 27, patience('treat') > 27] };
+          return { hearts, doors, today, shields, crew: rate('crew'), worse: rate('savings') > rate(null), patience: [patience('rush') < 27, patience(null) === 27, patience('treat') > 27] };
         }""")
-        t.check('Картки змінюють серця, двері, поломки, терпіння й підпис у смузі', fx == {'hearts': [2, 0, 4], 'doors': [[0.65, 1.3]] * 2, 'duelSub': 'Кава всім', 'spent': 'Захист: 0', 'crew': 0, 'worse': True, 'patience': [True, True, True]}, str(fx))
+        t.check('Картки змінюють серця, двері, поломки, терпіння, напис на паузі й золоті серця', fx == {'hearts': [2, 0, 4], 'doors': [[0.65, 1.3]] * 2, 'today': 'Сьогодні: Кава всім', 'shields': [2, 0], 'crew': 0, 'worse': True, 'patience': [True, True, True]}, str(fx))
         offers = page.evaluate("""() => { const bad = []; for (let s = 0; s < 200; s++) for (let d = 2; d < 40; d++) {
           const a = getCardOffer('career-S' + s, d), b = getCardOffer('career-S' + s, d + 1);
           if (a.some(id => b.includes(id))) bad.push(`${s}/${d} повтор`);
@@ -1733,19 +1756,24 @@ def main():
                 }
               }
               state.cardOffer = null; hideCardPicker(); state.timeElapsed = 60;
-              for (const id of Object.keys(CARD_MAP)) {
-                state.card = id; state.shield = getCardFx('shield'); updateInfoStrip();
-                const el = document.getElementById('infoStripSub');
-                if (el.scrollWidth > el.clientWidth + 1) bad.push(`смуга: ${el.textContent} ${el.scrollWidth}>${el.clientWidth}`);
-                state.duel = { nick: 'Оля', score: 12000 }; updateInfoStrip();
-                const label = document.getElementById('duelCardLabel'), r = label.getBoundingClientRect(), box = document.getElementById('infoStripInner').getBoundingClientRect();
-                const title = document.getElementById('infoStripTitle').getBoundingClientRect(), stats = document.getElementById('hudHeartsPill').getBoundingClientRect();
-                if (label.scrollWidth > label.clientWidth + 1 || r.left < title.right || r.right > stats.left || r.top < box.top || r.bottom > box.bottom) bad.push(`дуель: ${label.textContent} ${label.scrollWidth}>${label.clientWidth}`);
-                state.duel = null;
+              for (const id of Object.keys(CARD_MAP)) { // найдовший рядок новин: виклик, усі серця й страховка
+                state.card = id; state.shield = getCardFx('shield'); state.duel = { nick: 'Оля', score: 12000 }; updateHUD(true); updateInfoStrip();
+                const title = document.getElementById('infoStripTitle'), bar = document.getElementById('infoStripRight').getBoundingClientRect(), hearts = document.getElementById('hudHeartsPill').getBoundingClientRect();
+                if (title.scrollWidth > title.clientWidth + 1 || bar.right > hearts.left || hearts.right > innerWidth) bad.push(`виклик: ${title.textContent} ${title.scrollWidth}>${title.clientWidth}`);
+                state.duel = null; state.shield = 0;
               }
+              state.shield = 2; state.score = 123456; state.day = 12; updateHUD(true); // подія поруч з усіма серцями, день поруч із великим рахунком
+              for (const ev of OSBB_EVENTS) {
+                startOsbbEvent({ ...ev, startsAt: state.timeElapsed, endsAt: state.timeElapsed + 15 });
+                const title = document.getElementById('infoStripTitle');
+                if (title.scrollWidth > title.clientWidth + 1) bad.push(`подія: ${title.textContent}`);
+                clearActiveEvent();
+              }
+              if (document.getElementById('hudScorePill').getBoundingClientRect().left - document.getElementById('hudTimePill').getBoundingClientRect().right < 6) bad.push('день торкається рахунку');
+              state.shield = 0; state.score = 0; state.day = 1; state.popups = []; updateHUD(true);
               return bad;
             }""")
-            t.check(f'Картки й підпис дня видно повністю ({vp["width"]}×{vp["height"]})', not bad, ', '.join(bad))
+            t.check(f'Картки дня, ціль виклику й серця видно повністю ({vp["width"]}×{vp["height"]})', not bad, ', '.join(bad))
             if shots:
                 page.evaluate("() => { state.day = 8; state.coins = 2400; state.hearts = 3; state.timeElapsed = 8 * CAREER_DAY_DURATION - 0.01; state.paused = false; state.card = null; state.shield = 0; updateGame(0.05); }")
                 page.wait_for_timeout(300); page.screenshot(path=str(shots / f'5-cards-{vp["width"]}.png'))
