@@ -1,7 +1,7 @@
 // =========================================================================
 // 0. CLOUD LEADERBOARD CONFIG (Optional Firebase Realtime DB REST URL)
 // =========================================================================
-const GAME_VERSION = '7.8.0';
+const GAME_VERSION = '7.9.0';
 const PUBLIC_URL = 'https://alex013p.github.io/lifter/';
 // Адреса не секретна: базу захищають правила docs/firebase.rules.json.
 // На своєму комп'ютері рейтинг вимкнено, щоб перевірки не засмічували таблицю гравців.
@@ -284,6 +284,42 @@ const CARD_PRICE = { base: 60, power: 1.7 };
 function getCardPrice(card, day) {
   return card.price ? Math.round(card.price * CARD_PRICE.base * Math.pow(day, CARD_PRICE.power) / 10) * 10 : 0;
 }
+
+// Картинка «Протокол зміни»: сітка показує, як ішла зміна. У спринті це вся зміна підряд,
+// у кар'єрі рядок - це день. Рівні: 1 - хтось нервував, 2 - хтось пішов. Малює js/protocol.js
+const TRACK_ROWS = 5, TRACK_COLS = 9;
+const TRACK_NERVOUS = 1, TRACK_LOST = 2;
+
+// Репліка мешканця на картинці. clean - нікого не втрачено, few - дехто пішов, many - пішов щонайменше кожен дев'ятий
+const PROTOCOL_QUOTES = {
+  clean: [
+    { arch: 'grandma', text: 'Ліфт довіз, але сумку притиснуло дверима' },
+    { arch: 'student', text: 'Встигаю на першу пару. Викладач не повірить' },
+    { arch: 'courier', text: 'Піца доїхала гарячою. Такого ще не було' },
+    { arch: 'fashionista', text: 'Зачіска не встигла зіпсуватися' },
+    { arch: 'manager', text: 'Нарада ще не почалася, а я вже тут. Що тепер робити?' },
+    { arch: 'builder', text: 'Плитка доїхала ціла. Навіть я здивувався' },
+    { arch: 'vip', text: 'Килимової доріжки не було, але я пробачаю' }
+  ],
+  few: [
+    { arch: 'grandma', text: "Дехто пішов сходами. Кажуть, для здоров'я" },
+    { arch: 'student', text: 'Поки чекав, вивчив два білети з трьох' },
+    { arch: 'courier', text: 'Піца ще тепла. Якщо їсти швидко' },
+    { arch: 'fashionista', text: 'Поки чекала, тричі нафарбувала губи' },
+    { arch: 'manager', text: 'На нараду спізнився, зате з поважної причини' },
+    { arch: 'builder', text: 'Сусід пішов пішки. Я з цементом не ризикнув' },
+    { arch: 'vip', text: 'Довелося чекати. Мені. Чекати!' }
+  ],
+  many: [
+    { arch: 'grandma', text: 'Поки дочекалася ліфта, онук закінчив університет' },
+    { arch: 'student', text: 'Тепер знаю на ім\'я кожну сходинку' },
+    { arch: 'courier', text: 'Замовляли обід. Приніс вечерю' },
+    { arch: 'fashionista', text: 'Чекала так довго, ніби їду на Говерлу, а не на другий' },
+    { arch: 'manager', text: 'Напишу скаргу в ОСББ. Великими літерами' },
+    { arch: 'builder', text: 'Швидше було прибудувати ще один ліфт' },
+    { arch: 'vip', text: 'Мій водій ніс мене сходами' }
+  ]
+};
 
 // Перший урок: гравець сам забирає і відвозить одного пасажира. Логіка в js/tutorial.js
 const LESSON_TEXTS = {

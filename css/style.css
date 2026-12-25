@@ -392,3 +392,14 @@ body.sky-light {
   .resident-card { flex-flow: row wrap; width: min(460px, 100%); }
 }
 #toastContainer.toast-high { top: calc(90px + env(safe-area-inset-top)); bottom: auto; width: max-content; max-width: 94vw; }
+
+/* Картинка «Протокол зміни» у звіті: стільки, скільки лишають кнопки, щоб усе вмістилося без прокручування */
+#endPicture { width: min(100%, calc((100dvh - var(--end-rest, 316px) - var(--end-extra, 0px)) * 0.8)); min-width: 180px; aspect-ratio: 4 / 5; }
+@media (min-width: 640px) { #endPicture { --end-rest: 338px; } }
+/* Невисокий телефон: картинка важливіша за дрібну статистику */
+@media (max-height: 700px) {
+  #endStats { display: none; }
+  #endPicture { --end-rest: 280px; }
+  .end-album { padding-top: 4px; padding-bottom: 4px; }
+  .end-album .album-photo { width: 34px; height: 34px; }
+}
