@@ -185,6 +185,91 @@ def main():
         t.check('Кожен ліфт гуде по-своєму і лише в русі', not bad and not page.errors, ', '.join(bad + page.errors))
         page.context.close()
 
+        # --- Музика: грає лише під час зміни, рівно прискорюється, у фіналі збігається з пульсом
+        page = new_page(); open_game(page); page.click('#btnStartShift')
+        page.wait_for_function("sfx.ctx && sfx.ctx.state === 'running'")
+        bad = page.evaluate("""() => {
+          const bad = [], plays = () => { music.update(); return music.playing; };
+          if (!plays()) bad.push('мовчить у грі');
+          state.paused = true; if (plays()) bad.push('грає на паузі'); state.paused = false;
+          sfx.muted = true; if (plays()) bad.push('грає без звуку'); sfx.muted = false;
+          music.off = true; if (plays()) bad.push('грає вимкнена'); music.off = false;
+          if (!plays()) bad.push('мовчить після паузи');
+          let notes, step = music.playStep, final = music.playFinal;
+          music.playStep = (n, at) => notes.push(at); music.playFinal = (k, at) => notes.push([k, at]);
+          const run = (fps, mode = 'shift', total = SHIFT_DURATION) => {
+            notes = []; music.nextAt = 0; state.mode = mode;
+            for (let now = 0; now < total; now += 1 / fps) { state.timeLeft = total - now; music.schedule(now); }
+            state.mode = 'shift'; return notes;
+          };
+          for (const fps of [30, 60, 120]) {
+            const all = run(fps), main = all.filter(Number.isFinite), end = all.filter(Array.isArray), gap = i => main[i + 1] - main[i];
+            for (let i = 1; i < main.length - 1; i++) if (gap(i) > gap(i - 1) + 0.001) { bad.push(`${fps}: сповільнюється на ${main[i].toFixed(1)} с`); break; }
+            if (gap(main.length - 2) > gap(1) * 0.7) bad.push(`${fps}: майже не прискорюється`);
+            if (end.map(e => e[0]).join() !== Array.from({ length: 80 }, (_, k) => k).join()) bad.push(`${fps}: у фіналі ${end.length} нот`);
+            if (end.some(([k, at]) => Math.abs(at - 170 - k / 8) > 0.03)) bad.push(`${fps}: фінал не збігається з пульсом`);
+          }
+          notes = []; music.nextAt = 0; // 12 кадрів на секунду: час гри відстає від справжнього
+          for (let now = 0, left = 14; left > 0; now += 1 / 12, left -= 0.05) { state.timeLeft = left; music.schedule(now); }
+          const slowEnd = notes.filter(Array.isArray).map(e => e[0]);
+          if (slowEnd.length < 70 || slowEnd.some((k, i) => i && k <= slowEnd[i - 1])) bad.push(`слабкий телефон: ноти фіналу повторюються або губляться, ${slowEnd.length}`);
+          if (run(60, 'career', CAREER_DAY_DURATION).some(Array.isArray)) bad.push("фінал у кар'єрі");
+          music.playStep = step; music.playFinal = final;
+          returnToMenu(); if (plays()) bad.push('грає в меню');
+          return bad;
+        }""")
+        t.check('Музика грає лише під час зміни й прискорюється до фіналу', not bad and not page.errors, ', '.join(bad + page.errors))
+        page.context.close()
+
+        # --- Фінал: десять ударів, червоний час, один сигнал кінця. У кар'єрі й на паузі тихо
+        FINALE = """(mode) => {
+          const beats = [], ends = []; sfx.heartbeat = s => beats.push(s); sfx.timeUp = () => ends.push(1);
+          const red = () => document.getElementById('hudTimePill').classList.contains('is-final');
+          const play = sec => { for (let i = 0; i < sec * 60 && !state.gameOver; i++) { updateGame(1 / 60); updateFinale(); } updateFinale(); };
+          const length = mode === 'career' ? CAREER_DAY_DURATION : SHIFT_DURATION;
+          state.timeElapsed = length - 11; state.passengerTimeline.takeUntil(length); state.waitingByFloor.forEach(q => q.splice(0));
+          play(0.5); const early = red() || beats.length > 0; play(3); const during = red();
+          state.paused = true; const had = beats.length; play(2); const held = beats.length === had; state.paused = false;
+          play(8); return { beats: beats.join(), ends: ends.length, early, during, held, after: red() };
+        }"""
+        for mode, want in (('Shift', '10,9,8,7,6,5,4,3,2,1'), ('Career', '')):
+            page = new_page(); open_game(page); page.click(f'#btnStart{mode}')
+            got = page.evaluate(FINALE, mode.lower())
+            t.check(f'Останні 10 секунд: пульс, червоний час і сигнал кінця ({mode})' if want else "Кінець дня кар'єри без пульсу",
+                    got == {'beats': want, 'ends': 1 if want else 0, 'early': False, 'during': bool(want), 'held': True, 'after': False} and not page.errors, str(got))
+            page.context.close()
+
+        # --- Повна кабіна: один «дзень», коли всі зайшли. Є вільне місце - тихо
+        page = new_page(); open_game(page); page.click('#btnStartShift')
+        got = page.evaluate("""() => {
+          const sh = state.shafts[0], cap = BRAND_MAP[sh.brandId].weightCap, light = Object.keys(ARCHETYPES).find(a => ARCHETYPES[a].weight === 1), out = [];
+          state.breakdownRngs = state.breakdownRngs.map(() => () => 1); state.passengerTimeline.takeUntil(SHIFT_DURATION);
+          let dings = 0, inside = 0; sfx.cabFull = () => { dings++; inside = state.walkers.filter(w => w.isBoarding).length; };
+          for (const people of [cap - 1, cap, cap + 1]) {
+            state.waitingByFloor.forEach(q => q.splice(0)); state.walkers = []; state.walkingIds.clear();
+            Object.assign(sh, { y: 1, state: 'idle', queue: [], passengers: [], doorProgress: 0 }); dings = 0;
+            for (let i = 0; i < people; i++) state.waitingByFloor[1].push({ id: 9000 + i, arch: light, fromFloor: 1, toFloor: 8, patience: 30, maxPatience: 30, bobPhase: 0 });
+            arriveAtFloor(sh, 1); const early = dings; let low = 0;
+            for (let i = 0; i < 120; i++) { updateGame(1 / 60); low = Math.max(low, sh.springOffset); }
+            out.push([early, dings, inside, low > 0.3]);
+          }
+          Object.assign(sh, { y: 1, state: 'idle', queue: [], passengers: [] }); dings = 0; // повну кабіну одразу перетягнули
+          for (let i = 0; i < cap; i++) state.waitingByFloor[1].push({ id: 9100 + i, arch: light, fromFloor: 1, toFloor: 8, patience: 30, maxPatience: 30, bobPhase: 0 });
+          arriveAtFloor(sh, 1); dispatchShaftToFloor(0, 6, true); for (let i = 0; i < 90; i++) updateGame(1 / 60);
+          out.push(dings);
+          return out; }""")
+        t.check('Повна кабіна дзенькає один раз і осідає, напівпорожня - ні', got == [[0, 0, 0, False], [0, 1, 0, True], [0, 1, 0, True], 0] and not page.errors, str(got + page.errors))
+
+        # --- Кнопка звуку: три стани, вибір переживає перезавантаження, старе «без звуку» діє
+        page.click('#btnPause'); label = lambda: page.inner_text('#muteLabel').strip(); seen = [label()]
+        for _ in range(3): page.click('#btnMute'); seen.append(label())
+        page.click('#btnMute'); page.reload(wait_until='load')
+        kept = page.evaluate('[sfx.muted, music.off]')
+        page.evaluate("() => { localStorage.removeItem(LS_MUSIC); lsSet(LS_MUTE, '1'); }"); page.reload(wait_until='load')
+        old = page.evaluate('[sfx.muted, music.off]')
+        t.check('Музику можна вимкнути окремо від звуків', seen == ['Звук є', 'Без музики', 'Без звуку', 'Звук є'] and kept == [False, True] and old == [True, False], f'{seen} {kept} {old}')
+        page.context.close()
+
         # --- Шахти відкриваються по одній
         tap_shaft = lambda s, f: page.touchscreen.tap(*page.evaluate("([s, f]) => { const r = canvas.getBoundingClientRect(), c = getCabCenter(s, f); return [r.left + c.x, r.top + c.y]; }", [s, f]))
         settle = "() => { for (let i = 0; i < 90; i++) updateGame(1 / 60); }"
@@ -954,6 +1039,40 @@ def main():
                 got = page.evaluate('state.shafts[0].queue[0] ?? null')
                 if got != floor: missed.append(f'{floor} -> {got}')
             t.check(f'Дотик потрапляє на той поверх, який видно ({vp["width"]}×{vp["height"]})', not missed, ', '.join(missed))
+            page.context.close()
+        # Повна черга в аврал: портрети не налазять одне на одного й на шахту, номер великий, обличчя трьох настроїв різні
+        for vp in (SMALL, PHONE, {'width': 412, 'height': 915}, {'width': 844, 'height': 390}):
+            page = new_page(viewport=vp); open_game(page); page.click('#btnStartShift'); page.evaluate('RARE_ARCH_KEYS.forEach(loadRareLook)')
+            page.wait_for_function('lookWaiting === 0 && RARE_ARCH_KEYS.every(a => lookPics.has(`${a}-face`))', polling=100)
+            bad = page.evaluate("""() => {
+              if (typeof getQueueTiles === 'undefined') return ['портретів немає'];
+              const bad = [], archs = Object.keys(ARCHETYPES), left = [1, 0.4, 0.1];
+              state.shafts.forEach(s => { s.locked = false; s.brandId = 'sovlift'; }); placeShafts(); state.walkers = []; state.walkingIds.clear();
+              for (let f = 1; f <= NUM_FLOORS; f++) state.waitingByFloor[f] = Array.from({ length: f > 6 ? 7 : f }, (_, i) => {
+                const arch = archs[(f * 3 + i) % archs.length], maxPatience = ARCHETYPES[arch].patience;
+                return { id: 9000 + f * 10 + i, arch, isVip: arch === 'vip', fromFloor: f, toFloor: 1 + (f + i) % NUM_FLOORS, patience: maxPatience * left[(f + i) % 3], maxPatience, bobPhase: i };
+              });
+              for (let n = 1; n <= 7; n++) { // сьомий - рідкісний сусід, він заходить і в повну чергу
+                const t = getQueueTiles(n), xs = Array.from({ length: n }, (_, i) => t.x(i));
+                if (xs[n - 1] < 0 || xs[0] + t.w > getShaftX(0)) bad.push(`${n}: виходить за хол`);
+                if (xs.some((x, i) => i && x + t.w >= xs[i - 1])) bad.push(`${n}: портрети накладаються`);
+                if (t.w < (n > 6 ? 13 : 16) || t.top < 0 || t.top + t.h > layout.floorH - SLAB_H) bad.push(`${n}: розмір ${t.w}×${t.h}`);
+              }
+              const pics = [0, 1, 2].map(mood => queueTileSprite({ arch: 'manager' }, mood, 30, 50, false).toDataURL());
+              if (new Set(pics).size < 3) bad.push('настрої однакові');
+              for (const a of archs) if (!lookPics.has(`${a}-face`)) bad.push(`немає обличчя: ${a}`);
+              // Хто заходить з вулиці, зупиняється там, де з'явиться його портрет
+              state.waitingByFloor[1] = []; state.walkers = []; state.walkingIds.clear();
+              for (let i = 0; i < 6; i++) spawnPassenger({ fromFloor: 1, toFloor: 5, arch: 'manager', bobPhase: 0 });
+              state.walkers.forEach((wk, i) => { const t = getQueueTiles(i + 1); if (Math.abs(wk.targetX - t.x(i) - t.w / 2) > 4) bad.push(`${i + 1}: людина стає не там, де портрет`); });
+              state.walkers = []; state.walkingIds.clear();
+              // Без картинки й з новим типом пасажира гра малює далі
+              ARCHETYPES.test = { ...ARCHETYPES.manager, weight: 3, rare: true };
+              state.waitingByFloor[1][0].arch = 'test'; render(); delete ARCHETYPES.test; state.waitingByFloor[1][0].arch = 'manager'; render();
+              return bad;
+            }""")
+            t.check(f'Черга до семи людей: обличчя й номери видно ({vp["width"]}×{vp["height"]})', not bad and not page.errors, ', '.join(bad + page.errors))
+            if shots: page.screenshot(path=str(shots / f'8-queue-{vp["width"]}.png'))
             page.context.close()
         # Кожна картка вміщується на екран, а її коротка назва - у смугу статусу
         for vp in (SMALL, PHONE, {'width': 412, 'height': 915}):
