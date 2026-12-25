@@ -207,7 +207,7 @@ async function renderLeaderboardModal() {
           <span class="w-7 text-center font-mono-led font-extrabold text-sm ${rankColor}">#${i + 1}</span>
           <div class="min-w-0">
             <div class="font-bold text-sm text-white truncate">${escapeHtml(r.nickname)} ${meTag}</div>
-            <div class="text-[11px] text-slate-400">${escapeHtml(r.bestLift)} • Пасажирів: ${r.delivered}${dayPart}</div>
+            <div class="text-[11px] text-slate-400">${escapeHtml(getCurrentLiftName(r.bestLift))} • Пасажирів: ${r.delivered}${dayPart}</div>
           </div>
         </div>
         <div class="font-mono-led font-extrabold text-base text-emerald-400">${r.score}</div>

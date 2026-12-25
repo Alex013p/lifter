@@ -25,7 +25,6 @@ const LS_CAREER_CHALLENGE_SAVE = 'liftrush_career_challenge_v6'; // кар'єр�
 const LS_OWN_HASH = 'liftrush_own_hash_v6'; // код останньої власної зміни, щоб не плутати його з викликом
 const LS_DAILY = 'liftrush_daily_v6'; // зміна дня: останній день, рекорд за нього, дні поспіль
 const LS_MUTE = 'liftrush_mute_v6';
-const LS_SAFE = 'liftrush_safe_v6';
 
 const SVG_ICONS = {
   heartFull: '<svg class="w-3.5 h-3.5 text-rose-500 drop-shadow-[0_0_5px_rgba(244,63,94,0.8)]" viewBox="0 0 24 24" fill="currentColor"><path d="M12 21.35l-1.45-1.32C5.4 15.36 2 12.28 2 8.5 2 5.42 4.42 3 7.5 3c1.74 0 3.41.81 4.5 2.09C13.09 3.81 14.76 3 16.5 3 19.58 3 22 5.42 22 8.5c0 3.78-3.4 6.86-8.55 11.54L12 21.35z"/></svg>',
@@ -50,8 +49,6 @@ const SVG_ICONS = {
 
 function lsGet(k, fallback) { try { const v = localStorage.getItem(k); return v !== null ? v : fallback; } catch { return fallback; } }
 function lsSet(k, v) { try { localStorage.setItem(k, v); } catch {} }
-
-let safeNamesMode = lsGet(LS_SAFE, '0') === '1';
 
 function hashSeedStr(str) {
   let h = 2166136261 >>> 0;
@@ -79,7 +76,7 @@ function generateSeedCode() {
 
 const ELEVATOR_BRANDS = [
   {
-    id: 'sovlift', tier: 0, name: 'СовЛіфт-79', safeName: 'СовЛіфт-79', short: 'СовЛіфт', safeShort: 'СовЛіфт', origin: 'СРСР',
+    id: 'sovlift', tier: 0, name: 'СовЛіфт-79', short: 'СовЛіфт', origin: 'СРСР',
     costShift: 0, costCareer: 0,
     speed: 1.18, speedPct: 35, weightCap: 4, capPct: 50,
     doorTime: 0.92, breakdownRate: 0.046, relPct: 25,
@@ -88,7 +85,7 @@ const ELEVATOR_BRANDS = [
     desc: 'Потерте ДВП, решітка, оливкові двері й тьмяна лампа. Часто іскрить, запчастини 15 ₴.'
   },
   {
-    id: 'huinyan', tier: 1, name: 'Хуйнянь-3000', safeName: 'Хунь-Янь-3000', short: 'Хуйнянь', safeShort: 'Хунь-Янь', origin: 'Економ',
+    id: 'huinyan', tier: 1, name: 'Хуйнянь-3000', short: 'Хуйнянь', origin: 'Економ',
     costShift: 110, costCareer: 200,
     speed: 1.58, speedPct: 52, weightCap: 5, capPct: 62,
     doorTime: 0.78, breakdownRate: 0.028, relPct: 48,
@@ -97,7 +94,7 @@ const ELEVATOR_BRANDS = [
     desc: 'Матова оцинкована кабіна, холодна лампа й червоні цифри на табло. Чайові ×1.15.'
   },
   {
-    id: 'otis', tier: 2, name: 'Otis Gen3', safeName: 'OT1S Gen3', short: 'Otis Gen3', safeShort: 'OT1S', origin: 'Сучасний',
+    id: 'otis', tier: 2, name: 'Вжух Про', short: 'Вжух Про', origin: 'Сучасний',
     costShift: 420, costCareer: 950,
     speed: 2.08, speedPct: 68, weightCap: 6, capPct: 75,
     doorTime: 0.60, breakdownRate: 0.010, relPct: 74,
@@ -106,7 +103,7 @@ const ELEVATOR_BRANDS = [
     desc: 'Шліфована нержавійка, світла стеля та синє табло. Чайові ×1.35.'
   },
   {
-    id: 'schindler', tier: 3, name: 'Schindler 5500', safeName: 'Schindl3r 5500', short: 'Schindler', safeShort: 'Schindl3r', origin: 'Бізнес',
+    id: 'schindler', tier: 3, name: 'Шеф-700', short: 'Шеф-700', origin: 'Бізнес',
     costShift: 850, costCareer: 3200,
     speed: 2.68, speedPct: 84, weightCap: 7, capPct: 88,
     doorTime: 0.46, breakdownRate: 0.003, relPct: 90,
@@ -115,7 +112,7 @@ const ELEVATOR_BRANDS = [
     desc: 'Титан, димчасте скло, червоно-бурштинове світло. Безкоштовний ремонт, чайові ×1.7.'
   },
   {
-    id: 'kone', tier: 4, name: 'KONE DX', safeName: 'K0NE DX', short: 'KONE DX', safeShort: 'K0NE DX', origin: 'Преміум',
+    id: 'kone', tier: 4, name: 'Сяйво Люкс', short: 'Сяйво Люкс', origin: 'Преміум',
     costShift: 1650, costCareer: 9500,
     speed: 3.35, speedPct: 100, weightCap: 8, capPct: 100,
     doorTime: 0.34, breakdownRate: 0.0005, relPct: 100,
@@ -126,8 +123,13 @@ const ELEVATOR_BRANDS = [
 ];
 const BRAND_MAP = Object.fromEntries(ELEVATOR_BRANDS.map(b => [b.id, b]));
 
-function getBrandName(b) { return safeNamesMode ? b.safeName : b.name; }
-function getBrandShort(b) { return safeNamesMode ? b.safeShort : b.short; }
+// Назви в грі вигадані. Старі записи рейтингу зберегли колишні назви, тому в таблиці показуємо нинішні
+const OLD_LIFT_NAMES = new Map([
+  ['Хунь-Янь-3000', 'huinyan'], ['Otis Gen3', 'otis'], ['OT1S Gen3', 'otis'],
+  ['Schindler 5500', 'schindler'], ['Schindl3r 5500', 'schindler'], ['KONE DX', 'kone'], ['K0NE DX', 'kone']
+]);
+function getCurrentLiftName(name) { return OLD_LIFT_NAMES.has(name) ? BRAND_MAP[OLD_LIFT_NAMES.get(name)].name : name; }
+
 function getBrandCost(brand, mode) { return mode === 'career' ? brand.costCareer : brand.costShift; }
 // Гра починається з однією шахтою, решту відкривають по черзі. Перше число - для стартової шахти
 const SHAFT_COSTS = { shift: [0, 80, 200], career: [0, 100, 450] };
