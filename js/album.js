@@ -138,13 +138,19 @@ function renderAlbum(album) {
   document.getElementById('albumHint').textContent = getAlbumHint(album);
 }
 
-// Фото вже не повернути, тому просить другого дотику. Випадковий подвійний не рахується
+// Фото вже не повернути, тому просить другого дотику. Рахуємо від останнього дотику, а не від першого:
+// швидка серія, хоч яка довга, нічого не стирає
 const ALBUM_RESET_ASK_MS = 4000;
+let albumResetTapAt = -Infinity;
 function askAlbumReset(btn) {
-  if (!takeWindowTap()) return;
+  const now = performance.now(), calm = now - Math.max(albumResetTapAt, windowTapAt) > 500;
+  albumResetTapAt = now;
+  if (!calm) return;
+  sfx.click();
   if (btn.classList.contains('is-asking')) {
     lsSet(LS_ALBUM, '');
-    if (state) state.newResidents = [];
+    state.newResidents = [];
+    if (state.gameOver) renderEndAlbum(); // альбом відкрито зі звіту
     openAlbum();
     showToast('Альбом обнулено', true);
     return;

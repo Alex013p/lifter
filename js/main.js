@@ -33,7 +33,7 @@ document.getElementById('btnResetCareerSave').addEventListener('click', () => {
   clearCareerSave(careerSlot);
   refreshMenu();
   closeModeInfo(); // вікно без цієї кнопки нижче, і «Їдемо» опинилася б просто під пальцем
-  ignoreTaps('startModal');
+  for (const id of ['startModal', 'gameOverModal']) ignoreTaps(id); // під вікном меню або звіт, якщо кар'єру відкрили з альбому
   showToast(challenge ? 'Прогрес у виклику скинуто' : "Прогрес кар'єри скинуто", true);
 });
 
