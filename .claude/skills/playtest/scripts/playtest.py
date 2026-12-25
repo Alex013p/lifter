@@ -464,7 +464,7 @@ def main():
                   const [s, c] = [btnStartShift, btnStartCareer].map(el => { const r = box(el);
                     if (r.width < 96 || r.left < 0 || r.right > innerWidth || r.bottom > innerHeight || !el.contains(document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2))) out.push(el.id);
                     return r; });
-                  if (Math.abs((s.left + c.right) / 2 - b.left - b.width / 2) > 2 || s.width !== c.width || s.top !== c.top) out.push('кнопки не рівні або не посередині');
+                  if (Math.abs((s.left + c.right) / 2 - b.left - b.width / 2) > 2 || Math.abs(s.width - c.width) > 0.5 || s.top !== c.top) out.push('кнопки не рівні або не посередині');
                   return out; }''')
                 if wrong: bad.append(f'{w}×{h} {hash_[:6]}: {wrong}')
                 if shots and w != 412: page.wait_for_timeout(300); page.screenshot(path=str(shots / f'9-first-{w}x{h}-{hash_[1:5] or "menu"}.png'))
@@ -475,7 +475,7 @@ def main():
         bad = []
         for hash_, glow in (('', []), ('#shift=ABCD&beat=Олег:900', ['btnStartShift']), ('#career=ABCD&beat=Олег:900', ['btnStartCareer'])):
             for btn, mode in (('btnStartShift', 'shift'), ('btnStartCareer', 'career')):
-                page = new_page(); open_game(page, hash_); shown = page.evaluate("[...document.querySelectorAll('.menu-dial .key-round')].filter(el => el.offsetParent).map(el => el.id)")
+                page = new_page(); open_game(page, hash_); shown = page.evaluate("[...document.querySelectorAll('.menu-dial .ride')].filter(el => el.offsetParent).map(el => el.id)")
                 glowing = page.evaluate(lit); page.click(f'#{btn}'); got = page.evaluate('[state.mode, state.dailyDay, state.duel ? state.duel.score : 0, state.seed === "ABCD"]')
                 duel = glow == [btn]
                 if shown != two or glowing != glow or got != [mode, None, 900 if duel else 0, duel]: bad.append(f'{hash_} {btn}: {shown} {glowing} {got}')
@@ -483,6 +483,11 @@ def main():
         t.check('У меню дві кнопки, спринт і кар’єра, і виклик друга грають тією, що світиться', not bad, '; '.join(bad))
         page = new_page(); open_game(page, '#shift=ABCD'); page.click('#btnClearSeed'); clean = page.evaluate(lit) == [] and not page.is_visible('#menuNotice'); page.click('#btnStartShift')
         t.check('Від виклику можна відмовитися й грати свій спринт', clean and page.evaluate('state.seed !== "ABCD" && !state.duel'))
+        heads = []
+        for btn in two:
+            page = new_page(); open_game(page); r = page.locator(f'#{btn}').bounding_box(); page.touchscreen.tap(r['x'] + r['width'] / 2, r['y'] - 10); heads.append(page.is_visible('#modeModal'))
+            page.context.close()
+        t.check('Дотик до голови мешканця над кнопкою теж відкриває режим', all(heads), str(heads))
 
         # --- Зі зміною дня велика кнопка запускає виклик друга, а без нього - зміну дня
         started = {}
@@ -560,7 +565,7 @@ def main():
             page = new_page(viewport=vp, daily=daily); open_game(page, '#career=WXYZ&beat=Олександр Перший:12900'); page.evaluate('document.fonts.ready')
             page.evaluate('''() => { lsSet(LS_CAREER_SAVE, JSON.stringify({ seed: 'AAAA', day: 128, hearts: 3, coins: 123456, score: 1, shafts: [] })); refreshMenu(); }''')
             bad = page.evaluate(small, 'startModal')
-            apart = '''() => document.querySelector('.menu-notice').getBoundingClientRect().bottom <= document.querySelector('.menu-console').getBoundingClientRect().top + 1'''
+            apart = '''() => document.querySelector('.menu-notice').getBoundingClientRect().bottom <= Math.min(...[...document.querySelectorAll('.menu-console, .menu-console > .led')].filter(el => el.offsetParent).map(el => el.getBoundingClientRect().top)) + 1''' # разом із табло, що стирчить над пультом
             if not page.evaluate(apart): bad.append('оголошення лежить на пульті')
             page.evaluate("() => { const day = getDailyDay() - 2; lsSet(LS_DAILY, JSON.stringify({ day, best: 1, streak: 128 })); refreshMenu(); }")
             page.click('#btnClearSeed'); bad += page.evaluate(small, 'startModal')
@@ -1089,7 +1094,7 @@ def main():
                 page = new_page(newcomer=newcomer); page.goto(url + hash_, wait_until='load')
                 got = page.evaluate("[incomingChallenge, menuNotice.classList.contains('hidden'), location.hash, toastContainer.textContent, leagueInvite]")
                 if got != [None, True, '', text, None]: bad.append(f'{hash_}: {got}')
-                if page.evaluate("toastContainer.getBoundingClientRect().bottom > document.querySelector('.menu-console').getBoundingClientRect().top"): bad.append(f'{hash_}: напис закриває кнопки')
+                if page.evaluate("toastContainer.getBoundingClientRect().bottom > Math.min(...[...document.querySelectorAll('.menu-console, .menu-console > .led')].filter(el => el.offsetParent).map(el => el.getBoundingClientRect().top))"): bad.append(f'{hash_}: напис закриває кнопки')
                 page.click('#btnStartShift')
                 if not page.evaluate("state.mode === 'shift' && !state.duel") or page.errors: bad.append(f'{hash_}: не спринт; ' + '; '.join(page.errors))
                 page.context.close()

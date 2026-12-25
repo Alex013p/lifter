@@ -17,7 +17,7 @@ for a in PEOPLE:
         at=Image.new('RGBA',(cw*9,ch))
         for i,k in enumerate(K): at.paste(Image.open(f'{S}people/{a}-{k}-{l}.png').resize((cw,ch),Image.LANCZOS),(i*cw,0))
         if l=='m': at=Image.merge('RGBA',[*ImageEnhance.Contrast(at.convert('RGB').point(lambda v:min(255,int(255*(v/255)**.9*1.05)))).enhance(1.04).split(),at.getchannel('A')]); at=at.filter(ImageFilter.UnsharpMask(.8,45,1))
-        at.save(f'{O}{a}-{"body" if l=="m" else "rim"}.webp',quality=84 if l=='m' else 64,method=6)
+        at.save(f'{O}{a}-{"body" if l=="m" else "rim"}.webp',quality=86 if l=='m' else 70,alpha_quality=100 if l=='m' else 65,method=6)
 for a in PEOPLE:
     if not os.path.exists(f'{S}faces/{a}-calm.png'): continue
     at=Image.new('RGBA',(96*3,100))  # портрети для черги: спокійний, нервує, злий
@@ -36,6 +36,10 @@ for a in PEOPLE:
     if not os.path.exists(p): continue
     im=Image.open(p); im=im.resize((round(im.width*.6),round(im.height*.6)),Image.LANCZOS)
     Image.merge('RGBA',[*ImageEnhance.Contrast(im.convert('RGB').point(lambda v:min(255,int(255*(v/255)**.9*1.05)))).enhance(1.04).split(),im.getchannel('A')]).save(f'{O}{a}-photo.webp',quality=80,method=6)
+for a in('courier','builder'): # кнопки меню: ті самі світлини, вирізані до пояса
+    if not os.path.exists(f'{S}album/{a}.png'): continue
+    im=Image.open(f'{S}album/{a}.png'); x0,y0,x1,_=im.getbbox(); im=im.crop((x0,y0,x1,y0+285)); im=im.crop((im.getbbox()[0],0,im.getbbox()[2],285)); im=im.resize((round(im.width*270/285),270),Image.LANCZOS)
+    Image.merge('RGBA',[*ImageEnhance.Contrast(im.convert('RGB').point(lambda v:min(255,int(255*(v/255)**.9*1.05)))).enhance(1.04).split(),im.getchannel('A')]).save(f'{O}{a}-menu.webp',quality=82,method=6)
 for f,(src,dst) in((f,d) for f in range(1,9) for d in(('rooms',''),('newyear','ny/'))):
     for l in('amb','lamp','side','low','high','gl0','gl1'):
         p=f'{S}{src}/{f}-{l}.png'
