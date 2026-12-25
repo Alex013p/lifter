@@ -284,9 +284,15 @@ def main():
           state.popups = []; startOsbbEvent({ ...OSBB_EVENTS[2], startsAt: state.timeElapsed, endsAt: state.timeElapsed + 15 });
           out.push([state.popups.map(p => p.text).join(), top().includes('×')]); clearActiveEvent();
           for (let i = 0; i < 120; i++) updateGame(1 / 60);
-          out.push(state.popups.filter(p => p.bonus).length); return out; }""")
+          out.push(state.popups.filter(p => p.bonus).length);
+          // Найбільший стос написів під самим дахом: доки живе, за край не вилітає, рядки не злипаються
+          state.popups = []; state.combo = 5; state.waitingByFloor.forEach(q => q.splice(0));
+          Object.assign(sh, { y: 8, state: 'idle', queue: [], cleanRunDelivered: 2, passengers: [{ id: 9201, arch: 'vip', isVip: true, fromFloor: 1, toFloor: 8, patience: 30, maxPatience: 30, bobPhase: 0 }] });
+          arriveAtFloor(sh, 8); const ys = state.popups.map(p => p.y).sort((a, b) => a - b);
+          out.push([ys.length, ys.every((y, i) => !i || y - ys[i - 1] >= 20), state.popups.every(p => p.y - POPUP_RISE * p.maxLife >= 10)]);
+          return out; }""")
         t.check('Угорі лише час і рахунок, а множники спливають біля ліфта й зникають',
-                got == [['Комбо ×1.25', False], ['Комбо ×2', False], ['', False], ['ЧАЙОВІ ×1.5', False], 0] and not page.errors, str(got + page.errors))
+                got == [['Комбо ×1.25', False], ['Комбо ×2', False], ['', False], ['ЧАЙОВІ ×1.5', False], 0, [4, True, True]] and not page.errors, str(got + page.errors))
 
         # --- Кнопка звуку: три стани, вибір переживає перезавантаження, старе «без звуку» діє
         page.click('#btnPause'); label = lambda: page.inner_text('#muteLabel').strip(); seen = [label()]
@@ -1666,6 +1672,15 @@ def main():
                 if (title.scrollWidth > title.clientWidth + 1 || bar.right > hearts.left || hearts.right > innerWidth) bad.push(`виклик: ${title.textContent} ${title.scrollWidth}>${title.clientWidth}`);
                 state.duel = null; state.shield = 0;
               }
+              state.shield = 2; state.score = 123456; state.day = 12; updateHUD(true); // подія поруч з усіма серцями, день поруч із великим рахунком
+              for (const ev of OSBB_EVENTS) {
+                startOsbbEvent({ ...ev, startsAt: state.timeElapsed, endsAt: state.timeElapsed + 15 });
+                const title = document.getElementById('infoStripTitle');
+                if (title.scrollWidth > title.clientWidth + 1) bad.push(`подія: ${title.textContent}`);
+                clearActiveEvent();
+              }
+              if (document.getElementById('hudScorePill').getBoundingClientRect().left - document.getElementById('hudTimePill').getBoundingClientRect().right < 6) bad.push('день торкається рахунку');
+              state.shield = 0; state.score = 0; state.day = 1; state.popups = []; updateHUD(true);
               return bad;
             }""")
             t.check(f'Картки дня, ціль виклику й серця видно повністю ({vp["width"]}×{vp["height"]})', not bad, ', '.join(bad))

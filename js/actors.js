@@ -256,8 +256,8 @@ function drawElevatorCab(c, brandId, cx, cy, w, h, opts) {
     c.globalCompositeOperation = 'source-over'; c.globalAlpha = 1;
   }
 
-  if (arrivalPulse > 0.05) { c.strokeStyle = hexAlpha(look.light, arrivalPulse * 0.9); c.lineWidth = 3; c.beginPath(); c.roundRect(x - 5, y - 5, w + 10, h + 10, 7); c.stroke(); }
-  if (isSelected) { c.strokeStyle = CREAM; c.lineWidth = 1.6; c.beginPath(); c.roundRect(x - 3.5, y - 3.5, w + 7, h + 7, 5); c.stroke(); }
+  if (arrivalPulse > 0.05) { c.strokeStyle = hexAlpha(look.light, arrivalPulse * 0.9); c.lineWidth = 3; c.beginPath(); c.roundRect(x - 5, y - 5, w + 10, h + 13.5, 7); c.stroke(); }
+  if (isSelected) { c.strokeStyle = CREAM; c.lineWidth = 1.6; c.beginPath(); c.roundRect(x - 3.5, y - 3.5, w + 7, h + (low ? 7 : 10.6), 5); c.stroke(); } // риски місць лишаються всередині рамки
 
   // Табло: поверх і напрямок
   c.textAlign = 'center'; c.textBaseline = 'middle'; c.font = gameFont(12.5, 800);

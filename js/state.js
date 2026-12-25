@@ -250,7 +250,8 @@ function updateInfoStrip() {
   if (!state || state.isDemo) { show('phase', ''); return; }
   const ev = state.activeEvent, d = state.duel;
   if (ev) {
-    show('event', ev.title, { sub: ev.sub, icon: SVG_ICONS[ev.iconKey] || '', color: ev.color, right: `${Math.ceil(ev.timeLeft)}с` });
+    show('event', ev.title, { sub: state.mode === 'career' ? '' : ev.sub, // у кар'єрі праворуч серця, місця на підпис немає
+      icon: SVG_ICONS[ev.iconKey] || '', color: ev.color, right: `${Math.ceil(ev.timeLeft)}с` });
   } else if (d && !d.beaten) {
     const pct = Math.min(100, Math.round((state.score / Math.max(1, d.score)) * 100));
     show('duel', `Ціль ${d.score}: ${d.nick}`, { right: `<span class="duel-bar"><span style="width:${pct}%"></span></span>` });
@@ -349,6 +350,13 @@ function addPopup(x, y, text, color = '#34d399', shaftIdx = null) {
 function addBonusPopup(x, y, text, color = AMBER) {
   if (state.isDemo) return;
   state.popups.push({ x, y, text, color, shaftIdx: null, bonus: true, life: 1.6, maxLife: 1.6 });
+}
+// Кілька написів один над одним, перший найнижче. Під дахом стос опускається, щоб жоден напис не вилетів за край
+const POPUP_RISE = 28; // пікселів за секунду
+function addPopupStack(x, y, items) {
+  const lines = items.map((item, i) => ({ ...item, up: items.slice(0, i).reduce((sum, it) => sum + (it.bonus ? 26 : 23), 0) + (i && item.bonus ? 4 : 0) }));
+  const last = lines[lines.length - 1], bottom = Math.max(y, 14 + last.up + POPUP_RISE * 1.6);
+  for (const { text, color, bonus, up } of lines) (bonus ? addBonusPopup : addPopup)(x, bottom - up, text, color);
 }
 
 function spawnSparks(x, y, count = 12, color = '#fbbf24') {

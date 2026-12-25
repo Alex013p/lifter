@@ -31,8 +31,6 @@ const SKY_THEMES = [
     lamp: 1, spill: 0.95, glow: 0.86
   }
 ];
-// Темний каркас будинку, теплий відблиск на його краях, бурштин головного й світлі написи
-const FRAME_DARK = '#0e1020', FRAME_EDGE = 'rgba(255,205,150,0.2)', AMBER = '#ffb75e', AMBER_INK = '#23130a', CREAM = '#ffe9cf';
 function gameFont(size, weight = 700) { return `${weight} ${size}px 'Golos Text', Manrope, sans-serif`; }
 
 // ---------- Прораховані картинки ----------

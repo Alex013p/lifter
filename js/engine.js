@@ -242,19 +242,18 @@ function arriveAtFloor(shaft, floor) {
     launchFlyingCoins(pos.x, pos.y - 8, floorTips);
     spawnSparks(pos.x, pos.y, hadVip ? 18 : 8, '#fde047');
     // Множники спливають тут, біля ліфта, а вгорі лише рахунок
-    let bonusY = pos.y - 46;
-    const addBonus = (text, color) => { addBonusPopup(pos.x, bonusY, text, color); bonusY -= 26; };
-    if (hadFast && state.combo > 1) addBonus(`Комбо ×${getScoreMult(state.combo)}`, AMBER);
-    if (hadVip) addBonus('VIP ×2', '#fde047');
-    addPopup(pos.x, pos.y - 16, `+${floorScore}  +${floorTips} ₴`, hadVip ? '#fbbf24' : '#34d399');
+    const news = [{ text: `+${floorScore}  +${floorTips} ₴`, color: hadVip ? '#fbbf24' : '#34d399' }];
+    if (hadFast && state.combo > 1) news.push({ text: `Комбо ×${getScoreMult(state.combo)}`, color: AMBER, bonus: true });
+    if (hadVip) news.push({ text: 'VIP ×2', color: '#fde047', bonus: true });
 
     if (shaft.cleanRunDelivered >= 3) {
       shaft.cleanRunDelivered = 0;
       state.cleanTrips++;
       state.score += 60;
       sfx.fanfare();
-      addPopup(pos.x, bonusY, 'ЧИСТИЙ РЕЙС +60!', '#7fd4ff');
+      news.push({ text: 'ЧИСТИЙ РЕЙС +60!', color: '#7fd4ff' });
     }
+    addPopupStack(pos.x, pos.y - 16, news);
     checkDuelBeaten();
   }
 
@@ -368,7 +367,7 @@ function updateEffects(dt) {
   }
   for (let i = state.popups.length - 1; i >= 0; i--) {
     const pop = state.popups[i];
-    pop.y -= 28 * dt; pop.life -= dt;
+    pop.y -= POPUP_RISE * dt; pop.life -= dt;
     if (pop.life <= 0) state.popups.splice(i, 1);
   }
 }

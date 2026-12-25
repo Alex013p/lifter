@@ -17,6 +17,7 @@ function updateHUD(force = false) {
   if (hudCache.score !== state.score) {
     hudCache.score = state.score;
     document.getElementById('hudScore').textContent = state.score;
+    document.getElementById('hudScorePill').classList.toggle('is-long', state.score >= 100000);
   }
   const secs = Math.max(0, Math.ceil(state.timeLeft));
   const timerTxt = state.mode === 'career'

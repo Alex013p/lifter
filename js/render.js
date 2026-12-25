@@ -124,7 +124,7 @@ function drawFloorPlate(f, light, small) {
     return;
   }
   const x = 9, y = top + size * 0.86;
-  ctx.fillStyle = 'rgba(8,9,22,0.8)'; ctx.fillText(text, x + 1, y + 1.2); ctx.fillText(text, x - 0.6, y + 0.4);
+  ctx.lineJoin = 'round'; ctx.lineWidth = 3.4; ctx.strokeStyle = 'rgba(14,16,32,0.82)'; ctx.strokeText(text, x, y);
   ctx.fillStyle = rare ? '#ffcf4a' : CREAM; ctx.fillText(text, x, y);
   if (!rare) return;
   const cx = x + ctx.measureText(text).width + 8;
