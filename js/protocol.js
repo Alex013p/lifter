@@ -1,8 +1,8 @@
 // =========================================================================
-// 10b. КАРТИНКА «ПРОТОКОЛ ЗМІНИ» ДЛЯ ЗВІТУ Й ЧАТУ
+// 10b. КАРТИНКА «ПРОТОКОЛ ЗМІНИ» ДЛЯ ЗВІТУ Й КНОПКИ «ПОДІЛИТИСЯ»
 // =========================================================================
 // Аркуш малюється один раз без рахунку, сітки й печатки, а вони з'являються поверх нього, доки гравець дивиться.
-// Файл для чату готуємо одразу після зміни: iPhone відкриває «Поділитися» лише просто під час дотику.
+// Файл для друзів готуємо одразу після зміни: iPhone відкриває «Поділитися» лише просто під час дотику.
 const PROTOCOL_W = 1080, PROTOCOL_H = 1350;
 const PROTOCOL_INK = '#1d1f24', PROTOCOL_SOFT = '#5d5a50', PROTOCOL_RED = '#c0271d', PROTOCOL_PAPER = '#fdf6e3';
 const PROTOCOL_CELLS = ['#2f9e62', '#f0a92e', '#d3352b']; // спокійно, хтось нервував, хтось пішов
@@ -38,6 +38,18 @@ function setProtocolFont(c, weight, size, family, maxWidth = 0, text = '') {
   c.font = `${weight} ${size}px ${family}, sans-serif`;
   const width = maxWidth && c.measureText(text).width;
   if (width > maxWidth) c.font = `${weight} ${Math.floor(size * maxWidth / width)}px ${family}, sans-serif`;
+}
+
+// Режим і нікнейм одним рядком. Задовгий нікнейм обрізаємо, щоб рядок лишався читабельним
+function fitProtocolSub(c, mode, nick) {
+  const letters = Array.from(nick), maxWidth = 590;
+  let text = `${mode} • ${nick}`;
+  for (let size = 34; size >= 30; size -= 2) {
+    setProtocolFont(c, 700, size, 'Manrope');
+    if (c.measureText(text).width <= maxWidth) return text;
+  }
+  while (letters.length > 1 && c.measureText(text).width > maxWidth) { letters.pop(); text = `${mode} • ${letters.join('')}…`; }
+  return text;
 }
 
 function wrapProtocolText(c, text, maxWidth) {
@@ -80,8 +92,7 @@ function paintSheet(c, s) {
   c.fillStyle = PROTOCOL_SOFT; setProtocolFont(c, 800, 34, 'Unbounded'); c.fillText('ПРОТОКОЛ ЗМІНИ', 0, 26);
   c.fillStyle = PROTOCOL_INK; setProtocolFont(c, 800, 62, 'Unbounded'); c.fillText(s.date, 0, 102);
   c.fillStyle = PROTOCOL_SOFT;
-  const sub = `${getProtocolMode(s)} • Диспетчер: ${s.nick}`;
-  setProtocolFont(c, 700, 34, 'Manrope', 590, sub); c.fillText(sub, 0, 154);
+  c.fillText(fitProtocolSub(c, getProtocolMode(s), s.nick), 0, 154);
   c.fillStyle = PROTOCOL_INK;
   const people = formatCount(s.delivered, 'пасажир', 'пасажири', 'пасажирів') + (s.lost === null ? '' : s.lost ? `, втрачено ${s.lost}` : ', жодного втраченого');
   setProtocolFont(c, 700, 38, 'Manrope', 590, people); c.fillText(people, 0, 344);
@@ -115,7 +126,7 @@ function paintSheet(c, s) {
   c.fillStyle = PROTOCOL_SOFT; setProtocolFont(c, 700, 32, 'Manrope'); c.fillText(s.quote.who, quoteX, quoteY + lines.length * 54 - 2);
   c.restore();
 
-  // Адреса внизу: якщо чат загубить посилання, гру все одно знайдуть
+  // Адреса внизу: якщо посилання загубиться, гру все одно знайдуть
   c.textBaseline = 'alphabetic';
   c.fillStyle = '#ffffff'; setProtocolFont(c, 800, 28, 'Unbounded'); c.textAlign = 'left'; c.fillText('Година пік: ліфтер', 84, PROTOCOL_H - 36);
   c.fillStyle = '#fcd34d'; setProtocolFont(c, 800, 34, 'Manrope'); c.textAlign = 'right'; c.fillText(PUBLIC_URL.replace(/^https:\/\/|\/$/g, ''), PROTOCOL_W - 72, PROTOCOL_H - 36);

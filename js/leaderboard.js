@@ -225,15 +225,15 @@ function getShareUrl(hash) {
 
 // Відкриває системне вікно «Поділитися». Де його немає або воно не відкрилося, копіює текст.
 // Посилання лишається в самому тексті: якщо передати його окремо, частина застосунків губить решту.
-// Картинку додаємо там, де телефон це вміє. Деякі чати беруть лише її, а текст гублять,
+// Картинку додаємо там, де телефон це вміє. Деякі застосунки беруть лише її, а текст гублять,
 // тому виклик із посиланням спершу копіюємо: його можна вставити наступним повідомленням.
 async function shareText(text, copiedMsg, picture = null) {
   if (navigator.share) {
     const withPicture = canSharePicture(picture);
-    if (withPicture) copyTextToClipboard(text);
+    const copied = withPicture && copyTextToClipboard(text);
     try {
       await navigator.share(withPicture ? { files: [picture], text } : { text });
-      if (withPicture) showToast('Немає посилання в чаті? Встав його, воно вже скопійоване.');
+      if (copied) showToast('Якщо картинка дійшла без посилання, встав його: воно вже скопійоване.');
       return;
     } catch (err) {
       // Гравець сам закрив вікно або воно вже відкрите
@@ -247,7 +247,7 @@ function canSharePicture(picture) {
   try { return Boolean(picture && navigator.canShare && navigator.canShare({ files: [picture] })); } catch { return false; }
 }
 
-// Без toastMsg копіює мовчки
+// Без toastMsg копіює мовчки. Повертає true, якщо текст точно вже в буфері
 function copyTextToClipboard(text, toastMsg = '') {
   const ta = document.createElement('textarea');
   ta.value = text;
@@ -260,11 +260,12 @@ function copyTextToClipboard(text, toastMsg = '') {
   document.body.removeChild(ta);
   if (copied) {
     if (toastMsg) showToast(toastMsg);
-    return;
+    return true;
   }
   try {
     if (navigator.clipboard && navigator.clipboard.writeText) {
       navigator.clipboard.writeText(text).then(() => { if (toastMsg) showToast(toastMsg); }).catch(() => {});
     }
   } catch {}
+  return false;
 }

@@ -323,4 +323,5 @@ body.sky-light {
 #infoStripIcon:empty { display: none; }
 
 /* Картинка «Протокол зміни» у звіті: стільки, скільки лишають кнопки, щоб усе вмістилося без прокручування */
-#endPicture { width: min(100%, calc((100dvh - 316px) * 0.8)); min-width: 220px; aspect-ratio: 4 / 5; }
+#endPicture { width: min(100%, calc((100dvh - var(--end-rest, 316px) - var(--end-extra, 0px)) * 0.8)); min-width: 220px; aspect-ratio: 4 / 5; }
+@media (min-width: 640px) { #endPicture { --end-rest: 338px; } }

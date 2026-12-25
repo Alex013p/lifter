@@ -218,6 +218,9 @@ function endGame() {
     subtitleEl.textContent = state.duel.beaten ? `Дуель виграно! Побито рекорд ${state.duel.nick}` : `Дуель проти ${state.duel.nick} (${state.duel.score})`;
   }
 
+  // Рядки про дуель і рекорд дня забирають місце в картинки, щоб звіт не доводилося прокручувати
+  document.getElementById('endPicture').style.setProperty('--end-extra', `${(state.duel ? 30 : 0) + (state.dailyDay ? 17 : 0)}px`);
+
   document.getElementById('endGrade').textContent = grade;
   document.getElementById('endDelivered').textContent = state.delivered;
   document.getElementById('endLost').textContent = state.lost ?? '-';
@@ -377,9 +380,13 @@ function buildChallengeText(s) {
   ].join('\n');
 }
 
-function shareChallenge() {
-  if (!lastEndSummary) return;
-  shareText(buildChallengeText(lastEndSummary), 'Виклик скопійовано! Тепер надішли його другу.', lastEndSummary.picture);
+const PICTURE_WAIT_MS = 2500; // довше чекати не можна: телефон забуде про дотик і не відкриє «Поділитися»
+
+async function shareChallenge() {
+  const s = lastEndSummary;
+  if (!s) return;
+  if (!s.picture) await Promise.race([s.ready, new Promise(done => setTimeout(done, PICTURE_WAIT_MS))]);
+  shareText(buildChallengeText(s), 'Виклик скопійовано! Тепер надішли його другу.', s.picture);
 }
 
 function returnToMenu() {

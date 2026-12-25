@@ -284,7 +284,7 @@ const PROTOCOL_QUOTES = {
     { arch: 'student', floor: 4, text: 'Тепер знаю на ім\'я кожну сходинку' },
     { arch: 'courier', floor: 1, text: 'Замовляли обід. Приніс вечерю' },
     { arch: 'fashionista', floor: 8, text: 'Підбори в руки, і пішки на восьмий' },
-    { arch: 'manager', floor: 5, text: 'Напишу в чат ОСББ. Великими літерами' },
+    { arch: 'manager', floor: 5, text: 'Напишу скаргу в ОСББ. Великими літерами' },
     { arch: 'builder', floor: 3, text: 'Швидше було прибудувати ще один ліфт' },
     { arch: 'vip', floor: 7, text: 'Мій водій ніс мене сходами' }
   ]

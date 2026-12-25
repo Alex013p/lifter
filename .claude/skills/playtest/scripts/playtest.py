@@ -613,7 +613,8 @@ def main():
         t.check('Звіт показує, скільки забракло до наступного рангу',
                 page.inner_text('#endRankText') == 'До рангу B забракло 1766 очок', page.inner_text('#endRankText'))
         page.evaluate('() => { window.__copied = ""; delete Navigator.prototype.share; copyTextToClipboard = text => { window.__copied = text; }; }')
-        page.click('#btnShareChallenge')
+        page.click('#btnShareChallenge')  # одразу, доки картинка ще малюється
+        page.wait_for_function('window.__copied', polling=100)
         text = page.evaluate('window.__copied')
         t.check('Текст виклику містить код зміни й рахунок', '#shift=' in text and 'beat=' in text and '1234' in text, text)
         t.check('У тексті виклику немає довгого тире', '—' not in text)
@@ -649,6 +650,7 @@ def main():
           const out = [];
           copyTextToClipboard = () => out.push('копія');
           const fail = name => () => { out.push('вікно'); return Promise.reject(new DOMException('', name)); };
+          await lastEndSummary.ready;
           for (const share of [data => { out.push(data.text.includes('beat=') ? 'вікно' : 'без посилання'); return Promise.resolve(); }, fail('AbortError'), fail('NotAllowedError'), () => { throw new Error(); }, undefined]) {
             Object.defineProperty(navigator, 'share', { value: share, configurable: true });
             document.getElementById('btnShareChallenge').click();
@@ -662,11 +664,12 @@ def main():
         on_top = """id => { const m = document.getElementById(id), r = m.firstElementChild.getBoundingClientRect();
           return m.contains(document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2)); }"""
         page.evaluate('closeLeaderboard()')
-        # Картинка «Протокол зміни» йде в чат разом із посиланням, а посилання ще й копіюється: деякі чати гублять текст
+        # Картинка «Протокол зміни» йде друзям разом із посиланням, а посилання ще й копіюється: деякі застосунки гублять текст
         shared = page.evaluate("""async () => {
-          const out = [], copy = copyTextToClipboard; copyTextToClipboard = text => out.push(text.includes('beat=') ? 'копія' : '?');
+          const out = [], copy = copyTextToClipboard; copyTextToClipboard = text => { out.push(text.includes('beat=') ? 'копія' : '?'); return true; };
           const set = (name, value) => Object.defineProperty(navigator, name, { value, configurable: true });
-          await lastEndSummary.ready;
+          set('canShare', () => true); set('share', data => { out.push(data.files ? 'дочекалися картинки' : 'без картинки'); return Promise.resolve(); });
+          endGame(); await shareChallenge(); await new Promise(r => setTimeout(r)); out.splice(0, out.length - 1);
           const pic = lastEndSummary.picture, img = await createImageBitmap(pic);
           out.push(`${pic.type} ${img.width}x${img.height}`, pic.size < 500000 ? 'легка' : `важка ${pic.size}`);
           set('share', data => { out.push(`${data.files ? 'картинка' : 'без картинки'} ${data.text.includes('beat=') ? 'з посиланням' : 'без посилання'}`); return Promise.resolve(); });
@@ -675,8 +678,8 @@ def main():
           set('canShare', undefined); shareChallenge(); await new Promise(r => setTimeout(r));
           copyTextToClipboard = copy; return out.join(' / ');
         }""")
-        t.check('Картинка йде в чат разом із викликом, а де не можна - лише текст',
-                shared == 'image/jpeg 1080x1350 / легка / копія / картинка з посиланням / без картинки з посиланням / без картинки з посиланням', shared)
+        t.check('Картинка йде друзям разом із викликом, а де не можна - лише текст',
+                shared == 'дочекалися картинки / image/jpeg 1080x1350 / легка / копія / картинка з посиланням / без картинки з посиланням / без картинки з посиланням', shared)
         t.check('Після таблиці лідерів знову видно звіт', page.evaluate(on_top, 'gameOverModal'))
         page.evaluate('() => { startGame("shift"); lsSet(LS_LB, "[null]"); LeaderboardService.submit = async () => false; endGame(); }')
         t.check('Пошкоджена таблиця в пам’яті не ховає звіт', page.is_visible('#gameOverModal'))
@@ -717,6 +720,12 @@ def main():
               return bad;
             }""")
             t.check(f'Звіт уміщується на екрані ({vp["width"]}×{vp["height"]})', not cut, ', '.join(cut))
+            high = page.evaluate("""() => {
+              LeaderboardService.submit({ nickname: 'Тест', mode: 'shift', seed: 'AAAA', score: 11111 });
+              startGame('shift', { seed: getDailyCode(), duel: { nick: 'Олександр', score: 9000 } }); state.score = 4000; endGame();
+              return document.getElementById('gameOverModal').scrollHeight - innerHeight;
+            }""")
+            t.check(f'Звіт дуелі у зміні дня теж уміщується ({vp["width"]}×{vp["height"]})', high <= 0, f'зайвих {high}')
             if shots: page.wait_for_timeout(1200); page.screenshot(path=str(shots / f'7-report-{vp["width"]}.png'))
             page.context.close()
 
