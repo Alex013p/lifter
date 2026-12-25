@@ -280,7 +280,7 @@ function renderEndGoals(mode, score, ownBest) {
 function getDuelResult(duel, score) {
   const gap = duel.score - score;
   return gap < 0 ? `Дуель виграно!\n${duel.nick}: ${duel.score}, твій рахунок: ${score}`
-    : gap > 0 ? `Дуель програно\n${duel.nick}: ${duel.score}, тобі забракло ${gap} ${pointsWord(gap)}`
+    : gap > 0 ? `Дуель програно\n${duel.nick}: ${duel.score}, забракло ${gap} ${pointsWord(gap)}`
     : `Нічия!\n${duel.nick}: ${duel.score}, у тебе стільки ж`;
 }
 

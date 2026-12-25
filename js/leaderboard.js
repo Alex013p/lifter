@@ -96,11 +96,13 @@ const LeaderboardService = {
     this.saveLocal([...kept.values()]);
     if (this.isCloud) this.flushPending();
   },
-  // Той самий результат під готовим і під власним нікнеймом - це один гравець
+  // Той самий результат під готовим і під власним нікнеймом - це один гравець. Тоді ховаємо всі рядки готового
+  // нікнейма: у базі могли лишитися й гірші спроби, які телефон уже замінив кращими
   hideReadyTwins(records) {
     const key = r => [r.seed, r.score, r.delivered, r.cleanTrips].join('|');
     const named = new Set(records.filter(r => !isReadyNickname(r.nickname)).map(key));
-    return records.filter(r => !isReadyNickname(r.nickname) || !named.has(key(r)));
+    const renamed = new Set(records.filter(r => isReadyNickname(r.nickname) && named.has(key(r))).map(r => r.nickname));
+    return records.filter(r => !renamed.has(r.nickname));
   },
   // Один рядок на гравця: його найкращий результат.
   bestPerPlayer(records) {
@@ -131,7 +133,8 @@ const LeaderboardService = {
     return this.pendingSubmit;
   },
   async sendPending() {
-    for (const rec of this.getLocal().filter(r => r.pending).slice(0, LB_SEND_LIMIT)) {
+    // Найкращі першими: за найкращим таблиця впізнає гравця, який змінив готовий нікнейм
+    for (const rec of this.getLocal().filter(r => r.pending).sort((a, b) => b.score - a.score).slice(0, LB_SEND_LIMIT)) {
       const { nickname, mode, seed, score, bestLift, delivered, cleanTrips, day } = rec;
       let status;
       try {

@@ -1279,7 +1279,8 @@ def main():
         # --- Новачок вписав нікнейм після першої гри: рекорд і місце в рейтингу переходять на нове ім'я
         fresh = cloud_page(fake_firebase)
         fresh.fill('#nicknameInput', 'Диспетчер 4721'); fresh.click('#btnStartShift')
-        fresh.evaluate('async () => { state.score = 3000; state.delivered = 40; endGame(); await LeaderboardService.pendingSubmit; returnToMenu(); }')
+        for score in (1500, 3000): fresh.evaluate('async score => { state.score = score; state.delivered = 40; endGame(); await LeaderboardService.pendingSubmit; }', score); fresh.evaluate("startGame('shift', { seed: state.seed })")
+        fresh.evaluate('''() => { returnToMenu(); lsSet(LS_LB, JSON.stringify([...Array(12)].map((_, i) => ({ nickname: playerNickname, mode: 'shift', seed: 'NW' + i, score: 100 + i, bestLift: 'KONE DX', delivered: 40, cleanTrips: 1, day: 1, ts: i + 1, sent: true })).concat(LeaderboardService.getLocal()))); }''')
         fresh.wait_for_timeout(450); fresh.fill('#nicknameInput', 'Соломія'); fresh.locator('#nicknameInput').blur()
         led = fresh.evaluate('getMenuLedLines().join()'); fresh.evaluate('async () => { await LeaderboardService.pendingSubmit; }')
         texts = [board(fresh), board(cloud_page(fake_firebase))]
@@ -1295,7 +1296,7 @@ def main():
         # --- Звіт дуелі й кар'єри
         bad = []
         for vp in (SMALL, PHONE):
-            for score, want in ((5880, 'Дуель програно\nМикола Довгонікий: 6200, тобі забракло 320 очок'), (6199, 'Дуель програно\nМикола Довгонікий: 6200, тобі забракло 1 очка'), (6200, 'Нічия!\nМикола Довгонікий: 6200, у тебе стільки ж'), (6620, 'Дуель виграно!\nМикола Довгонікий: 6200, твій рахунок: 6620')):
+            for score, want in ((5880, 'Дуель програно\nМикола Довгонікий: 6200, забракло 320 очок'), (6199, 'Дуель програно\nМикола Довгонікий: 6200, забракло 1 очка'), (6200, 'Нічия!\nМикола Довгонікий: 6200, у тебе стільки ж'), (6620, 'Дуель виграно!\nМикола Довгонікий: 6200, твій рахунок: 6620')):
                 page = new_page(viewport=vp); open_game(page)
                 page.evaluate("s => { startGame('shift', { seed: 'ABCD', duel: { nick: 'Микола Довгонікий', score: 6200 } }); state.duel.beaten = true; state.score = s; state.newResidents = ['grandma', 'vip']; endGame(); }", score)
                 text, box = page.inner_text('#endSubtitle'), page.evaluate("[gameOverModal.scrollHeight - innerHeight, endPicture.getBoundingClientRect().height]")
