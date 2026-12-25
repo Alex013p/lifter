@@ -19,6 +19,15 @@
           "$other": { ".validate": false }
         }
       }
+    },
+    "stats": {
+      ".read": true,
+      "$date": {
+        "$metric": {
+          ".write": "newData.exists() && $date.matches(/^20[2-9][0-9]-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])$/)",
+          ".validate": "($metric === 'people' || $metric === 'fresh' || $metric === 'finished' || $metric === 'again') && newData.isNumber() && newData.val() === (data.exists() ? data.val() : 0) + 1"
+        }
+      }
     }
   }
 }
