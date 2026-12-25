@@ -1,7 +1,7 @@
 // =========================================================================
 // 0. CLOUD LEADERBOARD CONFIG (Optional Firebase Realtime DB REST URL)
 // =========================================================================
-const GAME_VERSION = '7.11.0';
+const GAME_VERSION = '7.13.0';
 const PUBLIC_URL = 'https://alex013p.github.io/lifter/';
 // Адреса не секретна: базу захищають правила docs/firebase.rules.json.
 // На своєму комп'ютері рейтинг вимкнено, щоб перевірки не засмічували таблицю гравців.
@@ -16,6 +16,7 @@ const NUM_FLOORS = 8;
 const NUM_SHAFTS = 3;
 const SHIFT_DURATION = 180;
 const CAREER_DAY_DURATION = 75;
+const BLITZ_DURATION = 60;
 const COMBO_DURATION = 6.0;
 
 const LS_TUT = 'liftrush_tut_v6';
@@ -28,6 +29,8 @@ const LS_OWN_HASH = 'liftrush_own_hash_v6'; // код останньої вла�
 const LS_DAILY = 'liftrush_daily_v6'; // зміна дня: останній день, рекорд за нього, дні поспіль
 const LS_STATS = 'liftrush_stats_v6'; // що лічильник гравців сьогодні вже порахував на цьому телефоні
 const LS_ALBUM = 'liftrush_album_v1'; // альбом мешканців: чиї фото вже є й скільки разів кого возили
+const LS_LEAGUE = 'liftrush_league_v1'; // ліга під'їзду: її код і назва, мітка гравця, що вже надіслано
+const LS_LEAGUE_DAYS = 'liftrush_league_days_v1'; // найкращий результат кожної зміни дня за два тижні
 const LS_MUTE = 'liftrush_mute_v6';
 const LS_MUSIC = 'liftrush_music_v6'; // '0' - гравець вимкнув лише музику
 
@@ -135,6 +138,19 @@ const OLD_LIFT_NAMES = new Map([
 ]);
 function getCurrentLiftName(name) { return OLD_LIFT_NAMES.has(name) ? BRAND_MAP[OLD_LIFT_NAMES.get(name)].name : name; }
 
+// Як режим називається в різних реченнях: на картинці й у виклику, «побий рекорд у ...», «виклик друга: ...»
+const MODE_NAMES = {
+  shift:  { name: 'Спринт', share: 'Спринт 3:00', where: 'спринті', same: 'спринт із тими самими' },
+  blitz:  { name: 'Бліц', share: 'Бліц 1:00', where: 'бліці', same: 'бліц із тими самими' },
+  career: { where: "кар'єрі", same: "кар'єра з тими самими" } // на картинці й у виклику кар'єра завжди з номером дня
+};
+// Режими, які приймає спільна база (docs/firebase.rules.json). Рекорди решти лишаються на пристрої.
+// Новий режим додавай сюди лише після того, як власник опублікує правила
+const RATING_MODES = ['shift', 'career'];
+
+// Скільки триває зміна, а в кар'єрі - один день
+function getModeDuration(mode) { return mode === 'career' ? CAREER_DAY_DURATION : mode === 'blitz' ? BLITZ_DURATION : SHIFT_DURATION; }
+
 function getBrandCost(brand, mode) { return mode === 'career' ? brand.costCareer : brand.costShift; }
 // Гра починається з однією шахтою, решту відкривають по черзі. Перше число - для стартової шахти
 const SHAFT_COSTS = { shift: [0, 80, 200], career: [0, 100, 450] };
@@ -176,7 +192,8 @@ function getUpgradeCost(upg, lvl, mode) {
 // Ранги у звіті: від найвищого до найнижчого, from - найменший рахунок для рангу
 const RANKS = {
   shift:  [{ id: 'S', from: 8500 },  { id: 'A', from: 6000 },  { id: 'B', from: 3000 }, { id: 'C', from: 0 }],
-  career: [{ id: 'S', from: 50000 }, { id: 'A', from: 20000 }, { id: 'B', from: 5000 }, { id: 'C', from: 0 }]
+  career: [{ id: 'S', from: 50000 }, { id: 'A', from: 20000 }, { id: 'B', from: 5000 }, { id: 'C', from: 0 }],
+  blitz:  [{ id: 'S', from: 2700 },  { id: 'A', from: 1900 },  { id: 'B', from: 1000 }, { id: 'C', from: 0 }]
 };
 function getRank(mode, score) { return RANKS[mode].find(r => score >= r.from); }
 function getNextRank(mode, score) { return RANKS[mode].filter(r => r.from > score).pop() || null; }
@@ -233,6 +250,19 @@ const SHIFT_PHASES = [
   { end: 140, name: 'Вечірній наплив',interval: 1.70, bias: 'evening', vip: 0.24 },
   { end: 185, name: 'ФІНАЛЬНИЙ АВРАЛ',interval: 1.35, bias: 'mixed',   vip: 0.32 }
 ];
+
+// Бліц: ціла зміна за хвилину. Усі три шахти вже працюють, перша подія раніше, а друга вже не встигає початися.
+// Ціни, чайові й штраф за втраченого ті самі, що у спринті
+const BLITZ_PHASES = [
+  { end: 20, name: 'Ранковий виїзд',  interval: 1.90, bias: 'morning', vip: 0.15 },
+  { end: 40, name: 'Вечірній наплив', interval: 1.70, bias: 'evening', vip: 0.22 },
+  { end: 65, name: 'ФІНАЛЬНИЙ АВРАЛ', interval: 1.35, bias: 'mixed',   vip: 0.32 }
+];
+const BLITZ_EVENT_AT = 22;
+// Без блекауту: він на чверть бліцу спинив би два ліфти з трьох, і грати було б нічим
+const BLITZ_EVENTS = ['vip_wave', 'delivery'];
+// З якими ліфтами починається гра, null - шахту ще зачинено
+const START_LIFTS = { shift: ['sovlift', null, null], career: ['sovlift', null, null], blitz: ['sovlift', 'sovlift', 'sovlift'] };
 
 const OSBB_EVENTS = [
   { id: 'blackout', iconKey: 'bolt',  title: 'МІНІБЛЕКАУТ',    sub: 'Чайові ×1.5 • Працює 1 ліфт', color: '#f59e0b', dur: 15 },
@@ -332,7 +362,7 @@ const LESSON_TEXTS = {
   deliver:  f => ({ title: `Пасажиру на ${f}-й поверх`, desc: 'Номер видно на кабіні. Тисни туди!' }),
   riding:   () => ({ title: 'Їдемо', desc: 'Що швидше, то більші чайові.' }),
   broken:   () => ({ title: 'Ліфт зламався', desc: 'Натисни на кабіну кілька разів.' }),
-  done:     () => ({ title: 'Перші чайові!', desc: 'Купуй за них нові шахти й кращі ліфти.' })
+  done:     hasShafts => ({ title: 'Перші чайові!', desc: hasShafts ? 'Купуй за них нові шахти й кращі ліфти.' : 'Купуй за них кращі ліфти.' }) // у бліці всі шахти вже відкрито
 };
 
 // Підказки перших змін. Кожна з'являється вчасно, найбільше двічі, і зникає назавжди, щойно гравець зробив це сам

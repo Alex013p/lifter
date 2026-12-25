@@ -31,19 +31,21 @@ function getPhaseAt(mode, t) {
     const name = isPause ? 'Перерва' : bias === 'morning' ? 'Ранковий виїзд' : 'Вечірній наплив';
     return { name, interval: isPause ? 5.5 : baseInt, bias, vip: Math.min(0.35, 0.12 + (day - 1) * 0.045), sky: prog };
   }
-  const ph = SHIFT_PHASES.find(p => t < p.end) || SHIFT_PHASES[SHIFT_PHASES.length - 1];
-  return { ...ph, sky: Math.min(1, t / SHIFT_DURATION) };
+  const phases = mode === 'blitz' ? BLITZ_PHASES : SHIFT_PHASES;
+  const ph = phases.find(p => t < p.end) || phases[phases.length - 1];
+  return { ...ph, sky: Math.min(1, t / getModeDuration(mode)) };
 }
 
 function createEventTimeline(mode, seedKey) {
   const rng = createMulberry32(`${seedKey}-events`);
+  const kinds = mode === 'blitz' ? OSBB_EVENTS.filter(ev => BLITZ_EVENTS.includes(ev.id)) : OSBB_EVENTS;
   const list = [];
-  let nextAt = FIRST_EVENT_AT;
+  let nextAt = mode === 'blitz' ? BLITZ_EVENT_AT : FIRST_EVENT_AT;
   return {
     // Подія, яка триває в момент t, або null
     at(t) {
       while (nextAt <= t) {
-        const ev = OSBB_EVENTS[Math.floor(rng() * OSBB_EVENTS.length)];
+        const ev = kinds[Math.floor(rng() * kinds.length)];
         list.push({ ...ev, startsAt: nextAt, endsAt: nextAt + ev.dur });
         const late = mode === 'career' && getLateDays(getCareerDayAt(nextAt)) > 0;
         nextAt += ev.dur + (late

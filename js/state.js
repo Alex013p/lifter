@@ -69,7 +69,7 @@ function createState(mode, { isDemo = false, seed = generateSeedCode(), duel = n
     breakdownRngs: Array.from({ length: NUM_SHAFTS }, (_, i) => createMulberry32(`${seedKey}-breakdown-${i}`)),
     running: true, paused: false, gameOver: false,
     timeElapsed: startsAt,
-    timeLeft: mode === 'career' ? CAREER_DAY_DURATION : SHIFT_DURATION,
+    timeLeft: getModeDuration(mode),
     day, hearts: 5, maxHearts: 5,
     card: null, cardOffer: null, shield: 0, // картка дня, три картки на вибір і невикористана страховка
     newResidents: [], // чиї картки з'явилися в альбомі за цю гру
@@ -86,7 +86,7 @@ function createState(mode, { isDemo = false, seed = generateSeedCode(), duel = n
     walkingIds: new Set(),
     shafts: isDemo
       ? ['otis', 'schindler', 'kone'].map((brandId, i) => ({ ...createShaft(i, brandId), y: 5 + i }))
-      : [createShaft(0, 'sovlift', false), createShaft(1, null, true), createShaft(2, null, true)],
+      : START_LIFTS[mode].map((brandId, i) => createShaft(i, brandId, !brandId)),
     activeEvent: null,
     particles: [], popups: []
   };
@@ -197,7 +197,7 @@ function getShaftAt(x) {
 // інакше через заокруглення початок дня потрапляє в останню клітинку попереднього
 function getTrackCell() {
   const { mode, timeElapsed } = state;
-  return Math.floor(mode === 'career' ? timeElapsed * TRACK_COLS / CAREER_DAY_DURATION : timeElapsed * TRACK_ROWS * TRACK_COLS / SHIFT_DURATION);
+  return Math.floor(timeElapsed * TRACK_COLS * (mode === 'career' ? 1 : TRACK_ROWS) / getModeDuration(mode));
 }
 // Запам'ятовує лише найгірше, що сталося за цей відрізок. На гру не впливає
 function noteTrouble(level) {

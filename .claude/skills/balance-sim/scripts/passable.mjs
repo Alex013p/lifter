@@ -31,7 +31,7 @@ if (isMainThread) {
       .on('message', r => results.push(r)).on('error', reject).on('exit', code => code ? reject(new Error(`код ${code}`)) : resolve());
   })));
   const hard = results.filter(r => r.lost.length).sort((a, b) => b.lost.length - a.lost.length);
-  const what = mode === 'career' ? `Кар'єра, дні ${job.fromDay}-${job.fromDay + job.days - 1}` : 'Спринт';
+  const what = mode === 'career' ? `Кар'єра, дні ${job.fromDay}-${job.fromDay + job.days - 1}` : mode === 'blitz' ? 'Бліц' : 'Спринт';
   console.log(`${what}, ${job.gap ? `пауза між командами ${job.gap} с` : 'миттєві команди'}: без жодної втрати ${games - hard.length} з ${games}`);
   if (hard.length) console.log(`Втрат у найкращій знайденій грі: у середньому ${(hard.reduce((s, r) => s + r.lost.length, 0) / games).toFixed(2)}, найбільше ${hard[0].lost.length}`);
   for (const r of hard.slice(0, 10)) console.log(`  ${r.seed}: на ${r.lost.join(', ')} с`);
@@ -46,7 +46,7 @@ if (isMainThread) {
   for (const f of ['config', 'timeline', 'save', 'state', 'cards', 'engine']) load(path.join(root, 'js', `${f}.js`));
   vm.runInContext(`
     getCabCenter = () => ({ x: 0, y: 0 }); floorToY = () => 0;
-    updateHUD = showToast = updateInfoStrip = launchFlyingCoins = spawnSparks = spawnSmoke = addPopup = saveCareerProgress = countShiftEnd = () => {};
+    updateHUD = showToast = announceRareGuest = updateInfoStrip = launchFlyingCoins = spawnSparks = spawnSmoke = addPopup = saveCareerProgress = meetResident = countShiftEnd = () => {};
     { const lost = handleLostPassenger; handleLostPassenger = (x, y) => { botHooks.lost(); lost(x, y); }; }
     { const spawn = spawnPassenger; spawnPassenger = spec => { if (state.waitingByFloor[spec.fromFloor].length >= 6) botHooks.turnedAway(); spawn(spec); }; }
   `, context);
