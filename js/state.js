@@ -76,6 +76,8 @@ function createState(mode, { isDemo = false, seed = generateSeedCode(), duel = n
     timeElapsed: startsAt,
     timeLeft: mode === 'career' ? CAREER_DAY_DURATION : SHIFT_DURATION,
     day, hearts: 5, maxHearts: 5,
+    card: null, cardOffer: null, shield: 0, // картка дня, три картки на вибір і невикористана страховка
+    openingCount: 0, // скільки людей уже чекатимуть, коли гравець вибере картку в продовженій кар'єрі
     score: 0, coins: 0, totalEarned: 0,
     combo: 1, comboTimer: 0, maxCombo: 1,
     delivered: 0, cleanTrips: 0,
@@ -246,14 +248,19 @@ function updateInfoStrip() {
       titleEl.textContent = 'РЕКОРД ПОБИТО!';
       titleEl.style.color = '#34d399';
       subEl.textContent = `${d.nick}: ${d.score}`;
-      rightEl.innerHTML = '<span class="font-mono-led font-extrabold text-[10px] text-emerald-300">100%</span>';
+      rightEl.innerHTML = `<span class="font-extrabold text-[10px] text-emerald-300">${getDayCardLabel() || '100%'}</span>`;
     } else {
       titleEl.textContent = `Ціль ${d.nick}: ${d.score}`;
       titleEl.style.color = '#fbbf24';
       subEl.textContent = getCurrentPhase().name;
+      // Підпис картки дня стоїть над смужкою: поруч із ціллю на телефоні для нього немає місця
+      const card = getDayCardLabel();
       rightEl.innerHTML = `
-        <div class="w-16 sm:w-24 h-1.5 bg-slate-900 rounded-full overflow-hidden">
+        <div class="w-16 sm:w-24">
+        ${card ? `<div id="duelCardLabel" class="text-[10px] leading-none font-semibold text-slate-300 text-center whitespace-nowrap mb-0.5">${card}</div>` : ''}
+        <div class="w-full h-1.5 bg-slate-900 rounded-full overflow-hidden">
           <div class="h-full bg-gradient-to-r from-amber-400 to-emerald-400 transition-all duration-200" style="width:${pct}%"></div>
+        </div>
         </div>
       `;
     }
@@ -266,7 +273,7 @@ function updateInfoStrip() {
   titleEl.textContent = ph.name;
   titleEl.style.color = '#e2e8f0';
   subEl.textContent = state.mode !== 'career' ? (state.dailyDay ? 'Зміна дня' : '')
-    : getLateDays(state.day) > 0 ? 'Знос росте' : `День ${state.day}`;
+    : getDayCardLabel() || (getLateDays(state.day) > 0 ? 'Знос росте' : `День ${state.day}`);
   rightEl.innerHTML = '';
 }
 
@@ -323,7 +330,7 @@ function syncOsbbEvent() {
 function spawnPassenger(spec) {
   const waiting = state.waitingByFloor[spec.fromFloor];
   if (waiting.length >= 6) return;
-  const maxPatience = ARCHETYPES[spec.arch].patience * (1 + state.upgrades.coffee * 0.15);
+  const maxPatience = ARCHETYPES[spec.arch].patience * (1 + state.upgrades.coffee * 0.15) * getCardFx('patience');
 
   const p = {
     id: state.passengerIdSeq++,
