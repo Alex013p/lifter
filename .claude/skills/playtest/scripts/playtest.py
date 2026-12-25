@@ -720,6 +720,7 @@ def main():
           spawnPassenger({ ...state.passengerTimeline.takeUntil(state.timeElapsed + 20)[0] }); state.waitingByFloor.flat().forEach(p => { p.patience = 100; }); state.waitingByFloor.flat()[0].patience = 0.001; updateGame(1 / 60); }''')
         now = 'JSON.stringify([state.day, state.hearts, state.lost, state.coins])'; seen = [page.evaluate(now)]
         page.reload(wait_until='load'); page.click('#btnStartCareer'); seen.append(page.evaluate(now))
+        t.check('Протокол після перерви пам’ятає втрату', page.evaluate('Object.values(state.track.marks).includes(TRACK_LOST)'), page.evaluate('JSON.stringify(state.track)'))
         page.evaluate("() => { pickDayCard(state.cardOffer[1]); state.card = 'inspection'; state.shield = 0; handleLostPassenger(0, 0); }")
         page.click('#btnPause'); page.click('#btnMenuFromPause'); page.click('#btnStartCareer'); seen.append(page.evaluate(now))
         page.evaluate("() => { state.cardOffer = null; hideCardPicker(); state.paused = false; state.card = 'insurance'; state.shield = 1; handleLostPassenger(0, 0); returnToMenu(); }")
