@@ -47,7 +47,7 @@ function createShaft(index, brandId, locked = false) {
     shakeTimer: 0, arrivalPulse: 0,
     fullTimer: 0, // кабіна заповнилася: скільки ще чекати, доки всі зайдуть, і тоді «дзень»
     springOffset: 0, springVel: 0,
-    travelAccum: 0, sheaveAngle: 0,
+    travelAccum: 0,
     trail: [],
     cleanRunDir: 0, cleanRunDelivered: 0,
     totalCarried: 0,
@@ -233,70 +233,29 @@ function getCurrentPhase() {
   return getPhaseAt(state.isDemo ? 'demo' : state.mode, state.timeElapsed);
 }
 
+// Рядок під часом: подія з відліком, ціль виклику або нова пора зміни, яка показується кілька секунд і зникає.
+// Множників і бонусів тут немає: вони спливають у будинку, там, де сталися
 function updateInfoStrip() {
-  const inner = document.getElementById('infoStripInner');
-  const iconEl = document.getElementById('infoStripIcon');
-  const titleEl = document.getElementById('infoStripTitle');
-  const subEl = document.getElementById('infoStripSub');
-  const rightEl = document.getElementById('infoStripRight');
-  if (!state || state.isDemo) {
-    inner.style.borderColor = '';
-    iconEl.innerHTML = '';
-    titleEl.textContent = 'Година пік';
-    titleEl.style.color = '';
-    subEl.textContent = 'Тисни на поверх у шахті або тягни кабіну';
-    rightEl.innerHTML = '';
-    return;
-  }
-
-  if (state.activeEvent) {
-    const ev = state.activeEvent;
-    inner.style.borderColor = ev.color;
-    iconEl.innerHTML = SVG_ICONS[ev.iconKey] || '';
-    iconEl.style.color = ev.color;
-    titleEl.textContent = ev.title;
-    titleEl.style.color = ev.color;
-    subEl.textContent = ev.sub;
-    rightEl.innerHTML = `<span class="font-mono-led font-extrabold text-sm" style="color:${ev.color}">${Math.ceil(ev.timeLeft)}с</span>`;
-    return;
-  }
-
-  if (state.duel) {
-    const d = state.duel;
+  const show = (kind, title, { sub = '', icon = '', color = '', right = '' } = {}) => {
+    const news = document.getElementById('infoStripNews'), titleEl = document.getElementById('infoStripTitle');
+    const fresh = news.dataset.kind !== kind || (kind === 'phase' && titleEl.textContent !== title);
+    news.dataset.kind = kind;
+    news.style.color = color;
+    document.getElementById('infoStripIcon').innerHTML = icon;
+    titleEl.textContent = title;
+    document.getElementById('infoStripSub').textContent = sub;
+    document.getElementById('infoStripRight').innerHTML = right;
+    if (fresh) { news.style.animation = 'none'; void news.offsetWidth; news.style.animation = ''; } // показати ще раз
+  };
+  if (!state || state.isDemo) { show('phase', ''); return; }
+  const ev = state.activeEvent, d = state.duel;
+  if (ev) {
+    show('event', ev.title, { sub: state.mode === 'career' ? '' : ev.sub, // у кар'єрі праворуч серця, місця на підпис немає
+      icon: SVG_ICONS[ev.iconKey] || '', color: ev.color, right: `${Math.ceil(ev.timeLeft)}с` });
+  } else if (d && !d.beaten) {
     const pct = Math.min(100, Math.round((state.score / Math.max(1, d.score)) * 100));
-    inner.style.borderColor = d.beaten ? '#34d399' : '#f59e0b';
-    iconEl.innerHTML = '';
-    if (d.beaten) {
-      titleEl.textContent = 'РЕКОРД ПОБИТО!';
-      titleEl.style.color = '#34d399';
-      subEl.textContent = `${d.nick}: ${d.score}`;
-      rightEl.innerHTML = `<span class="font-extrabold text-xs text-emerald-300">${getDayCardLabel() || '100%'}</span>`;
-    } else {
-      titleEl.textContent = `Ціль ${d.score}: ${d.nick}`;
-      titleEl.style.color = '#fbbf24';
-      // Підпис картки дня стоїть над смужкою: поруч із ціллю на телефоні для нього немає місця
-      const card = getDayCardLabel();
-      subEl.textContent = card ? '' : getCurrentPhase().name;
-      rightEl.innerHTML = `
-        <div class="w-[72px] sm:w-24">
-        ${card ? `<div id="duelCardLabel" class="text-xs leading-none font-semibold text-center whitespace-nowrap mb-0.5">${card}</div>` : ''}
-        <div class="w-full h-1.5 bg-slate-900 rounded-full overflow-hidden">
-          <div class="h-full bg-gradient-to-r from-amber-400 to-emerald-400 transition-all duration-200" style="width:${pct}%"></div>
-        </div>
-        </div>
-      `;
-    }
-    return;
-  }
-
-  const ph = getCurrentPhase();
-  inner.style.borderColor = '';
-  iconEl.innerHTML = '';
-  titleEl.textContent = ph.name;
-  titleEl.style.color = '';
-  subEl.textContent = state.mode !== 'career' ? (state.dailyDay ? 'Зміна дня' : '')
-    : getDayCardLabel() || (getLateDays(state.day) > 0 ? 'Знос росте' : `День ${state.day}`);
-  rightEl.innerHTML = '';
+    show('duel', `Ціль ${d.score}: ${d.nick}`, { right: `<span class="duel-bar"><span style="width:${pct}%"></span></span>` });
+  } else show('phase', getCurrentPhase().name);
 }
 
 function checkDuelBeaten() {
@@ -328,6 +287,7 @@ function startOsbbEvent(ev) {
   }
   state.activeEvent = { ...ev, timeLeft: ev.endsAt - state.timeElapsed, genShaftIdx };
   sfx.eventChime();
+  if (ev.bonus) addBonusPopup(layout.w / 2, floorToY(5), ev.bonus);
   updateInfoStrip();
 }
 
@@ -385,6 +345,18 @@ function spawnOpeningPassengers(count) {
 function addPopup(x, y, text, color = '#34d399', shaftIdx = null) {
   if (state.isDemo) return;
   state.popups.push({ x, y, text, color, shaftIdx, life: 1.25, maxLife: 1.25 });
+}
+// Множник: більший за решту, блимає й живе трохи довше
+function addBonusPopup(x, y, text, color = AMBER) {
+  if (state.isDemo) return;
+  state.popups.push({ x, y, text, color, shaftIdx: null, bonus: true, life: 1.6, maxLife: 1.6 });
+}
+// Кілька написів один над одним, перший найнижче. Під дахом стос опускається, щоб жоден напис не вилетів за край
+const POPUP_RISE = 28; // пікселів за секунду
+function addPopupStack(x, y, items) {
+  const lines = items.map((item, i) => ({ ...item, up: items.slice(0, i).reduce((sum, it) => sum + (it.bonus ? 26 : 23), 0) + (i && item.bonus ? 4 : 0) }));
+  const last = lines[lines.length - 1], bottom = Math.max(y, 14 + last.up + POPUP_RISE * 1.6);
+  for (const { text, color, bonus, up } of lines) (bonus ? addBonusPopup : addPopup)(x, bottom - up, text, color);
 }
 
 function spawnSparks(x, y, count = 12, color = '#fbbf24') {

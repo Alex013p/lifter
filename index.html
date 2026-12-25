@@ -16,48 +16,36 @@
   <meta name="twitter:card" content="summary_large_image" />
   <link rel="preload" href="fonts/unbounded-cyrillic.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="preload" href="fonts/manrope-cyrillic.woff2" as="font" type="font/woff2" crossorigin>
-  <link rel="stylesheet" href="css/style.css?v=7.19.1">
-  <link rel="stylesheet" href="css/tailwind.css?v=7.19.1">
-  <link rel="stylesheet" href="css/panel.css?v=7.19.1">
+  <link rel="stylesheet" href="css/style.css?v=7.20.1">
+  <link rel="stylesheet" href="css/tailwind.css?v=7.20.1">
+  <link rel="stylesheet" href="css/panel.css?v=7.20.1">
 </head>
 <body class="in-menu flex flex-col h-[100dvh] w-screen overflow-hidden select-none">
 
   <!-- Металева панель над будинком. У меню її не видно, на її місці назва гри -->
-  <div id="hudPanel" class="metal shrink-0 w-full">
-  <!-- Час, рахунок, пауза -->
-  <header class="w-full px-2 sm:px-3 pt-1.5 pb-1.5">
-    <div class="hud-row max-w-6xl mx-auto">
-      <div id="hudTimePill" class="led hud-cell hud-time">
-        <span class="hud-value"><span id="hudSkyIcon"></span><span id="hudTimer">03:00</span></span>
+  <!-- Угорі лише час, рахунок і пауза. Множники й бонуси спливають у самому будинку -->
+  <div id="hudPanel" class="shrink-0 w-full">
+    <header class="hud-row max-w-6xl mx-auto">
+      <div id="hudTimePill" class="hud-time">
+        <span class="hud-value" id="hudTimer">3:00</span>
         <span class="hud-bar"><span id="hudTimeBar" style="width:0%"></span></span>
       </div>
-
-      <div id="hudScorePill" class="led hud-cell">
-        <span class="hud-value"><span id="hudScore">0</span><span id="hudCombo">×1.0</span></span>
-        <span class="hud-bar hud-bar-combo"><span id="hudComboBar" style="width:0%"></span></span>
-      </div>
-
-      <button id="btnPause" class="key hud-pause" title="Пауза (P)" aria-label="Пауза">
-        <svg width="18" height="18" viewBox="0 0 18 18" fill="currentColor" aria-hidden="true"><rect x="2.5" y="1.5" width="4.6" height="15" rx="2"/><rect x="10.9" y="1.5" width="4.6" height="15" rx="2"/></svg>
+      <div id="hudScorePill" class="hud-score"><span id="hudScore">0</span></div>
+      <button id="btnPause" class="hud-pause" title="Пауза (P)" aria-label="Пауза">
+        <svg width="20" height="20" viewBox="0 0 18 18" fill="currentColor" aria-hidden="true"><rect x="3" y="2" width="4" height="14" rx="1.6"/><rect x="11" y="2" width="4" height="14" rx="1.6"/></svg>
       </button>
-    </div>
-  </header>
+    </header>
 
-  <!-- Смуга статусу: фаза зміни, подія або дуель, а в кар'єрі ще й серця -->
-  <div id="infoStripBar" class="w-full px-2 sm:px-3 pb-1.5">
-    <div id="infoStripInner" class="led max-w-6xl mx-auto">
-      <div class="flex items-center gap-1.5 min-w-0">
-        <span id="infoStripIcon" class="w-3.5 h-3.5 shrink-0 flex items-center justify-center"></span>
+    <!-- Рядок новин: подія, ціль виклику або нова пора зміни. У кар'єрі праворуч серця -->
+    <div id="infoStripInner" class="max-w-6xl mx-auto">
+      <div id="infoStripNews">
+        <span id="infoStripIcon"></span>
         <span id="infoStripTitle"></span>
-        <span id="infoStripSub" class="truncate"></span>
+        <span id="infoStripSub"></span>
+        <span id="infoStripRight"></span>
       </div>
-      <div class="flex items-center gap-2 shrink-0">
-        <div id="infoStripRight" class="flex items-center gap-1.5 shrink-0"></div>
-        <div id="hudHeartsPill" class="hidden flex items-center gap-0.5 shrink-0"></div>
-      </div>
+      <div id="hudHeartsPill" class="hidden flex items-center gap-0.5 shrink-0"></div>
     </div>
-  </div>
-
   </div>
 
   <!-- CENTER STAGE: HI-DPI 2.5D DIORAMA BUILDING CANVAS -->
@@ -80,21 +68,20 @@
     </div>
 
     <!-- Пульт під будинком: гроші з апгрейдами, а під кожною шахтою кнопка наступного ліфта (js/liftbar.js) -->
-    <div id="liftBar" class="metal">
+    <div id="liftBar">
       <button id="btnShop" class="key hud-shop" aria-label="Апгрейди будинку">
         <span class="hud-shop-text">
           <span id="hudCashPill"><span id="hudCoins">0</span></span>
           <span class="hud-label">Апгрейди</span>
         </span>
         <span class="hud-shop-goal"><span id="shopProgressBar" style="width:0%"></span></span>
-        <span id="shopBadge" class="hidden">!</span>
       </button>
     </div>
 
     <!-- Пауза -->
     <div id="pauseOverlay" class="hidden window !absolute !z-30">
       <div class="metal console">
-        <div class="led led-line mb-3"><h2>ПАУЗА</h2><span class="truncate">Пасажири чекають</span></div>
+        <div class="led led-line mb-3"><h2>ПАУЗА</h2><span id="pauseNote" class="truncate"></span></div>
         <div class="flex flex-col gap-2.5">
           <button id="btnResume" class="key key-main key-big">Продовжити</button>
           <button id="btnRestartFromPause" class="key">↺ Почати спочатку</button>
@@ -368,31 +355,31 @@
   <!-- TOAST -->
   <div id="toastContainer" class="fixed bottom-24 left-1/2 -translate-x-1/2 z-[70] pointer-events-none"></div>
 
-  <script src="js/config.js?v=7.19.1"></script>
-  <script src="js/timeline.js?v=7.19.1"></script>
-  <script src="js/audio.js?v=7.19.1"></script>
-  <script src="js/music.js?v=7.19.1"></script>
-  <script src="js/leaderboard.js?v=7.19.1"></script>
-  <script src="js/save.js?v=7.19.1"></script>
-  <script src="js/daily.js?v=7.19.1"></script>
-  <script src="js/league.js?v=7.19.1"></script>
-  <script src="js/album.js?v=7.19.1"></script>
-  <script src="js/stats.js?v=7.19.1"></script>
-  <script src="js/state.js?v=7.19.1"></script>
-  <script src="js/cards.js?v=7.19.1"></script>
-  <script src="js/engine.js?v=7.19.1"></script>
-  <script src="js/newyear.js?v=7.19.1"></script>
-  <script src="js/scene.js?v=7.19.1"></script>
-  <script src="js/actors.js?v=7.19.1"></script>
-  <script src="js/render.js?v=7.19.1"></script>
-  <script src="js/input.js?v=7.19.1"></script>
-  <script src="js/hud.js?v=7.19.1"></script>
-  <script src="js/liftbar.js?v=7.19.1"></script>
-  <script src="js/shop.js?v=7.19.1"></script>
-  <script src="js/tutorial.js?v=7.19.1"></script>
-  <script src="js/protocol.js?v=7.19.1"></script>
-  <script src="js/flow.js?v=7.19.1"></script>
-  <script src="js/modes.js?v=7.19.1"></script>
-  <script src="js/main.js?v=7.19.1"></script>
+  <script src="js/config.js?v=7.20.1"></script>
+  <script src="js/timeline.js?v=7.20.1"></script>
+  <script src="js/audio.js?v=7.20.1"></script>
+  <script src="js/music.js?v=7.20.1"></script>
+  <script src="js/leaderboard.js?v=7.20.1"></script>
+  <script src="js/save.js?v=7.20.1"></script>
+  <script src="js/daily.js?v=7.20.1"></script>
+  <script src="js/league.js?v=7.20.1"></script>
+  <script src="js/album.js?v=7.20.1"></script>
+  <script src="js/stats.js?v=7.20.1"></script>
+  <script src="js/state.js?v=7.20.1"></script>
+  <script src="js/cards.js?v=7.20.1"></script>
+  <script src="js/engine.js?v=7.20.1"></script>
+  <script src="js/newyear.js?v=7.20.1"></script>
+  <script src="js/scene.js?v=7.20.1"></script>
+  <script src="js/actors.js?v=7.20.1"></script>
+  <script src="js/render.js?v=7.20.1"></script>
+  <script src="js/input.js?v=7.20.1"></script>
+  <script src="js/hud.js?v=7.20.1"></script>
+  <script src="js/liftbar.js?v=7.20.1"></script>
+  <script src="js/shop.js?v=7.20.1"></script>
+  <script src="js/tutorial.js?v=7.20.1"></script>
+  <script src="js/protocol.js?v=7.20.1"></script>
+  <script src="js/flow.js?v=7.20.1"></script>
+  <script src="js/modes.js?v=7.20.1"></script>
+  <script src="js/main.js?v=7.20.1"></script>
 </body>
 </html>
