@@ -136,6 +136,7 @@ def main():
                 tap_button(selector, **kw)
                 if selector in ('#btnStartShift', '#btnStartCareer') and page.is_visible('#modeModal'):
                     page.evaluate('() => { windowTapAt = -Infinity; }'); tap_button('#btnModeGo')
+                    page.wait_for_timeout(50)  # нова адреса сторінки доходить до гри трохи згодом
             page.click = click
             if not newcomer: page.add_init_script("addEventListener('DOMContentLoaded', () => { if (window.refreshMenu) { hasPlayed = true; refreshMenu(); } })")
             return page
@@ -472,10 +473,9 @@ def main():
         page.evaluate('() => { state.day = 6; state.timeElapsed = 5 * CAREER_DAY_DURATION; commitCareerCheckpoint(); saveCareerProgress(); returnToMenu(); }')
         page.tap('#btnStartCareer'); page.dblclick('#btnResetCareerSave')
         t.check('«Почати кар’єру заново» перепитує, подвійний дотик не стирає прогрес', page.evaluate('loadCareerSave().day === 6'))
-        go = page.locator('#btnModeGo').bounding_box(); x, y = go['x'] + go['width'] / 2, go['y'] + go['height']
-        for dy in (4, 30):  # одразу під «Їдемо» і по самому напису
-            for _ in range(6): page.touchscreen.tap(x, y + dy); page.wait_for_timeout(300)
-        t.check('Швидка серія дотиків під «Їдемо» не стирає кар’єру й не починає гру', page.evaluate('state.isDemo && loadCareerSave().day === 6'))
+        box = page.locator('#btnResetCareerSave').bounding_box(); x, y = box['x'] + box['width'] / 2, box['y'] + box['height'] / 2
+        for _ in range(8): page.touchscreen.tap(x, y); page.wait_for_timeout(250)
+        t.check('Швидка серія дотиків по «Почати кар’єру заново» не стирає кар’єру й не починає гру', page.evaluate('state.isDemo && loadCareerSave().day === 6'))
         page.wait_for_timeout(600); page.click('#btnResetCareerSave'); page.touchscreen.tap(x, y)
         t.check('Друге натискання стирає кар’єру й повертає в меню', page.evaluate('loadCareerSave() === null && state.isDemo') and not page.is_visible('#modeModal'))
         page.wait_for_timeout(450); page.tap('#btnStartCareer')
