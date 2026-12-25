@@ -8,7 +8,7 @@ function getCanvasCoords(e) {
 
 // Ремонт - це серія швидких дотиків. Зайві після останнього удару не мають відправляти ліфт
 const REPAIR_TAP_GUARD_MS = 600;
-let lastRepairTapAt = -Infinity;
+let lastRepairTapAt = -Infinity, lastRepairShaft = -1;
 // Так само зайвий дотик після купівлі шахти не має відправляти щойно встановлений ліфт
 const NEW_LIFT_TAP_GUARD_MS = 500;
 // Запізнілий дотик після вибору картки дня не має купувати шахту. Ліфтами керувати можна одразу
@@ -46,7 +46,7 @@ canvas.addEventListener('pointerdown', (e) => {
   const next = state.shafts[shaftIdx + 1];
   if ((!next || next.locked) && performance.now() - shaftUnlockedAt < NEW_LIFT_TAP_GUARD_MS) return;
   // Лагодити можна й під час блекауту, тому поломка йде першою
-  if (shaft.state === 'broken') { lastRepairTapAt = performance.now(); repairShaftClick(shaftIdx); return; }
+  if (shaft.state === 'broken') { lastRepairTapAt = performance.now(); lastRepairShaft = shaftIdx; repairShaftClick(shaftIdx); return; }
   if (shaft.blackoutPaused) { showToast('Блекаут! Працює лише ліфт на генераторі.'); return; }
 
   selectedShaftIdx = shaftIdx;
