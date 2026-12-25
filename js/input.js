@@ -9,6 +9,8 @@ function getCanvasCoords(e) {
 // Ремонт - це серія швидких дотиків. Зайві після останнього удару не мають відправляти ліфт
 const REPAIR_TAP_GUARD_MS = 600;
 let lastRepairTapAt = -Infinity;
+// Так само зайвий дотик після купівлі шахти не має відправляти щойно встановлений ліфт
+const NEW_LIFT_TAP_GUARD_MS = 500;
 
 canvas.addEventListener('pointerdown', (e) => {
   if (!state || state.isDemo || !state.running || state.paused || state.gameOver) return;
@@ -31,11 +33,13 @@ canvas.addEventListener('pointerdown', (e) => {
     return;
   }
 
-  const shaftIdx = Math.floor((x - layout.lobbyW - 7) / layout.shaftW);
-  if (shaftIdx < 0 || shaftIdx >= NUM_SHAFTS) return;
+  const shaftIdx = getShaftAt(x);
+  if (shaftIdx < 0) return;
 
   const shaft = state.shafts[shaftIdx];
-  if (shaft.locked) { unlockShaft3(false); return; }
+  if (shaft.locked) { unlockShaft(shaftIdx); return; }
+  const next = state.shafts[shaftIdx + 1];
+  if ((!next || next.locked) && performance.now() - shaftUnlockedAt < NEW_LIFT_TAP_GUARD_MS) return;
   // Лагодити можна й під час блекауту, тому поломка йде першою
   if (shaft.state === 'broken') { lastRepairTapAt = performance.now(); repairShaftClick(shaftIdx); return; }
   if (shaft.blackoutPaused) { showToast('Блекаут! Працює лише ліфт на генераторі.'); return; }

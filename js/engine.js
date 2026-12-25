@@ -1,34 +1,55 @@
 // =========================================================================
-// 6. MANUAL SHAFT DISPATCH, REPAIR & UNLOCK SHAFT #3
+// 6. MANUAL SHAFT DISPATCH, REPAIR & SHAFT UNLOCKS
 // =========================================================================
-function unlockShaft3(fromShop = false) {
-  const sh = state.shafts[2];
-  if (!sh || !sh.locked) return;
-  const cost = getShaft3Cost(state.mode);
-  if (state.coins < cost) {
-    showToast(`Потрібно ${cost} ₴ для відкриття 3-ї шахти`);
-    return;
+// Наступна зачинена шахта: { shaftIdx, cost } або null, якщо відкрито всі. Відкриваються лише по черзі
+function getNextShaftOffer() {
+  const sh = state && state.shafts.find(s => s.locked);
+  return sh ? { shaftIdx: sh.index, cost: getShaftCost(state.mode, sh.index) } : null;
+}
+
+// Одразу після купівлі під пальцем опиняється пропозиція наступної шахти, тому другий дотик не рахується
+const SHAFT_UNLOCK_PAUSE_MS = 900;
+let shaftUnlockedAt = -Infinity;
+
+function unlockShaft(shaftIdx, fromShop = false) {
+  const offer = getNextShaftOffer();
+  if (!offer || offer.shaftIdx !== shaftIdx || performance.now() - shaftUnlockedAt < SHAFT_UNLOCK_PAUSE_MS) return false;
+  const num = shaftIdx + 1;
+  if (!buyShaft(shaftIdx)) {
+    showToast(`Потрібно ${offer.cost} ₴ для відкриття ${num}-ї шахти`);
+    return false;
   }
-  state.coins -= cost;
+  shaftUnlockedAt = performance.now();
+
+  const label = `ШАХТА ${num} ВІДКРИТА!`;
+  if (fromShop) {
+    pendingInstallFx.push({ shaftIdx, color: '#34d399', label });
+  } else {
+    const pos = getCabCenter(shaftIdx, 4.5);
+    spawnSparks(pos.x, pos.y, 26, '#34d399');
+    addPopup(pos.x, pos.y, label, '#34d399', shaftIdx);
+  }
+  sfx.fanfare();
+  sfx.vibrate(25);
+  showToast(`${num === 2 ? '2-гу' : '3-тю'} шахту відкрито! Встановлено СовЛіфт-79.`);
+  updateHUD();
+  return true;
+}
+
+// Купівлі без інтерфейсу: цим кодом користуються і магазин, і бот balance-sim
+function buyShaft(shaftIdx) {
+  const offer = getNextShaftOffer();
+  if (!offer || offer.shaftIdx !== shaftIdx || state.coins < offer.cost) return false;
+  state.coins -= offer.cost;
+  const sh = state.shafts[shaftIdx];
   sh.locked = false;
   sh.brandId = 'sovlift';
   sh.state = 'idle';
   if (state.activeEvent && state.activeEvent.id === 'blackout') sh.blackoutPaused = true;
-
-  if (fromShop) {
-    pendingInstallFx.push({ shaftIdx: 2, color: '#34d399', label: 'ШАХТА 3 ВІДКРИТА!' });
-  } else {
-    const pos = getCabCenter(2, 4.5);
-    spawnSparks(pos.x, pos.y, 26, '#34d399');
-    addPopup(pos.x, pos.y, 'ШАХТА 3 ВІДКРИТА!', '#34d399');
-  }
-  sfx.fanfare();
-  sfx.vibrate(25);
-  showToast('3-тю шахту відкрито! Встановлено СовЛіфт-79.');
-  updateHUD();
+  startShaftSlide();
+  return true;
 }
 
-// Купівлі без інтерфейсу: цим кодом користуються і магазин, і бот balance-sim
 function installLift(shaftIdx, brandId) {
   const shaft = state.shafts[shaftIdx];
   const cur = BRAND_MAP[shaft.brandId];
@@ -57,7 +78,7 @@ function dispatchShaftToFloor(shaftIdx, floor, immediate = false) {
   if (!state || !state.running || state.paused || state.gameOver) return;
   const shaft = state.shafts[shaftIdx];
   if (!shaft) return;
-  if (shaft.locked) { unlockShaft3(false); return; }
+  if (shaft.locked) { unlockShaft(shaftIdx); return; }
   // Лагодити можна й під час блекауту, тому поломка йде першою
   if (shaft.state === 'broken') { repairShaftClick(shaftIdx); return; }
   if (shaft.blackoutPaused) { showToast('Блекаут! Працює лише ліфт на генераторі.'); return; }
@@ -314,10 +335,28 @@ function updateDemoAI() {
   }
 }
 
+// Зсув шахт, іскри й написи. На правила гри не впливають, тому рухаються і тоді, коли урок тримає час
+function updateEffects(dt) {
+  updateShaftSlide(dt);
+  for (let i = state.particles.length - 1; i >= 0; i--) {
+    const pt = state.particles[i];
+    pt.x += pt.vx * dt; pt.y += pt.vy * dt;
+    if (!pt.smoke) pt.vy += 260 * dt;
+    pt.life -= dt;
+    if (pt.life <= 0) state.particles.splice(i, 1);
+  }
+  for (let i = state.popups.length - 1; i >= 0; i--) {
+    const pop = state.popups[i];
+    pop.y -= 28 * dt; pop.life -= dt;
+    if (pop.life <= 0) state.popups.splice(i, 1);
+  }
+}
+
 function updateGame(dt) {
   if (!state || !state.running || state.paused || state.gameOver) return;
 
   state.timeElapsed += dt;
+  updateEffects(dt);
   if (cameraShake > 0) cameraShake = Math.max(0, cameraShake - dt);
   if (shaftHintTimer > 0) shaftHintTimer = Math.max(0, shaftHintTimer - dt);
 
@@ -497,19 +536,6 @@ function updateGame(dt) {
         shaft.y += dir * step;
       }
     }
-  }
-
-  for (let i = state.particles.length - 1; i >= 0; i--) {
-    const pt = state.particles[i];
-    pt.x += pt.vx * dt; pt.y += pt.vy * dt;
-    if (!pt.smoke) pt.vy += 260 * dt;
-    pt.life -= dt;
-    if (pt.life <= 0) state.particles.splice(i, 1);
-  }
-  for (let i = state.popups.length - 1; i >= 0; i--) {
-    const pop = state.popups[i];
-    pop.y -= 28 * dt; pop.life -= dt;
-    if (pop.life <= 0) state.popups.splice(i, 1);
   }
 
   if (!state.isDemo) updateHUD();
