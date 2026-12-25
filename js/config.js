@@ -1,7 +1,7 @@
 // =========================================================================
 // 0. CLOUD LEADERBOARD CONFIG (Optional Firebase Realtime DB REST URL)
 // =========================================================================
-const GAME_VERSION = '7.18.0';
+const GAME_VERSION = '7.19.0';
 const PUBLIC_URL = 'https://alex013p.github.io/lifter/';
 // Адреса не секретна: базу захищають правила docs/firebase.rules.json.
 // На своєму комп'ютері рейтинг вимкнено, щоб перевірки не засмічували таблицю гравців.
@@ -195,7 +195,7 @@ const ARCHETYPES = {
   fashionista: { label: 'Модниця',     weight: 1, patience: 25, boardMult: 1.0,  tipMult: 1.20 },
   builder:     { label: 'Будівельник', weight: 2, patience: 31, boardMult: 1.15, tipMult: 1.25 },
   vip:         { label: 'VIP',         weight: 1, patience: 20, boardMult: 0.90, tipMult: 2.00, isVip: true },
-  // Рідкісні сусіди: їздять по одному за зміну й не щоразу (RARE_GUEST нижче)
+  // Рідкісні сусіди: їздять лише в кар'єрі, по одному раз на кілька днів (RARE_GUEST нижче)
   osbbhead:    { label: 'Голова ОСББ',       weight: 1, patience: 45, boardMult: 1.0,  tipMult: 1.0, rare: true },
   sofa:        { label: 'Сусід із диваном',  weight: 3, patience: 50, boardMult: 1.35, tipMult: 1.0, rare: true },
   dogwalker:   { label: 'Сусідка з таксою',  weight: 1, patience: 45, boardMult: 1.0,  tipMult: 1.0, rare: true },
@@ -205,10 +205,9 @@ const ARCHETYPES = {
 const REGULAR_ARCH_KEYS = ['manager', 'grandma', 'student', 'courier', 'fashionista', 'builder'];
 const RARE_ARCH_KEYS = Object.keys(ARCHETYPES).filter(a => ARCHETYPES[a].rare);
 
-// Рідкісний сусід. У спринт приїздить із шансом sprintChance, хто саме - вирішує код зміни.
-// За кодом зміни дня кожен приїздить раз на тиждень (cycleDays), решта днів тижня тихі.
-// from і spread - на якій секунді з'являється: між першою і другою подією ОСББ, коли шахт уже кілька
-const RARE_GUEST = { sprintChance: 0.5, cycleDays: 7, from: 64, spread: 36 };
+// Рідкісний сусід у кар'єрі. Від дня firstDay кожні everyDays днів приїздить рівно один, усі по черзі.
+// from і spread - на якій секунді дня з'являється: так, щоб його встигли довезти до вечора
+const RARE_GUEST = { firstDay: 2, everyDays: 2, from: 10, spread: 25 };
 
 // Альбом мешканців. floor - де сусід живе, need - скільки поїздок туди або звідти треба для фото.
 // Числа підібрано ботом: щозміни приблизно одне нове фото, усі сім звичайних - за 4-6 змін. id назавжди: він у збереженні.
@@ -226,6 +225,13 @@ const RESIDENTS = [
   { id: 'dogwalker',   arch: 'dogwalker',   floor: 5, need: 1, title: 'Сусідка з таксою', name: 'Оксана і Пиріжок', joke: 'Пиріжок міг би сходами, але в нього лапки.' },
   { id: 'plumber',     arch: 'plumber',     floor: 6, need: 1, title: 'Сантехнік',     name: 'Дядько Микола', joke: "Обіцяв прийти з дев'ятої до шостої. І справді прийшов!" },
   { id: 'robe',        arch: 'robe',        floor: 4, need: 1, title: 'Сусід у халаті', name: 'Віктор', joke: 'Вийшов на хвилинку викинути сміття. А двері зачинилися.' }
+];
+
+// Записка вгорі альбому
+const ALBUM_HELP = [
+  "Мешканці збираються в кар'єрі. Вози сусіда додому або з дому: кілька поїздок, і його фото твоє назавжди.",
+  "Рідкісні сусіди ★ приїздять раз на кілька днів. Їхній поверх світиться золотом, а для фото досить однієї поїздки.",
+  'У спринті їздять ті самі люди, але поїздки там не рахуються.'
 ];
 
 // Перші дні кар'єри: як часто з'являються пасажири, раз на стільки секунд. Від першого дня

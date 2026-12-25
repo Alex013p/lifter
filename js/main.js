@@ -81,7 +81,7 @@ document.getElementById('btnStartAlbum').addEventListener('click', () => { sfx.i
 document.getElementById('btnEndAlbum').addEventListener('click', () => { sfx.click(); openAlbum(); });
 document.getElementById('btnCloseAlbum').addEventListener('click', () => { if (takeWindowTap()) closeAlbum(); });
 document.getElementById('residentView').addEventListener('click', () => { if (takeWindowTap()) closeResident(); });
-document.getElementById('btnAlbumDaily').addEventListener('click', () => { if (takeWindowTap()) { closeAlbum(); if (DAILY_ON) startDailyShift(); else startSprint(); } });
+document.getElementById('btnAlbumCareer').addEventListener('click', () => { if (takeWindowTap()) { closeAlbum(); startCareer(); } });
 document.getElementById('btnCloseLeaderboard').addEventListener('click', () => { sfx.click(); closeLeaderboard(); });
 document.getElementById('lbTabShift').addEventListener('click', () => { sfx.click(); currentLbTab = 'shift'; updateLbTabStyles(); renderLeaderboardModal(); });
 document.getElementById('lbTabCareer').addEventListener('click', () => { sfx.click(); currentLbTab = 'career'; updateLbTabStyles(); renderLeaderboardModal(); });
