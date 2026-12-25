@@ -192,7 +192,7 @@ function startGame(mode, { seed = null, duel = null, save = null, careerSlot = '
   cameraShake = 0;
   sfx.init();
   const isOwnGame = !seed; // код друга завжди приходить у seed, власна кар'єра продовжується без нього
-  const seedToUse = save ? save.seed : (seed || (mode === 'shift' ? pickSprintCode() : generateSeedCode()));
+  const seedToUse = save ? save.seed : (seed || generateSeedCode());
   // Зміна з посилання друга, навіть якщо в ньому немає рахунку: недограною вона лишиться в меню
   const isFromLink = Boolean(duel || (seed && [incomingChallenge, state.isFromLink && state].some(c => c && c.mode === mode && c.seed === seed)));
   setIncomingChallenge(null);
@@ -209,8 +209,6 @@ function startGame(mode, { seed = null, duel = null, save = null, careerSlot = '
   state = createState(mode, { seed: seedToUse, duel, day: save ? save.day : 1, careerSlot });
   state.dailyDay = dailyDay;
   state.isFromLink = isFromLink;
-  const rareGuest = mode === 'shift' ? getRareGuest(seedToUse) : null;
-  if (rareGuest) loadRareLook(rareGuest.arch);
 
   if (save) {
     state.hearts = save.hearts;

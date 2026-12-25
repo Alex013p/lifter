@@ -33,7 +33,7 @@ document.getElementById('btnResetCareerSave').addEventListener('click', () => {
   clearCareerSave(careerSlot);
   refreshMenu();
   closeModeInfo(); // вікно без цієї кнопки нижче, і «Їдемо» опинилася б просто під пальцем
-  ignoreTaps('startModal');
+  for (const id of ['startModal', 'gameOverModal']) ignoreTaps(id); // під вікном меню або звіт, якщо кар'єру відкрили з альбому
   showToast(challenge ? 'Прогрес у виклику скинуто' : "Прогрес кар'єри скинуто", true);
 });
 
@@ -91,7 +91,7 @@ document.getElementById('btnStartAlbum').addEventListener('click', () => { sfx.i
 document.getElementById('btnEndAlbum').addEventListener('click', () => { sfx.click(); openAlbum(); });
 document.getElementById('btnCloseAlbum').addEventListener('click', () => { if (takeWindowTap()) closeAlbum(); });
 document.getElementById('residentView').addEventListener('click', () => { if (takeWindowTap()) closeResident(); });
-document.getElementById('btnAlbumDaily').addEventListener('click', () => { if (takeWindowTap()) { closeAlbum(); if (DAILY_ON) startDailyShift(); else startSprint(); } });
+document.getElementById('btnAlbumCareer').addEventListener('click', () => { if (takeWindowTap()) { closeAlbum(); openModeInfo('career'); } });
 document.getElementById('btnCloseLeaderboard').addEventListener('click', () => { sfx.click(); closeLeaderboard(); });
 document.getElementById('lbTabShift').addEventListener('click', () => { sfx.click(); currentLbTab = 'shift'; updateLbTabStyles(); renderLeaderboardModal(); });
 document.getElementById('lbTabCareer').addEventListener('click', () => { sfx.click(); currentLbTab = 'career'; updateLbTabStyles(); renderLeaderboardModal(); });

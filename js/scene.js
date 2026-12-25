@@ -75,7 +75,7 @@ function loadCabLook(people) {
   }
 }
 
-// Рідкісний сусід потрібен раз на кілька днів, тому його картинки вантажаться на початку саме його зміни
+// Рідкісний сусід потрібен раз на кілька днів кар'єри, тому його картинки вантажаться вранці саме його дня
 function loadRareLook(arch) {
   for (const name of [`${arch}-face`, `${arch}-body`, `${arch}-rim`]) {
     if (lookPics.has(name)) continue;
