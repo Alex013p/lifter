@@ -341,6 +341,8 @@ function updateDemoAI() {
         s.targetFloor = f; s.state = 'moving'; break;
       }
     }
+    // Низ будинку в меню закриває пульт, тому без роботи ліфти чекають угорі, де їх видно
+    if (s.state === 'idle' && s.y < 5) { s.targetFloor = 5 + s.index; s.state = 'moving'; }
   }
 }
 

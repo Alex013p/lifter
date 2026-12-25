@@ -57,20 +57,41 @@ function recordDaily(day, score) {
   if (prev && prev.day === day) next = { ...prev, best: Math.max(prev.best, score) };
   else next = { day, best: score, streak: prev && prev.day === day - 1 ? prev.streak + 1 : 1 };
   lsSet(LS_DAILY, JSON.stringify(next));
+  dailyTop = null;
   return next;
 }
 
-function refreshDailyCard() {
-  const today = getDailyDay();
+// Дні поспіль, які ще можна продовжити: останню зміну зіграно сьогодні або вчора
+function getDailyStreak() {
   const saved = loadDaily();
-  const streak = saved && saved.day >= today - 1 ? saved.streak : 0;
+  return saved && saved.day >= getDailyDay() - 1 ? saved.streak : 0;
+}
+
+function refreshDailyCard() {
+  const today = getDailyDay(), saved = loadDaily();
   document.getElementById('dailyCardDate').textContent = getDailyDate(today);
-  let desc = 'Одна зміна на добу, однакова для всіх. Хто набере більше?';
-  if (saved && saved.day === today) desc = `Рекорд за сьогодні: ${saved.best}${streakSuffix(streak)}`;
-  else if (streak > 1) desc = `Уже ${formatDays(streak)} поспіль. Сьогоднішня зміна чекає!`;
-  else if (streak === 1) desc = 'Вчорашню зміну пройдено, сьогоднішня вже чекає!';
-  document.getElementById('dailyCardDesc').textContent = desc;
+  document.getElementById('dailyCardDesc').textContent = saved && saved.day === today ? `Твій рахунок: ${saved.best}` : 'Одна на добу, однакова для всіх.';
   refreshAlbumButton();
+  refreshDailyTop();
+}
+
+// Рекорд дня зі спільного рейтингу. Питаємо не частіше ніж раз на хвилину, без зв'язку рядка просто немає
+const DAILY_TOP_PAUSE_MS = 60000;
+let dailyTop = null; // { code, at, best }
+
+async function refreshDailyTop() {
+  if (!LeaderboardService.isCloud || document.hidden || !document.body.classList.contains('in-menu')) return;
+  const code = getDailyCode();
+  if (!dailyTop || dailyTop.code !== code || performance.now() - dailyTop.at > DAILY_TOP_PAUSE_MS) {
+    const asked = dailyTop = { code, at: performance.now(), best: dailyTop && dailyTop.code === code ? dailyTop.best : null };
+    await LeaderboardService.pendingSubmit; // щойно зіграний результат теж має потрапити в рекорд
+    const records = await LeaderboardService.fetchCloud('shift', code);
+    if (records) asked.best = records.reduce((a, r) => (r.score > (a ? a.score : 0) ? r : a), null);
+    if (dailyTop !== asked) return;
+  }
+  const { best } = dailyTop, el = document.getElementById('dailyTop');
+  el.classList.toggle('hidden', !best);
+  if (best) el.textContent = `Рекорд дня: ${best.score}, ${best.nickname.toLowerCase() === playerNickname.trim().toLowerCase() ? 'і він твій' : best.nickname}`;
 }
 
 function startDailyShift() {

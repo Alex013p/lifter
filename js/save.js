@@ -49,21 +49,36 @@ function getCareerStartPlan() {
 }
 function refreshStartCareerCard() {
   const { challenge, save } = getCareerStartPlan();
-  const titleEl = document.getElementById('careerCardTitle');
-  const descEl = document.getElementById('careerCardDesc');
-  const resetBtn = document.getElementById('btnResetCareerSave');
-  resetBtn.classList.toggle('hidden', !save);
-  if (save) {
-    titleEl.textContent = challenge ? `▶ ПРОДОВЖИТИ ВИКЛИК (ДЕНЬ ${save.day})` : `▶ ПРОДОВЖИТИ (ДЕНЬ ${save.day})`;
-    descEl.textContent = `День ${save.day} • Сердець: ${save.hearts} • ${save.coins} ₴ • Рахунок ${save.score}`;
-  } else if (challenge) {
-    const own = loadCareerSave('main');
-    titleEl.textContent = "КАР'ЄРА: ВИКЛИК ДРУГА";
-    descEl.textContent = own
-      ? `Окрема гра з дня 1. Власний прогрес (день ${own.day}) не зміниться.`
-      : "Та сама кар'єра, що й у друга: день 1, 5 сердець ОСББ.";
-  } else {
-    titleEl.textContent = "КАР'ЄРА";
-    descEl.textContent = 'Нескінченні дні, 5 сердець ОСББ. Поступово збери елітний парк ліфтів «Сяйво Люкс»!';
+  document.getElementById('careerCardDay').textContent = save ? save.day : 1;
+  resetCareerAsk(!save);
+
+  // Записка під викликом: що буде з власною кар'єрою
+  const own = loadCareerSave('main'), note = document.getElementById('challengeNote');
+  note.classList.toggle('hidden', !challenge);
+  if (challenge) {
+    note.textContent = save ? `Продовжиш із дня ${save.day}.`
+      : own ? `Твоя кар'єра (день ${own.day}) не зміниться.`
+      : 'Окрема гра з дня 1, 5 сердець.';
   }
+}
+
+// «Почати заново» стирає прогрес, тому просить другого натискання. Випадковий подвійний дотик не рахується
+let careerResetAskedAt = 0;
+let careerResetTimer = null;
+function resetCareerAsk(hide) {
+  const btn = document.getElementById('btnResetCareerSave');
+  careerResetAskedAt = 0;
+  clearTimeout(careerResetTimer);
+  btn.classList.toggle('hidden', hide);
+  btn.classList.remove('is-asking');
+  btn.textContent = 'Заново';
+}
+function confirmCareerReset() {
+  if (careerResetAskedAt) return performance.now() - careerResetAskedAt > 500;
+  const btn = document.getElementById('btnResetCareerSave');
+  careerResetAskedAt = performance.now();
+  btn.classList.add('is-asking');
+  btn.textContent = 'Стерти?';
+  careerResetTimer = setTimeout(() => resetCareerAsk(false), 4000);
+  return false;
 }

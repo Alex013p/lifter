@@ -1,7 +1,7 @@
 // =========================================================================
 // 0. CLOUD LEADERBOARD CONFIG (Optional Firebase Realtime DB REST URL)
 // =========================================================================
-const GAME_VERSION = '7.9.1';
+const GAME_VERSION = '7.10.1';
 const PUBLIC_URL = 'https://alex013p.github.io/lifter/';
 // Адреса не секретна: базу захищають правила docs/firebase.rules.json.
 // На своєму комп'ютері рейтинг вимкнено, щоб перевірки не засмічували таблицю гравців.
@@ -96,7 +96,7 @@ const ELEVATOR_BRANDS = [
     doorTime: 0.78, breakdownRate: 0.028, relPct: 48,
     repairClicks: 4, repairFee: 20, tipMult: 1.15, tipPct: 45,
     accent: '#94a3b8', lightRgb: '224, 242, 254', lightAlpha: 0.20,
-    desc: 'Матова оцинкована кабіна, холодна лампа й червоні цифри на табло. Чайові ×1.15.'
+    desc: 'Матова оцинкована кабіна, холодна лампа й червоні цифри на табло.'
   },
   {
     id: 'otis', tier: 2, name: 'Вжух Про', short: 'Вжух Про', origin: 'Сучасний',
@@ -105,7 +105,7 @@ const ELEVATOR_BRANDS = [
     doorTime: 0.60, breakdownRate: 0.010, relPct: 74,
     repairClicks: 4, repairFee: 10, tipMult: 1.35, tipPct: 65,
     accent: '#38bdf8', lightRgb: '56, 189, 248', lightAlpha: 0.26,
-    desc: 'Шліфована нержавійка, світла стеля та синє табло. Чайові ×1.35.'
+    desc: 'Шліфована нержавійка, світла стеля та синє табло.'
   },
   {
     id: 'schindler', tier: 3, name: 'Шеф-700', short: 'Шеф-700', origin: 'Бізнес',
@@ -114,7 +114,7 @@ const ELEVATOR_BRANDS = [
     doorTime: 0.46, breakdownRate: 0.003, relPct: 90,
     repairClicks: 5, repairFee: 0, tipMult: 1.70, tipPct: 82,
     accent: '#f43f5e', lightRgb: '244, 63, 94', lightAlpha: 0.30,
-    desc: 'Титан, димчасте скло, червоно-бурштинове світло. Безкоштовний ремонт, чайові ×1.7.'
+    desc: 'Титан, димчасте скло, червоно-бурштинове світло. Безкоштовний ремонт.'
   },
   {
     id: 'kone', tier: 4, name: 'Сяйво Люкс', short: 'Сяйво Люкс', origin: 'Преміум',
@@ -123,7 +123,7 @@ const ELEVATOR_BRANDS = [
     doorTime: 0.34, breakdownRate: 0.0005, relPct: 100,
     repairClicks: 5, repairFee: 0, tipMult: 2.20, tipPct: 100,
     accent: '#22d3ee', lightRgb: '34, 211, 238', lightAlpha: 0.36,
-    desc: 'Панорамне сапфірове скло, північне сяйво та неоновий шлейф. Чайові ×2.2!'
+    desc: 'Панорамне сапфірове скло, північне сяйво та неоновий шлейф.'
   }
 ];
 const BRAND_MAP = Object.fromEntries(ELEVATOR_BRANDS.map(b => [b.id, b]));
@@ -262,18 +262,18 @@ const CARD_FX_NONE = {
   heartLoss: 1, shield: 0 // скільки сердець коштує втрачений пасажир і скільки втрат минеться без цього
 };
 const CARD_GROUPS = [
-  { id: 'risk', label: 'Ризик', color: '#fb7185', cards: [
+  { id: 'risk', label: 'Ризик', cards: [
     { id: 'rush', name: 'Усі спізнюються', short: 'Усі спішать', plus: 'Чайові +30%', minus: 'Терпіння -15%', fx: { tips: 1.3, patience: 0.85 } },
     { id: 'inspection', name: 'Комісія в будинку', short: 'Комісія', plus: 'Очки за доставку +50%', minus: 'Втрачений пасажир коштує 2 серця', hard: true, fx: { score: 1.5, heartLoss: 2 } },
     { id: 'savings', name: 'Економія на запчастинах', short: 'Економія', plus: 'Чайові +40%', minus: 'Ліфти ламаються значно частіше', hard: true, fx: { tips: 1.4, wear: 0.025 } },
     { id: 'sticky', name: 'Двері заїдають', short: 'Тугі двері', plus: 'Очки за доставку +30%', minus: 'Посадка на 30% довша', fx: { score: 1.3, doors: 1.3 } }
   ] },
-  { id: 'calm', label: 'Спокій', color: '#38bdf8', cards: [
+  { id: 'calm', label: 'Спокій', cards: [
     { id: 'dayoff', name: 'Нікому не горить', short: 'Спокій', plus: 'Терпіння +20%', minus: 'Чайові -25%', fx: { patience: 1.2, tips: 0.75 } },
     { id: 'mechanic', name: 'Черговий механік', short: 'Механік', plus: 'Поломок удвічі менше', minus: 'Очки за доставку -20%', fx: { breakdown: 0.5, score: 0.8 } },
     { id: 'polite', name: 'Ввічливі сусіди', short: 'Чемність', plus: 'Посадка на 35% швидша', minus: 'Чайові -20%', fx: { doors: 0.65, tips: 0.8 } }
   ] },
-  { id: 'paid', label: 'За гроші', color: '#fbbf24', cards: [
+  { id: 'paid', label: 'За гроші', cards: [
     { id: 'insurance', name: 'Страховка ОСББ', short: 'Страховка', plus: 'Перші 2 втрати не забирають сердець', price: 1.2, fx: { shield: 2 } },
     { id: 'turbo', name: 'Турборежим', short: 'Турбо', plus: 'Ліфти на 20% швидші', price: 1, fx: { speed: 1.2 } },
     { id: 'treat', name: "Кава для всього під'їзду", short: 'Кава всім', plus: 'Терпіння +25%', price: 1, fx: { patience: 1.25 } },

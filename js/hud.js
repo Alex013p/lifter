@@ -96,6 +96,6 @@ function updateHUD(force = false) {
   if (hudCache.canAfford !== canAfford) {
     hudCache.canAfford = canAfford;
     document.getElementById('shopBadge').classList.toggle('hidden', !canAfford);
-    document.getElementById('btnShop').classList.toggle('shop-shimmer', canAfford);
+    document.getElementById('btnShop').classList.toggle('can-buy', canAfford);
   }
 }
