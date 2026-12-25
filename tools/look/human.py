@@ -55,14 +55,36 @@ def heads(v):
         elif s=='MEAN': h[b]=v[q['vertex_indices']].mean(0)
         else: raise Exception(s)
     return h
+def align(a,b):
+    """Найкоротший поворот напрямку a в напрямок b"""
+    a=a/np.linalg.norm(a); b=b/np.linalg.norm(b); c=np.cross(a,b); s=np.linalg.norm(c)
+    if s<1e-6: return np.eye(3) if a@b>0 else rot((0,0,1),180)
+    return rot(c/s,np.degrees(np.arctan2(s,a@b)))
+def reach(side,to,elbow,fingers=None,palm=None):
+    """Рука дотягується до точки. to: (кістка, x, y, z) - точка в позі спокою, їде разом із кісткою.
+    elbow - куди дивиться лікоть, fingers і palm - куди пальці й долоня. Усе для лівої руки, праву віддзеркалюємо"""
+    m=np.array((1,1,1) if side=='L' else (-1,1,1)); u,l,w=(q+side for q in('upperarm01.','lowerarm01.','wrist.')); st={}
+    d3=lambda q: np.array(q,float)*m
+    def up(P,h,M):
+        S=(P@np.r_[h[u],1])[:3]; T=(M[to[0]]@np.r_[d3(to[1:]),1])[:3]; a=np.linalg.norm(h[l]-h[u]); b=np.linalg.norm(h[w]-h[l])
+        t=T-S; d=min(np.linalg.norm(t),.985*(a+b)); d=max(d,abs(a-b)*1.05); n=t/np.linalg.norm(t); k=(a*a-b*b+d*d)/(2*d)
+        e=d3(elbow); e=e-(e@n)*n; e/=np.linalg.norm(e); E=S+n*k+e*np.sqrt(max(0,a*a-k*k)); st['E'],st['T']=E,S+n*d
+        return align(h[l]-h[u],P[:3,:3].T@(E-S))
+    def low(P,h,M): return align(h[w]-h[l],P[:3,:3].T@(st['T']-(P@np.r_[h[l],1])[:3]))
+    def hand(P,h,M):
+        if fingers is None: return np.eye(3)
+        def frame(f,n): f=f/np.linalg.norm(f); n=n-(n@f)*f; n/=np.linalg.norm(n); return np.c_[f,n,np.cross(f,n)]
+        f=h['finger3-1.'+side]-h[w]; n=np.cross(h['finger5-1.'+side]-h['finger2-1.'+side],f)*(1 if side=='L' else -1)
+        return P[:3,:3].T@frame(d3(fingers),d3(palm))@frame(f,n).T
+    return {u:up,l:low,w:hand}
 def pose(v,p,extra=None):
-    """p: {кістка: [(вісь, градуси), ...]} у світових осях. Повертає вершини й матриці кісток"""
+    """p: {кістка: [(вісь, градуси), ...]} у світових осях або функція з reach. Повертає вершини й матриці кісток"""
     h=heads(v); M={}
     for b in ORDER:
         P=M.get(RIG[b]['parent'],np.eye(4)); R=np.eye(4)
         if b in p:
-            r=np.eye(3)
-            for ax,dg in p[b]: r=rot(ax,dg)@r
+            r=p[b](P,h,M) if callable(p[b]) else np.eye(3)
+            for ax,dg in ([] if callable(p[b]) else p[b]): r=rot(ax,dg)@r
             R[:3,:3]=r; R[:3,3]=h[b]-r@h[b]
         M[b]=P@R
     A=np.stack([M[b] for b in ORDER]); T=np.einsum('vb,bij->vij',WM,A)

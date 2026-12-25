@@ -2,6 +2,7 @@ import sys
 import bpy, bmesh, math, numpy as np, warnings; warnings.filterwarnings('ignore')
 from mathutils import Vector
 from human import *
+from poses import *
 
 def reset():
     bpy.ops.wm.read_factory_settings(use_empty=True)
@@ -59,69 +60,62 @@ def tube(pts,r,m,parent=True):
 
 SK={'light':(.86,.66,.55),'tan':(.78,.57,.44),'old':(.84,.67,.58)}
 A={
- 'manager': dict(t=macro('male','young'),skin='light',hair=(.20,.13,.09),top=(.23,.30,.42),pants=(.20,.26,.36),shoes=(.16,.09,.06),suit=1,tie=(.62,.12,.15),item='case'),
- 'grandma': dict(t={**macro('female','old',weight='max'),},skin='old',coat=(.40,.32,.42),pants=(.42,.33,.28),shoes=(.15,.11,.10),scarf=(.62,.20,.20),item='shopping',h=.93),
- 'student': dict(t=macro('male','young',weight='min',muscle='min'),skin='light',hair=(.16,.11,.09),top=(.36,.50,.55),pants=(.20,.27,.38),shoes=(.85,.85,.84),hood=1,phones=1,pack=(.16,.18,.22)),
- 'courier': dict(t=macro('male','young'),skin='tan',hair=(.12,.09,.08),top=(.88,.60,.16),pants=(.13,.14,.16),shoes=(.10,.10,.11),cap=(.88,.60,.16),box=(.95,.66,.08)),
- 'fashionista': dict(t={**macro('female','young')},skin='light',long=(.33,.19,.10),coat=(.74,.46,.50),short=1,pants=(.10,.09,.10),shoes=(.10,.08,.09),item='purse',h=.98),
- 'builder': dict(t=macro('male','mid',weight='max'),skin='tan',top=(.24,.27,.33),pants=(.28,.31,.38),shoes=(.35,.22,.12),vest=1,helmet=(.95,.72,.10),item='toolbox',h=1.02),
- 'vip': dict(t=macro('male','mid'),skin='light',hair=(.28,.27,.27),top=(.055,.055,.065),pants=(.055,.055,.065),shoes=(.03,.03,.03),suit=1,tie=(.70,.55,.22),shades=1,h=1.03),
+ 'manager': dict(t={**macro('male','mid'),**belly(.55)},skin='light',hair=(.20,.13,.09),top=(.23,.30,.42),pants=(.20,.26,.36),shoes=(.16,.09,.06),suit=1,tie=(.62,.12,.15),item='case'),
+ 'grandma': dict(t={**macro('female','old',weight='max'),**chubby(.7),**belly(.35)},skin='old',coat=(.40,.32,.42),pants=(.42,.33,.28),shoes=(.15,.11,.10),scarf=(.62,.20,.20),item='shopping',h=.88),
+ 'student': dict(t={**macro('male','young',weight='min',muscle='min'),**skinny(.9),**tall(1)},skin='light',hair=(.16,.11,.09),top=(.36,.50,.55),pants=(.20,.27,.38),shoes=(.85,.85,.84),hood=1,phones=1,pack=(.16,.18,.22),h=.98),
+ 'courier': dict(t={**macro('male','young',weight='min'),**skinny(.35)},skin='tan',hair=(.12,.09,.08),top=(.88,.60,.16),pants=(.13,.14,.16),shoes=(.10,.10,.11),cap=(.88,.60,.16),box=(.95,.66,.08)),
+ 'fashionista': dict(t={**macro('female','young',weight='min'),**tall(.8)},skin='light',long=(.33,.19,.10),coat=(.74,.46,.50),short=1,pants=(.10,.09,.10),shoes=(.10,.08,.09),item='purse',h=.98),
+ 'builder': dict(t={**macro('male','mid',weight='max'),**belly(.8),**chubby(.9)},skin='tan',top=(.24,.27,.33),pants=(.28,.31,.38),shoes=(.35,.22,.12),vest=1,helmet=(.95,.72,.10),item='toolbox',h=1.02),
+ 'vip': dict(t={**macro('male','mid',muscle='max'),**strong(.5),**tall(.6)},skin='light',hair=(.28,.27,.27),top=(.055,.055,.065),pants=(.055,.055,.065),shoes=(.03,.03,.03),suit=1,tie=(.70,.55,.22),shades=1,h=.98),
  # рідкісні сусіди зі зміни дня
- 'osbbhead': dict(t=macro('female','mid'),skin='light',long=(.45,.17,.10),top=(.50,.13,.22),pants=(.15,.15,.19),shoes=(.08,.06,.07),suit=1,glasses=1,item='folder',h=.97),
- 'sofa': dict(t=macro('male','young',muscle='max'),skin='tan',hair=(.17,.11,.08),top=(.80,.79,.74),pants=(.22,.31,.45),shoes=(.80,.80,.80),sofa=(.66,.20,.17),h=.97),
- 'dogwalker': dict(t=macro('female','young'),skin='light',long=(.66,.47,.26),coat=(.84,.63,.16),short=1,pants=(.16,.20,.30),shoes=(.30,.18,.12),dog=(.50,.25,.12),h=.97),
- 'plumber': dict(t=macro('male','mid',weight='max'),skin='tan',top=(.70,.71,.70),pants=(.13,.29,.55),shoes=(.13,.11,.10),bib=1,cap=(.13,.29,.55),stache=(.20,.14,.10),item='plunger'),
- 'robe': dict(t=macro('male','mid',weight='max'),skin='light',hair=(.30,.24,.20),coat=(.34,.52,.60),robe=1,pants=(.86,.66,.55),shoes=(.62,.24,.20),item='trash'),
+ 'osbbhead': dict(t={**macro('female','mid',weight='max'),**bust(1,'mid'),**chubby(.45)},skin='light',long=(.45,.17,.10),top=(.50,.13,.22),pants=(.15,.15,.19),shoes=(.08,.06,.07),suit=1,glasses=1,item='folder',h=.97),
+ 'sofa': dict(t={**macro('male','young',muscle='max'),**strong(1)},skin='tan',hair=(.17,.11,.08),top=(.80,.79,.74),pants=(.22,.31,.45),shoes=(.80,.80,.80),sofa=(.66,.20,.17),h=.97),
+ 'dogwalker': dict(t=macro('female','young',muscle='max'),skin='light',long=(.66,.47,.26),coat=(.84,.63,.16),short=1,pants=(.16,.20,.30),shoes=(.30,.18,.12),dog=(.50,.25,.12),h=.97),
+ 'plumber': dict(t={**macro('male','mid',weight='max',muscle='max'),**belly(1),**strong(.3)},skin='tan',top=(.70,.71,.70),pants=(.13,.29,.55),shoes=(.13,.11,.10),bib=1,cap=(.13,.29,.55),stache=(.20,.14,.10),item='plunger',h=.94),
+ 'robe': dict(t={**macro('male','mid'),**belly(1.1),**{k:v for k,v in chubby(.5).items() if k[:4]=='head' or k[:5]=='cheek'}},skin='light',hair=(.30,.24,.20),coat=(.34,.52,.60),robe=1,pants=(.86,.66,.55),shoes=(.62,.24,.20),item='trash'),
 }
-def armpose(kind):
-    curl={}
-    for f in (2,3,4,5):
-        for j,d in ((1,34),(2,38),(3,22)): curl[f'finger{f}-{j}.L']=[(Z,-d)]; curl[f'finger{f}-{j}.R']=[(Z,d)]
-    curl['finger1-1.L']=[(Y,-25)]; curl['finger1-1.R']=[(Y,25)]
-    dn={**curl,'clavicle.L':[(Z,-4)],'clavicle.R':[(Z,4)],'upperarm01.L':[(Z,-40)],'upperarm01.R':[(Z,40)],'lowerarm01.L':[(X,14),(Z,-3)],'lowerarm01.R':[(X,14),(Z,3)],'upperleg01.L':[(Z,-7)],'upperleg01.R':[(Z,7)]}
-    if kind=='idle': return {**dn,'spine03':[(Z,1.5)],'head':[(Y,8),(X,3)],'upperleg01.R':[(Z,8)],'upperleg01.L':[(Z,-4),(X,-7)],'lowerleg01.L':[(X,9)]}
-    if kind=='watch': return {**dn,'lowerarm01.L':[(X,-88),(Y,-66)],'upperarm01.L':[(Z,-34),(X,-22)],'head':[(X,24),(Y,16)],'neck01':[(X,8)]}
-    if kind=='angry': return {**dn,'upperarm01.L':[(Z,-12),(X,26)],'lowerarm01.L':[(Z,-84),(X,4)],'upperarm01.R':[(Z,12),(X,26)],'lowerarm01.R':[(Z,84),(X,4)],'head':[(X,-6),(Z,5)],'upperleg01.R':[(Z,3)],'upperleg01.L':[(Z,-3)]}
-    i=int(kind[4:]); a=2*math.pi*i/6; s=math.sin(a)
-    def leg(ph):
-        sw=math.sin(ph); lift=max(0,math.cos(ph))
-        return -24*sw-6*lift, 6+48*lift
-    l,kl=leg(a); r,kr=leg(a+math.pi)
-    return {**curl,'upperleg01.L':[(Z,-9),(X,l)],'lowerleg01.L':[(X,kl)],'upperleg01.R':[(Z,9),(X,r)],'lowerleg01.R':[(X,kr)],
-      'foot.L':[(X,-kl*.25)],'foot.R':[(X,-kr*.25)],
-      'upperarm01.L':[(Z,-39),(X,24*s)],'upperarm01.R':[(Z,39),(X,-24*s)],'lowerarm01.L':[(X,-4)],'lowerarm01.R':[(X,-4)],'spine03':[(X,3),(Y,5*s)],'head':[(X,-2)]}
-
 # face: вираз обличчя для портретів, {ціль моделі: сила}; brow - наскільки зведені брови
-def build(arch,kind,face=None,brow=0,phone=False):
+# moves - рухи поверх пози: якщо рука має свою справу, від пози лишається решта тіла
+def build(arch,kind,face=None,brow=0,phone=False,moves=None):
     global ROOT
-    a=A[arch]; _mats.clear()
+    a=A[arch]; W=WHO[arch]; _mats.clear()
     ROOT=link(bpy.data.objects.new('root',None))
-    v0=shape({**a['t'],**(face or {})}); P=armpose(kind)
-    if a.get('item') and kind[:4]=='walk': P['upperarm01.R']=[(Z,40),(X,-6)]; P['lowerarm01.R']=[(X,16)]
-    if arch=='grandma':
-        P.setdefault('spine03',[]); P['spine03']=P['spine03']+[(X,9)]; P['neck01']=P.get('neck01',[])+[(X,-3)]
+    if face is None: face,brow=(W['calm'] if kind[:3]!='mad' and kind!='watch' else ({},0))
+    body={**a['t']}
+    for t,k in face.items(): body[t]=body.get(t,0)+k
+    v0=shape(body); hs=W.get('hand','R'); P=person_pose(arch,kind,shape(a['t']),a.get('item'))
+    for b,mv in (moves or {}).items():
+        if b.startswith('upperarm01'):
+            sd=b[-1]; P.pop('wrist.'+sd,None); P.update(fingers(sd))
+        P[b]=mv
     v,M,h=pose(v0,P)
     wt=lambda *bs: sum(WM[:,ORDER.index(b)] for b in ORDER if any(b.startswith(q) for q in bs))
     arm=wt('upperarm','lowerarm','wrist','metacarpal','finger','shoulder01')>.5; fore=wt('lowerarm','wrist','metacarpal','finger')
     hand=wt('wrist','metacarpal','finger')>.5; footw=wt('foot','toe')
     n0=normals(v0,FACES['body']+FACES['helper-tights']+FACES['helper-skirt']+FACES['helper-hair']); nn=normals(v,FACES['body']+FACES['helper-tights']+FACES['helper-skirt']+FACES['helper-hair'])
-    y=v0[:,1]; hipy=h['upperleg01.L'][1]; kneey=h['lowerleg01.L'][1]; anky=h['foot.L'][1]; shy=h['upperarm01.L'][1]; nky=h['neck01'][1]; heady=h['head'][1]
+    hipy=h['upperleg01.L'][1]; kneey=h['lowerleg01.L'][1]; anky=h['foot.L'][1]; shy=h['upperarm01.L'][1]; nky=h['neck01'][1]; heady=h['head'][1]
+    # Висота для крою одягу: рівні ряди сітки, як у звичайної статури, інакше поділ і пояс виходять рваними
+    h0=heads(VS); lv=['foot.L','lowerleg01.L','upperleg01.L','upperarm01.L','neck01']; y0=VS[:,1]
+    y=np.where((y0>h0['neck01'][1])|(wt('foot','toe','upperarm','lowerarm','wrist','metacarpal','finger')>.3),v0[:,1],np.interp(y0,[h0[b][1] for b in lv],[h[b][1] for b in lv],left=-99)); y=np.where(y==-99,v0[:,1],y)
     T=FACES['helper-tights']; waist=hipy+1.15; crotch=hipy-.75
+    TT=np.zeros(len(v0),bool); TT[sorted({i for f in T for i in f})]=True
     slim=1-.55*np.clip(wt('upperarm','shoulder01'),0,1)-.45*np.clip(wt('lowerarm','wrist'),0,1)
     B=lambda off: to_blender(v+nn*(off if np.isscalar(off) else off[:,None]))
     sel=lambda faces,cond: [f for f in faces if all(cond[i] for i in f)]
     bone=lambda b,p: to_blender((M[b]@np.array([*p,1.]))[None,:3])[0]
     skin=mat('skin',SK[a['skin']],.5,sss=.12,bump=.05,scale=90,vary=.07)
-    # тіло: голова, шия, кисті
+    # тіло: голова, шия, кисті. Рук у кишенях не видно
+    hide=hand&bool(W.get('nohands') and (kind[:4]=='walk' or kind=='sig') and not moves)
     showneck=(y>nky-(3.2 if a.get('robe') else .9))&~arm
-    mesh('head',B(0),sel(FACES['body'],showneck|hand),skin,2)
+    mesh('head',B(0),sel(FACES['body'],showneck|(hand&~hide)),skin,2)
     for s in 'lr':
         ex=FACES[f'helper-{s}-eye']; ey=B(0)
         mesh('eye'+s,ey,ex,mat('eye',(.90,.88,.85),.15),1)
         c=v0[sorted({i for f in ex for i in f})]; cc=c.mean(0); r=(c[:,0].max()-c[:,0].min())/2
         p=bone('head',(cc[0],cc[1],cc[2]+r*.72)); prim('uv_sphere',mat('iris',(.16,.11,.08),.2),p,(r*.05,)*3)
         q=[bone('head',(cc[0]+dx*(1 if s=='l' else -1),cc[1]+dy,cc[2]+r*1.18+dz+(.10 if face else 0))) for dx,dy,dz in ((-.17,.17-.10*brow,-.02),(0,.235-.04*brow,.0),(.19,.17+.05*brow,-.13))]
-        tube(q,.0062 if face else .0042,mat('brow',a.get('hair',a.get('long',(.45,.42,.40))),.9))
+        tube(q,.0062 if moves is not None or phone else .0048,mat('brow',a.get('hair',a.get('long',(.45,.42,.40))),.9))
+    if any('mouth' in t and k>.15 for t,k in face.items()): mesh('teeth',B(0),FACES['helper-upper-teeth'],mat('teeth',(.93,.91,.86),.3),1)
     # взуття
     shoe=mat('shoe',a['shoes'],.35 if sum(a['shoes'])<1 else .6)
     ft=(y<anky+.35); mesh('shoes',B(.10),sel(T,ft),shoe,2,solid=.006)
@@ -160,11 +154,11 @@ def build(arch,kind,face=None,brow=0,phone=False):
         top('coat',.20,cm,hipy+.2,True,cut=vv,solid=.012)
         if a.get('robe'): # майка під халатом і світлий комір
             top('vest',.05,mat('shirt',(.93,.93,.90),.8),hipy+.5,False,disp=0,hi=shy-.55)
-            for sx in(-1,1): tube([bone('spine01',(sx*((yy-waist-.9)*.24+.06),yy,max([z0[k] for f in T for k in f if abs(x0[k])<.6 and abs(y[k]-yy)<.35 and not arm[k]] or [.6])+.22)) for yy in np.linspace(waist+.9,nky+.1,8)],.013,mat('trim',(.93,.90,.80),.9))
+            for sx in(-1,1): tube([bone('spine01',(sx*((yy-waist-.9)*.24+.06),yy,max([z0[k] for f in T for k in f if abs(x0[k])<.6 and abs(y[k]-yy)<.35 and not arm[k]] or [.6])+.22)) for yy in np.linspace(waist+1.1,nky+.1,8)],.013,mat('trim',(.93,.90,.80),.9))
         S=FACES['helper-skirt']; ylo=kneey+(1.35 if a.get('short') else -1.1)
-        sy=v0[:,1]; mesh('skirt',B(.16),sel(S,sy>ylo),cm,2,solid=.012,disp=.02,dscale=.16)
-        belt=mat('belt',(.93,.90,.80) if a.get('robe') else [q*.55 for q in a['coat']],.5); bc=(np.abs(y-(waist+.55))<.42)&~arm
-        if a.get('short') or a.get('robe'): mesh('belt',B(.34),sel(T,bc),belt,1,solid=.008)
+        sy=np.interp(y0,[h0[b][1] for b in lv],[h[b][1] for b in lv]); mesh('skirt',B(.16),sel(S,sy>ylo),cm,2,solid=.012,disp=.02,dscale=.16)
+        belt=mat('belt',(.93,.90,.80) if a.get('robe') else [q*.55 for q in a['coat']],.5); bc=(np.abs(y-(waist+.55))<(.26 if a.get('robe') else .32))&~arm
+        if a.get('short') or a.get('robe'): mesh('belt',B(.46 if a.get('robe') else .34),sel(T,bc),belt,1,solid=.008)
         for i in range(0 if a.get('robe') else 4):
             yy=waist+2.2-i*1.0; zz=max([z0[k] for f in T for k in f if abs(x0[k])<.4 and abs(y[k]-yy)<.4 and not arm[k]] or [1])
             prim('uv_sphere',mat('btn',(.10,.08,.09),.3),bone('spine02' if i<2 else 'root',(.12,yy,zz+.33)),(.011,.006,.011))
@@ -235,7 +229,11 @@ def build(arch,kind,face=None,brow=0,phone=False):
             c=v0[sorted({i for f in FACES[f'helper-{s}-eye'] for i in f})].mean(0); prim('cube',m,bone('head',(c[0]*1.06,c[1]-.02,c[2]+.30)),(.027,.004,.018),hrot,bevel=.012)
         tube([bone('head',(x_,ey_+.02,q)) for x_,q in((-.95,midz+.2),(-.72,hc[2]+.12),(0,hc[2]+.30),(.72,hc[2]+.12),(.95,midz+.2))],.003,m)
     # речі
-    hd=bone('wrist.R',(h['metacarpal3.R'][0]-.35,h['metacarpal3.R'][1]-.75,h['metacarpal3.R'][2]+.1)); hd=np.array(hd)
+    sg=1 if hs=='L' else -1; rest=kind=='sig' and not (moves and f'upperarm01.{hs}' in moves)
+    m3=h['metacarpal3.'+hs]; hd=np.array(bone('wrist.'+hs,(m3[0]+sg*.35,m3[1]-.75,m3[2]+.1)))
+    if W.get('floor') and kind[:4]!='walk': hd=np.array((-.40,-.16,to_blender(v)[ft][:,2].min()+.255)) # річ стоїть на підлозі
+    if W.get('ear') and kind=='sig' and not (moves and 'upperarm01.L' in moves):
+        q=np.array(bone('head',(1.02,ey_-.55,midz+.42))); prim('cube',mat('phone',(.05,.05,.06),.3,coat=.5),q,(.007,.036,.074),(hrot[0]+.25,0,hrot[2]),bevel=.004)
     it=a.get('item')
     if phone: # у лівій руці, екраном до обличчя. Екран світить на людину
         q=np.array(bone('metacarpal3.L',h['metacarpal3.L']+np.array((.25,-.45,.55)))); eye_=np.array(bone('head',(0,ey_-.3,midz+1.2))); d=Vector(eye_-q).normalized(); e=d.to_track_quat('Z','Y').to_euler()
@@ -253,10 +251,12 @@ def build(arch,kind,face=None,brow=0,phone=False):
     if it=='purse':
         l=mat('purse',(.12,.09,.10),.28,coat=.4); prim('cube',l,hd+(0,0,-.17),(.04,.12,.085),bevel=.02); tube([hd+(0,-.07,-.09),hd+(0,-.05,.01),hd+(0,.05,.01),hd+(0,.07,-.09)],.006,mat('gold',(.85,.68,.32),.25,1)); prim('cube',mat('gold',(.85,.68,.32),.25,1),hd+(-.041,0,-.14),(.004,.018,.010))
     if it=='folder':
+        if rest: hd=np.array(bone('spine05',(-(np.abs(x0[(np.abs(y-waist-.9)<.4)&~arm&(footw<.1)&TT]).max()+.24),waist+1.15,.55))) # під рукою
         prim('cube',mat('fold',(.12,.30,.62),.45,coat=.2),hd+(-.01,0,-.10),(.018,.12,.16),(0,.08,0),bevel=.004); prim('cube',mat('paper',(.95,.95,.92),.8),hd+(-.01,-.006,-.085),(.012,.12,.16),(0,.08,0)); prim('cube',mat('label',(.96,.95,.90),.7),hd+(-.034,0,-.12),(.002,.055,.035),(0,.08,0)); prim('cube',mat('st',(.8,.8,.82),.25,1),hd+(-.02,0,.05),(.014,.035,.012),bevel=.003)
     if it=='plunger':
-        prim('cylinder',mat('wood',(.78,.56,.32),.55),hd+(0,-.05,.10),(1,1,1),(.45,0,0),radius=.013,depth=.52,vertices=20); q=hd+np.array((0,-.05,.10))+np.array((0,-math.sin(.45),math.cos(.45)))*.29
-        rb=mat('rubber',(.78,.16,.10),.4,coat=.2); prim('cone',rb,q,(1,1,1),(.45+math.pi,0,0),radius1=.075,radius2=.022,depth=.085,vertices=40,bevel=.008); prim('torus',rb,q+np.array((0,-math.sin(.45),math.cos(.45)))*.04,(1,1,1),(.45,0,0),major_radius=.070,minor_radius=.010)
+        up=np.array((.10,.66,.74)) if rest else np.array((0,-math.sin(.45),math.cos(.45))); o=hd+(np.array(bone('wrist.R',m3))-hd if rest else (0,-.05,0)); rt=Vector(up).to_track_quat('Z','Y').to_euler()
+        prim('cylinder',mat('wood',(.78,.56,.32),.55),o+up*(.14 if rest else .11),(1,1,1),rt,radius=.013,depth=.52,vertices=20); q=o+up*(.43 if rest else .39)
+        rb=mat('rubber',(.78,.16,.10),.4,coat=.2); prim('cone',rb,q,(1,1,1),rt,radius1=.022,radius2=.075,depth=.085,vertices=40,bevel=.008); prim('torus',rb,q+up*.04,(1,1,1),rt,major_radius=.070,minor_radius=.010)
     if it=='trash':
         g=mat('trash',(.035,.035,.045),.28,bump=1,scale=16,coat=.3); prim('uv_sphere',g,hd+(0,0,-.27),(.125,.135,.165),segments=32,ring_count=20); prim('cone',g,hd+(0,0,-.07),(1,1,1),(math.pi,0,0),radius1=.035,radius2=.085,depth=.12,vertices=24); prim('uv_sphere',g,hd+(0,0,.0),(.038,.045,.028))
     if a.get('sofa'): # стоїть сторч за спиною: спинка збоку, сидіння до глядача
@@ -295,7 +295,7 @@ def dachshund(color,kind,s,floor,hand):
         mb=bpy.data.metaballs.new('dog'); mb.resolution=mb.render_resolution=.008; mb.threshold=.1; ob=link(bpy.data.objects.new('dog'+m.name,mb)); mb.materials.append(m)
         for (x,y,z),r in parts: e=mb.elements.new(); e.co=P(x,y,z); e.radius=r*1.45/s; e.stiffness=1.2
         ob.parent=ROOT
-    up=.02 if kind=='angry' else 0
+    up=.02 if kind[:3]=='mad' else 0
     body=[((x,0,.165+.008*math.sin(x*9)),.075) for x in np.linspace(-.20,.17,9)]+[((.20,0,.185),.066),((.235,0,.225),.052),((.262,0,.265),.050),((.285,0,.285),.052),((.32,0,.278),.036),((.35,0,.268),.028),((.375,0,.262),.024)]
     legs=[]
     for i,(x,y) in enumerate(((.15,.045),(.15,-.045),(-.18,.045),(-.18,-.045))):

@@ -7,11 +7,11 @@ os.makedirs(O+'ny',exist_ok=True)  # новорічні картинки: newyea
 def halo(im,r):
     """М'яке сяйво навколо лампочок гірлянди"""
     bright=im.point(lambda v:max(0,v-110)*2); return ImageChops.screen(im,bright.filter(ImageFilter.GaussianBlur(r)))
-K=['idle','watch','angry']+[f'walk{i}' for i in range(6)]
+K=['sig','watch','mad1']+[f'walk{i}' for i in range(6)]
 PEOPLE='manager grandma student courier fashionista builder vip osbbhead sofa dogwalker plumber robe'.split()
 # Чого не прораховано, те лишається у грі таким, як було
 for a in PEOPLE:
-    if not os.path.exists(f'{S}people/{a}-idle-m.png'): continue
+    if not os.path.exists(f'{S}people/{a}-sig-m.png'): continue
     cw,ch=88,132  # 1.32 x 2.0 м
     for l in 'ms':
         at=Image.new('RGBA',(cw*9,ch))
