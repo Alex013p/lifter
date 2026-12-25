@@ -198,6 +198,7 @@ function startGame(mode, { seed = null, duel = null, save = null, careerSlot = '
   updateHUD(true);
 
   if (mode === 'career') { commitCareerCheckpoint(); saveCareerProgress(); }
+  countShiftStart(); // до уроку: з його позначки видно, чи грали тут раніше
   startCoach();
   if (mode === 'career' && state.day > 1) offerDayCards();
 }
@@ -228,6 +229,7 @@ function renderEndGoals(mode, score, ownBest) {
 function endGame() {
   state.gameOver = true;
   state.running = false;
+  countShiftEnd();
   clearActiveEvent();
   if (state.mode === 'career') clearCareerSave(state.careerSlot);
 
