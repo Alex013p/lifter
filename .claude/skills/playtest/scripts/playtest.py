@@ -927,6 +927,7 @@ def main():
         }""")
         t.check('Картинка йде друзям разом із викликом, а де не можна - лише текст',
                 shared == 'дочекалися картинки / image/jpeg 1080x1350 / легка / копія / картинка з посиланням / без картинки з посиланням / без картинки з посиланням', shared)
+        page.wait_for_function('() => !document.getElementById("gameOverModal").style.pointerEvents', polling=100)  # щойно відкритий звіт мить не приймає дотиків
         t.check('Після таблиці лідерів знову видно звіт', page.evaluate(on_top, 'gameOverModal'))
         page.evaluate('() => { startGame("shift"); lsSet(LS_LB, "[null]"); LeaderboardService.submit = async () => false; endGame(); }')
         t.check('Пошкоджена таблиця в пам’яті не ховає звіт', page.is_visible('#gameOverModal'))
@@ -1092,6 +1093,8 @@ def main():
             spots = [page.evaluate(spot_of, i) for i in range(3)]; page.evaluate('() => { window.__game = state; endGame(); }')
             for s in spots: page.touchscreen.tap(*s)
             t.check(f'Дотик у мить кінця зміни не натискає кнопок звіту ({vp["width"]}×{vp["height"]})', page.evaluate('state === window.__game') and page.is_visible('#gameOverModal') and not page.is_visible('#leaderboardModal'))
+            for _ in range(4): page.wait_for_timeout(200); page.touchscreen.tap(*spots[1])
+            t.check(f'Серія дотиків через кінець зміни звіту не чіпає ({vp["width"]}×{vp["height"]})', page.evaluate('state === window.__game') and page.is_visible('#gameOverModal') and not page.is_visible('#leaderboardModal'))
             page.wait_for_timeout(450); page.click('#btnEndMenu')
             t.check(f'За мить звіт слухається ({vp["width"]}×{vp["height"]})', page.is_visible('#startModal'))
             page.context.close()

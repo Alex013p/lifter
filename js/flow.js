@@ -418,12 +418,24 @@ async function shareChallenge() {
   shareText(buildChallengeText(s), 'Виклик скопійовано! Тепер надішли його другу.', s.picture);
 }
 
-// Щойно відкрите вікно мить не приймає дотиків: вони призначені тому, що було на цьому місці раніше
+// Щойно відкрите вікно мить не приймає дотиків: вони призначені тому, що було на цьому місці раніше.
+// Швидка серія дотиків цю мить подовжує, але не довше за WINDOW_TAP_GUARD_MAX_MS
 const WINDOW_TAP_GUARD_MS = 400;
+const WINDOW_TAP_GUARD_MAX_MS = 1500;
 function ignoreTaps(id) {
   const el = document.getElementById(id);
+  const openedAt = performance.now();
+  let timer = 0;
+  const wait = () => {
+    clearTimeout(timer);
+    timer = setTimeout(() => {
+      el.style.pointerEvents = '';
+      removeEventListener('pointerdown', wait, true);
+    }, Math.min(WINDOW_TAP_GUARD_MS, Math.max(0, openedAt + WINDOW_TAP_GUARD_MAX_MS - performance.now())));
+  };
   el.style.pointerEvents = 'none';
-  setTimeout(() => { el.style.pointerEvents = ''; }, WINDOW_TAP_GUARD_MS);
+  addEventListener('pointerdown', wait, true);
+  wait();
 }
 
 // Меню лежить поверх поля гри, а панель над будинком на цей час ховається
