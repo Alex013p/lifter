@@ -240,7 +240,6 @@ body:not(.sky-light) :is(#hudPanel, #liftBar) { --metal-hi: #a9afba; --metal: #8
 .menu-dial { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 36px 14px; margin: 14px 0 22px; }
 .dial-main { grid-column: 1 / -1; }
 .dial-side { display: flex; flex-direction: column; align-items: center; }
-.dial-side .link { min-height: 44px; margin: 8px 0 -22px; padding: 0 4px; white-space: nowrap; }
 #btnResetCareerSave.is-asking { color: #a3141f; }
 #nicknameError { margin-bottom: 6px; font-weight: 800; font-size: 14px; color: #a3141f; }
 /* Поле нікнейма - бейдж диспетчера */
@@ -259,6 +258,10 @@ body:not(.sky-light) :is(#hudPanel, #liftBar) { --metal-hi: #a9afba; --metal: #8
   .menu-dial { margin: 10px 0 18px; }
   .has-notice .menu-console > .led { display: none; }
   .has-notice .menu-dial { margin-top: 42px; }
+  /* Зі зміною дня кнопок три */
+  #startModal:not(.no-daily) .menu-dial { gap: 30px 12px; margin: 14px 0 14px; }
+  #startModal:not(.no-daily) .dial-side .ride { height: 84px; }
+  .ride-daily { height: 54px; }
   .menu-wall { padding-top: 34px; }
   .menu-notice { max-width: min(58vw, 250px); padding: 13px 12px 8px; font-size: 13px; line-height: 1.3; }
 }
@@ -270,6 +273,9 @@ body:not(.sky-light) :is(#hudPanel, #liftBar) { --metal-hi: #a9afba; --metal: #8
   .menu-console .led { display: none; }
   .menu-dial { margin-top: 42px; }
   .ride:not(.ride-daily, .ride-small) { height: 88px; }
+  #startModal:not(.no-daily) .dial-side .ride { height: 72px; }
+  #startModal:not(.no-daily) .menu-dial { gap: 28px 12px; margin: 10px 0 12px; }
+  .ride-daily { height: 46px; }
 }
 /* Ще нижче, коли відкрито клавіатуру: лишається сам пульт */
 @media (max-height: 460px) and (max-width: 559px) {
@@ -293,6 +299,20 @@ body:not(.sky-light) :is(#hudPanel, #liftBar) { --metal-hi: #a9afba; --metal: #8
   .console:not(.menu-console) { padding-top: 10px; border-radius: 18px; max-width: 560px; }
   #pauseOverlay .led { display: none; }
   #pauseOverlay .flex-col { display: grid; grid-template-columns: 1fr 1fr; }
+}
+
+/* ---------- Пояснення режиму ---------- */
+.mode-head { flex-wrap: wrap; margin-bottom: 0; }
+.mode-head > .panel-title { flex: 1; }
+.mode-head > .led { order: 1; flex: 1 0 100%; margin: 0; }
+.mode-lines { display: flex; flex-direction: column; gap: 9px; margin: 12px 0; padding: 14px 14px 14px 34px; border-radius: 4px; list-style: disc; font-weight: 600; font-size: 15px; line-height: 1.35; }
+#btnResetCareerSave { display: block; margin: 14px auto 0; }
+.mode-lines b { font-weight: 800; }
+.mode-lines li::marker { color: var(--stamp); }
+@media (max-height: 460px) {
+  .mode-head > .panel-title { flex: none; }
+  .mode-head > .led { order: 0; flex: 1; }
+  .mode-lines { gap: 3px; margin: 8px 0; padding: 8px 10px 8px 28px; font-size: 13px; line-height: 1.3; }
 }
 
 /* ---------- Урок і підказки ---------- */

@@ -13,8 +13,8 @@ function startCareer() {
     save, careerSlot
   });
 }
-document.getElementById('btnStartShift').addEventListener('click', () => { sfx.init(); sfx.click(); startSprint(); });
-document.getElementById('btnStartCareer').addEventListener('click', () => { sfx.init(); sfx.click(); startCareer(); });
+document.getElementById('btnStartShift').addEventListener('click', () => { sfx.init(); sfx.click(); openModeInfo('shift'); });
+document.getElementById('btnStartCareer').addEventListener('click', () => { sfx.init(); sfx.click(); openModeInfo('career'); });
 document.getElementById('btnStartDaily').addEventListener('click', () => {
   sfx.init(); sfx.click();
   ({ daily: startDailyShift, shift: startSprint, career: startCareer, league: startLeagueInvite })[getMainStart()]();
@@ -29,9 +29,20 @@ document.addEventListener('visibilitychange', () => { updateMotorSounds(); music
 document.getElementById('btnResetCareerSave').addEventListener('click', () => {
   sfx.init(); sfx.click();
   if (!confirmCareerReset()) return;
-  clearCareerSave(getCareerStartPlan().careerSlot);
+  const { careerSlot, challenge } = getCareerStartPlan();
+  clearCareerSave(careerSlot);
   refreshMenu();
-  showToast("Прогрес кар'єри скинуто", true);
+  closeModeInfo(); // вікно без цієї кнопки нижче, і «Їдемо» опинилася б просто під пальцем
+  ignoreTaps('startModal');
+  showToast(challenge ? 'Прогрес у виклику скинуто' : "Прогрес кар'єри скинуто", true);
+});
+
+document.getElementById('btnModeClose').addEventListener('click', () => { if (takeWindowTap()) closeModeInfo(); });
+document.getElementById('btnModeGo').addEventListener('click', () => {
+  if (!takeWindowTap()) return;
+  const mode = shownMode;
+  closeModeInfo();
+  if (mode === 'career') startCareer(); else startSprint();
 });
 
 document.getElementById('btnClearSeed').addEventListener('click', () => {
