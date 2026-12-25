@@ -575,7 +575,7 @@ def main():
           const text = id => { const el = document.getElementById(id); return el.classList.contains('hidden') ? '' : el.textContent; };
           return [text('endRankText'), text('endBestText'), text('endNewRecord') ? 'рекорд' : '', text('endLost')].join(' | ');
         }"""
-        # «Ілля» - ще й вигаданий гравець із рахунком 4280: чужий результат не має стати рекордом тезки
+        # «Ілля» - ще й вигаданий гравець старих версій: чужий результат не має стати рекордом тезки
         for name, args, want in (
             ('перша гра', ['shift', 'AAAA', 3000, 2], 'До рангу A забракло 3000 очок |  | рекорд | 2'),
             ('гірше за рекорд', ['shift', 'BBBB', 1799, 0], 'До рангу B забракло 1201 очка | До власного рекорду 3000 забракло 1201 очка |  | 0'),
@@ -635,10 +635,16 @@ def main():
             page.context.close()
 
         page = new_page(viewport=SMALL); open_game(page)
+        fakes = json.dumps([{'nickname': n, 'mode': 'shift', 'seed': s, 'score': sc, 'bestLift': 'KONE DX', 'delivered': 112, 'day': 1}
+                            for n, s, sc in (('Олександр', 'TOP1', 5650), ('Ілля', 'TOP2', 4280))])
+        t.check('Без власних ігор таблиця порожня, без вигаданих гравців', page.evaluate("async () => (await LeaderboardService.fetchRecords('shift')).length === 0"))
+        page.evaluate('fakes => lsSet(LS_LB, fakes)', fakes)
         own = page.evaluate('''async () => { const isNew = await LeaderboardService.submit({ nickname: 'Олександр', mode: 'shift', seed: 'AB23',
           score: 1000, bestLift: 'KONE DX', delivered: 40, cleanTrips: 10, day: 1 });
-          return isNew && (await LeaderboardService.fetchRecords('shift')).some(r => r.score === 1000); }''')
-        t.check('Тезка вигаданого гравця бачить свій результат і рекорд', own)
+          const rows = await LeaderboardService.fetchRecords('shift');
+          return isNew && rows.length === 1 && rows[0].score === 1000; }''')
+        t.check('Вигадані гравці зі старого збереження зникають, а тезка бачить свій рекорд', own)
+        t.check('Локальна перевірка не пише у справжню базу', page.evaluate('FIREBASE_DB_URL === "" && !LeaderboardService.isCloud'))
 
         # --- Спільний рейтинг: замість Firebase відповідає тест
         cloud, asked, cors = {'shift': {}, 'career': {}}, [], {'Access-Control-Allow-Origin': '*'}
@@ -650,7 +656,7 @@ def main():
                 return route.fulfill(json={'name': 'id'}, headers=cors)
             asked.append(req.url)
             route.fulfill(content_type='application/json', body=json.dumps(cloud[mode] or None), headers=cors)
-        config = re.sub(r"FIREBASE_DB_URL = '[^']*'", "FIREBASE_DB_URL = 'https://lifter.test'", (ROOT / 'js/config.js').read_text())
+        config = re.sub(r"const FIREBASE_DB_URL = .*", "const FIREBASE_DB_URL = 'https://lifter.test';", (ROOT / 'js/config.js').read_text())
         def cloud_page(handler):
             page = new_page(viewport=SMALL)
             page.route('**/js/config.js*', lambda r: r.fulfill(content_type='text/javascript', body=config))
@@ -679,6 +685,18 @@ def main():
         t.check("Спільний рейтинг: без зв'язку гра це каже й показує власні результати", 'зараз недоступний' in text and 'зараз недоступний' in own
                 and 'Аня' in own and 'Олександр' not in own and not offline.errors, own)
         if shots: offline.screenshot(path=str(shots / '6-leaderboard-offline.png'))
+        offline.unroute('https://lifter.test/**'); offline.route('https://lifter.test/**', fake_firebase)
+        before = len(cloud['shift'])
+        for _ in range(2): back = board(offline)
+        t.check("Спільний рейтинг: результат без інтернету надсилається, щойно є зв'язок, і лише раз",
+                len(cloud['shift']) == before + 1 and list(cloud['shift'].values())[-1]['score'] == 900 and 'недоступний' not in back, str(cloud['shift']))
+        # Гравець уже грав цю зміну до запуску рейтингу й тепер зіграв гірше
+        old = cloud_page(fake_firebase)
+        old.evaluate('''async () => { const rec = { nickname: 'Богдан', mode: 'shift', seed: 'CD45', bestLift: 'KONE DX', delivered: 40, cleanTrips: 10, day: 1 };
+          lsSet(LS_LB, JSON.stringify([{ ...rec, score: 2000, ts: 1 }]));
+          for (const score of [700, 800]) await LeaderboardService.submit({ ...rec, score }); await LeaderboardService.pendingSubmit; }''')
+        t.check('Спільний рейтинг: найкращий результат, зіграний до запуску, теж потрапляє в хмару',
+                [r['score'] for r in cloud['shift'].values() if r['nickname'] == 'Богдан'] == [2000], str(cloud['shift']))
 
         # --- Вигляд і швидкодія зі справжнім циклом анімації
         page = new_page(manual=False); open_game(page, '#shift=ABCD')
