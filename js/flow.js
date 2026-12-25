@@ -114,7 +114,7 @@ function readNickname() {
 }
 
 // Готовий нікнейм для новачка, щоб можна було грати одразу. Число відрізняє його від інших у рейтингу
-function suggestNickname() { return `Диспетчер ${100 + Math.floor(Math.random() * 900)}`; }
+function suggestNickname() { return `Диспетчер ${1000 + Math.floor(Math.random() * 9000)}`; }
 
 function showNicknameError(show) {
   const input = document.getElementById('nicknameInput');
@@ -262,7 +262,7 @@ function endGame() {
   const dailyEl = document.getElementById('endDaily');
   dailyEl.classList.toggle('hidden', !daily);
   if (daily) {
-    dailyEl.textContent = `Рекорд дня: ${daily.best}${streakSuffix(daily.streak)}`;
+    dailyEl.textContent = `Твій рекорд дня: ${daily.best}${streakSuffix(daily.streak)}`;
   }
 
   lastEndSummary = {
@@ -416,9 +416,16 @@ function shareChallenge() {
   shareText(buildChallengeText(lastEndSummary), 'Виклик скопійовано! Тепер надішли його другу.');
 }
 
-// Меню лежить поверх поля гри, а панель над будинком на цей час ховається
+// Меню лежить поверх поля гри, а панель над будинком на цей час ховається.
+// Щойно відкрите, воно мить не приймає дотиків: другий дотик подвійного по «Меню» запускав би нову гру
+const MENU_TAP_GUARD_MS = 400;
 function showMenu(show) {
-  document.getElementById('startModal').classList.toggle('hidden', !show);
+  const menu = document.getElementById('startModal');
+  menu.classList.toggle('hidden', !show);
+  if (show) {
+    menu.style.pointerEvents = 'none';
+    setTimeout(() => { menu.style.pointerEvents = ''; }, MENU_TAP_GUARD_MS);
+  }
   document.body.classList.toggle('in-menu', show);
 }
 

@@ -179,17 +179,36 @@ body:not(.sky-light) #hudPanel { --metal-hi: #a9afba; --metal: #858c99; --metal-
   .menu-console { padding-top: 10px; }
   .menu-dial { grid-template-columns: 78px 124px 78px; margin: 12px 0 8px; }
   .dial-side { padding-top: 16px; }
+  .dial-side .link { margin-bottom: -14px; }
   .dial-side .key-round { font-size: 14px; }
   .dial-main .key-round { font-size: 20px; }
   .menu-wall { padding-top: 34px; }
   .menu-notice { width: 62%; max-width: 250px; padding: 13px 12px 8px; font-size: 13px; line-height: 1.3; }
 }
+/* Низький екран: табло поступається місцем оголошенню */
+@media (max-height: 620px) and (max-width: 559px) {
+  .menu-title { height: 72px; }
+  .menu-title h1 { font-size: 26px; }
+  .menu-wall { padding-top: 24px; }
+  .menu-console .led { display: none; }
+  .menu-dial { margin-top: 6px; }
+}
+/* Ще нижче, коли відкрито клавіатуру: лишається сам пульт */
+@media (max-height: 460px) and (max-width: 559px) {
+  #startModal { overflow-y: auto; }
+  .menu-wall { display: none; }
+  .menu-title { height: 56px; }
+  .menu-console { margin-top: auto; }
+}
 /* Телефон боком: пульт праворуч, будинок ліворуч */
-@media (max-height: 460px) {
-  #startModal { display: grid; grid-template-columns: 1fr 390px; grid-template-rows: auto 1fr; }
+@media (max-height: 460px) and (min-width: 560px) {
+  #startModal { display: grid; grid-template-columns: 1fr clamp(330px, 46vw, 390px); grid-template-rows: auto 1fr; }
   .menu-title { height: 90px; }
-  .menu-title h1 { font-size: 30px; }
+  .menu-title h1 { font-size: 27px; }
+  .menu-dial { gap: 8px; }
   .menu-console { grid-column: 2; grid-row: 1 / 3; align-self: stretch; overflow-y: auto; border-radius: 0; }
+}
+@media (max-height: 460px) {
   .window:not(.window-center) { align-items: center; }
   .console:not(.menu-console) { padding-top: 10px; border-radius: 18px; max-width: 560px; }
   #pauseOverlay .led { display: none; }
@@ -227,6 +246,8 @@ body:not(.sky-light) #hudPanel { --metal-hi: #a9afba; --metal: #858c99; --metal-
 .plate-pic { display: flex; align-items: center; justify-content: center; flex: none; width: 56px; height: 56px; border-radius: 9px; overflow: hidden; background: #1b2030; border: 2px solid #4a505c; }
 .plate .key { flex: none; min-width: 88px; padding: 6px 10px; font-size: 15px; white-space: nowrap; }
 .plate-state { flex: none; min-width: 88px; text-align: center; font-weight: 800; font-size: 13px; color: #14683f; }
+.plate-side { flex: none; min-width: 88px; text-align: center; font-weight: 700; font-size: 12px; line-height: 1.3; color: var(--ink-soft); }
+.plate-side .key { width: 100%; margin-bottom: 5px; }
 .stat { display: grid; grid-template-columns: 76px 1fr; align-items: center; gap: 6px; font-weight: 700; font-size: 12px; line-height: 1.35; color: var(--ink-soft); }
 .stat > i { display: block; height: 6px; border-radius: 3px; background: #b9bec8; overflow: hidden; }
 .stat > i > i { display: block; height: 100%; background: #2a6fb8; }

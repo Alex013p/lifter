@@ -91,7 +91,7 @@ const ELEVATOR_BRANDS = [
     doorTime: 0.78, breakdownRate: 0.028, relPct: 48,
     repairClicks: 4, repairFee: 20, tipMult: 1.15, tipPct: 45,
     accent: '#94a3b8', lightRgb: '224, 242, 254', lightAlpha: 0.20,
-    desc: 'Матова оцинкована кабіна, холодна лампа й червоні цифри на табло. Чайові ×1.15.'
+    desc: 'Матова оцинкована кабіна, холодна лампа й червоні цифри на табло.'
   },
   {
     id: 'otis', tier: 2, name: 'Вжух Про', short: 'Вжух Про', origin: 'Сучасний',
@@ -100,7 +100,7 @@ const ELEVATOR_BRANDS = [
     doorTime: 0.60, breakdownRate: 0.010, relPct: 74,
     repairClicks: 4, repairFee: 10, tipMult: 1.35, tipPct: 65,
     accent: '#38bdf8', lightRgb: '56, 189, 248', lightAlpha: 0.26,
-    desc: 'Шліфована нержавійка, світла стеля та синє табло. Чайові ×1.35.'
+    desc: 'Шліфована нержавійка, світла стеля та синє табло.'
   },
   {
     id: 'schindler', tier: 3, name: 'Шеф-700', short: 'Шеф-700', origin: 'Бізнес',
@@ -109,7 +109,7 @@ const ELEVATOR_BRANDS = [
     doorTime: 0.46, breakdownRate: 0.003, relPct: 90,
     repairClicks: 5, repairFee: 0, tipMult: 1.70, tipPct: 82,
     accent: '#f43f5e', lightRgb: '244, 63, 94', lightAlpha: 0.30,
-    desc: 'Титан, димчасте скло, червоно-бурштинове світло. Безкоштовний ремонт, чайові ×1.7.'
+    desc: 'Титан, димчасте скло, червоно-бурштинове світло. Безкоштовний ремонт.'
   },
   {
     id: 'kone', tier: 4, name: 'Сяйво Люкс', short: 'Сяйво Люкс', origin: 'Преміум',
@@ -118,7 +118,7 @@ const ELEVATOR_BRANDS = [
     doorTime: 0.34, breakdownRate: 0.0005, relPct: 100,
     repairClicks: 5, repairFee: 0, tipMult: 2.20, tipPct: 100,
     accent: '#22d3ee', lightRgb: '34, 211, 238', lightAlpha: 0.36,
-    desc: 'Панорамне сапфірове скло, північне сяйво та неоновий шлейф. Чайові ×2.2!'
+    desc: 'Панорамне сапфірове скло, північне сяйво та неоновий шлейф.'
   }
 ];
 const BRAND_MAP = Object.fromEntries(ELEVATOR_BRANDS.map(b => [b.id, b]));

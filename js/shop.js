@@ -86,7 +86,7 @@ function renderShop() {
     const tradeIn = getTradeIn(curBrand, state.mode);
 
     // Показуємо лише те, що стоїть зараз, і те, на що можна замінити: нижчий клас купити не можна
-    const note = tradeIn > 0 ? `<p class="plate-text text-center">За старий ліфт повертаємо ${tradeIn} ₴, у цінах це вже враховано</p>` : '';
+    const note = tradeIn > 0 && curBrand !== ELEVATOR_BRANDS[ELEVATOR_BRANDS.length - 1] ? `<p class="plate-text text-center">За старий ліфт повертаємо ${tradeIn} ₴, у цінах це вже враховано</p>` : '';
     body.innerHTML = ELEVATOR_BRANDS.filter(b => b.tier >= curBrand.tier).map(b => {
       const isInst = b.id === curBrand.id;
       const cost = getLiftPrice(curBrand, b, state.mode);
@@ -101,7 +101,7 @@ function renderShop() {
               <div class="plate-name">${b.name}</div>
               ${stat('Швидкість', b.speedPct)}${stat(`Місць: ${b.weightCap}`, b.capPct)}${stat('Надійність', b.relPct)}
             </div>
-            ${action}
+            <div class="plate-side">${action}Чайові ×${b.tipMult}</div>
           </div>
           ${b.tier === curBrand.tier + 1 ? `<p class="plate-text mt-1.5">${b.desc}</p>` : ''}
         </div>

@@ -55,6 +55,7 @@ function recordDaily(day, score) {
   if (prev && prev.day === day) next = { ...prev, best: Math.max(prev.best, score) };
   else next = { day, best: score, streak: prev && prev.day === day - 1 ? prev.streak + 1 : 1 };
   lsSet(LS_DAILY, JSON.stringify(next));
+  dailyTop = null;
   return next;
 }
 
@@ -80,6 +81,7 @@ async function refreshDailyTop() {
   const code = getDailyCode();
   if (!dailyTop || dailyTop.code !== code || performance.now() - dailyTop.at > DAILY_TOP_PAUSE_MS) {
     const asked = dailyTop = { code, at: performance.now(), best: dailyTop && dailyTop.code === code ? dailyTop.best : null };
+    await LeaderboardService.pendingSubmit; // щойно зіграний результат теж має потрапити в рекорд
     const records = await LeaderboardService.fetchCloud('shift', code);
     if (records) asked.best = records.reduce((a, r) => (r.score > (a ? a.score : 0) ? r : a), null);
     if (dailyTop !== asked) return;
