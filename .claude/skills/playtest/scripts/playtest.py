@@ -9,6 +9,7 @@
 """
 import argparse, functools, hashlib, http.server, json, os, re, subprocess, sys, threading
 from pathlib import Path
+from urllib.parse import parse_qs, urlparse
 
 ROOT = Path(__file__).resolve().parents[4]
 PHONE = {'width': 390, 'height': 844}
@@ -333,6 +334,8 @@ def main():
             page.click('#btnClearSeed'); bad += page.evaluate(small, 'startModal')
             if page.evaluate('menuLed.scrollWidth > menuLed.clientWidth'): bad.append('табло обрізає напис')
             page.evaluate('openLeaderboard()'); bad += page.evaluate(small, 'leaderboardModal'); page.evaluate('() => { closeLeaderboard(); lsSet(LS_CAREER_SAVE, ""); }')
+            page.evaluate('openLeague()'); bad += page.evaluate(small, 'leagueModal')
+            page.evaluate("() => { joinLeague('ABCDEF', 'Програмісти третього під'); openLeague(); }"); bad += page.evaluate(small, 'leagueModal'); page.evaluate('() => { saveLeague(null); closeLeague(); }')
             page.click('#btnStartShift'); page.evaluate('() => { state.coins = 99999; }'); bad += page.evaluate(small, 'hudPanel')
             page.evaluate('() => { startLesson(); updateCoach(0); }'); bad += page.evaluate(small, 'coachCard')
             page.click('#btnShop'); bad += page.evaluate(small, 'shopModal'); page.click('#shopTabUpgrades'); bad += page.evaluate(small, 'shopModal'); page.click('#btnCloseShop')
@@ -519,7 +522,7 @@ def main():
 
         # --- Зміна дня. Дату підміняємо самі: page.clock ховає від гри, що сторінку перезавантажено
         def set_date(page, iso):
-            page.add_init_script(f"{{ const D = window.__RealDate = window.__RealDate || Date; window.Date = class extends D {{ constructor(...a) {{ super(...(a.length ? a : ['{iso}'])); }} }}; }}")
+            page.add_init_script(f"{{ const D = window.__RealDate = window.__RealDate || Date; window.Date = class extends D {{ constructor(...a) {{ super(...(a.length ? a : ['{iso}'])); }} static now() {{ return new D('{iso}').getTime(); }} }}; }}")
 
         def at(page, iso):
             set_date(page, iso)
@@ -916,6 +919,99 @@ def main():
           for (const score of [700, 800]) await LeaderboardService.submit({ ...rec, score }); await LeaderboardService.pendingSubmit; }''')
         t.check('Спільний рейтинг: найкращий результат, зіграний до запуску, теж потрапляє в хмару',
                 [r['score'] for r in cloud['shift'].values() if r['nickname'] == 'Богдан'] == [2000], str(cloud['shift']))
+
+        # --- Ліга під'їзду: три телефони, один підроблений Firebase, дату підміняємо
+        league_db, puts = {}, []
+        def league_cloud(route):
+            req = route.request; u = urlparse(req.url)
+            head = {**cors, 'Access-Control-Allow-Methods': '*', 'Access-Control-Allow-Headers': '*'}
+            if req.method == 'OPTIONS': return route.fulfill(status=200, headers=head)
+            if req.method in ('PUT', 'POST'):
+                rec = {**json.loads(req.post_data), 'ts': 1000 + len(league_db)}
+                rec_id = u.path.split('/')[-1].replace('.json', '') if req.method == 'PUT' else f'-id{len(league_db)}'
+                if req.method == 'PUT': puts.append(rec_id)
+                league_db[rec_id] = rec
+                return route.fulfill(json=rec, headers=head)
+            q = {k: json.loads(v[0]) for k, v in parse_qs(u.query).items() if k in ('startAt', 'endAt', 'equalTo')}
+            rows = {k: r for k, r in league_db.items() if q.get('startAt', q.get('equalTo', '')) <= r['seed'] <= q.get('endAt', q.get('equalTo', '~'))}
+            route.fulfill(content_type='application/json', body=json.dumps(rows or None), headers=head)
+        def league_phone(iso, nick, hash_='', viewport=SMALL):
+            page = new_page(viewport=viewport); set_date(page, iso)
+            page.route('**/js/config.js*', lambda r: r.fulfill(content_type='text/javascript', body=config))
+            page.route('https://lifter.test/**', league_cloud)
+            open_game(page, hash_); page.fill('#nicknameInput', nick)
+            page.evaluate('() => { copyTextToClipboard = text => { window.__copied = text; }; }')
+            return page
+        settle = 'async () => { await loadLeagueTable(0); renderLeaguePlate(); }'
+        FRI, SUN, MON = '2026-12-25T10:00:00Z', '2026-12-27T10:00:00Z', '2026-12-28T10:00:00Z'
+        def play(page, score):
+            page.evaluate('() => { state.delivered = 150; state.cleanTrips = 50; }'); finish(page, score); page.evaluate(settle)
+        olia = league_phone(FRI, 'Оля')
+        t.check('Ліга: тиждень починається в понеділок, код таблиці не схожий на код зміни дня', olia.evaluate("""() => {
+          const mon = getDailyDay(new Date('2026-12-21T10:00:00Z')), codes = Array.from({ length: 300 }, (_, i) => getLeaguePrefix('ABCDEF', mon + i * 7));
+          return [0, 1, 6].every(i => getWeekStart(mon + i) === mon) && getWeekStart(mon + 7) === mon + 7 && codes.every(c => /^[A-Z][A-Z0-9]{4}$/.test(c)) && new Set(codes).size === 300; }"""))
+        olia.click('#btnStartDaily'); play(olia, 5000)  # зіграно ще до ліги
+        olia.click('#btnEndMenu'); olia.wait_for_timeout(450)
+        olia.click('#btnStartLeague'); olia.touchscreen.tap(180, 600)
+        t.check('Ліга: другий дотик подвійного не створює її', olia.evaluate('loadLeague() === null'))
+        olia.wait_for_timeout(450); olia.fill('#leagueNameInput', "Під'їзд <b>№2</b>"); olia.click('#btnLeagueCreate'); olia.evaluate(settle)
+        invite = olia.evaluate('window.__copied'); link = invite.split('/index.html')[1]
+        t.check('Ліга: запрошення має назву й посилання, яке не обірветься на апострофі', "«Під'їзд <b>№2</b>»" in invite and link.startswith('#liga=') and not re.search("['<>() ]", link) and '—' not in invite, invite)
+        oleh = league_phone(FRI, 'Олег', link)
+        t.check('Ліга: посилання кличе в лігу, а не на дуель', oleh.is_visible('#leagueInviteBanner') and not oleh.is_visible('#seedChallengeBanner') and "Під'їзд <b>№2</b>" in oleh.inner_text('#leagueInviteText'), oleh.inner_text('#leagueInviteText'))
+        oleh.click('#btnStartDaily')
+        t.check('Ліга: «Їдемо» за запрошенням вводить у лігу й починає зміну дня', oleh.evaluate('state.dailyDay > 0 && loadLeague().code') == link[6:12])
+        play(oleh, 7000)
+        t.check('Ліга: звіт показує місце', 'місце 1 з 2, відрив 2000' in oleh.inner_text('#endLeague'), oleh.inner_text('#endLeague'))
+        oleh.click('#btnReplaySameSeed'); play(oleh, 6000)
+        t.check('Ліга: гірший повтор у базу не йде', sum(r['score'] == 6000 for k, r in league_db.items() if k[0] == 'L') == 0)
+        oleh.click('#btnPlayNewSeed'); play(oleh, 9999)
+        t.check('Ліга: звичайний спринт не рахується', not oleh.is_visible('#endLeague') and all(r['score'] != 9999 for k, r in league_db.items() if k[0] == 'L') and oleh.inner_text('#btnEndLb') == 'Лідери')
+        at(oleh, SUN); oleh.click('#btnStartDaily'); play(oleh, 1000)
+        oleh.evaluate('returnToMenu()'); oleh.fill('#nicknameInput', 'Олег Великий'); oleh.evaluate('openLeague()'); oleh.evaluate(settle); oleh.wait_for_timeout(100)
+        text = oleh.inner_text('#leagueList')
+        t.check('Ліга: дні додаються, новий нікнейм не дає другого рядка', text.count('Олег') == 1 and 'Олег Великий (ти)' in text and '8000' in text and '5000' in text and 'фінал' in oleh.inner_text('#leagueWeek').lower(), text)
+        if shots: oleh.screenshot(path=str(shots / '9-league.png'))
+        t.check('Ліга: записи мають вигляд, який приймають правила бази', all(re.fullmatch(r'L[A-Za-z0-9]{19}', k) for k in puts) and all(re.fullmatch('[A-Z0-9]{6}', r['seed']) and r['mode'] == 'shift' for k, r in league_db.items() if k[0] == 'L'))
+        t.check('Ліга: код ліги в базу не потрапляє', link[6:12] not in json.dumps(league_db))
+        rows = olia.evaluate("async () => (await LeaderboardService.fetchRecords('shift')).map(r => [r.nickname, r.score, r.seed])")
+        t.check('Ліга: її записів немає у спільній таблиці лідерів', all(r[1] > 0 and r[2][0] != 'L' and re.fullmatch('[0-9]{6}|[A-Z0-9]{4}', r[2]) for r in rows), str(rows))
+        best = olia.evaluate("""() => { const w = getWeekStart(), p = 'QABCD', data = {};
+          [100, 200, 300, 400, 500, 600, 700].forEach((score, i) => { data['Laaaaaaaaa' + '000000000' + i] = { nickname: 'А', mode: 'shift', seed: p + (i + 1), score, delivered: 90, cleanTrips: 1, day: 1, bestLift: '', ts: i }; });
+          data.Lzzzzzzzzz0000000000 = { nickname: 'Б', mode: 'shift', seed: p + 1, score: 99999, delivered: 1, cleanTrips: 0, day: 1, bestLift: '', ts: 1 };
+          data.L = null; return buildLeagueRows(data, p, w, w + 6).map(r => [r.nick, r.total]); }""")
+        t.check('Ліга: у залік ідуть 5 найкращих днів, неможливий рахунок відкинуто', best == [['А', 2500]], str(best))
+        at(olia, MON); olia.evaluate(settle)
+        t.check('Ліга: у понеділок меню оголошує Диспетчера тижня', 'Диспетчер тижня: Олег Великий' in olia.inner_text('#btnStartLeague') and olia.is_visible('#leaguePlateNew'), olia.inner_text('#btnStartLeague'))
+        olia.click('#btnStartLeague'); olia.evaluate(settle); olia.wait_for_timeout(450); text = olia.inner_text('#leagueModal')
+        t.check('Ліга: новий тиждень починається з нуля, видно, хто ще не заходив', 'Олег Великий, 8000' in text and 'ще не заходили: Олег Великий' in text and '5000' not in text, text)
+        olia.click('#btnCloseLeague'); olia.wait_for_timeout(450)
+        t.check('Ліга: переглянутий підсумок більше не «Нове!»', not olia.is_visible('#leaguePlateNew'))
+        olia.unroute('https://lifter.test/**'); olia.route('https://lifter.test/**', lambda r: r.abort())
+        olia.click('#btnStartDaily'); play(olia, 3000)
+        t.check("Ліга: без зв'язку звіт обіцяє надіслати результат пізніше", 'щойно буде' in olia.inner_text('#endLeague'), olia.inner_text('#endLeague'))
+        olia.unroute('https://lifter.test/**'); olia.route('https://lifter.test/**', league_cloud); olia.evaluate(settle)
+        t.check("Ліга: результат без зв'язку надходить згодом", sum(r['score'] == 3000 for k, r in league_db.items() if k[0] == 'L') == 1)
+        olia.evaluate('() => { returnToMenu(); openLeague(); }'); olia.wait_for_timeout(450)
+        olia.click('#btnLeagueLeave'); asked_first = olia.evaluate('Boolean(loadLeague())'); olia.wait_for_timeout(450); olia.click('#btnLeagueLeave')
+        t.check('Ліга: вихід перепитує', asked_first and olia.evaluate('loadLeague() === null') and not olia.is_visible('#leagueModal'))
+        for bad_hash in ('#liga=', '#liga=AB', '#liga=ABCDEF&name=%E0%A4%A', '#liga=ABCDEF&name=' + 'Я' * 200):
+            olia.goto('about:blank'); olia.goto(url + bad_hash, wait_until='load')
+        t.check('Ліга: пошкоджене посилання гру не ламає', len(olia.evaluate('leagueInvite.name')) == 24 and not olia.errors and not oleh.errors, '; '.join(olia.errors + oleh.errors))
+        olia.evaluate("lsSet(LS_LEAGUE, '{\"code\":5}')"); olia.goto('about:blank'); olia.goto(url, wait_until='load')
+        t.check('Ліга: пошкоджене збереження гру не ламає', olia.is_visible('#btnStartLeague') and not olia.errors, '; '.join(olia.errors))
+        blocked = []
+        for w, h in ((360, 560), (360, 640), (375, 667), (390, 844), (412, 915), (740, 360), (1280, 720)):
+            page = new_page(viewport={'width': w, 'height': h}); open_game(page)
+            page.evaluate("""() => { saveLeague({ code: 'ZZZZZZ', name: 'Програмісти третього під', tag: 'abcdefghi', from: 0, here: '', sent: {}, seen: 0 }); refreshMenu();
+              for (const id of ['dailyTop', 'dailyRareNote']) document.getElementById(id).classList.remove('hidden');
+              document.getElementById('dailyTop').textContent = 'Рекорд дня: 18120, Олександр Довгий'; }""")
+            page.evaluate('document.fonts.ready')
+            hit = page.evaluate("""() => { const box = q => document.querySelector(q).getBoundingClientRect(), a = box('#btnStartLeague');
+              return ['.menu-notice', '#btnStartAlbum', '.menu-console'].filter(q => { const b = box(q); return a.left < b.right - 1 && b.left < a.right - 1 && a.top < b.bottom - 1 && b.top < a.bottom - 1; }).concat(a.bottom > innerHeight || a.height < 44 ? ['екран'] : []); }""")
+            if hit: blocked.append(f'{w}×{h}: {", ".join(hit)}')
+            page.context.close()
+        t.check('Ліга: табличка в меню нічого не перекриває', not blocked, '; '.join(blocked))
 
         # --- Вигляд і швидкодія зі справжнім циклом анімації
         for old in list(browser.contexts): old.close()  # забуті сторінки теж малюють і псують замір

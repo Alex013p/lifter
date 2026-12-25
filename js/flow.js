@@ -46,6 +46,14 @@ function clearUrlHash() {
 }
 
 function applyIncomingHash(isBoot = false) {
+  const invite = parseLeagueInvite();
+  if (invite) {
+    const mine = loadLeague(), isMine = mine && mine.code === invite.code;
+    setLeagueInvite(isMine ? null : invite);
+    setIncomingChallenge(null);
+    if (isMine) { clearUrlHash(); openLeague(); }
+    return;
+  }
   const parsed = parseUrlHash();
   const challenge = parsed.seed ? { mode: parsed.mode || 'shift', seed: parsed.seed, duel: parsed.duel } : null;
   if (challenge && isOwnHash(challenge, isBoot)) {
@@ -59,7 +67,6 @@ function applyIncomingHash(isBoot = false) {
 function setIncomingChallenge(challenge) {
   incomingChallenge = challenge;
   document.getElementById('seedChallengeBanner').classList.toggle('hidden', !challenge);
-  document.getElementById('dailyNotice').classList.toggle('hidden', Boolean(challenge));
   if (challenge) {
     const { mode, seed, duel } = challenge;
     const isDaily = mode === 'shift' && seed === getDailyCode();
@@ -75,17 +82,21 @@ function setIncomingChallenge(challenge) {
   refreshMenu();
 }
 
-// Що запускає велика кнопка: виклик друга, а без нього - зміну дня
+// Що запускає велика кнопка: виклик друга чи запрошення в лігу, а без них - зміну дня
 function getMainStart() {
-  if (!incomingChallenge) return 'daily';
+  if (!incomingChallenge) return leagueInvite ? 'league' : 'daily';
   if (incomingChallenge.mode === 'career') return 'career';
   return incomingChallenge.seed === getDailyCode() ? 'daily' : 'shift';
 }
 
 function refreshMenu() {
-  document.getElementById('mainStartLabel').textContent = incomingChallenge ? 'Виклик друга' : 'Зміна дня';
+  document.getElementById('mainStartLabel').textContent = incomingChallenge ? 'Виклик друга' : leagueInvite ? 'Увійти в лігу' : 'Зміна дня';
+  document.getElementById('leagueInviteBanner').classList.toggle('hidden', Boolean(incomingChallenge) || !leagueInvite);
+  document.getElementById('dailyNotice').classList.toggle('hidden', Boolean(incomingChallenge || leagueInvite));
+  document.getElementById('btnStartLeague').classList.toggle('hidden', Boolean(incomingChallenge || leagueInvite)); // оголошення з кнопкою вище, місця для таблички немає
   refreshStartCareerCard();
   refreshDailyCard();
+  refreshLeague();
   showMenuLed();
 }
 
@@ -299,6 +310,7 @@ function endGame() {
   document.getElementById('gameOverModal').classList.remove('hidden');
   renderEndGoals(state.mode, endScoreSnapshot, ownBest);
   renderEndAlbum();
+  renderEndLeague();
 
   if (scoreAnimRaf) cancelAnimationFrame(scoreAnimRaf);
   const animStart = performance.now();
@@ -424,13 +436,14 @@ function shareChallenge() {
 // Меню лежить поверх поля гри, а панель над будинком на цей час ховається.
 // Щойно відкрите, воно мить не приймає дотиків: другий дотик подвійного по «Меню» запускав би нову гру
 const MENU_TAP_GUARD_MS = 400;
-function showMenu(show) {
+function guardMenuTap() {
   const menu = document.getElementById('startModal');
-  menu.classList.toggle('hidden', !show);
-  if (show) {
-    menu.style.pointerEvents = 'none';
-    setTimeout(() => { menu.style.pointerEvents = ''; }, MENU_TAP_GUARD_MS);
-  }
+  menu.style.pointerEvents = 'none';
+  setTimeout(() => { menu.style.pointerEvents = ''; }, MENU_TAP_GUARD_MS);
+}
+function showMenu(show) {
+  document.getElementById('startModal').classList.toggle('hidden', !show);
+  if (show) guardMenuTap();
   document.body.classList.toggle('in-menu', show);
 }
 

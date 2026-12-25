@@ -6,7 +6,7 @@ let currentLbTab = 'shift';
 let currentLbScope = 'global';
 let lbRenderId = 0; // щоб повільна відповідь для старої вкладки не затерла нову
 
-const LB_FETCH_LIMIT = 100;   // скільки найкращих записів тягнемо з бази
+const LB_FETCH_LIMIT = 200;   // скільки найкращих записів тягнемо з бази. Рахунок гравця ліги лежить там двічі
 const LB_SEED_LIMIT = 200;    // скільки записів тягнемо для однієї зміни
 const LB_SHOW_LIMIT = 30;     // скільки рядків показуємо
 const LB_SEND_LIMIT = 5;      // скільки ненадісланих результатів відправляємо за раз
@@ -72,7 +72,8 @@ const LeaderboardService = {
       const data = await res.json();
       if (!data) return [];
       if (typeof data !== 'object') return null;
-      return Object.values(data).map(r => this.cleanCloudRecord(r, mode)).filter(Boolean);
+      // Записи ліги (id з літери L) - копії результатів зміни дня, у спільній таблиці вони зайві
+      return Object.entries(data).filter(([id]) => id[0] !== 'L').map(([, r]) => this.cleanCloudRecord(r, mode)).filter(Boolean);
     } catch {
       return null;
     }
