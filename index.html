@@ -16,9 +16,9 @@
   <meta name="twitter:card" content="summary_large_image" />
   <link rel="preload" href="fonts/unbounded-cyrillic.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="preload" href="fonts/manrope-cyrillic.woff2" as="font" type="font/woff2" crossorigin>
-  <link rel="stylesheet" href="css/style.css?v=7.6.0">
-  <link rel="stylesheet" href="css/tailwind.css?v=7.6.0">
-  <link rel="stylesheet" href="css/panel.css?v=7.6.0">
+  <link rel="stylesheet" href="css/style.css?v=7.7.0">
+  <link rel="stylesheet" href="css/tailwind.css?v=7.7.0">
+  <link rel="stylesheet" href="css/panel.css?v=7.7.0">
 </head>
 <body class="in-menu flex flex-col h-[100dvh] w-screen overflow-hidden select-none">
 
@@ -160,6 +160,7 @@
         <div id="dailyNotice">
           <p>Зміна дня, <b id="dailyCardDate"></b></p>
           <p id="dailyCardDesc"></p>
+          <p id="dailyRareNote" class="hidden">★ Їде рідкісний сусід</p>
           <p id="dailyTop" class="red-ink hidden"></p>
         </div>
         <div id="seedChallengeBanner" class="hidden">
@@ -168,6 +169,12 @@
           <button id="btnClearSeed" class="link">Відмовитися</button>
         </div>
       </section>
+      <button id="btnStartAlbum" class="photo-card menu-album">
+        <span id="albumBtnPhoto"></span>
+        <span class="album-name">Альбом</span>
+        <span id="albumBtnCount"></span>
+        <span id="albumBtnNew" class="album-new hidden">Нове!</span>
+      </button>
     </div>
     <div class="metal console menu-console">
       <div class="led led-line"><i class="led-arrow" aria-hidden="true"></i><span id="menuLed" class="flex-1 truncate text-center"></span></div>
@@ -265,6 +272,12 @@
           <div><dt>Комбо, чисті рейси</dt><dd id="endComboClean">×1.0, 0</dd></div>
           <div><dt>Найбільше перевіз</dt><dd id="endMvpLift">-</dd></div>
         </dl>
+        <!-- Альбом: нові фото або рідкісний сусід, який не дочекався -->
+        <button id="btnEndAlbum" class="end-album hidden">
+          <span id="endAlbumPhotos" class="end-album-photos"></span>
+          <span class="end-album-text"><b id="endAlbumTitle"></b><span id="endAlbumText"></span></span>
+          <span class="end-album-go" aria-hidden="true">›</span>
+        </button>
       </div>
       <div class="metal report-keys">
         <button id="btnShareChallenge" class="key key-main key-big">
@@ -279,26 +292,47 @@
     </div>
   </div>
 
+  <!-- Альбом мешканців: дошка зі світлинами й кнопка поверху під нею -->
+  <div id="albumModal" class="hidden window !z-[60]">
+    <div class="board album-board">
+      <div class="album-head">
+        <div class="album-head-row">
+          <h2 class="panel-title">Мій під'їзд</h2>
+          <button id="btnCloseAlbum" class="key key-close" aria-label="Закрити альбом">✕</button>
+        </div>
+        <p id="albumCount"></p>
+        <div class="album-bar"><div id="albumFill"></div></div>
+      </div>
+      <div id="albumGrid" class="album-grid"></div>
+      <div class="metal album-foot">
+        <button id="btnAlbumDaily" class="key key-round is-lit album-go">Їдемо</button>
+        <p id="albumHint"></p>
+      </div>
+      <div id="residentView" class="resident-view hidden"><div id="residentCard" class="resident-card"></div></div>
+    </div>
+  </div>
+
   <!-- TOAST -->
   <div id="toastContainer" class="fixed bottom-24 left-1/2 -translate-x-1/2 z-[70] pointer-events-none"></div>
 
-  <script src="js/config.js?v=7.6.0"></script>
-  <script src="js/timeline.js?v=7.6.0"></script>
-  <script src="js/audio.js?v=7.6.0"></script>
-  <script src="js/leaderboard.js?v=7.6.0"></script>
-  <script src="js/save.js?v=7.6.0"></script>
-  <script src="js/daily.js?v=7.6.0"></script>
-  <script src="js/state.js?v=7.6.0"></script>
-  <script src="js/cards.js?v=7.6.0"></script>
-  <script src="js/engine.js?v=7.6.0"></script>
-  <script src="js/scene.js?v=7.6.0"></script>
-  <script src="js/actors.js?v=7.6.0"></script>
-  <script src="js/render.js?v=7.6.0"></script>
-  <script src="js/input.js?v=7.6.0"></script>
-  <script src="js/hud.js?v=7.6.0"></script>
-  <script src="js/shop.js?v=7.6.0"></script>
-  <script src="js/tutorial.js?v=7.6.0"></script>
-  <script src="js/flow.js?v=7.6.0"></script>
-  <script src="js/main.js?v=7.6.0"></script>
+  <script src="js/config.js?v=7.7.0"></script>
+  <script src="js/timeline.js?v=7.7.0"></script>
+  <script src="js/audio.js?v=7.7.0"></script>
+  <script src="js/leaderboard.js?v=7.7.0"></script>
+  <script src="js/save.js?v=7.7.0"></script>
+  <script src="js/daily.js?v=7.7.0"></script>
+  <script src="js/album.js?v=7.7.0"></script>
+  <script src="js/state.js?v=7.7.0"></script>
+  <script src="js/cards.js?v=7.7.0"></script>
+  <script src="js/engine.js?v=7.7.0"></script>
+  <script src="js/scene.js?v=7.7.0"></script>
+  <script src="js/actors.js?v=7.7.0"></script>
+  <script src="js/render.js?v=7.7.0"></script>
+  <script src="js/input.js?v=7.7.0"></script>
+  <script src="js/hud.js?v=7.7.0"></script>
+  <script src="js/shop.js?v=7.7.0"></script>
+  <script src="js/tutorial.js?v=7.7.0"></script>
+  <script src="js/flow.js?v=7.7.0"></script>
+  <script src="js/main.js?v=7.7.0"></script>
 </body>
 </html>

@@ -5,11 +5,6 @@ function startSprint() {
   const challenge = incomingChallenge && incomingChallenge.mode === 'shift' ? incomingChallenge : null;
   startGame('shift', challenge ? { seed: challenge.seed, duel: challenge.duel } : {});
 }
-function startDaily() {
-  const seed = getDailyCode();
-  const challenge = incomingChallenge && incomingChallenge.mode === 'shift' && incomingChallenge.seed === seed ? incomingChallenge : null;
-  startGame('shift', { seed, duel: challenge ? challenge.duel : null });
-}
 function startCareer() {
   const { careerSlot, challenge, save } = getCareerStartPlan();
   startGame('career', {
@@ -22,7 +17,7 @@ document.getElementById('btnStartShift').addEventListener('click', () => { sfx.i
 document.getElementById('btnStartCareer').addEventListener('click', () => { sfx.init(); sfx.click(); startCareer(); });
 document.getElementById('btnStartDaily').addEventListener('click', () => {
   sfx.init(); sfx.click();
-  ({ daily: startDaily, shift: startSprint, career: startCareer })[getMainStart()]();
+  ({ daily: startDailyShift, shift: startSprint, career: startCareer })[getMainStart()]();
 });
 setInterval(() => { if (state.isDemo) { menuLedStep++; showMenuLed(); } }, 3500);
 // Гру могли лишити відкритою до наступного дня
@@ -72,6 +67,11 @@ document.getElementById('btnMenuFromPause').addEventListener('click', () => { sf
 
 document.getElementById('btnStartLb').addEventListener('click', () => { sfx.init(); sfx.click(); openLeaderboard('shift', 'global'); });
 document.getElementById('btnEndLb').addEventListener('click', () => { sfx.click(); openLeaderboard(state ? state.mode : 'shift', state && state.dailyDay ? 'seed' : 'global'); });
+document.getElementById('btnStartAlbum').addEventListener('click', () => { sfx.init(); sfx.click(); openAlbum(); });
+document.getElementById('btnEndAlbum').addEventListener('click', () => { sfx.click(); openAlbum(); });
+document.getElementById('btnCloseAlbum').addEventListener('click', () => { if (takeAlbumTap()) closeAlbum(); });
+document.getElementById('residentView').addEventListener('click', () => { if (takeAlbumTap()) closeResident(); });
+document.getElementById('btnAlbumDaily').addEventListener('click', () => { if (takeAlbumTap()) { closeAlbum(); startDailyShift(); } });
 document.getElementById('btnCloseLeaderboard').addEventListener('click', () => { sfx.click(); closeLeaderboard(); });
 document.getElementById('lbTabShift').addEventListener('click', () => { sfx.click(); currentLbTab = 'shift'; updateLbTabStyles(); renderLeaderboardModal(); });
 document.getElementById('lbTabCareer').addEventListener('click', () => { sfx.click(); currentLbTab = 'career'; updateLbTabStyles(); renderLeaderboardModal(); });

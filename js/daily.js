@@ -69,6 +69,7 @@ function refreshDailyCard() {
   const today = getDailyDay(), saved = loadDaily();
   document.getElementById('dailyCardDate').textContent = getDailyDate(today);
   document.getElementById('dailyCardDesc').textContent = saved && saved.day === today ? `Твій рахунок: ${saved.best}` : 'Одна на добу, однакова для всіх.';
+  refreshAlbumButton();
   refreshDailyTop();
 }
 
@@ -89,4 +90,12 @@ async function refreshDailyTop() {
   const { best } = dailyTop, el = document.getElementById('dailyTop');
   el.classList.toggle('hidden', !best);
   if (best) el.textContent = `Рекорд дня: ${best.score}, ${best.nickname.toLowerCase() === playerNickname.trim().toLowerCase() ? 'і він твій' : best.nickname}`;
+}
+
+function startDailyShift() {
+  const seed = getDailyCode();
+  const challenge = incomingChallenge && incomingChallenge.mode === 'shift' && incomingChallenge.seed === seed ? incomingChallenge : null;
+  // Сьогоднішню дуель щойно дограно: суперник лишається й тоді, коли грають ще раз з альбому
+  const played = state && state.gameOver && state.dailyDay && state.seed === seed ? state.duel : null;
+  startGame('shift', { seed, duel: challenge ? challenge.duel : played });
 }
