@@ -124,8 +124,9 @@ def room(f):
 LAMPS=(-2.0,-6.2,-10.4)
 PX=76 # пікселів на метр переднього плану
 def rs(o): o.hide_render=False
-def bake(f,layers,spp):
+def bake(f,layers,spp,decor=None,folder='rooms'):
     reset(); people._mats.clear(); room(f)
+    if decor: decor(f)  # святкові прикраси, див. newyear.py
     RW,RH=int(13.2*PX),int(H*PX); D_=13.0
     s,co=setup(RW,RH,1,spp); s.render.film_transparent=False; s.cycles.max_bounces=6
     C=co.data; C.type='PERSP'; C.sensor_fit='HORIZONTAL'; C.sensor_width=36; C.lens=36*D_/13.2; cxx=-2.6
@@ -141,7 +142,7 @@ def bake(f,layers,spp):
         x=-1.2-k*3.1
         for a,b,c_,d in((x-1.9,x-.62,-1,4),(x+.62,x+1.2,-1,4),(x-.62,x+.62,-1,1.0),(x-.62,x+.62,2.35,4),(x-.03,x+.03,1.0,2.35),(x-.62,x+.62,1.75,1.80)):
             o=box(gm,a,b,-1.0,-.97,c_,d); o.visible_camera=False; gob.append(o)
-    os.makedirs(WORK+'out/rooms',exist_ok=True)
+    os.makedirs(WORK+'out/'+folder,exist_ok=True)
     def sun(e,col,elev,az):
         l=bpy.data.lights.new('sun','SUN'); l.energy=e; l.angle=.03; l.color=col; o=link(bpy.data.objects.new('sun',l)); d=Vector((math.cos(elev)*math.sin(az),math.cos(elev)*math.cos(az),-math.sin(elev))); o.rotation_euler=d.to_track_quat('-Z','Y').to_euler(); return o
     lo=sun(5,(1,1,1),math.radians(13),math.radians(52)); hi=sun(5,(1,1,1),math.radians(30),math.radians(30))
@@ -152,6 +153,8 @@ def bake(f,layers,spp):
         side.hide_render=ly!='side'; lo.hide_render=ly!='low'; hi.hide_render=ly!='high'
         for o in gob: o.hide_render=ly not in('low','high')
         for m in em: m.node_tree.nodes['Principled BSDF'].inputs['Emission Strength'].default_value=(2.2 if m.name[0]=='b' else .55) if ly=='amb' else 0
-        s.render.filepath=WORK+f'out/rooms/{f}-{ly}.png'; bpy.ops.render.render(write_still=True)
+        for m in bpy.data.materials:
+            if m.name.startswith('bulb'): m.node_tree.nodes['power'].inputs[0].default_value=float(ly=='gl'+m.name[4])  # лампочки гірлянди: дві групи, gl0 і gl1
+        s.render.filepath=WORK+f'out/{folder}/{f}-{ly}.png'; bpy.ops.render.render(write_still=True)
 if __name__=='__main__':
     for f in map(int,sys.argv[1].split(',')): bake(f,sys.argv[2].split(','),int(sys.argv[3]))

@@ -1,8 +1,12 @@
 """Збирає прораховані картинки у файли гри: img/look/*.webp"""
-from PIL import Image, ImageFilter, ImageEnhance
+from PIL import Image, ImageChops, ImageFilter, ImageEnhance
 import os, glob, sys
 from paths import WORK, ROOT_DIR
 S=WORK+'out/'; O=ROOT_DIR+'img/look/'; os.makedirs(O,exist_ok=True)
+os.makedirs(O+'ny',exist_ok=True)  # новорічні картинки: newyear.py
+def halo(im,r):
+    """М'яке сяйво навколо лампочок гірлянди"""
+    bright=im.point(lambda v:max(0,v-110)*2); return ImageChops.screen(im,bright.filter(ImageFilter.GaussianBlur(r)))
 K=['idle','watch','angry']+[f'walk{i}' for i in range(6)]
 PEOPLE='manager grandma student courier fashionista builder vip osbbhead sofa dogwalker plumber robe'.split()
 # Чого не прораховано, те лишається у грі таким, як було
@@ -25,14 +29,15 @@ for a in PEOPLE:
     if not os.path.exists(p): continue
     im=Image.open(p); im=im.resize((round(im.width*.6),round(im.height*.6)),Image.LANCZOS)
     Image.merge('RGBA',[*ImageEnhance.Contrast(im.convert('RGB').point(lambda v:min(255,int(255*(v/255)**.9*1.05)))).enhance(1.04).split(),im.getchannel('A')]).save(f'{O}{a}-photo.webp',quality=80,method=6)
-for f in range(1,9):
-    for l in('amb','lamp','side','low','high'):
-        p=f'{S}rooms/{f}-{l}.png'
+for f,(src,dst) in((f,d) for f in range(1,9) for d in(('rooms',''),('newyear','ny/'))):
+    for l in('amb','lamp','side','low','high','gl0','gl1'):
+        p=f'{S}{src}/{f}-{l}.png'
         if not os.path.exists(p): continue
         im=Image.open(p).convert('RGB')
         if l=='amb': im=ImageEnhance.Color(im.point(lambda v:min(255,int(255*(v/255)**.86*1.04)))).enhance(1.12)
         if l!='amb': im=im.resize((im.width*3//4,im.height*3//4),Image.LANCZOS)
-        im.save(f'{O}floor{f}-{l}.webp',quality=80 if l=='amb' else 62,method=6)
+        if l[:2]=='gl': im=halo(im,2.2)
+        im.save(f'{O}{dst}floor{f}-{l}.webp',quality=80 if l=='amb' else 62,method=6)
 for b in 'sovlift huinyan otis schindler kone'.split():
     if not os.path.exists(f'{S}lifts/{b}-door.png'): continue
     for i in range(3):
@@ -44,4 +49,10 @@ for n in('shaft0','shaft1','shaft2','basement','pit'):
     im=Image.open(f'{S}lifts/{n}.png').convert('RGB')
     if n!='basement': im=im.point(lambda v:min(255,int(255*(v/255)**.72*1.12)))
     im.save(f'{O}{n}.webp',quality=76,method=6)
-fs=glob.glob(O+'*'); print(len(fs),sum(map(os.path.getsize,fs))//1024,'KB')
+if os.path.exists(f'{S}lifts/ny-basement.png'): Image.open(f'{S}lifts/ny-basement.png').convert('RGB').save(f'{O}ny/basement.webp',quality=76,method=6)
+if os.path.exists(f'{S}newyear/roof-amb.png'):
+    im=Image.open(f'{S}newyear/roof-amb.png').resize((120,180),Image.LANCZOS)
+    Image.merge('RGBA',[*im.convert('RGB').point(lambda v:min(255,int(255*(v/255)**.8*1.1))).split(),im.getchannel('A')]).save(f'{O}ny/roof.webp',quality=82,method=6)
+    for l in('gl0','gl1'):
+        im=Image.open(f'{S}newyear/roof-{l}.png').resize((120,180),Image.LANCZOS); bg=Image.new('RGB',im.size); bg.paste(im,(0,0),im); halo(bg,3).save(f'{O}ny/roof-{l}.webp',quality=66,method=6)
+fs=glob.glob(O+'**/*.webp',recursive=True); print(len(fs),sum(map(os.path.getsize,fs))//1024,'KB')
