@@ -207,9 +207,7 @@ body:not(.sky-light) :is(#hudPanel, #liftBar) { --metal-hi: #a9afba; --metal: #8
 .menu-dial { display: grid; grid-template-columns: 88px 142px 88px; justify-content: center; gap: clamp(8px, 4.5vw, 26px); margin: 16px 0 12px; }
 .dial-side, .dial-main { display: flex; flex-direction: column; align-items: center; }
 .dial-side { padding-top: 22px; }
-.dial-side .key-round { font-size: 16px; }
-.key-round small { display: block; font-size: 12px; }
-#btnStartCareer { flex-direction: column; gap: 1px; font-size: 21px; }
+.dial-side .key-round svg { width: 50%; height: 50%; }
 .dial-main .key-round { font-size: 23px; text-transform: uppercase; }
 .dial-label { margin-top: 8px; font-weight: 800; font-size: 14px; line-height: 1.2; text-align: center; white-space: nowrap; }
 .dial-main .dial-label { margin-top: 11px; }
@@ -229,8 +227,6 @@ body:not(.sky-light) :is(#hudPanel, #liftBar) { --metal-hi: #a9afba; --metal: #8
 .no-daily .dial-main { display: none; }
 .no-daily .menu-dial { grid-template-columns: repeat(2, 132px); gap: clamp(14px, 8vw, 40px); }
 .no-daily .dial-side { padding-top: 0; }
-.no-daily .dial-side .key-round { font-size: 28px; }
-.no-daily .key-round small { font-size: 15px; }
 .no-daily .dial-label { font-size: 18px; }
 @media (max-height: 720px) {
   .menu-console { padding-top: 10px; }
@@ -238,7 +234,6 @@ body:not(.sky-light) :is(#hudPanel, #liftBar) { --metal-hi: #a9afba; --metal: #8
   .is-first .menu-dial { grid-template-columns: 124px; }
   .no-daily .menu-dial { grid-template-columns: repeat(2, 116px); }
   .dial-side { padding-top: 16px; }
-  .dial-side .key-round { font-size: 14px; }
   .dial-main .key-round { font-size: 20px; }
   .menu-wall { padding-top: 34px; }
   .menu-notice { max-width: min(58vw, 250px); padding: 13px 12px 8px; font-size: 13px; line-height: 1.3; }
@@ -251,7 +246,6 @@ body:not(.sky-light) :is(#hudPanel, #liftBar) { --metal-hi: #a9afba; --metal: #8
   .menu-console .led { display: none; }
   .menu-dial { margin-top: 6px; }
   .no-daily .menu-dial { grid-template-columns: repeat(2, 98px); }
-  .no-daily .dial-side .key-round { font-size: 23px; }
 }
 /* Ще нижче, коли відкрито клавіатуру: лишається сам пульт */
 @media (max-height: 460px) and (max-width: 559px) {
@@ -285,6 +279,7 @@ body:not(.sky-light) :is(#hudPanel, #liftBar) { --metal-hi: #a9afba; --metal: #8
 .mode-lines { display: grid; margin: 12px 0; padding: 14px 14px 14px 34px; border-radius: 4px; font-weight: 600; font-size: 15px; line-height: 1.35; }
 .mode-lines ul { grid-area: 1 / 1; display: flex; flex-direction: column; gap: 9px; list-style: disc; }
 .mode-lines ul:not(.is-on) { visibility: hidden; }
+#btnResetCareerSave { display: block; margin: 14px auto 0; }
 .mode-lines b { font-weight: 800; }
 .mode-lines li::marker { color: var(--stamp); }
 @media (max-height: 460px) {

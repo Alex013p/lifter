@@ -188,15 +188,15 @@
       <div class="led led-line"><i class="led-arrow" aria-hidden="true"></i><span id="menuLed" class="flex-1 truncate text-center"></span></div>
       <div class="menu-dial">
         <div class="dial-side">
-          <button id="btnStartShift" class="key key-round" aria-label="Спринт, 3 хвилини">3:00</button>
-          <span class="dial-label">Спринт</span>
+          <button id="btnStartShift" class="key key-round" aria-labelledby="shiftCardLabel"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="13.5" r="7.5"/><path d="M12 13.5V9.2M9.5 2.5h5M12 2.5V6M18.2 6.2l1.3 1.3"/></svg></button>
+          <span id="shiftCardLabel" class="dial-label">Спринт</span>
         </div>
         <div class="dial-main">
           <button id="btnStartDaily" class="key key-round is-lit" aria-describedby="mainStartLabel">Їдемо</button>
           <span id="mainStartLabel" class="dial-label"></span>
         </div>
         <div class="dial-side">
-          <button id="btnStartCareer" class="key key-round" aria-describedby="careerCardLabel"><small>День</small><span id="careerCardDay"></span></button>
+          <button id="btnStartCareer" class="key key-round" aria-labelledby="careerCardLabel"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2.5" y="7" width="19" height="13" rx="2.5"/><path d="M8.5 7V5.5a2 2 0 0 1 2-2h3a2 2 0 0 1 2 2V7M2.5 12.5h19M12 11.2v2.6"/></svg></button>
           <span id="careerCardLabel" class="dial-label">Кар'єра</span>
         </div>
       </div>
@@ -230,7 +230,7 @@
       </div>
       <div id="modeLines" class="paper mode-lines"></div>
       <button id="btnModeGo" class="key key-main key-big w-full"></button>
-      <button id="btnResetCareerSave" class="hidden link w-full"></button>
+      <button id="btnResetCareerSave" class="hidden link"></button>
     </div>
   </div>
 

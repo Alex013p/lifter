@@ -137,6 +137,7 @@ def main():
                 tap_button(selector, **kw)
                 if selector in ('#btnStartShift', '#btnStartCareer') and page.is_visible('#modeModal'):
                     page.evaluate('() => { windowTapAt = -Infinity; }'); tap_button('#btnModeGo')
+                    page.wait_for_timeout(50)  # нова адреса сторінки доходить до гри трохи згодом
             page.click = click
             if not newcomer: page.add_init_script("addEventListener('DOMContentLoaded', () => { if (window.refreshMenu) { hasPlayed = true; refreshMenu(); } })")
             return page
@@ -479,8 +480,22 @@ def main():
         page.evaluate('() => { state.day = 6; state.timeElapsed = 5 * CAREER_DAY_DURATION; commitCareerCheckpoint(); saveCareerProgress(); returnToMenu(); }')
         page.tap('#btnStartCareer'); page.dblclick('#btnResetCareerSave')
         t.check('«Почати кар’єру заново» перепитує, подвійний дотик не стирає прогрес', page.evaluate('loadCareerSave().day === 6'))
-        page.wait_for_timeout(600); page.click('#btnResetCareerSave')
-        t.check('Друге натискання стирає кар’єру', page.evaluate('loadCareerSave() === null') and not page.is_visible('#btnResetCareerSave') and page.inner_text('#btnModeGo') == 'Їдемо' and 'дня 1' in page.inner_text('#modeLed').lower())
+        box = page.locator('#btnResetCareerSave').bounding_box(); x, y = box['x'] + box['width'] / 2, box['y'] + box['height'] / 2
+        for _ in range(8): page.touchscreen.tap(x, y); page.wait_for_timeout(250)
+        t.check('Швидка серія дотиків по «Почати кар’єру заново» не стирає кар’єру й не починає гру', page.evaluate('state.isDemo && loadCareerSave().day === 6'))
+        page.wait_for_timeout(600); page.click('#btnResetCareerSave'); page.touchscreen.tap(x, y)
+        t.check('Друге натискання стирає кар’єру й повертає в меню', page.evaluate('loadCareerSave() === null && state.isDemo') and not page.is_visible('#modeModal'))
+        page.wait_for_timeout(450); page.tap('#btnStartCareer')
+        t.check('Стерта кар’єра починається з дня 1', page.inner_text('#btnModeGo') == 'Їдемо' and 'дня 1' in page.inner_text('#modeLed').lower() and not page.is_visible('#btnResetCareerSave'))
+
+        bad = []
+        for hash_, label, gone, kept in (('#shift=WXYZ&beat=Олег:900', "Почати кар'єру заново", 'main', 'challenge'), ('#career=WXYZ&beat=Олег:900', 'Почати виклик заново', 'challenge', 'main')):
+            page = new_page(); open_game(page, hash_)
+            page.evaluate('''() => { for (const k of [LS_CAREER_SAVE, LS_CAREER_CHALLENGE_SAVE]) lsSet(k, JSON.stringify({ seed: 'WXYZ', day: 6, hearts: 3, coins: 1, score: 1, shafts: [] })); refreshMenu(); }''')
+            page.tap('#btnStartCareer'); text = page.inner_text('#btnResetCareerSave')
+            page.click('#btnResetCareerSave'); page.wait_for_timeout(600); page.click('#btnResetCareerSave')
+            if text != label or page.evaluate('s => loadCareerSave(s)', gone) or not page.evaluate('s => loadCareerSave(s)', kept): bad.append(f'{hash_[:7]}: {text}')
+        t.check('Напис на кнопці каже, що саме зітреться: власна кар’єра чи виклик', not bad, ', '.join(bad))
 
         # --- «Спринт» і «Кар'єра» спершу пояснюють режим, гру починає лише «Їдемо»
         bad = []
@@ -666,7 +681,7 @@ def main():
         page.evaluate('() => { state.day = 6; state.timeElapsed = 5 * CAREER_DAY_DURATION; state.coins = 2222; state.score = 5000; commitCareerCheckpoint(); saveCareerProgress(); }')
         page.reload(wait_until='load')
         t.check('Після перезавантаження власна кар’єра не вважається викликом', not page.is_visible('#seedChallengeBanner'))
-        t.check('Кнопка показує продовження кар’єри', page.inner_text('#careerCardDay') == '6')
+        t.check('Кнопка «Кар’єра» готова продовжити, а числа на пульт не виносить', page.evaluate('getCareerStartPlan().save.day === 6 && getMenuLedLines().includes("Кар\'єра чекає на тебе")') and not re.search(r'\d', page.inner_text('.menu-dial')), page.inner_text('.menu-dial'))
         page.click('#btnStartCareer')
         t.check('Кар’єра продовжується з того самого дня', page.evaluate('state.day === 6 && state.coins === 2222 && state.score === 5000'))
 
@@ -680,7 +695,7 @@ def main():
         page.evaluate('() => { state.day = 3; state.timeElapsed = 2 * CAREER_DAY_DURATION; commitCareerCheckpoint(); saveCareerProgress(); }')
         t.check('Виклик друга не затирає власну кар’єру', page.evaluate('localStorage.getItem(LS_CAREER_SAVE)') == save_before)
         page.reload(wait_until='load')
-        t.check('Виклик теж можна продовжити', page.inner_text('#careerCardDay') == '3')
+        t.check('Виклик теж можна продовжити', page.evaluate('getCareerStartPlan().save.day === 3'))
         page.click('#btnStartCareer')
         t.check('У продовженому виклику лишається суперник', page.evaluate('state.day === 3 && state.duel && state.duel.nick === "Олег"'))
         page.evaluate('() => { state.hearts = 1; handleLostPassenger(0, 0); }')
@@ -1021,6 +1036,7 @@ def main():
                 page = new_page(newcomer=newcomer); page.goto(url + hash_, wait_until='load')
                 got = page.evaluate("[incomingChallenge, menuNotice.classList.contains('hidden'), location.hash, toastContainer.textContent, leagueInvite]")
                 if got != [None, True, '', text, None]: bad.append(f'{hash_}: {got}')
+                if page.evaluate("toastContainer.getBoundingClientRect().bottom > document.querySelector('.menu-console').getBoundingClientRect().top"): bad.append(f'{hash_}: напис закриває кнопки')
                 page.click('#btnStartShift')
                 if not page.evaluate("state.mode === 'shift' && !state.duel") or page.errors: bad.append(f'{hash_}: не спринт; ' + '; '.join(page.errors))
                 page.context.close()
@@ -1404,7 +1420,7 @@ def main():
         t.check('Кнопка міняє ліфт саме у своїй шахті, дві різні можна натиснути поспіль', page.evaluate(brands) == 'schindler,huinyan,huinyan', page.evaluate(brands))
         page.wait_for_timeout(950); page.evaluate("() => { installLift(0, 'kone'); updateHUD(); }")
         t.check('Під найкращим ліфтом купувати вже нічого', 'Найкращий' in page.inner_text('[data-buy-next="0"]') and page.is_disabled('[data-buy-next="0"]') and not page.errors, '; '.join(page.errors))
-        page = new_page(viewport=SMALL); open_game(page); page.click('#btnStartShift'); page.evaluate("() => { for (const s of state.shafts) Object.assign(s, { locked: false, brandId: 'sovlift' }); }"); give(5000); page.wait_for_timeout(650)  # «Їдемо» натиснуто над кнопками ліфтів, швидкий дотик слідом не купує
+        page = new_page(viewport=SMALL); open_game(page); page.click('#btnStartShift'); page.evaluate("() => { for (const s of state.shafts) Object.assign(s, { locked: false, brandId: 'sovlift' }); placeShafts(); }"); give(5000); page.wait_for_timeout(650)  # «Їдемо» натиснуто над кнопками ліфтів, швидкий дотик слідом не купує
         for i in range(3): press(i)
         t.check('Три ліфти купуються трьома дотиками поспіль', page.evaluate(brands) == 'huinyan,huinyan,huinyan' and page.evaluate('!state.paused') and not page.errors, page.evaluate(brands))
         for vp in (SMALL, PHONE, {'width': 412, 'height': 915}):  # ремонт на першому поверсі, а палець потроху сповзає на кнопку

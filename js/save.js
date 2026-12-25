@@ -49,7 +49,6 @@ function getCareerStartPlan() {
 }
 function refreshStartCareerCard() {
   const { challenge, save } = getCareerStartPlan();
-  document.getElementById('careerCardDay').textContent = save ? save.day : 1;
 
   // Записка під викликом: що буде з власною кар'єрою
   const own = loadCareerSave('main'), note = document.getElementById('challengeNote');
@@ -61,7 +60,7 @@ function refreshStartCareerCard() {
   }
 }
 
-// «Почати заново» стирає прогрес, тому просить другого натискання. Випадковий подвійний дотик не рахується
+// «Почати кар'єру заново» стирає прогрес, тому просить другого натискання
 let careerResetAskedAt = 0;
 let careerResetTimer = null;
 function resetCareerAsk(hide) {
@@ -70,12 +69,14 @@ function resetCareerAsk(hide) {
   clearTimeout(careerResetTimer);
   btn.classList.toggle('hidden', hide);
   btn.classList.remove('is-asking');
-  btn.textContent = "Почати кар'єру заново";
+  btn.textContent = getCareerStartPlan().challenge ? 'Почати виклик заново' : "Почати кар'єру заново";
 }
 function confirmCareerReset() {
-  if (careerResetAskedAt) return performance.now() - careerResetAskedAt > 500;
+  // Рахуємо від останнього дотику, а не від першого: швидка серія, хоч яка довга, нічого не стирає
+  const now = performance.now(), asked = careerResetAskedAt;
+  careerResetAskedAt = now;
+  if (asked) return now - asked > 500;
   const btn = document.getElementById('btnResetCareerSave');
-  careerResetAskedAt = performance.now();
   btn.classList.add('is-asking');
   btn.textContent = 'Стерти прогрес? Тисни ще раз';
   careerResetTimer = setTimeout(() => resetCareerAsk(false), 4000);

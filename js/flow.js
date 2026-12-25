@@ -55,7 +55,7 @@ function applyIncomingHash(isBoot = false) {
   if (gone) {
     clearUrlHash();
     setIncomingChallenge(null);
-    showToast(gone);
+    showToast(gone, true); // угорі, щоб не закривати кнопок
     return;
   }
   const invite = parseLeagueInvite();
@@ -140,7 +140,7 @@ function getMenuLedLines() {
     lines.push(`${formatDays(streak)} поспіль`);
     lines.push(isStreakOnSickLeave() ? 'Зіграй зміну дня сьогодні' : getSickLeaveNote());
   }
-  if (save) lines.push(`Кар'єра: день ${save.day}, ${save.coins} ₴`);
+  if (save) lines.push("Кар'єра чекає на тебе");
   if (best) lines.push(`Рекорд спринту ${best}`);
   if (hardBest) lines.push(`Рекорд хардкору ${hardBest}`);
   return lines.length ? lines : ['Ліфти чекають на тебе'];

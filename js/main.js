@@ -30,10 +30,12 @@ document.addEventListener('visibilitychange', () => { updateMotorSounds(); music
 document.getElementById('btnResetCareerSave').addEventListener('click', () => {
   sfx.init(); sfx.click();
   if (!confirmCareerReset()) return;
-  clearCareerSave(getCareerStartPlan().careerSlot);
+  const { careerSlot, challenge } = getCareerStartPlan();
+  clearCareerSave(careerSlot);
   refreshMenu();
-  renderModeInfo();
-  showToast("Прогрес кар'єри скинуто");
+  closeModeInfo(); // вікно без цієї кнопки нижче, і «Їдемо» опинилася б просто під пальцем
+  ignoreTaps('startModal');
+  showToast(challenge ? 'Прогрес у виклику скинуто' : "Прогрес кар'єри скинуто", true);
 });
 
 document.getElementById('btnModeClose').addEventListener('click', () => { if (takeWindowTap()) closeModeInfo(); });
