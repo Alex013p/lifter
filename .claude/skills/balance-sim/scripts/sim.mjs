@@ -69,7 +69,7 @@ for (const skill of skills) for (const plan of plans) {
   }
   row['шахта 2'] = when('shaft2');
   row['шахта 3'] = when('shaft3');
-  row['KONE DX'] = when('kone');
+  row['Сяйво Люкс'] = when('kone');
   if (mode === 'shift') row[`ранги ${ranks.join('/')}, %`] = ranks.map(id => share(rows, r => vm.runInContext('getRank', context)(mode, r.score).id === id)).join('/');
   report.push(row);
 }
