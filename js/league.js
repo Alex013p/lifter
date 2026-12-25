@@ -334,7 +334,7 @@ function renderLeagueTable(league, ok) {
     ...(rows.length < 2 && !away.length ? ['Поки що ти тут без суперників. Поклич друзів!'] : []),
     ...(away.length ? [`Цього тижня ще не заходили: ${away.join(', ')}`] : []),
     ...(me && me.tags.length > 1 ? [`Під нікнеймом «${me.nick}» у лізі грають із двох пристроїв, і це один рядок. Якщо це не ти, зміни нікнейм у меню.`] : []),
-    ...(/^Диспетчер \d{4}$/.test(playerNickname) ? [`Друзі бачать тебе як «${playerNickname}». Нікнейм можна змінити в меню.`] : [])
+    ...(isReadyNickname(playerNickname) ? [`Друзі бачать тебе як «${playerNickname}». Нікнейм можна змінити в меню.`] : [])
   ];
   listEl.innerHTML = rows.map((r, i) => renderLeagueRow(league, r, i, rows, weekDay, winners)).join('') + notes.map(n => `<div class="lb-note league-note">${escapeHtml(n)}</div>`).join('');
 }

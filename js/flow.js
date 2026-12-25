@@ -89,8 +89,21 @@ function getMainStart() {
   return mode === 'shift' && seed === getDailyCode() ? 'daily' : mode;
 }
 
+// Новачок ще не дограв жодної гри: ні до звіту, ні до кінця першого дня кар'єри з виклику друга.
+// Хто грав до появи цієї позначки, того видно з його рекордів і збережень. Далі вона лишається, навіть коли кар'єру стерто
+let hasPlayed = false; // якщо пам'ять браузера недоступна, повне меню тримається хоча б до перезавантаження сторінки
+function isNewcomer() {
+  const duelCareer = loadCareerSave('challenge');
+  hasPlayed = hasPlayed || Boolean(lsGet(LS_PLAYED, '') || loadDaily() || LeaderboardService.getLocal().length || loadCareerSave('main') || (duelCareer && duelCareer.day > 1));
+  if (hasPlayed) lsSet(LS_PLAYED, '1');
+  return !hasPlayed;
+}
+
 function refreshMenu() {
-  document.getElementById('mainStartLabel').textContent = incomingChallenge ? 'Виклик друга' : leagueInvite ? 'Увійти в лігу' : 'Зміна дня';
+  const first = isNewcomer();
+  document.getElementById('startModal').classList.toggle('is-first', first);
+  document.getElementById('menuNotice').classList.toggle('hidden', first && !incomingChallenge && !leagueInvite);
+  document.getElementById('mainStartLabel').textContent = incomingChallenge ? 'Виклик друга' : leagueInvite ? 'Увійти в лігу' : first ? 'Перша зміна' : 'Зміна дня';
   document.getElementById('leagueInviteBanner').classList.toggle('hidden', Boolean(incomingChallenge) || !leagueInvite);
   document.getElementById('dailyNotice').classList.toggle('hidden', Boolean(incomingChallenge || leagueInvite));
   document.getElementById('btnStartLeague').classList.toggle('hidden', Boolean(incomingChallenge || leagueInvite)); // оголошення з кнопкою вище, місця для таблички немає
@@ -103,7 +116,8 @@ function refreshMenu() {
 // Табло на пульті по черзі показує, чого гравець уже досяг
 let menuLedStep = 0;
 function getMenuLedLines() {
-  const lines = [], streak = getDailyStreak(), save = loadCareerSave('main'), best = getOwnBest('shift', playerNickname), blitzBest = getOwnBest('blitz', playerNickname);
+  if (isNewcomer()) return ['Ліфти чекають на тебе'];
+  const lines = isReadyNickname(readNickname()) ? ['Впиши свій нікнейм'] : [], streak = getDailyStreak(), save = loadCareerSave('main'), best = getOwnBest('shift', playerNickname), blitzBest = getOwnBest('blitz', playerNickname);
   if (streak > 1) lines.push(`${formatDays(streak)} поспіль`);
   if (save) lines.push(`Кар'єра: день ${save.day}, ${save.coins} ₴`);
   if (best) lines.push(`Рекорд спринту ${best}`);
@@ -127,6 +141,7 @@ function readNickname() {
 
 // Готовий нікнейм для новачка, щоб можна було грати одразу. Число відрізняє його від інших у рейтингу
 function suggestNickname() { return `Диспетчер ${1000 + Math.floor(Math.random() * 9000)}`; }
+function isReadyNickname(nick) { return /^Диспетчер \d{4}$/.test(nick); }
 
 function showNicknameError(show) {
   const input = document.getElementById('nicknameInput');
@@ -241,6 +256,7 @@ function renderEndGoals(mode, score, ownBest) {
 function endGame() {
   state.gameOver = true;
   state.running = false;
+  hasPlayed = true;
   countShiftEnd();
   clearActiveEvent();
   if (state.mode === 'career') clearCareerSave(state.careerSlot);
