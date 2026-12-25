@@ -152,15 +152,19 @@ function startGame(mode, { seed = null, duel = null, save = null, careerSlot = '
   document.getElementById('gameOverModal').classList.add('hidden');
   document.getElementById('pauseOverlay').classList.add('hidden');
   document.getElementById('shopModal').classList.add('hidden');
+  hideCardPicker();
   document.getElementById('pauseSeedInfo').textContent = `Код зміни: ${seedToUse}`;
   shopPreviews = [];
   updateInfoStrip();
 
-  spawnOpeningPassengers(3);
+  // Продовжена кар'єра починається з вибору картки: перші пасажири приходять після нього, щоб картка діяла й на них
+  if (mode === 'career' && state.day > 1) state.openingCount = 3;
+  else spawnOpeningPassengers(3);
   updateHUD(true);
 
   if (mode === 'career') { commitCareerCheckpoint(); saveCareerProgress(); }
   startCoach();
+  if (mode === 'career' && state.day > 1) offerDayCards();
 }
 
 function pointsWord(n) { return n % 10 === 1 && n % 100 !== 11 ? 'очка' : 'очок'; } // «забракло 1 очка, 5 очок»
@@ -320,7 +324,7 @@ function togglePause() {
     closeLeaderboard();
     return;
   }
-  if (!state || state.isDemo || state.gameOver || tutActive) return;
+  if (!state || state.isDemo || state.gameOver || state.cardOffer || tutActive) return;
   if (!document.getElementById('shopModal').classList.contains('hidden')) {
     closeShop();
     return;
@@ -411,6 +415,7 @@ function returnToMenu() {
   document.getElementById('gameOverModal').classList.add('hidden');
   document.getElementById('shopModal').classList.add('hidden');
   document.getElementById('tutorialOverlay').classList.add('hidden');
+  hideCardPicker();
   document.getElementById('leaderboardModal').classList.add('hidden');
   tutActive = false;
   shopPreviews = [];
