@@ -742,6 +742,36 @@ def main():
                 page.evaluate('(() => { const s = loadCareerSave("main"); return s.day === 5 && s.coins === window.__coins && s.score === 1250 && s.upgrades.coffee === 1; })()'),
                 page.evaluate('JSON.stringify(loadCareerSave("main"))'))
 
+        # --- Одне життя: день після перерви починається з ранку, але втрачені серця не повертаються
+        page = new_page(); open_game(page); page.click('#btnStartCareer')
+        page.evaluate('''() => { state.day = 4; state.timeElapsed = 3 * CAREER_DAY_DURATION; state.coins = 300; state.lost = 2; commitCareerCheckpoint(); saveCareerProgress(); state.coins = 900;
+          spawnPassenger({ ...state.passengerTimeline.takeUntil(state.timeElapsed + 20)[0] }); state.waitingByFloor.flat().forEach(p => { p.patience = 100; }); state.waitingByFloor.flat()[0].patience = 0.001; updateGame(1 / 60); }''')
+        now = 'JSON.stringify([state.day, state.hearts, state.lost, state.coins])'; seen = [page.evaluate(now)]
+        page.reload(wait_until='load'); page.click('#btnStartCareer'); seen.append(page.evaluate(now))
+        t.check('Протокол після перерви пам’ятає втрату', page.evaluate('Object.values(state.track.marks).includes(TRACK_LOST)'), page.evaluate('JSON.stringify(state.track)'))
+        page.evaluate("() => { pickDayCard(state.cardOffer[1]); state.card = 'inspection'; state.shield = 0; handleLostPassenger(0, 0); }")
+        page.click('#btnPause'); page.click('#btnMenuFromPause'); page.click('#btnStartCareer'); seen.append(page.evaluate(now))
+        page.evaluate("() => { state.cardOffer = null; hideCardPicker(); state.paused = false; state.card = 'insurance'; state.shield = 1; handleLostPassenger(0, 0); returnToMenu(); }")
+        page.click('#btnStartCareer'); seen.append(page.evaluate(now))
+        t.check('Перезавантаження й вихід у меню не повертають серця, а день починається з ранку', seen == ['[4,4,3,900]', '[4,4,3,300]', '[4,2,4,300]', '[4,2,5,300]'], str(seen))
+        page.evaluate("() => { returnToMenu(); const { lost, track, ...old } = JSON.parse(localStorage.getItem(LS_CAREER_SAVE)); lsSet(LS_CAREER_SAVE, JSON.stringify(old)); }")
+        page.click('#btnStartCareer'); page.evaluate("() => { pickDayCard(state.cardOffer[1]); state.card = null; state.shield = 0; handleLostPassenger(0, 0); returnToMenu(); }")
+        page.click('#btnStartCareer')
+        t.check('Старе збереження без лічильника втрат теж пам’ятає серця', page.evaluate(now) == '[4,1,null,300]', page.evaluate(now))
+        page.evaluate("() => { pickDayCard(state.cardOffer[1]); state.card = null; state.shield = 0; endGame = () => { throw new Error('гру закрили'); }; try { handleLostPassenger(0, 0); } catch {} }")
+        page.reload(wait_until='load')
+        t.check('Останнє серце завершує кар’єру, навіть якщо гру закрили ще до звіту', page.evaluate('getCareerStartPlan().save === null'))
+        page.click('#btnStartCareer')
+        t.check('Після цього кар’єра починається з дня 1', page.evaluate(now) == '[1,5,0,0]', page.evaluate(now))
+        notes = []
+        for w in (360, 390, 412):
+            page.set_viewport_size({'width': w, 'height': 640}); page.click('#btnPause')
+            notes.append(page.evaluate('(() => { const r = pauseSeedInfo.getBoundingClientRect(); return pauseCareerNote.getClientRects().length > 0 && r.bottom <= innerHeight; })()'))
+            if shots and w == 360: page.wait_for_timeout(300); page.screenshot(path=str(shots / '1-pause-career.png'))
+            page.click('#btnResume')
+        page.evaluate('returnToMenu()'); page.click('#btnStartShift'); page.click('#btnPause')
+        t.check('Пауза кар’єри каже, що серця не повернуться, а пауза спринту - ні', all(notes) and not page.is_visible('#pauseCareerNote'), str(notes))
+
         # --- Почати спочатку й завершена власна кар'єра
         page = new_page(); open_game(page); page.click('#btnStartCareer')
         page.evaluate('() => { state.day = 6; state.timeElapsed = 5 * CAREER_DAY_DURATION; commitCareerCheckpoint(); saveCareerProgress(); }')
