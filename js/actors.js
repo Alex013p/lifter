@@ -61,18 +61,7 @@ function drawPassenger(c, x, floor, p, { walkPhase = 0, jumpH = 0, alpha = 1, fl
 // ---------- Портрети в черзі ----------
 // img/look/<хто>-face.webp: голова й плечі, три настрої в ряд. Під обличчям - смужка терпіння й номер поверху
 const FACE_CELL_W = 96, FACE_CELL_H = 100, FACE_CENTER = 0.44, FACE_CHIN = 0.72; // де на кадрі середина голови й підборіддя
-const TILE_GAP = 2, TILE_TOP = 7; // над портретом лишається місце для корони чи позначки
 const FACE_BACKS = ['#d9e6f5', '#ffe2ad', '#ffb3bd'];
-
-// Де стоять портрети на поверсі. Перший у черзі біля шахти. Коли тісно, черга займає весь хол, а табличка поверху меншає
-function getQueueTiles(count) {
-  const corridorH = layout.floorH - SLAB_H, side = corridorH < 34; // телефон боком: номер праворуч від обличчя
-  const maxW = side ? 38 : Math.min(38, Math.round(corridorH * 0.62)), roomy = layout.lobbyW - 32;
-  const fit = room => Math.floor((room + TILE_GAP) / Math.max(1, count)) - TILE_GAP;
-  const tight = fit(roomy) < Math.min(maxW, 22), w = Math.min(maxW, fit(tight ? layout.lobbyW : roomy));
-  const h = side ? corridorH - 3 : Math.min(corridorH - TILE_TOP - 2, 62);
-  return { w, h, side, tight, top: corridorH - h - 2, x: i => Math.round(layout.lobbyW + 1 - w - i * (w + TILE_GAP)) };
-}
 
 // Нерухома частина портрета: тло за настроєм, обличчя, поле для номера
 function queueTileSprite(p, mood, w, h, side) {

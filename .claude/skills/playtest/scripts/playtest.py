@@ -814,6 +814,11 @@ def main():
               const pics = [0, 1, 2].map(mood => queueTileSprite({ arch: 'manager' }, mood, 30, 50, false).toDataURL());
               if (new Set(pics).size < 3) bad.push('настрої однакові');
               for (const a of archs) if (!lookPics.has(`${a}-face`)) bad.push(`немає обличчя: ${a}`);
+              // Хто заходить з вулиці, зупиняється там, де з'явиться його портрет
+              state.waitingByFloor[1] = []; state.walkers = []; state.walkingIds.clear();
+              for (let i = 0; i < 6; i++) spawnPassenger({ fromFloor: 1, toFloor: 5, arch: 'manager', bobPhase: 0 });
+              state.walkers.forEach((wk, i) => { const t = getQueueTiles(i + 1); if (Math.abs(wk.targetX - t.x(i) - t.w / 2) > 4) bad.push(`${i + 1}: людина стає не там, де портрет`); });
+              state.walkers = []; state.walkingIds.clear();
               // Без картинки й з новим типом пасажира гра малює далі
               ARCHETYPES.test = { ...ARCHETYPES.manager, weight: 3, rare: true };
               state.waitingByFloor[1][0].arch = 'test'; render(); delete ARCHETYPES.test; state.waitingByFloor[1][0].arch = 'manager'; render();
