@@ -5,38 +5,26 @@
     python3 .claude/skills/playtest/scripts/playtest.py [--shots ТЕКА]
 
 Код виходу 0 - усі перевірки пройдено, 1 - є помилки.
-Tailwind і шрифти в пісочниці недоступні з мережі, тому скрипт бере їх з npm у .cache/.
+Стилі й шрифти гра бере зі свого репозиторію. З npm у .cache/ ставиться лише Tailwind, щоб звірити css/tailwind.css.
 """
 import argparse, functools, hashlib, http.server, json, os, re, subprocess, sys, threading
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[4]
-CACHE = ROOT / '.cache'
-FONTS = {'unbounded': (600, 700, 800), 'manrope': (500, 600, 700, 800), 'jetbrains-mono': (600, 700, 800)}
 PHONE = {'width': 390, 'height': 844}
 SMALL = {'width': 360, 'height': 640}
 
 
-def build_styles():
-    """Збирає ті самі стилі, що Tailwind робить у браузері. Повертає CSS або ''."""
-    files = [ROOT / 'index.html', *sorted((ROOT / 'js').glob('*.js'))]
-    key = hashlib.sha1(b''.join(f.read_bytes() for f in files)).hexdigest()[:12]
-    out = CACHE / f'tailwind-{key}.css'
-    if out.exists():
-        return out.read_text()
-    CACHE.mkdir(exist_ok=True)
+def stale_styles():
+    """Чого бракує в css/tailwind.css: '' - файл свіжий, None - звірити не вдалося."""
+    sys.path.insert(0, str(ROOT / 'tools/styles'))
+    import build
     try:
-        if not (CACHE / 'node_modules/.bin/tailwindcss').exists():
-            pkgs = ['tailwindcss@3.4.17'] + [f'@fontsource/{f}' for f in FONTS]
-            subprocess.run(['npm', 'install', '--no-save', '--silent', '--prefix', str(CACHE), *pkgs],
-                           check=True, timeout=180, capture_output=True)
-        subprocess.run([str(CACHE / 'node_modules/.bin/tailwindcss'), '--content',
-                        ','.join(str(f) for f in files), '-o', str(out), '--minify'],
-                       check=True, timeout=120, capture_output=True)
-        return out.read_text()
-    except Exception as e:  # без стилів логіку все одно можна перевірити
-        print(f'! Стилі не зібрано ({type(e).__name__}): знімки екрана будуть без оформлення')
-        return ''
+        fresh = build.build()
+    except Exception as e:  # гру можна перевірити й без npm
+        print(f'! Свіжість css/tailwind.css не перевірено ({type(e).__name__}): немає доступу до npm')
+        return None
+    return '' if build.OUT.read_text() == fresh else 'запусти python3 tools/styles/build.py'
 
 
 class Quiet(http.server.SimpleHTTPRequestHandler):
@@ -117,9 +105,8 @@ def main():
     args = ap.parse_args()
     from playwright.sync_api import sync_playwright
 
-    css, url, t = build_styles(), serve(), Suite()
+    url, t = serve(), Suite()
     origin = url.rsplit('/', 1)[0]
-    font_css = ''.join(f"@import url('{origin}/.cache/node_modules/@fontsource/{f}/{w}.css');\n" for f, ws in FONTS.items() for w in ws)
     shots = Path(args.shots) if args.shots else None
     if shots: shots.mkdir(parents=True, exist_ok=True)
 
@@ -132,9 +119,6 @@ def main():
             page.set_default_timeout(8000)  # зламана кнопка має впасти швидко, а не за пів хвилини
             page.errors = []
             page.on('pageerror', lambda e: page.errors.append(str(e)))
-            page.route('https://cdn.tailwindcss.com/**', lambda r: r.fulfill(
-                content_type='text/javascript', body=f"document.head.insertAdjacentHTML('beforeend', '<style>' + {json.dumps(css)} + '</style>')"))
-            page.route('https://fonts.googleapis.com/**', lambda r: r.fulfill(content_type='text/css', body=font_css if css else ''))
             if manual: page.add_init_script(MANUAL_CLOCK)
             return page
 
@@ -145,8 +129,21 @@ def main():
             if not page.input_value('#nicknameInput'): page.fill('#nicknameInput', 'Гравець')
 
         # --- Запуск
+        stale = stale_styles()
+        if stale is not None: t.check('Файл стилів css/tailwind.css відповідає розмітці', not stale, stale)
+        every = re.search(r'\n\* \{(.*?)\}', (ROOT / 'css/style.css').read_text(), re.S)
+        t.check('Довгий дотик на iPhone не виділяє текст', every and '-webkit-user-select: none' in every[1])
         page = new_page()
+        foreign = []
+        page.on('request', lambda r: None if r.url.startswith((origin, 'data:', 'blob:', 'about:')) else foreign.append(r.url))
         page.goto(url, wait_until='load')
+        t.check('Запуск не чекає на чужі сервери', not foreign, ', '.join(foreign))
+        fonts = page.evaluate("""async () => { const bad = [];
+          for (const f of ['Unbounded', 'Manrope', 'JetBrains Mono']) for (const text of ['Її', 'A1', ...(f === 'JetBrains Mono' ? [] : ['₴'])]) {
+            const got = await document.fonts.load(`800 12px '${f}'`, text).catch(() => []);
+            if (!got.length || got.some(x => x.status !== 'loaded')) bad.push(`${f} ${text}`); }
+          return bad; }""")
+        t.check('Шрифти гри завантажуються: кирилиця, латиниця й знак ₴', not fonts, ', '.join(fonts))
         t.check('Гра відкривається без помилок', not page.errors and page.is_visible('#startModal'), '; '.join(page.errors))
         version = page.evaluate('GAME_VERSION')
         tags = re.findall(r'(?:src|href)="(?:js|css)/[^"]+\?v=([^"]+)"', (ROOT / 'index.html').read_text())
@@ -161,6 +158,32 @@ def main():
         page.touchscreen.tap(*box)
         page.evaluate('() => { for (let i = 0; i < 300; i++) updateGame(1 / 60); }')
         t.check('Дотик до шахти відправляє саме цей ліфт', page.evaluate('state.shafts[0].y === 5 && state.shafts[1].locked && state.shafts[1].y === 1'))
+
+        # --- Звук руху: свій для кожного ліфта, лунає лише тоді, коли кабіна їде
+        page = new_page(); open_game(page); page.click('#btnStartShift')
+        page.wait_for_function("sfx.ctx && sfx.ctx.state === 'running'")
+        bad = page.evaluate("""() => {
+          const bad = [], sh = state.shafts[0], hum = () => { updateMotorSounds(); return sfx.motors[0] ? sfx.motors[0].brandId : null; };
+          const go = () => { sh.state = 'moving'; sh.targetFloor = 8; };
+          const loops = ELEVATOR_BRANDS.map(b => MOTOR_SOUNDS[b.id] ? buildMotorLoop(b.id) : bad.push(`${b.id}: немає звуку`));
+          if (bad.length) return bad;
+          loops.forEach((l, i) => {
+            const steps = l.map((v, k) => Math.abs(v - l[(k + 1) % l.length])), seam = steps[l.length - 1];
+            if (!l.every(Number.isFinite) || seam > Math.max(...steps.subarray(0, l.length - 1))) bad.push(`${ELEVATOR_BRANDS[i].id}: клацає на стику`);
+            loops.slice(0, i).forEach((q, j) => { if (Math.abs(l.reduce((sum, v, k) => sum + v * q[k], 0) / l.length) > 0.6) bad.push(`${ELEVATOR_BRANDS[i].id} схожий на ${ELEVATOR_BRANDS[j].id}`); });
+          });
+          if (hum()) bad.push('гуде на місці');
+          for (const b of ELEVATOR_BRANDS) { sh.brandId = b.id; go(); if (hum() !== b.id) bad.push(`${b.id} мовчить`); }
+          state.paused = true; if (hum()) bad.push('гуде на паузі'); state.paused = false;
+          sh.blackoutPaused = true; if (hum()) bad.push('гуде в блекаут'); sh.blackoutPaused = false;
+          sfx.muted = true; if (hum()) bad.push('гуде без звуку'); sfx.muted = false;
+          if (!hum()) bad.push('мовчить після паузи');
+          triggerBreakdown(sh); if (hum()) bad.push('гуде зламаний');
+          go(); hum(); returnToMenu(); if (hum()) bad.push('гуде в меню');
+          return bad;
+        }""")
+        t.check('Кожен ліфт гуде по-своєму і лише в русі', not bad and not page.errors, ', '.join(bad + page.errors))
+        page.context.close()
 
         # --- Шахти відкриваються по одній
         tap_shaft = lambda s, f: page.touchscreen.tap(*page.evaluate("([s, f]) => { const r = canvas.getBoundingClientRect(), c = getCabCenter(s, f); return [r.left + c.x, r.top + c.y]; }", [s, f]))
