@@ -24,8 +24,9 @@ function getPhaseAt(mode, t) {
     const day = getCareerDayAt(t);
     const prog = (t % CAREER_DAY_DURATION) / CAREER_DAY_DURATION;
     const isPause = prog > 0.46 && prog < 0.54;
-    const baseInt = t < CAREER_WARMUP.until ? CAREER_WARMUP.interval
-      : Math.max(CAREER_LATE.intervalMin, Math.max(1.15, 2.55 - (day - 1) * 0.20) - getLateDays(day) * CAREER_LATE.intervalStep);
+    const early = Math.max(0, CAREER_RAMP.fullDay - day) / (CAREER_RAMP.fullDay - 1); // 1 у перший день, 0 від fullDay
+    const baseInt = Math.max(CAREER_LATE.intervalMin,
+      CAREER_RAMP.full + (CAREER_RAMP.firstDay - CAREER_RAMP.full) * early - getLateDays(day) * CAREER_LATE.intervalStep);
     const bias = prog < 0.46 ? 'morning' : prog > 0.54 ? 'evening' : 'mixed';
     const name = isPause ? 'Перерва' : bias === 'morning' ? 'Ранковий виїзд' : 'Вечірній наплив';
     return { name, interval: isPause ? 5.5 : baseInt, bias, vip: Math.min(0.35, 0.12 + (day - 1) * 0.045), sky: prog };

@@ -3,6 +3,7 @@
 //   node .claude/skills/balance-sim/scripts/sim.mjs                      спринт, усі стратегії
 //   node .claude/skills/balance-sim/scripts/sim.mjs --mode career        кар'єра
 //   параметри: --games 200  --skill novice|average|master  --plan none|cheap|steady|rush|otis  --days 30  --json
+//   темп гравця: --think 2.4 (секунд між командами замість звичайних для рівня)
 //   картки дня в кар'єрі: --cards mixed|none|risk|calm|paid
 import fs from 'node:fs';
 import path from 'node:path';
@@ -35,6 +36,8 @@ vm.runInContext(`
   { const lost = handleLostPassenger; handleLostPassenger = (x, y) => { botHooks.lost(); lost(x, y); }; }
 `, context);
 load(path.join(here, 'bot.js'));
+const think = Number(arg('think', 0));
+if (think) vm.runInContext(`for (const s of Object.values(BOT_SKILLS)) { s.think = ${think}; s.label += ', команда раз на ${think} с'; }`, context);
 
 const run = (skill, plan) => Array.from({ length: games }, (_, i) => {
   context.job = { mode, seed: `SIM${i}`, skill, plan, maxDays, cards };
@@ -60,6 +63,7 @@ for (const skill of skills) for (const plan of plans) {
   const when = id => { const l = sorted(rows, r => r.bought[id]); return `${share(rows, r => id in r.bought)}%${l.length ? ` (${mode === 'career' ? `день ${pct(l, 0.5)}` : `${Math.round(pct(l, 0.5))} с`})` : ''}`; };
   if (mode === 'career') {
     row['днів (медіана)'] = pct(sorted(rows, r => r.day), 0.5);
+    row['пройшли день 2/4/6, %'] = [2, 4, 6].map(d => share(rows, r => r.day > d)).join('/');
     row['на картки ₴'] = pct(sorted(rows, r => r.cardSpend), 0.5);
     row['лишилося ₴'] = pct(sorted(rows, r => r.coins), 0.5);
   }

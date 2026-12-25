@@ -1,7 +1,7 @@
 // =========================================================================
 // 0. CLOUD LEADERBOARD CONFIG (Optional Firebase Realtime DB REST URL)
 // =========================================================================
-const GAME_VERSION = '7.4.1';
+const GAME_VERSION = '7.5.0';
 const PUBLIC_URL = 'https://alex013p.github.io/lifter/';
 // Адреса не секретна: базу захищають правила docs/firebase.rules.json.
 // На своєму комп'ютері рейтинг вимкнено, щоб перевірки не засмічували таблицю гравців.
@@ -187,9 +187,10 @@ const ARCHETYPES = {
 };
 const REGULAR_ARCH_KEYS = ['manager', 'grandma', 'student', 'courier', 'fashionista', 'builder'];
 
-// Спокійний початок: одна шахта має встигати за пасажирами, доки гравець збирає на другу.
-// Залежить лише від часу, а не від покупок, тому однаковий для всіх гравців
-const CAREER_WARMUP = { until: CAREER_DAY_DURATION, interval: 3.80 }; // увесь перший день
+// Перші дні кар'єри: як часто з'являються пасажири, раз на стільки секунд. Від першого дня
+// до fullDay інтервал щодня меншає на однаковий крок, щоб повільний гравець устиг відкрити шахти.
+// Залежить лише від дня, а не від покупок, тому однаковий для всіх гравців
+const CAREER_RAMP = { firstDay: 3.80, fullDay: 8, full: 1.15 };
 
 const SHIFT_PHASES = [
   { end: 25,  name: 'Перші сусіди',   interval: 3.40, bias: 'morning', vip: 0.12 },
