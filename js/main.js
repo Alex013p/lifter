@@ -40,12 +40,6 @@ document.getElementById('btnClearSeed').addEventListener('click', () => {
   clearUrlHash();
 });
 
-document.getElementById('chkSafeNames').addEventListener('change', (e) => {
-  safeNamesMode = Boolean(e.target.checked);
-  lsSet(LS_SAFE, safeNamesMode ? '1' : '0');
-  if (!document.getElementById('shopModal').classList.contains('hidden')) renderShop();
-});
-
 document.getElementById('btnShop').addEventListener('click', () => {
   sfx.init(); sfx.click();
   openShop('lifts', selectedShaftIdx);
@@ -125,7 +119,6 @@ document.getElementById('nicknameInput').addEventListener('input', () => { if (r
 
 // Boot
 document.getElementById('nicknameInput').value = playerNickname;
-document.getElementById('chkSafeNames').checked = safeNamesMode;
 updateMuteUI();
 loadLook();
 resizeCanvas();

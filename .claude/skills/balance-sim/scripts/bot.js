@@ -13,8 +13,8 @@ const BOT_PLANS = {
   none: { label: 'без покупок', next: () => null },
   cheap: { label: 'найдешевше з доступного', next: () => cheapestGoal() },
   steady: { label: 'шахти, далі всі ліфти рівно', next: () => shaftGoal() || evenLiftGoal() || upgradeGoal() },
-  rush: { label: 'шахти, далі одразу KONE', next: () => shaftGoal() || liftGoal(0, 'kone') || liftGoal(1, 'kone') || liftGoal(2, 'kone') || upgradeGoal() },
-  otis: { label: 'шахти, три Otis, далі KONE', next: () => shaftGoal() || [0, 1, 2].map(i => liftGoal(i, 'otis')).find(Boolean) || [0, 1, 2].map(i => liftGoal(i, 'kone')).find(Boolean) || upgradeGoal() }
+  rush: { label: 'шахти, далі одразу Сяйво Люкс', next: () => shaftGoal() || liftGoal(0, 'kone') || liftGoal(1, 'kone') || liftGoal(2, 'kone') || upgradeGoal() },
+  otis: { label: 'шахти, три Вжух Про, далі Сяйво Люкс', next: () => shaftGoal() || [0, 1, 2].map(i => liftGoal(i, 'otis')).find(Boolean) || [0, 1, 2].map(i => liftGoal(i, 'kone')).find(Boolean) || upgradeGoal() }
 };
 
 function shaftGoal() {
