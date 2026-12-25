@@ -1,4 +1,4 @@
-/* Шрифти лежать поруч із грою: так телефон не чекає на чужий сервер. Знак ₴ - у файлах cyrillic-ext */
+/* Шрифти лежать поруч із грою: так телефон не чекає на чужий сервер. Знак ₴ є в cyrillic-ext, крім JetBrains Mono: там його малює системний шрифт */
 @font-face {
   font-family: 'Unbounded'; font-weight: 600 800; font-display: swap;
   src: url('../fonts/unbounded-cyrillic-ext.woff2') format('woff2');
@@ -58,6 +58,7 @@
 * {
   box-sizing: border-box;
   -webkit-tap-highlight-color: transparent;
+  -webkit-user-select: none; /* без цього рядка на iPhone довгий дотик виділяє текст */
   user-select: none;
 }
 input, textarea {

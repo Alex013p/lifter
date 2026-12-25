@@ -131,13 +131,15 @@ def main():
         # --- Запуск
         stale = stale_styles()
         if stale is not None: t.check('Файл стилів css/tailwind.css відповідає розмітці', not stale, stale)
+        every = re.search(r'\n\* \{(.*?)\}', (ROOT / 'css/style.css').read_text(), re.S)
+        t.check('Довгий дотик на iPhone не виділяє текст', every and '-webkit-user-select: none' in every[1])
         page = new_page()
         foreign = []
         page.on('request', lambda r: None if r.url.startswith((origin, 'data:', 'blob:', 'about:')) else foreign.append(r.url))
         page.goto(url, wait_until='load')
         t.check('Запуск не чекає на чужі сервери', not foreign, ', '.join(foreign))
         fonts = page.evaluate("""async () => { const bad = [];
-          for (const f of ['Unbounded', 'Manrope', 'JetBrains Mono']) for (const text of ['Її', 'A1', '₴']) {
+          for (const f of ['Unbounded', 'Manrope', 'JetBrains Mono']) for (const text of ['Її', 'A1', ...(f === 'JetBrains Mono' ? [] : ['₴'])]) {
             const got = await document.fonts.load(`800 12px '${f}'`, text).catch(() => []);
             if (!got.length || got.some(x => x.status !== 'loaded')) bad.push(`${f} ${text}`); }
           return bad; }""")
