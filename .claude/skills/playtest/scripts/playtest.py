@@ -800,6 +800,14 @@ def main():
                 and counted(page) == {'2026-12-25': {'people': 1, 'fresh': 1, 'finished': 1}, '2026-12-26': {'people': 1}}, str(stats))
         t.check('Лічильник гравців: у базу йде лише «плюс один», без нікнейму й інших даних', sent and all(
                 m in ('people', 'fresh', 'finished', 'again') and v == {'.sv': {'increment': 1}} for body in sent for m, v in body.items()), str(sent))
+        stats.clear(); page = stats_page('2026-12-25T10:00:00Z', known=True); broken = []
+        for wait in ('5', '{"2026-12-25":5}', '"x"', 'null'):
+            for done in ('[]', '["people"]'):
+                page.evaluate("v => lsSet(LS_STATS, v)", f'{{"day":{page.evaluate("getDailyDay()")},"done":{done},"wait":{wait}}}')
+                page.click('#btnStartShift'); finish(page, 500)
+                if page.errors or not page.is_visible('#gameOverModal'): broken.append(wait + done)
+                page.evaluate('returnToMenu()')
+        t.check('Лічильник гравців: пошкоджена пам\'ять телефона не зупиняє гру', not broken, str(broken + page.errors[:1]))
         # Сторінка для власника
         stats.update({'2026-12-25': {'people': 12, 'fresh': 9, 'finished': 6, 'again': 3}, '2026-12-24': {'people': 1204, 'fresh': 1100, 'finished': 640, 'again': 210}})
         page = new_page(viewport=SMALL); page.route('**/js/config.js*', lambda r: r.fulfill(content_type='text/javascript', body=stats_config))

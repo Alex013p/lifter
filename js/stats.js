@@ -4,20 +4,22 @@
 // У базу йде лише «плюс один» до числа за день: ні ніка, ні позначки телефона, ні рахунку.
 // Що сьогодні вже пораховано, пам'ятає сам телефон, тому одна людина за день - це одиниця, а не десять.
 //   people - почали зміну, fresh - з них уперше, finished - дограли хоча б одну, again - дограли й почали ще
-// Кар'єра не має кінця, тому дограна зміна в ній - це завершений день.
+// Дограти - це дійти до звіту. Кар'єра може тривати довго, тому в ній досить і завершеного дня.
 
 // { day, done: [пораховане за цей день], wait: { дата: [ще не надіслане] } }
 function loadStats() {
   try {
     const s = JSON.parse(lsGet(LS_STATS, ''));
-    if (s && Number.isFinite(s.day) && Array.isArray(s.done)) return { day: s.day, done: s.done, wait: s.wait || {} };
+    if (s && Number.isFinite(s.day) && Array.isArray(s.done)) {
+      return { day: s.day, done: s.done, wait: Object.fromEntries(Object.entries(s.wait || {}).filter(([, list]) => Array.isArray(list))) };
+    }
   } catch {}
   return null;
 }
 
 function countStat(day, ...metrics) {
   const saved = loadStats();
-  if (saved && saved.day > day) return; // в іншій вкладці вже грають завтрашній день
+  if (saved && saved.day === day + 1) return; // в іншій вкладці вже грають завтрашній день. Більша різниця - це збитий годинник
   const stats = saved && saved.day === day ? saved : { day, done: [], wait: saved ? saved.wait : {} };
   const added = metrics.filter(m => !stats.done.includes(m));
   if (!added.length) return;
@@ -55,22 +57,27 @@ async function sendStats() {
   }
 }
 
+// Лічильник ніколи не має зупинити гру, тому помилку в ньому гравець не помітить
 function countShiftStart() {
   if (!STATS_DB_URL) return;
-  // Телефон без пам'яті щоразу здавався б новою людиною, тому його не рахуємо
-  try { localStorage.setItem(LS_STATS, localStorage.getItem(LS_STATS) || '{}'); } catch { return; }
-  const day = state.statsDay = getDailyDay();
-  const stats = loadStats();
-  const isFresh = !stats && !lsGet(LS_TUT, '') && !LeaderboardService.getLocal().length;
-  countStat(day, 'people', ...(isFresh ? ['fresh'] : []));
-  if (stats && stats.day === day && stats.done.includes('finished')) countStat(day, 'again');
-  flushStats();
+  try {
+    // Телефон без пам'яті щоразу здавався б новою людиною, тому його не рахуємо: setItem кине помилку
+    localStorage.setItem(LS_STATS, localStorage.getItem(LS_STATS) || '{}');
+    const day = state.statsDay = getDailyDay();
+    const stats = loadStats();
+    const isFresh = !stats && !lsGet(LS_TUT, '') && !LeaderboardService.getLocal().length;
+    countStat(day, 'people', ...(isFresh ? ['fresh'] : []));
+    if (stats && stats.day === day && stats.done.includes('finished')) countStat(day, 'again');
+    flushStats();
+  } catch {}
 }
 
 function countShiftEnd() {
   if (!STATS_DB_URL || !state.statsDay) return;
-  countStat(state.statsDay, 'finished');
-  // Кар'єру можна продовжити в тій самій вкладці й назавтра
-  if (!state.gameOver) countStat(state.statsDay = getDailyDay(), 'people');
-  flushStats();
+  try {
+    countStat(state.statsDay, 'finished');
+    // Кар'єру можна продовжити в тій самій вкладці й назавтра
+    if (!state.gameOver) countStat(state.statsDay = getDailyDay(), 'people');
+    flushStats();
+  } catch {}
 }

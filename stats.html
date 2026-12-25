@@ -28,8 +28,8 @@
     <h1>Скільки людей грає</h1>
     <div id="days">Завантаження...</div>
     <ul>
-      <li>«Дограли» - завершили спринт, зміну дня або хоча б один день кар'єри.</li>
-      <li>«Ще раз» - після цього того самого дня почали нову гру.</li>
+      <li>«Дограли» - дійшли до звіту або завершили хоча б один день кар'єри.</li>
+      <li>«Ще раз» - після цього того самого дня почали нову гру чи продовжили кар'єру з меню.</li>
       <li>Одна людина за день рахується один раз. Хто грає з двох телефонів, той рахується двічі.</li>
       <li>Гра надсилає лише «плюс один» до числа за день, без нікнейму й рахунку.</li>
     </ul>
@@ -47,8 +47,10 @@
       if (!FIREBASE_DB_URL) { box.textContent = 'На цьому комп\'ютері лічильник вимкнено. Відкрий сторінку на сайті гри.'; return; }
       const today = getDailyDay();
       let data;
+      const ctrl = new AbortController();
+      setTimeout(() => ctrl.abort(), 8000);
       try {
-        const res = await fetch(`${FIREBASE_DB_URL}/stats.json?orderBy=%22%24key%22&startAt=%22${isoDate(today - SHOW_DAYS + 1)}%22&endAt=%22${isoDate(today)}%22`);
+        const res = await fetch(`${FIREBASE_DB_URL}/stats.json?orderBy=%22%24key%22&startAt=%22${isoDate(today - SHOW_DAYS + 1)}%22&endAt=%22${isoDate(today)}%22`, { signal: ctrl.signal });
         if (!res.ok) throw new Error(res.status);
         data = await res.json() || {};
       } catch { box.textContent = 'Не вдалося завантажити числа. Перевір інтернет і онови сторінку.'; return; }
