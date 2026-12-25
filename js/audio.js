@@ -296,7 +296,7 @@ const sfx = new SoundEngine();
 
 // Щокадру: гуде лише той ліфт, який справді їде
 function updateMotorSounds() {
-  if (state && !state.isDemo) sfx.prepareMotors(state.shafts.map(s => s.brandId)); // новий ліфт - ще в магазині
+  if (state && !state.isDemo) sfx.prepareMotors([...state.shafts.map(s => s.brandId), ...state.shafts.map((s, i) => getNextLiftOffer(i)?.brand.id)]); // і наступні: купівля не має пригальмувати гру
   const live = state && !state.isDemo && state.running && !state.paused && !state.gameOver && !document.hidden;
   sfx.setMotors(live ? state.shafts.map(s => (s.state === 'moving' && !s.locked && !s.blackoutPaused ? s.brandId : null)) : []);
 }

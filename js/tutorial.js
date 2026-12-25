@@ -98,9 +98,8 @@ function lessonHoldsTime() {
 function getLiftOffer() {
   const open = state.shafts.filter(s => !s.locked);
   const weakest = open.reduce((a, b) => (BRAND_MAP[b.brandId].tier < BRAND_MAP[a.brandId].tier ? b : a));
-  const cur = BRAND_MAP[weakest.brandId];
-  const next = ELEVATOR_BRANDS[cur.tier + 1];
-  return next ? { shaftIdx: weakest.index, cost: getLiftPrice(cur, next, state.mode) } : null;
+  const offer = getNextLiftOffer(weakest.index);
+  return offer && { shaftIdx: weakest.index, cost: offer.cost };
 }
 
 // Підказки, які зараз доречні. Порядок - від найтерміновішої
@@ -123,7 +122,7 @@ function findHints() {
   const lift = getLiftOffer();
   const shaftFirst = shaft && (state.mode === 'shift' || state.shafts.filter(s => !s.locked).length === 1);
   if (lift && state.coins >= lift.cost && !shaftFirst) {
-    out.push({ id: 'lift', kind: 'lift', action: () => openShop('lifts', lift.shaftIdx) });
+    out.push({ id: 'lift', kind: 'lift', shaftIdx: lift.shaftIdx }); // кнопка під цією шахтою пульсує
   }
 
   const floorsWaiting = state.waitingByFloor.filter(q => q.length > 0).length;
@@ -160,7 +159,7 @@ function updateHints(dt) {
     const fresh = possible.find(p => p.id === h.id);
     h.ttl -= dt;
     h.age += dt;
-    if (fresh) { h.target = fresh.target; h.action = fresh.action; }
+    if (fresh) { h.target = fresh.target; h.action = fresh.action; h.shaftIdx = fresh.shaftIdx; }
     // Підказка зникає разом із приводом, але не раніше, ніж її встигнуть прочитати
     const isOver = !fresh && h.kind !== 'queue' && h.age > 2.5;
     if (!fresh && h.kind === 'broken') learnHint('broken');

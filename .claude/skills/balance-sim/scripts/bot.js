@@ -12,6 +12,7 @@ const BOT_SKILLS = {
 const BOT_PLANS = {
   none: { label: 'без покупок', next: () => null },
   cheap: { label: 'найдешевше з доступного', next: () => cheapestGoal() },
+  panel: { label: 'лише шахти й кнопки під ними', next: () => cheapestGoal(false) },
   steady: { label: 'шахти, далі всі ліфти рівно', next: () => shaftGoal() || evenLiftGoal() || upgradeGoal() },
   rush: { label: 'шахти, далі одразу Сяйво Люкс', next: () => shaftGoal() || liftGoal(0, 'kone') || liftGoal(1, 'kone') || liftGoal(2, 'kone') || upgradeGoal() },
   otis: { label: 'шахти, три Вжух Про, далі Сяйво Люкс', next: () => shaftGoal() || [0, 1, 2].map(i => liftGoal(i, 'otis')).find(Boolean) || [0, 1, 2].map(i => liftGoal(i, 'kone')).find(Boolean) || upgradeGoal() }
@@ -36,12 +37,12 @@ function upgradeGoal() {
     .map(u => ({ id: u.id, cost: getUpgradeCost(u, state.upgrades[u.id], state.mode), buy: () => buyUpgrade(u.id) }));
   return goals.sort((a, b) => a.cost - b.cost)[0] || null;
 }
-function cheapestGoal() {
+function cheapestGoal(withUpgrades = true) {
   const lifts = state.shafts.filter(s => !s.locked).map(s => {
     const next = ELEVATOR_BRANDS[BRAND_MAP[s.brandId].tier + 1];
     return next ? liftGoal(s.index, next.id) : null;
   });
-  return [shaftGoal(), upgradeGoal(), ...lifts].filter(Boolean).sort((a, b) => a.cost - b.cost)[0] || null;
+  return [shaftGoal(), withUpgrades ? upgradeGoal() : null, ...lifts].filter(Boolean).sort((a, b) => a.cost - b.cost)[0] || null;
 }
 
 // Стратегії вибору картки дня. pick отримує картки груп: { risk, calm, paid }
@@ -80,7 +81,9 @@ function rankFloors(shaft) {
   return options.sort((a, b) => b.score - a.score).map(o => o.f);
 }
 
-function playGame({ mode, seed, skill, plan, maxDays, cards = 'mixed' }) {
+// live - купівля кнопкою під шахтою: гра не стоїть, тому дотик забирає час.
+// Число - яку частку звичайної паузи між командами. 0 - магазин, де гра стоїть
+function playGame({ mode, seed, skill, plan, maxDays, cards = 'mixed', live = 0 }) {
   const cfg = BOT_SKILLS[skill], strategy = BOT_PLANS[plan];
   state = createState(mode, { seed });
   spawnOpeningPassengers(3);
@@ -104,8 +107,10 @@ function playGame({ mode, seed, skill, plan, maxDays, cards = 'mixed' }) {
       res.cardSpend += had - state.coins;
     }
 
-    for (let goal = strategy.next(); goal && state.coins >= goal.cost; goal = strategy.next()) {
+    // think - dt: купівля має чергу перед наступною командою, інакше повільний бот ніколи до неї не дійде
+    for (let goal = strategy.next(); goal && state.coins >= goal.cost && (!live || think - dt <= 0); goal = strategy.next()) {
       goal.buy();
+      if (live) think = live * cfg.think * (0.7 + luck() * 0.6);
       if (!(goal.id in res.bought)) res.bought[goal.id] = mode === 'career' ? state.day : state.timeElapsed;
     }
 

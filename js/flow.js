@@ -432,6 +432,7 @@ function showMenu(show) {
     setTimeout(() => { menu.style.pointerEvents = ''; }, MENU_TAP_GUARD_MS);
   }
   document.body.classList.toggle('in-menu', show);
+  resizeCanvas(); // у меню пульта під будинком немає, тож поле стає вищим
 }
 
 function returnToMenu() {

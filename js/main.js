@@ -42,7 +42,7 @@ document.getElementById('btnClearSeed').addEventListener('click', () => {
 
 document.getElementById('btnShop').addEventListener('click', () => {
   sfx.init(); sfx.click();
-  openShop('lifts', selectedShaftIdx);
+  openShop('upgrades', selectedShaftIdx);
 });
 document.getElementById('btnCloseShop').addEventListener('click', () => { sfx.click(); closeShop(); });
 document.getElementById('shopTabLifts').addEventListener('click', () => { sfx.click(); shopTab = 'lifts'; renderShop(); });

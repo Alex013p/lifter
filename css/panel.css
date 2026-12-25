@@ -21,7 +21,7 @@
 }
 /* Верхня панель увечері темніша, як і весь під'їзд */
 #hudPanel { position: relative; z-index: 31; box-shadow: inset 0 -1px 0 rgba(0, 0, 0, 0.35), 0 3px 10px rgba(4, 7, 18, 0.4); }
-body:not(.sky-light) #hudPanel { --metal-hi: #a9afba; --metal: #858c99; --metal-lo: #6d7482; }
+body:not(.sky-light) :is(#hudPanel, #liftBar) { --metal-hi: #a9afba; --metal: #858c99; --metal-lo: #6d7482; }
 
 .key {
   display: flex; align-items: center; justify-content: center; gap: 8px;
@@ -97,7 +97,7 @@ body:not(.sky-light) #hudPanel { --metal-hi: #a9afba; --metal: #858c99; --metal-
 /* ---------- Верхня панель ---------- */
 .hud-row { display: flex; align-items: stretch; gap: 8px; height: 48px; }
 .hud-cell { display: flex; flex-direction: column; justify-content: center; gap: 6px; min-width: 0; padding: 0 10px; line-height: 1.1; }
-.hud-time { flex: 1; }
+.hud-time, #hudScorePill { flex: 1; }
 .hud-value { display: flex; align-items: center; justify-content: center; gap: 6px; font-family: 'JetBrains Mono', monospace; font-weight: 800; font-size: 17px; white-space: nowrap; }
 #hudCombo { font-size: 14px; color: #5dff9b; }
 #hudSkyIcon { display: flex; flex: none; width: 17px; height: 17px; }
@@ -141,6 +141,46 @@ body:not(.sky-light) #hudPanel { --metal-hi: #a9afba; --metal: #858c99; --metal-
 #infoStripTitle { font-weight: 800; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; flex: 0 1 auto; min-width: 0; }
 #infoStripSub { color: #e2c4a6; flex: 1 1 0; min-width: 0; }
 #infoStripIcon:empty { display: none; }
+
+/* ---------- Пульт під будинком ---------- */
+#liftBar { position: relative; flex: none; height: 82px; }
+#liftBar .key { position: absolute; top: 9px; bottom: 9px; min-height: 0; margin: 0; }
+#liftBar .hud-shop { left: 4px; flex-direction: column; gap: 3px; padding: 4px 4px 7px; }
+#liftBar #shopBadge { top: auto; bottom: 10px; left: auto; right: 4px; }
+#liftBar .hud-shop-text { align-items: center; gap: 4px; }
+#hudCashPill { padding: 2px 9px; border-radius: 7px; color: var(--led-text); background: var(--led-bg); font-family: 'JetBrains Mono', monospace; }
+#hudCashPill::after { content: ' ₴'; }
+.buy { flex-direction: column; gap: 2px; padding: 3px 2px 7px; overflow: hidden; }
+.buy-up { display: none; font-size: 12px; line-height: 1; }
+.buy-name { font-size: 13px; line-height: 1.1; }
+.buy-price { font-family: 'JetBrains Mono', monospace; font-size: 15px; line-height: 1.1; white-space: nowrap; }
+.buy-goal { position: absolute; left: 0; right: 0; bottom: 0; height: 4px; background: rgba(20, 26, 40, 0.18); }
+.buy-goal > span { display: block; height: 100%; background: #0f8a5f; }
+.buy:disabled { color: var(--ink-soft); }
+.buy.is-ready { border-color: var(--amber-dark); background: linear-gradient(180deg, #fff6e0, #ffe3ab); box-shadow: 0 0 0 2px var(--amber), 0 0 12px rgba(255, 176, 46, 0.8); }
+.buy.is-done { color: #14683f; }
+.buy.is-done .buy-price { font-family: inherit; font-size: 12px; letter-spacing: -0.03em; }
+.buy.is-done .buy-goal { visibility: hidden; }
+@keyframes buyHint { 50% { box-shadow: 0 0 0 5px var(--amber), 0 0 22px 6px rgba(255, 176, 46, 0.95); } }
+.buy.is-hinted { animation: buyHint 1s ease-in-out infinite; }
+.in-menu #liftBar { display: none; }
+@media (min-width: 640px) { #liftBar { margin-top: 8px; border-radius: 16px; } }
+@media (min-height: 740px) { #liftBar { height: 94px; } .buy.is-ready .buy-up { display: block; } }
+/* Телефон боком: усе в один рядок, а смуга статусу стає поруч із часом, щоб поверхам лишилася висота */
+@media (max-height: 460px) and (min-width: 560px) {
+  #liftBar { height: 50px; margin-top: 3px; }
+  #liftBar .key { top: 3px; bottom: 3px; }
+  #liftBar .hud-shop { padding: 0 4px 5px; }
+  #liftBar .hud-shop-text { gap: 1px; }
+  #hudCashPill { padding: 1px 9px; font-size: 14px; }
+  #liftBar #shopBadge { bottom: 6px; }
+  .buy { gap: 0; padding-bottom: 5px; }
+  .buy-name { white-space: nowrap; }
+  #hudPanel { display: flex; align-items: center; }
+  #hudPanel > * { flex: 1; min-width: 0; }
+  #infoStripBar { padding-bottom: 0; }
+  body:not(.in-menu) main { padding-bottom: 0; }
+}
 
 /* ---------- Меню ---------- */
 .in-menu #hudPanel { visibility: hidden; }
@@ -351,6 +391,6 @@ body:not(.sky-light) #hudPanel { --metal-hi: #a9afba; --metal: #858c99; --metal-
 #toastContainer.toast-high { top: calc(90px + env(safe-area-inset-top)); bottom: auto; width: max-content; max-width: 94vw; }
 
 @media (prefers-reduced-motion: reduce) {
-  .stamp-anim, .cash-pop, .badge.nick-missing { animation: none; }
+  .stamp-anim, .cash-pop, .badge.nick-missing, .buy.is-hinted { animation: none; }
   .stamp-anim { transform: rotate(-8deg); }
 }

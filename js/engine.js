@@ -36,7 +36,7 @@ function unlockShaft(shaftIdx, fromShop = false) {
   return true;
 }
 
-// Купівлі без інтерфейсу: цим кодом користуються і магазин, і бот balance-sim
+// Купівлі без інтерфейсу: цим кодом користуються кнопки під шахтами, магазин і бот balance-sim
 function buyShaft(shaftIdx) {
   const offer = getNextShaftOffer();
   if (!offer || offer.shaftIdx !== shaftIdx || state.coins < offer.cost) return false;
@@ -48,6 +48,13 @@ function buyShaft(shaftIdx) {
   if (state.activeEvent && state.activeEvent.id === 'blackout') sh.blackoutPaused = true;
   startShaftSlide();
   return true;
+}
+
+// Ліфт на клас кращий за той, що стоїть у шахті: { brand, cost } або null, якщо кращого немає
+function getNextLiftOffer(shaftIdx) {
+  const { locked, brandId } = state.shafts[shaftIdx];
+  const brand = locked ? null : ELEVATOR_BRANDS[BRAND_MAP[brandId].tier + 1];
+  return brand ? { brand, cost: getLiftPrice(BRAND_MAP[brandId], brand, state.mode) } : null;
 }
 
 function installLift(shaftIdx, brandId) {

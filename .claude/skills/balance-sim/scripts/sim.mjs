@@ -2,7 +2,8 @@
 // Бот грає сотні змін на справжньому коді гри й показує, як працює баланс.
 //   node .claude/skills/balance-sim/scripts/sim.mjs                      спринт, усі стратегії
 //   node .claude/skills/balance-sim/scripts/sim.mjs --mode career        кар'єра
-//   параметри: --games 200  --skill novice|average|master  --plan none|cheap|steady|rush|otis  --days 30  --json
+//   параметри: --games 200  --skill novice|average|master  --plan none|cheap|panel|steady|rush|otis  --days 30  --json
+//   купівля кнопкою під шахтою, коли гра не стоїть: --live 0.5 (яку частку паузи між командами забирає дотик)
 //   темп гравця: --think 2.4 (секунд між командами замість звичайних для рівня)
 //   зміна дня з рідкісними сусідами: --daily (коди від 01.01.2027 замість випадкових), --daily off - ті самі зміни без них
 //   картки дня в кар'єрі: --cards mixed|none|risk|calm|paid
@@ -45,7 +46,7 @@ const think = Number(arg('think', 0));
 if (think) vm.runInContext(`for (const s of Object.values(BOT_SKILLS)) { s.think = ${think}; s.label += ', команда раз на ${think} с'; }`, context);
 
 const run = (skill, plan) => Array.from({ length: games }, (_, i) => {
-  context.job = { mode, seed: daily ? dailyCode(i) : `SIM${i}`, skill, plan, maxDays, cards };
+  context.job = { mode, seed: daily ? dailyCode(i) : `SIM${i}`, skill, plan, maxDays, cards, live: Number(arg('live', 0)) };
   return vm.runInContext('playGame(job)', context);
 });
 const sorted = (rows, f) => rows.map(f).filter(v => v !== undefined).sort((a, b) => a - b);
@@ -56,7 +57,7 @@ const tiers = vm.runInContext('ELEVATOR_BRANDS.map(b => b.id)', context);
 const ranks = vm.runInContext('RANKS', context)[mode].map(r => r.id);
 
 const skills = arg('skill') ? [arg('skill')] : ['novice', 'average', 'master'];
-const plans = arg('plan') ? [arg('plan')] : ['none', 'cheap', 'steady', 'rush', 'otis'];
+const plans = arg('plan') ? [arg('plan')] : ['none', 'cheap', 'panel', 'steady', 'rush', 'otis'];
 const report = [];
 for (const skill of skills) for (const plan of plans) {
   const rows = run(skill, plan), s = sorted(rows, r => r.score);
