@@ -3,7 +3,9 @@
 // =========================================================================
 const GAME_VERSION = '7.0.0';
 const PUBLIC_URL = 'https://alex013p.github.io/lifter/';
-const FIREBASE_DB_URL = ''; // Вставте URL Firebase Realtime DB (напр. https://your-app-default-rtdb.europe-west1.firebasedatabase.app)
+// Адреса не секретна: базу захищають правила docs/firebase.rules.json.
+// На своєму комп'ютері рейтинг вимкнено, щоб перевірки не засмічували таблицю гравців.
+const FIREBASE_DB_URL = ['localhost', '127.0.0.1'].includes(window.location.hostname) ? '' : 'https://lifter-rate-default-rtdb.europe-west1.firebasedatabase.app';
 
 // =========================================================================
 // 1. CONSTANTS, INLINE VECTOR SVG ICONS, DETERMINISTIC PRNG & CONFIG
