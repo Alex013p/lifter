@@ -48,7 +48,7 @@ function syncBackEntries() {
 }
 
 window.addEventListener('popstate', () => {
-  const depth = getBackDepth(), isPlayerBack = !backPopping && depth < backDepth;
+  const depth = getBackDepth(), wasPopping = backPopping, isPlayerBack = !wasPopping && depth < backDepth;
   backDepth = depth || 0;
   backPopping = false;
   if (depth === undefined) return; // гравець відкрив нове посилання, його прочитає hashchange
@@ -59,7 +59,8 @@ window.addEventListener('popstate', () => {
   else if (isPlayerBack) { // після перезавантаження сторінки в меню лишалися запасні
     if (depth) backLeaving = true; else history.back();
   }
-  if (!getBackAction()) popBackEntries();
+  // Доки ми знімали запас, гравець міг відкрити нове вікно, тоді запас потрібен знову
+  if (wasPopping || !getBackAction()) syncBackEntries();
 });
 
 window.addEventListener('hashchange', () => {
@@ -68,8 +69,8 @@ window.addEventListener('hashchange', () => {
   if (!state || state.isDemo) applyIncomingHash();
 });
 
-// Усі вікна відкривають і закривають дотиком або клавішею, тож історію звіряємо після них
-for (const type of ['click', 'keydown']) document.addEventListener(type, () => setTimeout(syncBackEntries), true);
+// Усі вікна відкривають і закривають дотиком або клавішею, тож історію звіряємо після них. Перетягування кабіни дає лише pointerup
+for (const type of ['click', 'pointerup', 'keydown']) document.addEventListener(type, () => setTimeout(syncBackEntries), true);
 
 // Дзвінок чи інший застосунок: гра чекає на паузі, а не біжить одразу після повернення
 function pauseIfHidden() {
