@@ -189,7 +189,7 @@ function arriveAtFloor(shaft, floor) {
 
   // 1. Unload passengers
   const remaining = [];
-  let unloaded = 0, floorScore = 0, floorTips = 0, hadVip = false;
+  let unloaded = 0, floorScore = 0, floorTips = 0, hadVip = false, hadFast = false;
   const evTipMult = (state.activeEvent && (state.activeEvent.id === 'blackout' || state.activeEvent.id === 'delivery')) ? 1.5 : 1.0;
 
   for (const p of shaft.passengers) {
@@ -207,6 +207,7 @@ function arriveAtFloor(shaft, floor) {
         if (!fast) noteTrouble(TRACK_NERVOUS);
         meetResident(p);
         if (fast) {
+          hadFast = true;
           state.combo = Math.min(5, state.combo + 1);
           state.comboTimer = COMBO_DURATION;
           if (state.combo > state.maxCombo) state.maxCombo = state.combo;
@@ -240,18 +241,19 @@ function arriveAtFloor(shaft, floor) {
     sfx.deliveryCombo(state.combo, shaft.index);
     launchFlyingCoins(pos.x, pos.y - 8, floorTips);
     spawnSparks(pos.x, pos.y, hadVip ? 18 : 8, '#fde047');
-    if (hadVip) {
-      addPopup(pos.x, pos.y - 36, 'VIP ×2!', '#fde047');
-    }
-    addPopup(pos.x, pos.y - 16, `+${floorScore}  +${floorTips} ₴`, hadVip ? '#fbbf24' : '#34d399');
+    // Множники спливають тут, біля ліфта, а вгорі лише рахунок
+    const news = [{ text: `+${floorScore}  +${floorTips} ₴`, color: hadVip ? '#fbbf24' : '#34d399' }];
+    if (hadFast && state.combo > 1) news.push({ text: `Комбо ×${getScoreMult(state.combo)}`, color: AMBER, bonus: true });
+    if (hadVip) news.push({ text: 'VIP ×2', color: '#fde047', bonus: true });
 
     if (shaft.cleanRunDelivered >= 3) {
       shaft.cleanRunDelivered = 0;
       state.cleanTrips++;
       state.score += 60;
       sfx.fanfare();
-      addPopup(pos.x, pos.y - 52, 'ЧИСТИЙ РЕЙС +60!', '#38bdf8');
+      news.push({ text: 'ЧИСТИЙ РЕЙС +60!', color: '#7fd4ff' });
     }
+    addPopupStack(pos.x, pos.y - 16, news);
     checkDuelBeaten();
   }
 
@@ -367,7 +369,7 @@ function updateEffects(dt) {
   }
   for (let i = state.popups.length - 1; i >= 0; i--) {
     const pop = state.popups[i];
-    pop.y -= 28 * dt; pop.life -= dt;
+    pop.y -= POPUP_RISE * dt; pop.life -= dt;
     if (pop.life <= 0) state.popups.splice(i, 1);
   }
 }
@@ -545,7 +547,6 @@ function updateGame(dt) {
 
       const step = brand.speed * getCardFx('speed') * dt;
       shaft.travelAccum += step;
-      shaft.sheaveAngle += dir * step * 4.2;
 
       if (shaft.brandId === 'kone' && Math.random() < 0.78) {
         shaft.trail.push({ y: shaft.y, alpha: 0.62 });
