@@ -79,11 +79,11 @@ function render() {
   const live = state.shafts.filter(isShaftLive);
   for (let f = 1; f <= NUM_FLOORS; f++) drawCorridorLight(f, light, live, now);
   for (const shaft of live) drawShaftLight(shaft, light, now);
-  for (let f = 1; f <= NUM_FLOORS; f++) drawWaiting(f, light, live, now);
+  drawEmergencyLight();
+  for (let f = 1; f <= NUM_FLOORS; f++) drawWaiting(f, light, now);
   for (const shaft of live) drawShaftCab(shaft, now);
   for (const shaft of state.shafts) if (shaft.locked && getShaftW(shaft.index) >= 12) drawShaftPeek(ctx, shaft.index, now, light.theme);
-  drawWalkers(light, live, now);
-  drawEmergencyLight();
+  drawWalkers(light, live);
   drawCatEyes(now);
   drawDragPreview();
   drawEffects();
@@ -106,13 +106,16 @@ function drawCorridorLight(f, light, live, now) {
     ctx.globalAlpha = Math.min(1, k * 1.1); drawCorridorPic(ctx, tintedLight(`floor${f}-side`, color), top, w, h);
   }
   ctx.globalAlpha = 1; ctx.globalCompositeOperation = 'source-over';
+}
 
-  // Номер поверху на табличці: читається за будь-якого світла
-  const pale = light.theme.light && blackoutLevel < 0.5;
-  fillRound(ctx, 7, top + 6, 22, 22, 7, pale ? 'rgba(255,255,255,0.94)' : 'rgba(14,20,46,0.84)');
-  fillRound(ctx, 9, top + 7, 18, 9, 5, pale ? '#ffffff' : 'rgba(255,255,255,0.16)');
-  ctx.font = '800 15px Manrope, sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-  ctx.fillStyle = pale ? '#24375f' : '#ffffff'; ctx.fillText(String(f), 18, top + 17.8);
+// Номер поверху на табличці: читається за будь-якого світла. У тісній черзі табличка маленька, щоб не закрити обличчя
+function drawFloorPlate(f, light, small) {
+  const top = layout.roofH + (NUM_FLOORS - f) * layout.floorH, pale = light.theme.light && blackoutLevel < 0.5;
+  const x = small ? 0 : 7, y = small ? top - 5 : top + 6, w = small ? 12 : 22, h = small ? 14 : 22;
+  fillRound(ctx, x, y, w, h, small ? 5 : 7, pale ? 'rgba(255,255,255,0.94)' : 'rgba(14,20,46,0.9)');
+  if (!small) fillRound(ctx, x + 2, y + 1, 18, 9, 5, pale ? '#ffffff' : 'rgba(255,255,255,0.16)');
+  ctx.font = `800 ${small ? 11 : 15}px Manrope, sans-serif`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+  ctx.fillStyle = pale ? '#24375f' : '#ffffff'; ctx.fillText(String(f), x + w / 2, y + h / 2 + 0.8);
 }
 
 function drawShaftLight(shaft, light, now) {
@@ -186,21 +189,18 @@ function getShadowPower(f, light, lit) {
 // Людина темніша там, де темно: уночі без лампи й у блекаут
 function getPersonTone(f, light) { return Math.round(Math.max(blackoutLevel * 3.4, light.theme.light ? 0 : 2 * (1 - lampLevel[f]))); }
 
-function drawWaiting(f, light, live, now) {
+// Черга - це портрети з номерами. На повен зріст людину видно, коли вона йде
+function drawWaiting(f, light, now) {
   const waiting = state.waitingByFloor[f];
-  if (!waiting.length) return;
-  const { lobbyW } = layout, spacing = Math.min(26, (lobbyW - 44) / waiting.length), lit = getNearestLight(f, live), shadow = getShadowPower(f, light, lit), tone = getPersonTone(f, light);
-  for (let i = waiting.length - 1; i >= 0; i--) {
-    if (state.walkingIds.has(waiting[i].id)) continue;
-    drawPassenger(ctx, lobbyW - 14 - i * spacing, f, waiting[i], now, { tone, lit, shadow });
-  }
-  // Кружечки поверх усіх людей. У тісній черзі стоять у два ряди, щоб було видно кожен номер
-  const tight = spacing < 21, badges = waiting.map((p, i) => ({ p, x: lobbyW - 14 - i * spacing, low: tight && i % 2 === 1 })).filter(b => !state.walkingIds.has(b.p.id)).reverse();
-  for (const { p, x, low } of badges) drawPassengerBadge(ctx, x, getBadgeY(f) + (low ? 14 : 0), p);
-  for (const { p, x, low } of badges) drawPassengerTag(ctx, x, getBadgeY(f) + (low ? 14 : 0), p, tight && !low);
+  if (!waiting.length) { drawFloorPlate(f, light, false); return; }
+  const tile = getQueueTiles(waiting.length), y = layout.roofH + (NUM_FLOORS - f) * layout.floorH + tile.top;
+  const shown = waiting.map((p, i) => ({ p, x: tile.x(i) })).filter(t => !state.walkingIds.has(t.p.id)).reverse();
+  for (const { p, x } of shown) drawPassengerBadge(ctx, x, y, p, tile, now);
+  drawFloorPlate(f, light, tile.tight);
+  for (const { p, x } of shown) drawPassengerTag(ctx, x, y, p, tile);
 }
 
-function drawWalkers(light, live, now) {
+function drawWalkers(light, live) {
   for (const wk of state.walkers) {
     let jumpH = 0;
     if (wk.isBoarding) {
@@ -210,7 +210,7 @@ function drawWalkers(light, live, now) {
     // Хто проходить за чужою шахтою, той напівпрозорий, наче за склом
     const behind = live.some(sh => { const x = getShaftX(sh.index); return wk.x > x + 8 && wk.x < x + getShaftW(sh.index) - 8 && Math.abs(sh.y - wk.floor) > 0.4; });
     const lit = getNearestLight(wk.floor, live);
-    drawPassenger(ctx, wk.x, wk.floor, wk.passenger, now, { isWalking: true, walkPhase: wk.walkPhase, jumpH, alpha: behind ? 0.45 : 1, flip: wk.targetX < wk.startX, tone: getPersonTone(wk.floor, light), lit, shadow: getShadowPower(wk.floor, light, lit) });
+    drawPassenger(ctx, wk.x, wk.floor, wk.passenger, { walkPhase: wk.walkPhase, jumpH, alpha: behind ? 0.45 : 1, flip: wk.targetX < wk.startX, tone: getPersonTone(wk.floor, light), lit, shadow: getShadowPower(wk.floor, light, lit) });
   }
 }
 

@@ -11,6 +11,11 @@ for a in 'manager grandma student courier fashionista builder vip'.split():
         for i,k in enumerate(K): at.paste(Image.open(f'{S}people/{a}-{k}-{l}.png').resize((cw,ch),Image.LANCZOS),(i*cw,0))
         if l=='m': at=Image.merge('RGBA',[*ImageEnhance.Contrast(at.convert('RGB').point(lambda v:min(255,int(255*(v/255)**.9*1.05)))).enhance(1.04).split(),at.getchannel('A')]); at=at.filter(ImageFilter.UnsharpMask(.8,45,1))
         at.save(f'{O}{a}-{"body" if l=="m" else "rim"}.webp',quality=86 if l=='m' else 70,method=6)
+for a in 'manager grandma student courier fashionista builder vip'.split():
+    at=Image.new('RGBA',(96*3,100))  # портрети для черги: спокійний, нервує, злий
+    for i,k in enumerate(('calm','worry','angry')): at.paste(Image.open(f'{S}faces/{a}-{k}.png').resize((96,100),Image.LANCZOS),(i*96,0))
+    at=Image.merge('RGBA',[*ImageEnhance.Contrast(at.convert('RGB').point(lambda v:min(255,int(255*(v/255)**.85*1.06)))).enhance(1.08).split(),at.getchannel('A')]).filter(ImageFilter.UnsharpMask(1,60,1))
+    at.save(f'{O}{a}-face.webp',quality=86,method=6)
 for f in range(1,9):
     for l in('amb','lamp','side','low','high'):
         p=f'{S}rooms/{f}-{l}.png'

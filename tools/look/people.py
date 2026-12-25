@@ -85,11 +85,12 @@ def armpose(kind):
       'foot.L':[(X,-kl*.25)],'foot.R':[(X,-kr*.25)],
       'upperarm01.L':[(Z,-39),(X,24*s)],'upperarm01.R':[(Z,39),(X,-24*s)],'lowerarm01.L':[(X,-4)],'lowerarm01.R':[(X,-4)],'spine03':[(X,3),(Y,5*s)],'head':[(X,-2)]}
 
-def build(arch,kind):
+# face: вираз обличчя для портретів, {ціль моделі: сила}; brow - наскільки зведені брови
+def build(arch,kind,face=None,brow=0):
     global ROOT
     a=A[arch]; _mats.clear()
     ROOT=link(bpy.data.objects.new('root',None))
-    v0=shape(a['t']); P=armpose(kind)
+    v0=shape({**a['t'],**(face or {})}); P=armpose(kind)
     if a.get('item') and kind[:4]=='walk': P['upperarm01.R']=[(Z,40),(X,-6)]; P['lowerarm01.R']=[(X,16)]
     if arch=='grandma':
         P.setdefault('spine03',[]); P['spine03']=P['spine03']+[(X,9)]; P['neck01']=P.get('neck01',[])+[(X,-3)]
@@ -113,8 +114,8 @@ def build(arch,kind):
         mesh('eye'+s,ey,ex,mat('eye',(.90,.88,.85),.15),1)
         c=v0[sorted({i for f in ex for i in f})]; cc=c.mean(0); r=(c[:,0].max()-c[:,0].min())/2
         p=bone('head',(cc[0],cc[1],cc[2]+r*.72)); prim('uv_sphere',mat('iris',(.16,.11,.08),.2),p,(r*.05,)*3)
-        q=[bone('head',(cc[0]+dx*(1 if s=='l' else -1),cc[1]+dy,cc[2]+r*1.18+dz)) for dx,dy,dz in ((-.17,.17,-.02),(0,.235,.0),(.19,.17,-.13))]
-        tube(q,.0042,mat('brow',a.get('hair',a.get('long',(.45,.42,.40))),.9))
+        q=[bone('head',(cc[0]+dx*(1 if s=='l' else -1),cc[1]+dy,cc[2]+r*1.18+dz+(.10 if face else 0))) for dx,dy,dz in ((-.17,.17-.10*brow,-.02),(0,.235-.04*brow,.0),(.19,.17+.05*brow,-.13))]
+        tube(q,.0062 if face else .0042,mat('brow',a.get('hair',a.get('long',(.45,.42,.40))),.9))
     # взуття
     shoe=mat('shoe',a['shoes'],.35 if sum(a['shoes'])<1 else .6)
     ft=(y<anky+.35); mesh('shoes',B(.10),sel(T,ft),shoe,2,solid=.006)

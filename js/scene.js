@@ -39,6 +39,7 @@ const LOOK_BRANDS = ['sovlift', 'huinyan', 'otis', 'schindler', 'kone'];
 const LOOK_FLOORS = [1, 2, 3, 4, 5, 6, 7, 8];
 const LOOK_NAMES = [
   ...Object.keys(ARCHETYPES).map(a => `${a}-body`),
+  ...Object.keys(ARCHETYPES).map(a => `${a}-face`),
   ...LOOK_FLOORS.map(f => `floor${f}-amb`),
   'shaft0', 'shaft1', 'shaft2',
   ...LOOK_BRANDS.flatMap(b => ['in0', 'in1', 'in2', 'frame0', 'frame1', 'frame2', 'door'].map(p => `${b}-${p}`)),
