@@ -420,7 +420,7 @@ def main():
             if page.evaluate('menuLed.scrollWidth > menuLed.clientWidth'): bad.append('табло обрізає напис')
             page.evaluate('openLeaderboard()'); bad += page.evaluate(small, 'leaderboardModal'); page.evaluate('() => { closeLeaderboard(); lsSet(LS_CAREER_SAVE, ""); }')
             page.evaluate('openLeague()'); bad += page.evaluate(small, 'leagueModal')
-            page.evaluate("() => { joinLeague('ABCDEF', 'Програмісти третього під'); openLeague(); }"); bad += page.evaluate(small, 'leagueModal'); page.evaluate('() => { saveLeague(null); closeLeague(); }')
+            page.evaluate("() => { joinLeague('ABCDEF', 'Програмісти третього під'); openLeague(); }"); bad += page.evaluate(small, 'leagueModal'); page.evaluate('() => { lsSet(LS_LEAGUE, ''); closeLeague(); }')
             page.click('#btnStartShift'); page.evaluate('() => { state.coins = 99999; }'); bad += page.evaluate(small, 'hudPanel')
             page.evaluate('() => { startLesson(); updateCoach(0); }'); bad += page.evaluate(small, 'coachCard')
             page.click('#btnShop'); bad += page.evaluate(small, 'shopModal'); page.click('#shopTabUpgrades'); bad += page.evaluate(small, 'shopModal'); page.click('#btnCloseShop')
@@ -1070,12 +1070,13 @@ def main():
         FRI, SUN, MON = '2026-12-25T10:00:00Z', '2026-12-27T10:00:00Z', '2026-12-28T10:00:00Z'
         def play(page, score):
             page.evaluate('() => { state.delivered = 150; state.cleanTrips = 50; }'); finish(page, score); page.evaluate(settle)
-        olia = league_phone(FRI, 'Оля')
+        olia = league_phone(FRI, 'Диспетчер 1234')
         t.check('Ліга: тиждень починається в понеділок, код таблиці не схожий на код зміни дня', olia.evaluate("""() => {
           const mon = getDailyDay(new Date('2026-12-21T10:00:00Z')), codes = Array.from({ length: 300 }, (_, i) => getLeaguePrefix('ABCDEF', mon + i * 7));
           return [0, 1, 6].every(i => getWeekStart(mon + i) === mon) && getWeekStart(mon + 7) === mon + 7 && codes.every(c => /^[A-Z][A-Z0-9]{4}$/.test(c)) && new Set(codes).size === 300; }"""))
         olia.click('#btnStartDaily'); play(olia, 5000)  # зіграно ще до ліги
         olia.click('#btnEndMenu'); olia.wait_for_timeout(450)
+        olia.fill('#nicknameInput', 'Оля')  # нікнейм змінено вже після гри
         olia.click('#btnStartLeague'); olia.touchscreen.tap(180, 600)
         t.check('Ліга: другий дотик подвійного не створює її', olia.evaluate('loadLeague() === null'))
         olia.wait_for_timeout(450); olia.fill('#leagueNameInput', "Під'їзд <b>№2</b>"); olia.click('#btnLeagueCreate'); olia.evaluate(settle)
@@ -1099,7 +1100,7 @@ def main():
         t.check('Ліга: записи мають вигляд, який приймають правила бази', all(re.fullmatch(r'L[A-Za-z0-9]{19}', k) for k in puts) and all(re.fullmatch('[A-Z0-9]{6}', r['seed']) and r['mode'] == 'shift' for k, r in league_db.items() if k[0] == 'L'))
         t.check('Ліга: код ліги в базу не потрапляє', link[6:12] not in json.dumps(league_db))
         rows = olia.evaluate("async () => (await LeaderboardService.fetchRecords('shift')).map(r => [r.nickname, r.score, r.seed])")
-        t.check('Ліга: її записів немає у спільній таблиці лідерів', all(r[1] > 0 and r[2][0] != 'L' and re.fullmatch('[0-9]{6}|[A-Z0-9]{4}', r[2]) for r in rows), str(rows))
+        t.check('Ліга: її записів немає у спільній таблиці лідерів', all(r[1] > 0 and re.fullmatch('[0-9]{6}|[A-Z0-9]{4}', r[2]) for r in rows), str(rows))
         best = olia.evaluate("""() => { const w = getWeekStart(), p = 'QABCD', data = {};
           [100, 200, 300, 400, 500, 600, 700].forEach((score, i) => { data['Laaaaaaaaa' + '000000000' + i] = { nickname: 'А', mode: 'shift', seed: p + (i + 1), score, delivered: 90, cleanTrips: 1, day: 1, bestLift: '', ts: i }; });
           data.Lzzzzzzzzz0000000000 = { nickname: 'Б', mode: 'shift', seed: p + 1, score: 99999, delivered: 1, cleanTrips: 0, day: 1, bestLift: '', ts: 1 };
@@ -1116,8 +1117,32 @@ def main():
         t.check("Ліга: без зв'язку звіт обіцяє надіслати результат пізніше", 'щойно буде' in olia.inner_text('#endLeague'), olia.inner_text('#endLeague'))
         olia.unroute('https://lifter.test/**'); olia.route('https://lifter.test/**', league_cloud); olia.evaluate(settle)
         t.check("Ліга: результат без зв'язку надходить згодом", sum(r['score'] == 3000 for k, r in league_db.items() if k[0] == 'L') == 1)
+        olia.unroute('https://lifter.test/**'); olia.route('https://lifter.test/**', lambda r: r.fulfill(status=401, json={}, headers=cors) if r.request.method != 'OPTIONS' else league_cloud(r))
+        olia.click('#btnReplaySameSeed'); play(olia, 4000)
+        olia.unroute('https://lifter.test/**'); olia.route('https://lifter.test/**', league_cloud); olia.evaluate(settle)
+        t.check('Ліга: після відмови бази результат не губиться', sum(r['score'] == 4000 for k, r in league_db.items() if k[0] == 'L') == 1)
+        olia.evaluate("() => { returnToMenu(); state.gameOver = false; startDailyShift(); state.dailyDay -= 1; }"); play(olia, 2000)
+        olia.wait_for_timeout(100)
+        t.check('Ліга: зміна, дограна після півночі неділі, йде в минулий тиждень', 'минулий тиждень' in olia.inner_text('#endLeague') and olia.evaluate("getLeagueRows(loadLeague(), getWeekStart() - 7).find(r => r.nick === 'Оля').days[6]") == 2000, olia.inner_text('#endLeague'))
+        at(oleh, MON); oleh.fill('#nicknameInput', 'Олежик'); oleh.evaluate('openLeague()'); oleh.evaluate(settle); oleh.wait_for_timeout(100); text = oleh.inner_text('#leagueList')
+        t.check('Ліга: переможця з новим нікнеймом гра впізнає', '★ Олежик (ти)' in text and 'не заходили' not in text, text)
+        twin = league_phone(MON, 'олежик', link); twin.click('#btnStartDaily'); play(twin, 12345); twin.click('#btnEndLb'); twin.evaluate(settle); twin.wait_for_timeout(100); text = twin.inner_text('#leagueList')
+        t.check('Ліга: про двох гравців з одним нікнеймом є попередження', 'з двох пристроїв' in text and text.lower().count('олежик') == 2, text)
+        crowd = '''() => { const w = getWeekStart(), l = loadLeague(), days = [15432, 0, 0, 0, 0, 0, 0];
+          for (const week of [w, w - 7]) leagueWeeks[getLeaguePrefix(l.code, week)] = { at: performance.now(), rows: Array.from({ length: 15 }, (_, i) => ({ nick: `Гравець номер ${i}`, tags: [i ? `t${i}` : l.tag], days: i % 2 ? days : [0, ...days.slice(0, 6)], total: 65432 })) };
+          renderLeagueTable(l, true); const list = document.getElementById('leagueList').getBoundingClientRect(), bad = [];
+          for (const row of document.querySelectorAll('#leagueList .lb-row')) { const a = row.querySelector('.league-days').getBoundingClientRect(), b = row.querySelector('.lb-score').getBoundingClientRect(); if (a.right > b.left || b.right > innerWidth) bad.push('рахунок накладається'); }
+          const last = document.getElementById('btnLeagueLeave'); last.scrollIntoView(); const r = last.getBoundingClientRect(); if (r.bottom > innerHeight + 9 || r.top < 0) bad.push('вихід не видно');
+          if (list.height < 110) bad.push(`список ${Math.round(list.height)}`); return [...new Set(bad)]; }'''
+        tight = []
+        for w, h in ((360, 560), (360, 640), (390, 844), (412, 915), (740, 360), (667, 375), (1280, 720)):
+            twin.set_viewport_size({'width': w, 'height': h}); tight += [f'{w}×{h}: {b}' for b in twin.evaluate(crowd)]
+            if shots: twin.screenshot(path=str(shots / f'9-league-{w}x{h}.png'))
+        t.check('Ліга: таблицю з 15 гравцями видно на всіх екранах', not tight, '; '.join(tight))
         olia.evaluate('() => { returnToMenu(); openLeague(); }'); olia.wait_for_timeout(450)
         olia.click('#btnLeagueLeave'); asked_first = olia.evaluate('Boolean(loadLeague())'); olia.wait_for_timeout(450); olia.click('#btnLeagueLeave')
+        tag = olia.evaluate('readLeague().tag'); olia.evaluate("joinLeague(readLeague().code, 'Знову')")
+        t.check('Ліга: хто повернувся, лишається тим самим гравцем', olia.evaluate('loadLeague().tag') == tag); olia.evaluate('saveLeague({ ...loadLeague(), left: true })')
         t.check('Ліга: вихід перепитує', asked_first and olia.evaluate('loadLeague() === null') and not olia.is_visible('#leagueModal'))
         for bad_hash in ('#liga=', '#liga=AB', '#liga=ABCDEF&name=%E0%A4%A', '#liga=ABCDEF&name=' + 'Я' * 200):
             olia.goto('about:blank'); olia.goto(url + bad_hash, wait_until='load')

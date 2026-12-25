@@ -295,6 +295,7 @@ function endGame() {
   lastEndSummary.quote = pickProtocolQuote(lastEndSummary);
 
   const endScoreSnapshot = state.score;
+  if (state.dailyDay) recordLeagueDay(state.dailyDay, { score: state.score, bestLift: bestTierBrand.name, delivered: state.delivered, cleanTrips: state.cleanTrips });
   // Рекорд читаємо до запису цього результату, інакше порівнювали б його із самим собою
   const ownBest = getOwnBest(state.mode, playerNickname);
   document.getElementById('endNewRecord').classList.toggle('hidden', endScoreSnapshot <= (ownBest || 0));

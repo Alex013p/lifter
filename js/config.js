@@ -26,6 +26,7 @@ const LS_OWN_HASH = 'liftrush_own_hash_v6'; // код останньої вла�
 const LS_DAILY = 'liftrush_daily_v6'; // зміна дня: останній день, рекорд за нього, дні поспіль
 const LS_ALBUM = 'liftrush_album_v1'; // альбом мешканців: чиї фото вже є й скільки разів кого возили
 const LS_LEAGUE = 'liftrush_league_v1'; // ліга під'їзду: її код і назва, мітка гравця, що вже надіслано
+const LS_LEAGUE_DAYS = 'liftrush_league_days_v1'; // найкращий результат кожної зміни дня за два тижні
 const LS_MUTE = 'liftrush_mute_v6';
 const LS_MUSIC = 'liftrush_music_v6'; // '0' - гравець вимкнув лише музику
 

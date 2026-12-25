@@ -354,7 +354,8 @@ body:not(.sky-light) #hudPanel { --metal-hi: #a9afba; --metal: #858c99; --metal-
 .league-winner b { color: var(--stamp); font-weight: 800; }
 .league-winner span { font-weight: 800; font-size: 16px; }
 .league-days { display: flex; align-items: center; gap: 8px; white-space: nowrap; }
-.league-days .lamps { gap: 3px; }
+.league-days .lamps { flex: none; gap: 3px; }
+.league-days > :last-child { overflow: hidden; text-overflow: ellipsis; }
 .league-days .lamps i { width: 9px; height: 9px; background: #3a2a20; border-color: #7a5c46; }
 .league-days .lamps i.is-on { background: var(--amber); }
 .league-star { color: #ffd34d; }
@@ -363,6 +364,10 @@ body:not(.sky-light) #hudPanel { --metal-hi: #a9afba; --metal: #858c99; --metal-
 .league-about { margin-bottom: 12px; padding: 12px 14px; font-weight: 600; font-size: 15px; line-height: 1.35; }
 .league-about p + p { margin-top: 6px; }
 #btnLeagueLeave { margin: 2px auto -8px; }
+@media (max-height: 700px) { /* невисокий екран: прокручується все вікно, а не щілина зі списком */
+  .league-inside { overflow-y: auto; }
+  .league-inside .scroll-area { flex: none; overflow: visible; }
+}
 
 /* ---------- Звіт ---------- */
 .report { padding: 14px 14px 10px; }

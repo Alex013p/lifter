@@ -10,7 +10,6 @@ const LEAGUE_NAME_MAX = 24;
 const LEAGUE_BEST_DAYS = 5;        // скільки найкращих днів тижня йде в залік
 const LEAGUE_FETCH_LIMIT = 1000;
 const LEAGUE_PAUSE_MS = 60000;     // меню питає базу не частіше
-const LEAGUE_LATE_MS = 15 * 60000; // зміну почато до півночі, а дограно після неї
 const LEAGUE_CHARS = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
 const LEAGUE_ID_CHARS = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789';
 
@@ -37,19 +36,25 @@ function cleanLeagueName(name) {
   return String(name || '').replace(/[\s\p{C}]+/gu, ' ').trim().slice(0, LEAGUE_NAME_MAX).trim() || LEAGUE_NAME;
 }
 
-// { code, name, tag, from: тиждень вступу, here: 'тиждень:нікнейм', sent: { день: рахунок }, seen: переглянутий підсумок тижня }
-function loadLeague() {
+// { code, name, tag, from: тиждень вступу, here: 'тиждень:нікнейм', sent: { день: рахунок }, seen: переглянутий підсумок тижня, left: гравець вийшов }
+function readLeague() {
   try {
     const l = JSON.parse(lsGet(LS_LEAGUE, ''));
     if (!l || !/^[A-Z0-9]{6}$/.test(l.code) || !/^[A-Za-z0-9]{9}$/.test(l.tag) || !Number.isFinite(l.from)) return null;
     return { ...l, name: cleanLeagueName(l.name), sent: l.sent || {} };
   } catch { return null; }
 }
-function saveLeague(league) { lsSet(LS_LEAGUE, league ? JSON.stringify(league) : ''); }
+function loadLeague() {
+  const league = readLeague();
+  return league && !league.left ? league : null;
+}
+function saveLeague(league) { lsSet(LS_LEAGUE, JSON.stringify(league)); }
 
+// Хто повертається до тієї самої ліги, лишається тим самим гравцем, навіть під іншим нікнеймом
 function joinLeague(code, name) {
-  const from = getWeekStart();
-  saveLeague({ code, name: cleanLeagueName(name), tag: randomChars(LEAGUE_ID_CHARS, 9), from, here: '', sent: {}, seen: from });
+  const from = getWeekStart(), old = readLeague();
+  const mine = old && old.code === code ? old : { code, tag: randomChars(LEAGUE_ID_CHARS, 9), from, sent: {}, seen: from };
+  saveLeague({ ...mine, name: cleanLeagueName(name), here: '', left: false });
   leagueWeeks = {};
   setLeagueInvite(null);
 }
@@ -90,16 +95,29 @@ function shareLeague() {
 }
 
 // ---------- Надсилання ----------
-// Найкращий власний результат зміни дня, зіграної саме того дня
-function getOwnDailyRecord(day) {
-  const nick = playerNickname.trim().toLowerCase(), code = getDailyCode(day);
-  return LeaderboardService.getLocal()
-    .filter(r => r.mode === 'shift' && r.seed === code && r.score > 0 && r.nickname.toLowerCase() === nick && LeaderboardService.isRealistic(r)
-      && [r.ts, r.ts - LEAGUE_LATE_MS].some(ts => getDailyDay(new Date(ts)) === day))
-    .reduce((a, r) => (a && a.score >= r.score ? a : r), null);
+// Найкращий результат кожної зміни дня за два тижні: { день: { score, bestLift, delivered, cleanTrips } }.
+// Записуємо й без ліги: вступити можна посеред тижня, а нікнейм - змінити вже після гри
+function loadLeagueDays() {
+  try {
+    const days = JSON.parse(lsGet(LS_LEAGUE_DAYS, ''));
+    return days && typeof days === 'object' ? days : {};
+  } catch { return {}; }
+}
+function isLeagueDay(rec) { return Boolean(rec) && rec.score > 0 && LeaderboardService.isRealistic({ ...rec, day: 1 }); }
+function recordLeagueDay(day, { score, bestLift, delivered, cleanTrips }) {
+  const days = loadLeagueDays(), rec = { score, bestLift, delivered, cleanTrips };
+  if (!isLeagueDay(rec) || (isLeagueDay(days[day]) && days[day].score >= score)) return;
+  const kept = Object.entries({ ...days, [day]: rec }).filter(([d]) => d >= getWeekStart(day) - 7);
+  lsSet(LS_LEAGUE_DAYS, JSON.stringify(Object.fromEntries(kept)));
+}
+function getLeagueDay(day) {
+  const saved = loadLeagueDays()[day], daily = loadDaily();
+  // Зігране сьогодні ще до появи ліги є лише в таблиці на телефоні
+  const older = daily && daily.day === day ? LeaderboardService.getLocal().find(r => r.mode === 'shift' && r.seed === getDailyCode(day) && r.score === daily.best) : null;
+  return [saved, older].filter(isLeagueDay).sort((a, b) => b.score - a.score)[0] || null;
 }
 
-// true - запис прийнято або його відхилили правила, і вдруге пробувати немає сенсу
+// 'sent' - прийнято, 'refused' - база відмовила саме цьому запису, 'offline' - немає зв'язку або база перевантажена
 async function putLeagueRecord(league, weekStart, slot, rec) {
   const seed = getLeaguePrefix(league.code, weekStart) + slot;
   const { score, bestLift, delivered, cleanTrips } = rec;
@@ -109,8 +127,8 @@ async function putLeagueRecord(league, weekStart, slot, rec) {
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ nickname: playerNickname.trim().slice(0, 16), mode: 'shift', seed, score, bestLift, delivered, cleanTrips, day: 1, ts: { '.sv': 'timestamp' } })
     });
-    return res.status !== 429 && res.status < 500;
-  } catch { return false; }
+    return res.ok ? 'sent' : res.status === 429 || res.status >= 500 ? 'offline' : 'refused';
+  } catch { return 'offline'; }
 }
 
 function markLeagueStale(league, weekStart) {
@@ -118,7 +136,8 @@ function markLeagueStale(league, weekStart) {
   if (saved) saved.at = -Infinity;
 }
 
-// Надсилає все, чого ліга ще не бачила: «гравець тут» раз на тиждень і рахунки цього й минулого тижня
+// Надсилає все, чого ліга ще не бачила: «гравець тут» раз на тиждень і рахунки цього й минулого тижня.
+// Відхилене не позначаємо надісланим: воно піде наступного разу, а решту не затримує
 async function sendLeague() {
   const league = loadLeague();
   if (!league || !LeaderboardService.isCloud || !playerNickname) return;
@@ -132,19 +151,19 @@ async function sendLeague() {
   };
   const here = `${week}:${playerNickname}`;
   if (league.here !== here) {
-    if (!await putLeagueRecord(league, week, 0, { score: 0, bestLift: '', delivered: 0, cleanTrips: 0 })) return;
-    if (!remember(l => { l.here = here; markLeagueStale(l, week); })) return;
+    const answer = await putLeagueRecord(league, week, 0, { score: 0, bestLift: '', delivered: 0, cleanTrips: 0 });
+    if (answer === 'offline') return;
+    if (answer === 'sent' && !remember(l => { l.here = here; markLeagueStale(l, week); })) return;
   }
   for (let day = Math.max(league.from, week - 7); day <= today; day++) {
-    const rec = getOwnDailyRecord(day);
+    const rec = getLeagueDay(day);
     if (!rec || rec.score <= (league.sent[day] || 0)) continue;
-    const start = getWeekStart(day);
-    if (!await putLeagueRecord(league, start, day - start + 1, rec)) return;
-    const saved = remember(l => {
+    const start = getWeekStart(day), answer = await putLeagueRecord(league, start, day - start + 1, rec);
+    if (answer === 'offline') return;
+    if (answer === 'sent' && !remember(l => {
       l.sent = Object.fromEntries(Object.entries({ ...l.sent, [day]: rec.score }).filter(([d]) => d >= week - 7));
       markLeagueStale(l, start);
-    });
-    if (!saved) return;
+    })) return;
   }
 }
 function syncLeague() {
@@ -213,6 +232,7 @@ function getLeagueWinners(league) {
 }
 
 function isLeagueMe(league, row) { return row.tags.includes(league.tag); }
+function isSamePlayer(a, b) { return a.nick.toLowerCase() === b.nick.toLowerCase() || a.tags.some(t => b.tags.includes(t)); }
 
 function getLeaguePlace(league) {
   const rows = getLeagueRows(league, getWeekStart());
@@ -249,11 +269,13 @@ async function renderEndLeague() {
   document.getElementById('btnEndLb').textContent = counts ? 'Ліга' : 'Лідери';
   el.classList.toggle('hidden', !counts);
   if (!counts) return;
-  el.textContent = 'Результат пішов у лігу';
-  const ok = await loadLeagueTable(0);
-  if (state !== played) return;
-  const place = ok ? getLeaguePlace(league) : '';
-  el.textContent = place ? `Ліга: ${place[0].toLowerCase()}${place.slice(1)}` : 'Результат піде в лігу, щойно буде зв\'язок';
+  el.textContent = 'Надсилаємо результат у лігу...';
+  const day = state.dailyDay, ok = await loadLeagueTable(0), now = loadLeague();
+  if (state !== played || !now) return;
+  const rec = getLeagueDay(day), place = getLeaguePlace(now);
+  el.textContent = rec && rec.score > (now.sent[day] || 0) ? "Результат піде в лігу, щойно буде зв'язок"
+    : getWeekStart(day) !== getWeekStart() ? 'Ліга: зараховано за минулий тиждень'
+    : ok && place ? `Ліга: ${place[0].toLowerCase()}${place.slice(1)}` : 'Результат уже в лізі';
 }
 
 // ---------- Вікно ----------
@@ -264,6 +286,7 @@ function openLeague() {
   document.getElementById('leagueModal').classList.remove('hidden');
   windowTapAt = performance.now();
   renderLeagueModal();
+  for (const id of ['leagueInside', 'leagueList']) document.getElementById(id).scrollTop = 0;
 }
 function closeLeague() {
   leagueRenderId++;
@@ -280,13 +303,13 @@ function resetLeagueLeave() {
 function renderLeagueRow(league, row, i, rows, weekDay, winners) {
   const me = isLeagueMe(league, row), today = row.days[weekDay];
   const lamps = row.days.map(s => `<i class="${s ? 'is-on' : ''}"></i>`).join('');
-  const star = winners.some(w => w.nick.toLowerCase() === row.nick.toLowerCase()) ? '<span class="league-star" title="Диспетчер минулого тижня">★</span> ' : '';
+  const star = winners.some(w => isSamePlayer(w, row)) ? '<span class="league-star" title="Диспетчер минулого тижня">★</span> ' : '';
   return `
     <div class="lb-row ${me ? 'is-me' : ''}">
       <span class="lb-place">${row.total ? rows.findIndex(r => r.total === row.total) + 1 : '-'}</span>
       <div class="min-w-0 flex-1">
         <div class="lb-nick truncate">${star}${escapeHtml(row.nick)}${me ? ' (ти)' : ''}</div>
-        <div class="lb-info league-days"><span class="lamps" aria-hidden="true">${lamps}</span><span>${today ? `сьогодні ${today}` : 'сьогодні ще без очок'}</span></div>
+        <div class="lb-info league-days"><span class="lamps" aria-hidden="true">${lamps}</span><span>сьогодні ${today}</span></div>
       </div>
       <span class="lb-score">${row.total}</span>
     </div>`;
@@ -304,12 +327,13 @@ function renderLeagueTable(league, ok) {
     listEl.innerHTML = `<div class="lb-note">${ok === null ? 'Завантаження таблиці...' : 'Ліга зараз недоступна. Твої очки збережено, вони потраплять у таблицю, щойно буде зв\'язок.'}</div>`;
     return;
   }
-  const here = new Set(rows.map(r => r.nick.toLowerCase()));
-  const away = (getLeagueRows(league, week - 7) || []).filter(r => !here.has(r.nick.toLowerCase())).map(r => r.nick);
+  const me = rows.find(r => isLeagueMe(league, r));
+  const away = (getLeagueRows(league, week - 7) || []).filter(r => !rows.some(now => isSamePlayer(now, r))).map(r => r.nick);
   const notes = [
-    ...(ok === false ? ["Немає зв'язку, таблиця може бути застаріла."] : []),
+    ...(ok === false ? ["Немає зв'язку, таблиця може бути застарілою."] : []),
     ...(rows.length < 2 && !away.length ? ['Поки що ти тут без суперників. Поклич друзів!'] : []),
     ...(away.length ? [`Цього тижня ще не заходили: ${away.join(', ')}`] : []),
+    ...(me && me.tags.length > 1 ? [`Під нікнеймом «${me.nick}» у лізі грають із двох пристроїв, і це один рядок. Якщо це не ти, зміни нікнейм у меню.`] : []),
     ...(/^Диспетчер \d{4}$/.test(playerNickname) ? [`Друзі бачать тебе як «${playerNickname}». Нікнейм можна змінити в меню.`] : [])
   ];
   listEl.innerHTML = rows.map((r, i) => renderLeagueRow(league, r, i, rows, weekDay, winners)).join('') + notes.map(n => `<div class="lb-note league-note">${escapeHtml(n)}</div>`).join('');
@@ -341,9 +365,10 @@ function leaveLeague() {
     document.getElementById('btnLeagueLeave').textContent = 'Точно вийти?';
     return;
   }
-  saveLeague(null);
+  saveLeague({ ...loadLeague(), left: true });
   leagueWeeks = {};
   closeLeague();
+  if (state && state.gameOver) renderEndLeague();
   showToast('Ти вже не в лізі');
 }
 
