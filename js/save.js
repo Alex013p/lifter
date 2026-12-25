@@ -70,7 +70,7 @@ function resetCareerAsk(hide) {
   clearTimeout(careerResetTimer);
   btn.classList.toggle('hidden', hide);
   btn.classList.remove('is-asking');
-  btn.textContent = incomingChallenge ? 'Почати виклик заново' : "Почати кар'єру заново";
+  btn.textContent = getCareerStartPlan().challenge ? 'Почати виклик заново' : "Почати кар'єру заново";
 }
 function confirmCareerReset() {
   // Рахуємо від останнього дотику, а не від першого: швидка серія, хоч яка довга, нічого не стирає

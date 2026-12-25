@@ -481,6 +481,15 @@ def main():
         page.wait_for_timeout(450); page.tap('#btnStartCareer')
         t.check('Стерта кар’єра починається з дня 1', page.inner_text('#btnModeGo') == 'Їдемо' and 'дня 1' in page.inner_text('#modeLed').lower() and not page.is_visible('#btnResetCareerSave'))
 
+        bad = []
+        for hash_, label, gone, kept in (('#shift=WXYZ&beat=Олег:900', "Почати кар'єру заново", 'main', 'challenge'), ('#career=WXYZ&beat=Олег:900', 'Почати виклик заново', 'challenge', 'main')):
+            page = new_page(); open_game(page, hash_)
+            page.evaluate('''() => { for (const k of [LS_CAREER_SAVE, LS_CAREER_CHALLENGE_SAVE]) lsSet(k, JSON.stringify({ seed: 'WXYZ', day: 6, hearts: 3, coins: 1, score: 1, shafts: [] })); refreshMenu(); }''')
+            page.tap('#btnStartCareer'); text = page.inner_text('#btnResetCareerSave')
+            page.click('#btnResetCareerSave'); page.wait_for_timeout(600); page.click('#btnResetCareerSave')
+            if text != label or page.evaluate('s => loadCareerSave(s)', gone) or not page.evaluate('s => loadCareerSave(s)', kept): bad.append(f'{hash_[:7]}: {text}')
+        t.check('Напис на кнопці каже, що саме зітреться: власна кар’єра чи виклик', not bad, ', '.join(bad))
+
         # --- «Спринт» і «Кар'єра» спершу пояснюють режим, гру починає лише «Їдемо»
         bad = []
         for button, mode, word in (('#btnStartShift', 'shift', '3 хвилини'), ('#btnStartCareer', 'career', 'Прогрес зберігається')):
