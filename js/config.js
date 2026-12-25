@@ -1,7 +1,7 @@
 // =========================================================================
 // 0. CLOUD LEADERBOARD CONFIG (Optional Firebase Realtime DB REST URL)
 // =========================================================================
-const GAME_VERSION = '7.16.0';
+const GAME_VERSION = '7.17.0';
 const PUBLIC_URL = 'https://alex013p.github.io/lifter/';
 // Адреса не секретна: базу захищають правила docs/firebase.rules.json.
 // На своєму комп'ютері рейтинг вимкнено, щоб перевірки не засмічували таблицю гравців.
@@ -31,6 +31,7 @@ const LS_STATS = 'liftrush_stats_v6'; // що лічильник гравців 
 const LS_ALBUM = 'liftrush_album_v1'; // альбом мешканців: чиї фото вже є й скільки разів кого возили
 const LS_LEAGUE = 'liftrush_league_v1'; // ліга під'їзду: її код і назва, мітка гравця, що вже надіслано
 const LS_LEAGUE_DAYS = 'liftrush_league_days_v1'; // найкращий результат кожної зміни дня за два тижні
+const LS_PLAYED = 'liftrush_played_v1'; // хоч одну гру дограно: замість меню новачка відкрито повне
 const LS_MUTE = 'liftrush_mute_v6';
 const LS_MUSIC = 'liftrush_music_v6'; // '0' - гравець вимкнув лише музику
 

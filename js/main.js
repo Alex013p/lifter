@@ -140,7 +140,7 @@ function loop(ts) {
 
 document.getElementById('nicknameInput').addEventListener('input', () => { if (readNickname()) showNicknameError(false); });
 // Готовий нікнейм новачка виділяємо цілком: перша ж літера замінить його
-document.getElementById('nicknameInput').addEventListener('focus', e => { if (!playerNickname) e.target.select(); });
+document.getElementById('nicknameInput').addEventListener('focus', e => { if (isReadyNickname(e.target.value)) e.target.select(); });
 
 // Boot
 document.getElementById('nicknameInput').value = playerNickname || suggestNickname();

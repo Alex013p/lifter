@@ -409,6 +409,7 @@ function updateGame(dt) {
         commitCareerCheckpoint();
         saveCareerProgress();
         countShiftEnd();
+        hasPlayed = true; // повне меню відкрито, див. isNewcomer
         sfx.fanfare();
         offerDayCards({ day: state.day - 1, healed });
         return;

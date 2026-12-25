@@ -228,9 +228,13 @@ body:not(.sky-light) :is(#hudPanel, #liftBar) { --metal-hi: #a9afba; --metal: #8
 .badge:focus-within { border-color: #1f6feb; }
 @keyframes nickShake { 0%, 100% { transform: translateX(0); } 25% { transform: translateX(-5px); } 75% { transform: translateX(5px); } }
 .badge.nick-missing { border-color: #c0271d; animation: nickShake 0.16s ease-in-out 2; }
+/* Перша гра: лише «Їдемо». Поле нікнейма з'явиться, тільки якщо без нього гра не починається */
+.is-first :is(.menu-album, .league-plate, .dial-side, #btnStartLb, .badge:not(.nick-missing)) { display: none; }
+.is-first .menu-dial { grid-template-columns: 142px; }
 @media (max-height: 720px) {
   .menu-console { padding-top: 10px; }
   .menu-dial { grid-template-columns: 78px 124px 78px; margin: 12px 0 8px; }
+  .is-first .menu-dial { grid-template-columns: 124px; }
   .dial-side { padding-top: 16px; }
   .dial-side .link { margin-bottom: -14px; }
   .dial-side .key-round { font-size: 14px; }
@@ -263,6 +267,7 @@ body:not(.sky-light) :is(#hudPanel, #liftBar) { --metal-hi: #a9afba; --metal: #8
   .menu-title h1 { font-size: 27px; }
   .menu-dial { gap: 8px; }
   .menu-console { grid-column: 2; grid-row: 1 / 3; align-self: stretch; overflow-y: auto; border-radius: 0; }
+  .is-first .menu-console { display: flex; flex-direction: column; justify-content: center; }
 }
 @media (max-height: 460px) {
   .window:not(.window-center) { align-items: center; }
