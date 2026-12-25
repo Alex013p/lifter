@@ -88,7 +88,7 @@ RUN = """({seconds, fps, active, card = 0}) => {
 COVERED = """(mode) => {
   state.coins = 12400; state.score = 12400; state.combo = 5; state.comboTimer = 6; updateHUD(true);
   startOsbbEvent({ ...OSBB_EVENTS[2], startsAt: state.timeElapsed, endsAt: state.timeElapsed + 15 });
-  const ids = ['hudCashPill', 'hudScorePill', 'hudTimePill', 'btnShop', 'btnHelp', 'btnMute', 'btnPause', 'infoStripTitle', 'infoStripRight'];
+  const ids = ['hudCashPill', 'hudScorePill', 'hudTimePill', 'btnPause', 'infoStripTitle', 'infoStripRight'];
   if (mode === 'Career') ids.push('hudHeartsPill');
   const box = ids.map(id => [id, document.getElementById(id).getBoundingClientRect()]);
   const bad = [];
@@ -313,8 +313,8 @@ def main():
         page.evaluate("""() => { const s = state.shafts[0]; s.state = 'idle'; s.queue = []; s.y = 3; state.waitingByFloor[3] = [{ id: 9999, arch: 'manager', fromFloor: 3, toFloor: 5, patience: 20, maxPatience: 27, bobPhase: 0 }]; }""")
         page.touchscreen.tap(*page.evaluate('() => { const r = canvas.getBoundingClientRect(), c = getCabCenter(0, 3); return [r.left + c.x, r.top + c.y]; }'))
         t.check('Дотик до кабіни, що стоїть, відчиняє двері', page.evaluate('state.shafts[0].passengers.some(p => p.id === 9999)'))
-        page.click('#btnHelp'); page.click('#btnHelpLesson')
-        t.check('Урок можна пройти ще раз зі шпаргалки', page.evaluate('Boolean(coach.lesson) && !state.paused'))
+        page.click('#btnPause'); page.click('#btnHelp'); page.click('#btnHelpLesson')
+        t.check('Урок можна пройти ще раз зі шпаргалки', page.evaluate('Boolean(coach.lesson) && !state.paused') and not page.is_visible('#pauseOverlay'))
         page.evaluate("() => { state.shafts[0].state = 'idle'; state.shafts[0].queue = []; state.shafts[0].passengers = []; state.coins = 1000; for (let i = 0; i < 60; i++) window.__frame(window.__ts += 1000 / 60); }")
         held = page.evaluate('lessonHoldsTime()'); tap(1, 4)
         page.evaluate('() => { for (let i = 0; i < 60; i++) window.__frame(window.__ts += 1000 / 60); }')
@@ -699,6 +699,7 @@ def main():
                 [r['score'] for r in cloud['shift'].values() if r['nickname'] == 'Богдан'] == [2000], str(cloud['shift']))
 
         # --- Вигляд і швидкодія зі справжнім циклом анімації
+        for old in list(browser.contexts): old.close()  # забуті сторінки теж малюють і псують замір
         page = new_page(manual=False); open_game(page, '#shift=ABCD')
         page.evaluate('document.fonts.ready')
         if shots: page.wait_for_timeout(700); page.screenshot(path=str(shots / '1-menu.png'))
@@ -707,8 +708,13 @@ def main():
           for (let i = 0; i < 60 * 24; i++) { if (i % 70 === 0) for (const s of state.shafts) if (s.state === 'idle' && !s.queue.length) {
             const next = s.passengers[0] ? s.passengers[0].toFloor : state.waitingByFloor.findIndex(q => q.length > 0); if (next > 0) dispatchShaftToFloor(s.index, next); }
             updateGame(1 / 60); } }""")
-        ms = page.evaluate('() => { const a = performance.now(); for (let i = 0; i < 120; i++) render(); return (performance.now() - a) / 120; }')
-        t.check(f'Малювання кадру вкладається у 8 мс ({ms:.1f} мс)', ms < 8)
+        # Міряємо справжні кадри гри. Якщо малювати їх поспіль без пауз, черга відеокарти переповнюється, чого в грі не буває
+        ms, fps = page.evaluate("""() => new Promise(done => {
+          const draw = render, from = performance.now(); let spent = 0, frames = 0;
+          render = () => { const a = performance.now(); draw(); spent += performance.now() - a; frames++; };
+          const tick = () => { const t = performance.now() - from; if (t < 2500) return requestAnimationFrame(tick); render = draw; done([spent / frames, frames / t * 1000]); };
+          requestAnimationFrame(tick); })""")
+        t.check(f'Малювання кадру вкладається у 8 мс ({ms:.1f} мс), гра йде плавно ({fps:.0f} кадрів/с)', ms < 8 and fps > 30)  # у пісочниці немає відеокарти
         if shots:
             page.wait_for_timeout(250); page.screenshot(path=str(shots / '2-game.png'))
             page.evaluate('() => { state.coins = 900; }'); page.click('#btnShop'); page.wait_for_timeout(300)
@@ -753,7 +759,7 @@ def main():
                 if (el.scrollWidth > el.clientWidth + 1) bad.push(`смуга: ${el.textContent} ${el.scrollWidth}>${el.clientWidth}`);
                 state.duel = { nick: 'Оля', score: 12000 }; updateInfoStrip();
                 const label = document.getElementById('duelCardLabel'), r = label.getBoundingClientRect(), box = document.getElementById('infoStripInner').getBoundingClientRect();
-                const title = document.getElementById('infoStripTitle').getBoundingClientRect(), stats = document.getElementById('infoStripStats').getBoundingClientRect();
+                const title = document.getElementById('infoStripTitle').getBoundingClientRect(), stats = document.getElementById('hudHeartsPill').getBoundingClientRect();
                 if (label.scrollWidth > label.clientWidth + 1 || r.left < title.right || r.right > stats.left || r.top < box.top || r.bottom > box.bottom) bad.push(`дуель: ${label.textContent} ${label.scrollWidth}>${label.clientWidth}`);
                 state.duel = null;
               }
@@ -772,6 +778,8 @@ def main():
                 page = new_page(viewport=vp); open_game(page); page.click(f'#btnStart{mode}')
                 page.evaluate('document.fonts.ready'); page.wait_for_timeout(200)
                 covered += page.evaluate(COVERED, mode)
+                covered += page.evaluate('''() => { state.activeEvent = null; const el = document.getElementById('infoStripTitle');
+                  return SHIFT_PHASES.filter(p => { state.timeElapsed = p.end - 1; updateInfoStrip(); return el.scrollWidth > el.clientWidth; }).map(p => 'назву обрізано: ' + p.name); }''')
                 page.context.close()
             t.check(f'Гроші, рахунок, час, серця й кнопки видно повністю ({vp["width"]}×{vp["height"]})', not covered, ', '.join(covered))
         browser.close()

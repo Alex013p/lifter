@@ -1,0 +1,31 @@
+"""Збирає прораховані картинки у файли гри: img/look/*.webp"""
+from PIL import Image, ImageFilter, ImageEnhance
+import os, glob, sys
+from paths import WORK, ROOT_DIR
+S=WORK+'out/'; O=ROOT_DIR+'img/look/'; os.makedirs(O,exist_ok=True)
+K=['idle','watch','angry']+[f'walk{i}' for i in range(6)]
+for a in 'manager grandma student courier fashionista builder vip'.split():
+    cw,ch=88,132  # 1.32 x 2.0 м
+    for l in 'ms':
+        at=Image.new('RGBA',(cw*9,ch))
+        for i,k in enumerate(K): at.paste(Image.open(f'{S}people/{a}-{k}-{l}.png').resize((cw,ch),Image.LANCZOS),(i*cw,0))
+        if l=='m': at=Image.merge('RGBA',[*ImageEnhance.Contrast(at.convert('RGB').point(lambda v:min(255,int(255*(v/255)**.9*1.05)))).enhance(1.04).split(),at.getchannel('A')]); at=at.filter(ImageFilter.UnsharpMask(.8,45,1))
+        at.save(f'{O}{a}-{"body" if l=="m" else "rim"}.webp',quality=86 if l=='m' else 70,method=6)
+for f in range(1,9):
+    for l in('amb','lamp','side','low','high'):
+        p=f'{S}rooms/{f}-{l}.png'
+        if not os.path.exists(p): continue
+        im=Image.open(p).convert('RGB')
+        if l=='amb': im=ImageEnhance.Color(im.point(lambda v:min(255,int(255*(v/255)**.86*1.04)))).enhance(1.12)
+        if l!='amb': im=im.resize((im.width*3//4,im.height*3//4),Image.LANCZOS)
+        im.save(f'{O}floor{f}-{l}.webp',quality=80 if l=='amb' else 62,method=6)
+for b in 'sovlift huinyan otis schindler kone'.split():
+    for i in range(3):
+        Image.open(f'{S}lifts/{b}-in{i}.png').convert('RGB').save(f'{O}{b}-in{i}.webp',quality=80,method=6)
+        Image.open(f'{S}lifts/{b}-fr{i}.png').save(f'{O}{b}-frame{i}.webp',quality=82,method=6)
+    Image.open(f'{S}lifts/{b}-door.png').save(f'{O}{b}-door.webp',quality=84,method=6)
+for n in('shaft0','shaft1','shaft2','basement','pit'):
+    im=Image.open(f'{S}lifts/{n}.png').convert('RGB')
+    if n!='basement': im=im.point(lambda v:min(255,int(255*(v/255)**.72*1.12)))
+    im.save(f'{O}{n}.webp',quality=76,method=6)
+fs=glob.glob(O+'*'); print(len(fs),sum(map(os.path.getsize,fs))//1024,'KB')

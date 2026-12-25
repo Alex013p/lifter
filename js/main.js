@@ -97,7 +97,7 @@ document.getElementById('btnPlayNewSeed').addEventListener('click', () => {
 });
 document.getElementById('btnEndMenu').addEventListener('click', () => { sfx.click(); returnToMenu(); });
 
-window.addEventListener('resize', () => { placeHudStats(); resizeCanvas(); });
+window.addEventListener('resize', resizeCanvas);
 // Поле змінює висоту й без події resize, наприклад коли змінюється висота панелей над ним. Без нового розрахунку
 // дотик потрапляє на сусідній поверх. Зміна розміру стирає canvas, тому одразу малюємо його знову.
 new ResizeObserver(() => { resizeCanvas(); if (state) render(); }).observe(wrapper);
@@ -127,8 +127,7 @@ document.getElementById('nicknameInput').addEventListener('input', () => { if (r
 document.getElementById('nicknameInput').value = playerNickname;
 document.getElementById('chkSafeNames').checked = safeNamesMode;
 updateMuteUI();
-initTextures();
-placeHudStats();
+loadLook();
 resizeCanvas();
 document.getElementById('gameVersion').textContent = `Версія ${GAME_VERSION.replace(/\.0$/, '')}`;
 applyIncomingHash(true);

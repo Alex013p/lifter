@@ -26,14 +26,7 @@ let hudCache = {};
 
 let layout = { w: 800, h: 600, roofH: 48, lobbyW: 250, floorH: 64, baseH: 42, shaftWidths: [178, 178, 178], cabMax: 118 };
 
-const SKYLINE = Array.from({ length: 18 }, (_, i) => ({
-  xFrac: i / 18,
-  wFrac: 0.045 + (i % 3) * 0.018,
-  h: 22 + ((i * 37) % 38),
-  winSeed: i * 13
-}));
-
-// Floating dust motes inside shafts, revealed by cabin volumetric lights
+// Порошинки в шахтах, їх видно лише у світлі кабіни
 const DUST_MOTES = Array.from({ length: 42 }, (_, i) => ({
   shaftIdx: i % NUM_SHAFTS,
   rx: 0.15 + ((i * 29) % 70) / 100,
@@ -217,11 +210,13 @@ function updateInfoStrip() {
   const titleEl = document.getElementById('infoStripTitle');
   const subEl = document.getElementById('infoStripSub');
   const rightEl = document.getElementById('infoStripRight');
+  // Спокійна смуга світла вдень і темна ввечері, як решта панелей. Подія й дуель завжди на темному, щоб колір було видно
+  inner.classList.toggle('strip-loud', Boolean(state && !state.isDemo && (state.activeEvent || state.duel)));
   if (!state || state.isDemo) {
-    inner.style.borderColor = 'rgba(255,255,255,0.10)';
+    inner.style.borderColor = '';
     iconEl.innerHTML = '';
     titleEl.textContent = 'Година пік';
-    titleEl.style.color = '#94a3b8';
+    titleEl.style.color = '';
     subEl.textContent = 'Тисніть у потрібну шахту або тягніть кабіну';
     rightEl.innerHTML = '';
     return;
@@ -250,11 +245,11 @@ function updateInfoStrip() {
       subEl.textContent = `${d.nick}: ${d.score}`;
       rightEl.innerHTML = `<span class="font-extrabold text-[10px] text-emerald-300">${getDayCardLabel() || '100%'}</span>`;
     } else {
-      titleEl.textContent = `Ціль ${d.nick}: ${d.score}`;
+      titleEl.textContent = `Ціль ${d.score}: ${d.nick}`;
       titleEl.style.color = '#fbbf24';
-      subEl.textContent = getCurrentPhase().name;
       // Підпис картки дня стоїть над смужкою: поруч із ціллю на телефоні для нього немає місця
       const card = getDayCardLabel();
+      subEl.textContent = card ? '' : getCurrentPhase().name;
       rightEl.innerHTML = `
         <div class="w-16 sm:w-24">
         ${card ? `<div id="duelCardLabel" class="text-[10px] leading-none font-semibold text-slate-300 text-center whitespace-nowrap mb-0.5">${card}</div>` : ''}
@@ -268,10 +263,10 @@ function updateInfoStrip() {
   }
 
   const ph = getCurrentPhase();
-  inner.style.borderColor = 'rgba(255,255,255,0.10)';
+  inner.style.borderColor = '';
   iconEl.innerHTML = '';
   titleEl.textContent = ph.name;
-  titleEl.style.color = '#e2e8f0';
+  titleEl.style.color = '';
   subEl.textContent = state.mode !== 'career' ? (state.dailyDay ? 'Зміна дня' : '')
     : getDayCardLabel() || (getLateDays(state.day) > 0 ? 'Знос росте' : `День ${state.day}`);
   rightEl.innerHTML = '';

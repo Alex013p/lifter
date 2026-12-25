@@ -276,6 +276,7 @@ document.getElementById('btnHelp').addEventListener('click', () => { sfx.click()
 document.getElementById('btnHelpClose').addEventListener('click', () => { sfx.click(); closeHelp(); });
 document.getElementById('btnHelpLesson').addEventListener('click', () => {
   sfx.click();
+  document.getElementById('pauseOverlay').classList.add('hidden'); // шпаргалку відкривають з паузи, а урок іде в самій грі
   closeHelp();
   if (!coach) return;
   coach.hints = {};
