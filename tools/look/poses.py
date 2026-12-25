@@ -57,7 +57,7 @@ def pocket(c,s): y=c.hip+.95; return {**reach(s,('spine05',1.05,y,c.front(y,1.05
 def clasp(c,s): y=c.waist-.2; return {**reach(s,('spine05',.42 if s=='L' else .30,y+(.12 if s=='L' else 0),c.front(y)+(.62 if s=='L' else .42)),(1,-.2,-.2),(-1,-.55,.1),(0,-.35,-1)),**fingers(s)}
 def to_ear(c,s): return {**reach(s,('head',c.hw+.42,c.eye-1.15,.35),(.75,-1,.45),(-.12,1,.05),(-1,-.1,.1)),**fingers(s,'grip')}
 def finger_up(c,s): return {**reach(s,('spine01',c.shx+.75,c.shy+.75,1.9),(.7,-1,-.1),(0,1,.05),(-.5,0,1)),**fingers(s,'point')}
-def wave(c,s): return {**reach(s,('spine01',c.shx+1.5,c.neck+.95,.8),(.8,-1,-.1),(.25,1,0),(-.15,0,1)),**fingers(s,'open')}
+def wave(c,s): return {**reach(s,('spine01',c.shx+1.15,c.neck+1.0,.8),(.8,-1,-.1),(.25,1,0),(-.15,0,1)),**fingers(s,'open')}
 def scratch(c,s): return {**reach(s,('head',c.hw+.35,c.top-.55,-.55),(1,.35,-.25),(-.75,.35,-.25),(-.45,-.8,.1)),**fingers(s)}
 def strap(c,s): y=c.shy-.75; return {**reach(s,('spine01',1.05,y,c.front(y,1.)+.30),(1,-.9,-.1),(-.35,1,.0),(.1,0,-1)),**fingers(s,'fist')}
 def run_fwd(c,s): return {**reach(s,('spine01',c.shx-.35,c.shy-1.15,2.25),(.5,-1,-.4),(-.2,.6,.6),(-1,0,0)),**fingers(s,'fist')}
@@ -66,7 +66,7 @@ def shoulder_tool(c,s): return {**reach(s,('spine01',c.shx-.35,c.shy-.95,c.front
 def under_arm(c,s): y=c.waist+.1; return {**reach(s,('spine05',c.side(y)+.55,y,.95),(.6,-.1,-1),(-.25,-.45,1),(-1,.1,0)),**fingers(s,'flat')}
 def fist_up(c,s): return {**reach(s,('spine01',c.shx+.75,c.head+.55,1.7),(1,-.9,-.1),(-.1,1,.1),(-.5,0,1)),**fingers(s,'fist')}
 def fist_mid(c,s): return {**reach(s,('spine01',c.shx+.6,c.head-.45,2.1),(1,-.9,-.1),(-.1,.8,.45),(-.5,0,1)),**fingers(s,'fist')}
-def shrug(c,s): return {**reach(s,('spine01',c.shx+1.75,c.shy-.75,1.55),(.3,-1,-.5),(.75,.1,.6),(0,1,.15)),**fingers(s,'open')}
+def shrug(c,s): return {**reach(s,('spine01',c.shx+1.15,c.shy-.85,1.75),(.35,-1,-.5),(.45,.1,.9),(0,1,.15)),**fingers(s,'open')}
 def face_palm(c,s): return {**reach(s,('head',.85,c.eye-1.0,2.15),(.8,-1,.3),(-.35,1,-.25),(-.1,-.15,-1)),**fingers(s,'flat')}
 def on_heart(c,s): y=c.shy-1.05; return {**reach(s,('spine01',.75,y,c.front(y,.5)+.30),(1,-.6,.1),(-1,.35,.1),(0,0,-1)),**fingers(s,'flat')}
 def crossed(c):
@@ -96,10 +96,10 @@ WHO={
    calm=({U+'mouth-open':.55,U+'mouth-corner-puller':.7,**both('eyebrows-*-up',.8),**both('eye-*-opened-up',.4)},-.3),tilt=[(Y,-6),(X,-5)],gait=dict(step=1.3,lean=13,arm=1.35,width=0)),
  'manager':dict(pose=lambda c:{**EASY,**bent(3,13,4),**to_ear(c,'L'),**hang(c,'R'),'head':[(X,8),(Z,-12)]},ear=1,
    mad=lambda c,up:{**EASY,**bent(0,4),**hang(c,'R'),**(shrug if up else hang)(c,'L')},
-   calm=({**both('eye-*-slit',.75),**both('eyebrows-*-inner-up',.35),U+'mouth-depression':.25,U+'mouth-retraction':.4},-.25),tilt=[(X,7),(Z,-7)],gait=dict(step=.9,lean=9,arm=.7,width=0)),
+   calm=({**both('eye-*-slit',.7),U+'eyebrows-left-up':.7,U+'mouth-corner-puller':.45,U+'mouth-retraction':.5},.25),tilt=[(X,7),(Z,-7)],gait=dict(step=.9,lean=9,arm=.7,width=0)),
  'student':dict(pose=lambda c:{**legs([(Z,-9),(X,-5)],[(Z,5)],12),**bent(-4,19,6),**pocket(c,'L'),**pocket(c,'R'),'head':[(X,12),(Z,13)]},nohands=1,
    mad=lambda c,up:{**EASY,**bent(0,12,4),**hang(c,'R'),**face_palm(c,'L'),'head':[(X,10 if up else 4),(Z,-4)]},
-   calm=({**both('eye-*-closure',.62),U+'mouth-open':.22,**both('eyebrows-*-up',.6)},-.5),tilt=[(X,9),(Z,12)],gait=dict(step=.8,lean=15,arm=0,width=0,pocket=1)),
+   calm=({**both('eye-*-closure',.62),U+'mouth-open':.18,U+'mouth-corner-puller':.45,**both('eyebrows-*-up',.3)},.15),tilt=[(X,9),(Z,12)],gait=dict(step=.8,lean=15,arm=0,width=0,pocket=1)),
  'fashionista':dict(pose=lambda c:{'root':[(Z,5)],**legs([(Z,-17),(X,-13)],[(Z,-2)],14),'spine05':[(Z,-6)],'spine03':[(Z,-6)],'spine01':[(X,-5)],**on_hip(c,'R'),**hang(c,'L'),'head':[(X,-9),(Z,8),(Y,10)]},hand='L',
    mad=lambda c,up:{'root':[(Z,4)],**legs([(Z,-14),(X,-8)],[(Z,-2)],9),'spine03':[(Z,-6)],**on_hip(c,'R'),**(finger_up if up else on_hip)(c,'L')},
    calm=({U+'mouth-pursing':.9,U+'mouth-protusion':.7,**both('eye-*-slit',.7),U+'eyebrows-left-up':1,U+'eyebrows-right-up':.5},-.2),tilt=[(X,-7),(Z,8),(Y,6)],gait=dict(step=.95,lean=-3,arm=.8,width=-6,sway=7)),

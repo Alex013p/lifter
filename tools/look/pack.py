@@ -17,7 +17,7 @@ for a in PEOPLE:
         at=Image.new('RGBA',(cw*9,ch))
         for i,k in enumerate(K): at.paste(Image.open(f'{S}people/{a}-{k}-{l}.png').resize((cw,ch),Image.LANCZOS),(i*cw,0))
         if l=='m': at=Image.merge('RGBA',[*ImageEnhance.Contrast(at.convert('RGB').point(lambda v:min(255,int(255*(v/255)**.9*1.05)))).enhance(1.04).split(),at.getchannel('A')]); at=at.filter(ImageFilter.UnsharpMask(.8,45,1))
-        at.save(f'{O}{a}-{"body" if l=="m" else "rim"}.webp',quality=86 if l=='m' else 70,method=6)
+        at.save(f'{O}{a}-{"body" if l=="m" else "rim"}.webp',quality=84 if l=='m' else 64,method=6)
 for a in PEOPLE:
     if not os.path.exists(f'{S}faces/{a}-calm.png'): continue
     at=Image.new('RGBA',(96*3,100))  # портрети для черги: спокійний, нервує, злий

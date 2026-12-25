@@ -83,7 +83,7 @@ def build(arch,kind,face=None,brow=0,phone=False,moves=None):
     if face is None: face,brow=(W['calm'] if kind[:3]!='mad' and kind!='watch' else ({},0))
     body={**a['t']}
     for t,k in face.items(): body[t]=body.get(t,0)+k
-    v0=shape(body); hs=W.get('hand','R'); P=person_pose(arch,kind,shape(a['t']),a.get('item'))
+    v0=shape(body); hs='R' if kind[:4]=='walk' or kind=='watch' else W.get('hand','R'); P=person_pose(arch,kind,shape(a['t']),a.get('item'))
     for b,mv in (moves or {}).items():
         if b.startswith('upperarm01'):
             sd=b[-1]; P.pop('wrist.'+sd,None); P.update(fingers(sd))
@@ -134,7 +134,7 @@ def build(arch,kind,face=None,brow=0,phone=False,moves=None):
         return mesh(name,B(off*slim),sel(T,c),m,sub,solid=solid,disp=disp,dscale=.12)
     x0,z0=v0[:,0],v0[:,2]
     if a.get('suit'):
-        top('shirt',.05,mat('shirt',(.93,.94,.96),.7),hipy,True,disp=0)
+        top('shirt',.0 if any('maxcup' in t for t in a['t']) else .05,mat('shirt',(.93,.94,.96),.7),hipy,True,disp=0)
         btn=hipy+1.9; vv=(z0>0)&(y>btn)&(np.abs(x0)<(y-btn)*.22+.02)
         suit=mat('suit',a['top'],.75,bump=.8,scale=7,stretch=(1,1,.6),sheen=.15)
         o=top('jacket',.17,suit,crotch+.35,True,cut=vv,solid=.012,hi=nky+.15)
@@ -254,7 +254,7 @@ def build(arch,kind,face=None,brow=0,phone=False,moves=None):
         if rest: hd=np.array(bone('spine05',(-(np.abs(x0[(np.abs(y-waist-.9)<.4)&~arm&(footw<.1)&TT]).max()+.24),waist+1.15,.55))) # під рукою
         prim('cube',mat('fold',(.12,.30,.62),.45,coat=.2),hd+(-.01,0,-.10),(.018,.12,.16),(0,.08,0),bevel=.004); prim('cube',mat('paper',(.95,.95,.92),.8),hd+(-.01,-.006,-.085),(.012,.12,.16),(0,.08,0)); prim('cube',mat('label',(.96,.95,.90),.7),hd+(-.034,0,-.12),(.002,.055,.035),(0,.08,0)); prim('cube',mat('st',(.8,.8,.82),.25,1),hd+(-.02,0,.05),(.014,.035,.012),bevel=.003)
     if it=='plunger':
-        up=np.array((.10,.66,.74)) if rest else np.array((0,-math.sin(.45),math.cos(.45))); o=hd+(np.array(bone('wrist.R',m3))-hd if rest else (0,-.05,0)); rt=Vector(up).to_track_quat('Z','Y').to_euler()
+        up=np.array((-.16,.62,.76)) if rest else np.array((0,-math.sin(.45),math.cos(.45))); o=hd+(np.array(bone('wrist.R',m3))-hd if rest else (0,-.05,0)); rt=Vector(up).to_track_quat('Z','Y').to_euler()
         prim('cylinder',mat('wood',(.78,.56,.32),.55),o+up*(.14 if rest else .11),(1,1,1),rt,radius=.013,depth=.52,vertices=20); q=o+up*(.43 if rest else .39)
         rb=mat('rubber',(.78,.16,.10),.4,coat=.2); prim('cone',rb,q,(1,1,1),rt,radius1=.022,radius2=.075,depth=.085,vertices=40,bevel=.008); prim('torus',rb,q+up*.04,(1,1,1),rt,major_radius=.070,minor_radius=.010)
     if it=='trash':
@@ -281,7 +281,7 @@ def build(arch,kind,face=None,brow=0,phone=False,moves=None):
     ROOT.location.z=-low+.012
     if a.get('sofa'): ROOT.location.x=.13 if kind[:4]=='walk' else -.10
     if a.get('dog'):
-        ROOT.location.x=-.22 if kind[:4]=='walk' else .16
+        ROOT.location.x=-.22 if kind[:4]=='walk' else .02 if moves is not None else .16
         dachshund(a['dog'],kind,s,(low-.012)/s,hd)
     return ROOT
 
