@@ -145,7 +145,6 @@
         <div id="dailyNotice">
           <p>Зміна дня, <b id="dailyCardDate"></b></p>
           <p id="dailyCardDesc"></p>
-          <p id="dailyRareNote" class="hidden">★ Їде рідкісний сусід</p>
           <p id="dailyTop" class="red-ink hidden"></p>
         </div>
         <div id="seedChallengeBanner" class="hidden">
@@ -203,7 +202,7 @@
   </div>
 
   <!-- Що це за режим: відкривають «Спринт» і «Кар'єра» в меню, гру починає лише «Їдемо» (js/modes.js) -->
-  <div id="modeModal" class="hidden window">
+  <div id="modeModal" class="hidden window !z-[60]">
     <div class="metal console">
       <div class="window-head">
         <h2 id="modeTitle" class="panel-title"></h2>
@@ -312,7 +311,7 @@
           <div class="truncate">Зароблено <span id="endEarned">0</span> • <span id="endComboClean"></span></div>
           <div class="truncate">Найбільше перевіз <span id="endMvpLift">-</span></div>
         </div>
-        <!-- Альбом: нові фото або рідкісний сусід, який не дочекався -->
+        <!-- Альбом, лише в кар'єрі: нові фото або той, кому до фото лишилося найменше -->
         <button id="btnEndAlbum" class="end-album hidden">
           <span id="endAlbumPhotos" class="end-album-photos"></span>
           <span class="end-album-text"><b id="endAlbumTitle"></b><span id="endAlbumText"></span></span>
@@ -345,7 +344,7 @@
       </div>
       <div id="albumGrid" class="album-grid"></div>
       <div class="album-foot">
-        <button id="btnAlbumDaily" class="key key-round is-lit album-go">Їдемо</button>
+        <button id="btnAlbumCareer" class="key key-round is-lit album-go">Кар'єра</button>
         <p id="albumHint"></p>
       </div>
       <div id="residentView" class="resident-view hidden"><div id="residentCard" class="resident-card"></div></div>

@@ -182,6 +182,8 @@
 .dial-main .dial-label { margin-top: 11px; }
 #btnResetCareerSave.is-asking { color: var(--bad); }
 #nicknameError { margin-bottom: 6px; font-weight: 800; font-size: 14px; color: var(--bad); }
+.album-reset { grid-column: 1 / -1; justify-self: center; opacity: 0.8; }
+.album-reset.is-asking { opacity: 1; color: var(--bad); }
 /* Поле нікнейма - бейдж диспетчера */
 .badge { flex: 1; min-width: 0; display: flex; flex-direction: column; justify-content: center; padding: 5px 12px; border-radius: 15px; border: 2px solid transparent; background: var(--cream); }
 .badge > span { font-weight: 700; font-size: 12px; line-height: 1.1; color: var(--ink-soft); }
@@ -329,6 +331,8 @@
   flex: 1; min-height: 0; overflow-y: auto; -webkit-overflow-scrolling: touch;
   display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; align-content: start; padding: 8px 14px 20px;
 }
+.album-help { grid-column: 1 / -1; padding: 12px 15px 13px; border-radius: 17px; font-weight: 500; font-size: 14px; line-height: 1.4; color: var(--cream); background: var(--raised); }
+.album-help p { margin: 5px 0 0; }
 .album-card.is-rare { box-shadow: inset 0 0 0 2px var(--glow); }
 .album-photo { display: block; position: relative; width: 100%; aspect-ratio: 1.02; overflow: hidden; border-radius: 13px; background-color: #b9c4c8; background-size: auto 132%; }
 .album-photo img { position: absolute; left: 0; right: 0; bottom: 0; margin: 0 auto; height: 98%; width: auto; max-width: none; pointer-events: none; }
@@ -360,7 +364,7 @@
   .album-head { padding: 8px 16px 6px; }
   .album-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); }
   .album-foot { padding-top: 6px; padding-bottom: 6px; }
-  .album-go { width: 62px; font-size: 12px; }
+  .album-go { width: 74px; font-size: 12px; }
   .resident-card { flex-flow: row wrap; column-gap: 12px; width: min(460px, 100%); }
 }
 .menu-album { flex: none; width: clamp(92px, 27vw, 118px); margin-left: auto; box-shadow: 0 6px 18px rgba(4, 7, 18, 0.45); }

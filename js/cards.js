@@ -84,6 +84,8 @@ function renderCard(id) {
 
 // finished - щойно пройдений день { day, healed } або null, якщо гравець продовжує збережену кар'єру
 function showCardPicker(finished) {
+  const guest = getCareerGuest(`${state.mode}-${state.seed}`, state.day);
+  if (guest) loadRareLook(guest.arch); // доки гравець вибирає картку, картинки встигнуть завантажитися
   cardsShownAt = performance.now();
   document.getElementById('cardsTitle').textContent = `День ${state.day}: яким він буде?`;
   const aging = getLateDays(state.day) === 1 ? ' Далі будинок старіє: поломок і подій більшає.' : '';
