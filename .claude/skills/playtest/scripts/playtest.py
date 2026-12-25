@@ -537,16 +537,31 @@ def main():
         t.check('Альбом: остання потрібна поїздка дає фото', page.evaluate("loadAlbum().photos.join() === 'student' && state.newResidents.join() === 'student'"))
         page.goto('about:blank'); page.goto(url, wait_until='load')
         t.check('Альбом: фото лишається, навіть якщо гру закрили посеред зміни', page.inner_text('#albumBtnCount') == '1 із 12' and page.is_visible('#albumBtnNew'), page.inner_text('#albumBtnCount'))
-        page.click('#btnStartAlbum'); shown = page.inner_text('#albumModal'); page.click('#btnCloseAlbum')
+        page.click('#btnStartAlbum'); shown = page.inner_text('#albumModal'); page.wait_for_timeout(450); page.click('#btnCloseAlbum')
         t.check('Альбом: нове фото позначено, доки його не переглянули', 'Нове!' in shown and not page.is_visible('#albumBtnNew') and not page.is_visible('#albumModal'))
         page.click('#btnStartShift'); page.evaluate(ride, ['fashionista', 6]); page.evaluate('endGame()')
         t.check('Альбом: звіт каже, кому лишилося найменше до фото', 'Модниця' in page.inner_text('#btnEndAlbum') and '1 поїздка' in page.inner_text('#btnEndAlbum'), page.inner_text('#btnEndAlbum'))
         page.click('#btnReplaySameSeed'); page.evaluate(ride, ['fashionista', 1]); page.evaluate('endGame()')
         t.check('Альбом: звіт показує нове фото', 'Нове фото: Модниця' in page.inner_text('#btnEndAlbum') and page.locator('#endAlbumPhotos img').count() == 1, page.inner_text('#btnEndAlbum'))
         page.goto('about:blank'); open_game(page, '#shift=271226'); page.click('#btnStartShift'); page.evaluate('endGame()')
-        t.check('Альбом: звіт нагадує про рідкісного сусіда, який не дочекався', 'Сусідка з таксою' in page.inner_text('#btnEndAlbum'), page.inner_text('#btnEndAlbum'))
-        page.click('#btnEndAlbum'); page.click('#btnAlbumDaily')
+        t.check('Альбом: звіт нагадує про рідкісного сусіда, якого не довезли', 'Сусідка з таксою' in page.inner_text('#btnEndAlbum'), page.inner_text('#btnEndAlbum'))
+        page.click('#btnEndAlbum'); page.wait_for_timeout(450); page.click('#btnAlbumDaily')
         t.check('Альбом: «Їдемо» починає зміну дня', page.evaluate('!state.isDemo && !state.gameOver && state.dailyDay > 0') and not page.is_visible('#albumModal'))
+        page.evaluate("() => { state.duel = { nick: 'Оля', score: 1200, beaten: false }; endGame(); openAlbum(); }"); page.wait_for_timeout(450); page.click('#btnAlbumDaily')
+        t.check('Альбом: «Їдемо» після дуелі на зміну дня лишає суперника', page.evaluate("Boolean(state.duel) && state.duel.score === 1200 && !state.gameOver"))
+        page.context.close()
+        lost = []
+        for w, h in ((360, 640), (375, 667), (390, 664), (412, 732)):
+            page = new_page(viewport={'width': w, 'height': h}); open_game(page, '#career=ABCD&beat=Оля:900')
+            box = page.locator('#btnStartAlbum').bounding_box()
+            for dx in (0.15, 0.5, 0.85):
+                x, y = box['x'] + box['width'] * dx, box['y'] + box['height'] * 0.8
+                page.touchscreen.tap(x, y); page.touchscreen.tap(x, y)
+                if not page.evaluate("state.isDemo && Boolean(incomingChallenge) && !albumModal.classList.contains('hidden') && residentView.classList.contains('hidden')"): lost.append(f'{w}×{h}, {dx}'); break
+                page.evaluate('closeAlbum()')
+            page.context.close()
+        t.check('Альбом: подвійний дотик лише відкриває його й не губить виклику друга', not lost, ', '.join(lost))
+        page = new_page(); open_game(page)
         broken = []
         for raw in ('oops', 'null', '[]', '5', '{"rides":5,"photos":"x"}', '{"rides":{"grandma":"x","dragon":3},"photos":["dragon"]}'):
             page.evaluate('raw => lsSet(LS_ALBUM, raw)', raw)

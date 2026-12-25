@@ -74,5 +74,7 @@ function refreshDailyCard() {
 function startDailyShift() {
   const seed = getDailyCode();
   const challenge = incomingChallenge && incomingChallenge.mode === 'shift' && incomingChallenge.seed === seed ? incomingChallenge : null;
-  startGame('shift', { seed, duel: challenge ? challenge.duel : null });
+  // Сьогоднішню дуель щойно дограно: суперник лишається й тоді, коли грають ще раз з альбому
+  const played = state && state.gameOver && state.dailyDay && state.seed === seed ? state.duel : null;
+  startGame('shift', { seed, duel: challenge ? challenge.duel : played });
 }

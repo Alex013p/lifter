@@ -69,9 +69,9 @@ document.getElementById('btnStartLb').addEventListener('click', () => { sfx.init
 document.getElementById('btnEndLb').addEventListener('click', () => { sfx.click(); openLeaderboard(state ? state.mode : 'shift', state && state.dailyDay ? 'seed' : 'global'); });
 document.getElementById('btnStartAlbum').addEventListener('click', () => { sfx.init(); sfx.click(); openAlbum(); });
 document.getElementById('btnEndAlbum').addEventListener('click', () => { sfx.click(); openAlbum(); });
-document.getElementById('btnCloseAlbum').addEventListener('click', () => { sfx.click(); closeAlbum(); });
-document.getElementById('residentView').addEventListener('click', () => { sfx.click(); closeResident(); });
-document.getElementById('btnAlbumDaily').addEventListener('click', () => { sfx.init(); sfx.click(); closeAlbum(); startDailyShift(); });
+document.getElementById('btnCloseAlbum').addEventListener('click', () => { if (takeAlbumTap()) closeAlbum(); });
+document.getElementById('residentView').addEventListener('click', () => { if (takeAlbumTap()) closeResident(); });
+document.getElementById('btnAlbumDaily').addEventListener('click', () => { if (takeAlbumTap()) { closeAlbum(); startDailyShift(); } });
 document.getElementById('btnCloseLeaderboard').addEventListener('click', () => { sfx.click(); closeLeaderboard(); });
 document.getElementById('lbTabShift').addEventListener('click', () => { sfx.click(); currentLbTab = 'shift'; updateLbTabStyles(); renderLeaderboardModal(); });
 document.getElementById('lbTabCareer').addEventListener('click', () => { sfx.click(); currentLbTab = 'career'; updateLbTabStyles(); renderLeaderboardModal(); });

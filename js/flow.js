@@ -341,11 +341,11 @@ function togglePause() {
   sfx.click();
 }
 
-// high - напис на даху будинку: унизу він закрив би чергу на першому поверсі
+// high - напис на даху будинку: унизу він закрив би чергу на першому поверсі. Якщо там уже підказка, лишаємо внизу
 function showToast(msg, high = false) {
   const container = document.getElementById('toastContainer');
   if (!container) return;
-  container.classList.toggle('toast-high', high);
+  container.classList.toggle('toast-high', high && document.getElementById('coachCard').classList.contains('hidden'));
   container.innerHTML = `<div class="gloss-panel px-4 py-2 rounded-2xl border border-amber-400/45 text-xs sm:text-sm font-bold text-white shadow-2xl text-center">${escapeHtml(msg)}</div>`;
   if (toastTimer) clearTimeout(toastTimer);
   toastTimer = setTimeout(() => { container.innerHTML = ''; }, 2600);
