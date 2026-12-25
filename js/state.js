@@ -191,6 +191,18 @@ function getShaftAt(x) {
   return -1;
 }
 
+const SLAB_H = 7; // товщина перекриття між поверхами
+const TILE_GAP = 2, TILE_TOP = 7; // над портретом лишається місце для корони чи позначки
+// Де стоять портрети на поверсі. Перший у черзі біля шахти. Коли тісно, черга займає весь хол, а табличка поверху меншає
+function getQueueTiles(count) {
+  const corridorH = layout.floorH - SLAB_H, side = corridorH < 34; // телефон боком: номер праворуч від обличчя
+  const maxW = side ? 38 : Math.min(38, Math.round(corridorH * 0.62)), roomy = layout.lobbyW - 32;
+  const fit = room => Math.floor((room + TILE_GAP) / Math.max(1, count)) - TILE_GAP;
+  const tight = fit(roomy) < Math.min(maxW, 22), w = Math.min(maxW, fit(tight ? layout.lobbyW : roomy));
+  const h = side ? corridorH - 3 : Math.min(corridorH - TILE_TOP - 2, 62);
+  return { w, h, side, tight, top: corridorH - h - 2, x: i => Math.round(layout.lobbyW + 1 - w - i * (w + TILE_GAP)) };
+}
+
 function getScoreMult(combo) {
   return 1 + (combo - 1) * 0.25;
 }
@@ -341,11 +353,13 @@ function spawnPassenger(spec) {
   if (rare) announceRareGuest(p);
 
   if (p.fromFloor === 1) {
+    // Іде туди, де з'явиться його портрет. Час ходи від розміру портрета не залежить
+    const tile = getQueueTiles(waiting.length), targetX = Math.max(15, tile.x(waiting.length - 1) + tile.w / 2);
+    const walkTime = Math.max(1, layout.lobbyW - 36 - (waiting.length - 1) * 22) / 165;
     state.walkingIds.add(p.id);
     state.walkers.push({
-      passenger: p, floor: 1, x: 14, startX: 14,
-      targetX: layout.lobbyW - 22 - (waiting.length - 1) * 22,
-      dir: 1, speed: 165, walkPhase: 0, isBoarding: false
+      passenger: p, floor: 1, x: 14, startX: 14, targetX,
+      dir: 1, speed: (targetX - 14) / walkTime, walkPhase: 0, isBoarding: false
     });
   }
 }
