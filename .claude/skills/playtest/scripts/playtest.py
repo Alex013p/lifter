@@ -302,7 +302,7 @@ def main():
             t.check(f'Екран зсувається плавно, подвійний дотик купує одну шахту ({vp["width"]}×{vp["height"]})', seen > 6 and page.evaluate('state.coins >= 920 && state.shafts[2].locked && !shaftSlide && state.shafts[1].state === "idle"'), f'різних положень: {seen}')
             page.context.close()
         page = new_page(); open_game(page); page.click('#btnStartCareer')
-        page.evaluate('() => { state.coins = 100; }'); page.click('#btnShop'); page.click('#btnBannerUnlock'); page.click('#btnCloseShop'); page.evaluate(settle)
+        page.evaluate('() => { state.coins = 100; }'); page.click('#btnShop'); page.click('#shopTabLifts'); page.click('#btnBannerUnlock'); page.click('#btnCloseShop'); page.evaluate(settle)
         page.reload(wait_until='load'); page.click('#btnStartCareer')
         t.check('Шахта, куплена в недограний день, скасовується разом із цим днем', page.evaluate(f'{opened} === 1 && state.coins === 0'))
         page.evaluate('() => { state.coins = 100; unlockShaft(1); state.hearts = 5; state.timeElapsed = CAREER_DAY_DURATION - 0.01; updateGame(0.05); }')
@@ -327,8 +327,8 @@ def main():
         tap_shaft = """([s, f]) => { const r = canvas.getBoundingClientRect(), c = getCabCenter(s, f); return [r.left + c.x, r.top + c.y]; }"""
         def tap(s, f): page.touchscreen.tap(*page.evaluate(tap_shaft, [s, f]))
         page.evaluate('() => { pickDayCard(state.cardOffer[1]); state.breakdownRngs = state.breakdownRngs.map(() => () => 1); }')
-        gap = page.evaluate('() => innerHeight - canvas.getBoundingClientRect().bottom')
-        t.check('Під будинком немає блоків, поле гри сягає низу екрана', gap < 16, str(gap))
+        gap = page.evaluate('() => { const bar = document.getElementById("liftBar").getBoundingClientRect(); return [bar.top - canvas.getBoundingClientRect().bottom, innerHeight - bar.bottom, layout.baseH]; }')
+        t.check('Між першим поверхом і пультом лишається фундамент, пульт сягає низу екрана', abs(gap[0]) < 1 and abs(gap[1]) < 1 and gap[2] >= 20, str(gap))
         page.evaluate("() => { const s = state.shafts[1]; s.y = 1; s.state = 'moving'; s.targetFloor = 8; s.queue = []; }")
         tap(1, 4); tap(1, 6); queued = page.evaluate('state.shafts[1].queue.join()'); tap(1, 4)
         t.check('Повторний дотик до поверху прибирає зупинку з черги', queued == '4,6' and page.evaluate('state.shafts[1].queue.join()') == '6', queued)
@@ -429,7 +429,7 @@ def main():
             page.evaluate("() => { joinLeague('ABCDEF', 'Програмісти третього під'); openLeague(); }"); bad += page.evaluate(small, 'leagueModal'); page.evaluate('() => { lsSet(LS_LEAGUE, ''); closeLeague(); }')
             page.click('#btnStartShift'); page.evaluate('() => { state.coins = 99999; }'); bad += page.evaluate(small, 'hudPanel')
             page.evaluate('() => { startLesson(); updateCoach(0); }'); bad += page.evaluate(small, 'coachCard')
-            page.click('#btnShop'); bad += page.evaluate(small, 'shopModal'); page.click('#shopTabUpgrades'); bad += page.evaluate(small, 'shopModal'); page.click('#btnCloseShop')
+            bad += page.evaluate(small, 'liftBar'); page.click('#btnShop'); bad += page.evaluate(small, 'shopModal'); page.click('#shopTabLifts'); bad += page.evaluate(small, 'shopModal'); page.click('#btnCloseShop')
             page.click('#btnPause'); bad += page.evaluate(small, 'pauseOverlay'); page.click('#btnHelp'); bad += page.evaluate(small, 'tutorialOverlay'); page.click('#btnHelpClose')
             page.evaluate("() => { startGame('career'); state.day = 9; offerDayCards({ day: 8, healed: true }); }"); bad += page.evaluate(small, 'cardsModal')
             page.evaluate('() => { state.cardOffer = null; hideCardPicker(); endGame(); }'); page.wait_for_timeout(500); bad += page.evaluate(small, 'gameOverModal')
@@ -507,9 +507,9 @@ def main():
         t.check('Кнопка підказки відкриває шахту', page.evaluate('state.shafts.filter(s => !s.locked).length') == opened + 1)
         page.evaluate('() => { state.shafts.forEach(s => { if (s.locked) { s.locked = false; s.brandId = "sovlift"; } }); placeShafts(); state.waitingByFloor.forEach(q => q.splice(0)); coach.gap = 0; play(0.1); }')
         t.check('Підказка: вистачає на кращий ліфт', page.inner_text('#coachTitle') == 'Вистачає на кращий ліфт', page.inner_text('#coachTitle'))
-        page.click('#btnCoachAction')
-        t.check('Кнопка підказки відкриває магазин', page.is_visible('#shopModal'))
-        page.click('[data-buy-lift="huinyan"]'); page.click('#btnCloseShop')
+        weakest = page.evaluate('coach.hint.shaftIdx'); lit = page.evaluate('[...document.querySelectorAll(".buy.is-hinted")].map(b => +b.dataset.buyNext)')
+        t.check('Підказка про ліфт показує на кнопку під цією шахтою, магазину не відкриває', lit == [weakest] and not page.is_visible('#btnCoachAction') and not page.evaluate('state.paused'), str(lit))
+        page.click(f'[data-buy-next="{weakest}"]')
         page.evaluate('() => { coach.gap = 0; state.waitingByFloor.forEach(q => q.splice(0)); play(0.1); }')
         t.check('Після покупки підказка про ліфт більше не з’являється', page.evaluate('coach.hints.lift === HINT_MAX_SHOWS && !(coach.hint && coach.hint.id === "lift")'))
         page.evaluate('() => { coach.hints = {}; coach.shownNow.clear(); coach.hint = null; coach.gap = 0; state.shafts[0].y = 4.5; triggerBreakdown(state.shafts[0]); play(0.1); }')
@@ -913,7 +913,7 @@ def main():
         # --- Магазин
         page = new_page(); open_game(page); page.click('#btnStartShift')
         page.evaluate('() => { state.coins = 1000; }')
-        page.click('#btnShop'); page.dblclick('#btnBannerUnlock')
+        page.click('#btnShop'); page.click('#shopTabLifts'); page.dblclick('#btnBannerUnlock')
         t.check('Подвійний дотик у магазині купує лише одну шахту', page.evaluate('state.coins === 920'))
         page.click('#btnBannerUnlock')  # кнопка сама вмикається за мить
         page.click('[data-buy-lift="otis"]')
@@ -1000,6 +1000,7 @@ def main():
         }""")
         t.check('Картинка йде друзям разом із викликом, а де не можна - лише текст',
                 shared == 'дочекалися картинки / image/jpeg 1080x1350 / легка / копія / картинка з посиланням / без картинки з посиланням / без картинки з посиланням', shared)
+        page.wait_for_function('() => !document.getElementById("gameOverModal").style.pointerEvents', polling=100)  # щойно відкритий звіт мить не приймає дотиків
         t.check('Після таблиці лідерів знову видно звіт', page.evaluate(on_top, 'gameOverModal'))
         page.evaluate('() => { startGame("shift"); lsSet(LS_LB, "[null]"); LeaderboardService.submit = async () => false; endGame(); }')
         t.check('Пошкоджена таблиця в пам’яті не ховає звіт', page.is_visible('#gameOverModal'))
@@ -1121,6 +1122,92 @@ def main():
           for (const score of [700, 800]) await LeaderboardService.submit({ ...rec, score }); await LeaderboardService.pendingSubmit; }''')
         t.check('Спільний рейтинг: найкращий результат, зіграний до запуску, теж потрапляє в хмару',
                 [r['score'] for r in cloud['shift'].values() if r['nickname'] == 'Богдан'] == [2000], str(cloud['shift']))
+
+        # --- Кнопки під шахтами: один дотик міняє ліфт, гра йде далі, випадкових купівель немає
+        spot_of = '''i => { const r = document.querySelector(`[data-buy-next="${i}"]`).getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2]; }'''
+        page = new_page(); open_game(page); page.click('#btnStartShift')
+        brands = 'state.shafts.map(s => s.brandId).join()'
+        def give(coins): page.evaluate('c => { state.coins = c; updateHUD(); }', coins)
+        def press(i): page.touchscreen.tap(*page.evaluate(spot_of, i))
+        t.check('Під зачиненою шахтою кнопки немає', page.locator('[data-buy-next]:visible').count() == 1)
+        give(109); press(0)
+        t.check('Без грошей кнопка під шахтою не купує', page.evaluate('state.coins === 109 && state.shafts[0].brandId === "sovlift"'))
+        page.wait_for_timeout(650); give(5000); press(0)
+        t.check('Один дотик під шахтою ставить наступний ліфт, гра не зупиняється', page.evaluate('state.coins === 4890 && state.shafts[0].brandId === "huinyan" && !state.paused') and not page.is_visible('#shopModal'))
+        press(0); press(0)
+        t.check('Подвійний дотик купує лише один ліфт', page.evaluate('state.coins === 4890'), str(page.evaluate('state.coins')))
+        page.wait_for_timeout(950); page.evaluate('updateHUD()'); press(0)
+        t.check('За мить можна купити ще один клас', page.evaluate('state.shafts[0].brandId === "otis" && state.coins === 4890 - 393'), page.evaluate(brands))
+        page.wait_for_timeout(950); page.evaluate('updateHUD()'); x, y = page.evaluate(spot_of, 0)
+        edge = page.evaluate('() => canvas.getBoundingClientRect().bottom - 4')
+        page.touchscreen.tap(x, edge); page.touchscreen.tap(x, edge + 30)
+        t.check('Палець, що ковзнув із поля на кнопку, не купує', page.evaluate('state.shafts[0].brandId === "otis"'))
+        page.wait_for_timeout(650); page.click('#btnPause'); page.evaluate('() => document.querySelector("[data-buy-next]").click()')
+        t.check('На паузі кнопка під шахтою не купує', page.evaluate('state.shafts[0].brandId === "otis" && state.paused')); page.click('#btnResume')
+        page.evaluate('() => { triggerBreakdown(state.shafts[0]); }'); page.wait_for_timeout(650); press(0)
+        t.check('Новий ліфт замінює зламаний і їде далі', page.evaluate('state.shafts[0].brandId === "schindler" && state.shafts[0].state === "idle"'), page.evaluate(brands))
+        page.evaluate('() => { state.coins = 9000; unlockShaft(1); shaftUnlockedAt = -Infinity; unlockShaft(2); for (let i = 0; i < 90; i++) updateGame(1 / 60); }'); page.wait_for_timeout(650)
+        press(2); press(1)
+        t.check('Кнопка міняє ліфт саме у своїй шахті, дві різні можна натиснути поспіль', page.evaluate(brands) == 'schindler,huinyan,huinyan', page.evaluate(brands))
+        page.wait_for_timeout(950); page.evaluate("() => { installLift(0, 'kone'); updateHUD(); }")
+        t.check('Під найкращим ліфтом купувати вже нічого', 'Найкращий' in page.inner_text('[data-buy-next="0"]') and page.is_disabled('[data-buy-next="0"]') and not page.errors, '; '.join(page.errors))
+        page = new_page(viewport=SMALL); open_game(page); page.click('#btnStartBlitz'); give(5000)
+        t.check('У бліці кнопки є одразу під трьома ліфтами', page.locator('[data-buy-next]:visible').count() == 3)
+        for i in range(3): press(i)
+        t.check('У бліці три ліфти купуються трьома дотиками поспіль', page.evaluate(brands) == 'huinyan,huinyan,huinyan' and page.evaluate('!state.paused') and not page.errors, page.evaluate(brands))
+        for vp in (SMALL, PHONE, {'width': 412, 'height': 915}):  # ремонт на першому поверсі, а палець потроху сповзає на кнопку
+            slipped = []
+            for step in (14, 28, 60):
+                page = new_page(viewport=vp); open_game(page); page.click('#btnStartShift')
+                give(5000); page.evaluate('() => { triggerBreakdown(state.shafts[0]); state.shafts[0].brokenClicksNeeded = 99; }')
+                x, y = page.evaluate('() => { const r = canvas.getBoundingClientRect(), c = getCabCenter(0, 1); return [r.left + c.x, r.top + c.y]; }')
+                for k in range(12): page.touchscreen.tap(x, min(y + step * k, vp['height'] - 20)); page.wait_for_timeout(60)
+                if page.evaluate('state.coins') != 5000: slipped.append(f'крок {step}')
+                page.context.close()
+            t.check(f'Ремонт зі сповзанням пальця не купує ліфт ({vp["width"]}×{vp["height"]})', not slipped, ', '.join(slipped))
+        page = new_page(); open_game(page); page.click('#btnStartShift'); give(5000)
+        for _ in range(8): press(0); page.wait_for_timeout(220); page.evaluate('updateHUD()')
+        t.check('Швидка серія дотиків по кнопці купує один ліфт', page.evaluate('state.coins') == 4890, str(page.evaluate('state.coins')))
+        page.wait_for_timeout(650); give(300)
+        for _ in range(4): press(0); page.wait_for_timeout(200)
+        give(5000); press(0)
+        t.check('Нетерплячі дотики до того, як вистачить грошей, купівлі не заважають', page.evaluate('state.shafts[0].brandId') == 'otis', page.evaluate(brands))
+        for vp in (SMALL, {'width': 844, 'height': 390}, {'width': 640, 'height': 360}):
+            page = new_page(viewport=vp); open_game(page); page.click('#btnStartShift')
+            page.evaluate('() => { state.coins = 9000; for (const s of [1, 2]) { shaftUnlockedAt = -Infinity; unlockShaft(s); } for (let i = 0; i < 90; i++) updateGame(1 / 60); }')
+            spots = [page.evaluate(spot_of, i) for i in range(3)]; page.evaluate('() => { window.__game = state; endGame(); }')
+            for s in spots: page.touchscreen.tap(*s)
+            t.check(f'Дотик у мить кінця зміни не натискає кнопок звіту ({vp["width"]}×{vp["height"]})', page.evaluate('state === window.__game') and page.is_visible('#gameOverModal') and not page.is_visible('#leaderboardModal'))
+            for _ in range(4): page.wait_for_timeout(200); page.touchscreen.tap(*spots[1])
+            t.check(f'Серія дотиків через кінець зміни звіту не чіпає ({vp["width"]}×{vp["height"]})', page.evaluate('state === window.__game') and page.is_visible('#gameOverModal') and not page.is_visible('#leaderboardModal'))
+            page.wait_for_timeout(450); page.click('#btnEndMenu')
+            t.check(f'За мить звіт слухається ({vp["width"]}×{vp["height"]})', page.is_visible('#startModal'))
+            page.context.close()
+        for vp in (SMALL, PHONE, {'width': 412, 'height': 915}, {'width': 640, 'height': 360}, {'width': 568, 'height': 320}, {'width': 1280, 'height': 720}):
+            page = new_page(viewport=vp); open_game(page); page.click('#btnStartCareer'); page.evaluate('document.fonts.ready'); bad = []
+            for n in range(3):
+                if n: page.evaluate('n => { state.coins = 9999; shaftUnlockedAt = -Infinity; unlockShaft(n); for (let i = 0; i < 90; i++) updateGame(1 / 60); }', n)
+                for tier in range(5):
+                    bad += page.evaluate('''([n, tier]) => {
+                      const bad = [], cv = canvas.getBoundingClientRect(), shown = [...document.querySelectorAll('#liftBar .key')].filter(b => b.offsetParent);
+                      state.shafts.forEach(s => { if (!s.locked) s.brandId = ELEVATOR_BRANDS[tier].id; }); state.coins = tier % 2 ? 123456 : 12400; updateHUD();
+                      if (shown.length !== n + 2) bad.push(`кнопок ${shown.length}`);
+                      let edge = 0;
+                      for (const b of shown) {
+                        const r = b.getBoundingClientRect(), i = b.dataset.buyNext;
+                        if (r.left < edge + 2 || r.right > innerWidth || r.bottom > innerHeight || r.width < 44 || r.height < 44) bad.push(`${n} ${i ?? 'гроші'}: ${Math.round(r.left)}-${Math.round(r.right)}, ${Math.round(r.height)}`);
+                        edge = r.right;
+                        if (i !== undefined && Math.abs(r.left + r.width / 2 - cv.left - getCabCenter(+i, 1).x) > 1) bad.push(`${i} не під шахтою`);
+                        for (const el of b.querySelectorAll('.buy-name, .buy-price, .hud-label, #hudCashPill')) {
+                          const range = document.createRange(); range.selectNodeContents(el); const q = range.getBoundingClientRect();
+                          if (q.left < r.left + 2 || q.right > r.right - 2 || q.top < r.top + 2 || q.bottom > r.bottom - 5) bad.push(`${ELEVATOR_BRANDS[tier].id}: «${el.textContent}» не вміщується`);
+                          if (el.id === 'hudCashPill' && q.height > 30) bad.push('гроші у два рядки');
+                        }
+                      }
+                      if (layout.baseH < 4) bad.push(`фундамент ${layout.baseH}`);
+                      return bad; }''', [n, tier])
+            t.check(f'Кнопки стоять під своїми шахтами, написи вміщуються ({vp["width"]}×{vp["height"]})', not bad and not page.errors, ', '.join(bad[:6] + page.errors))
+            page.context.close()
 
         # --- Ліга під'їзду: три телефони, один підроблений Firebase, дату підміняємо
         league_db, puts = {}, []
@@ -1321,7 +1408,7 @@ def main():
         t.check(f'Малювання кадру вкладається у 8 мс ({ms:.1f} мс), гра йде плавно ({fps:.0f} кадрів/с)', ms < 8 and fps > 30)  # у пісочниці немає відеокарти
         if shots:
             page.wait_for_timeout(250); page.screenshot(path=str(shots / '2-game.png'))
-            page.evaluate('() => { state.coins = 900; }'); page.click('#btnShop'); page.wait_for_timeout(300)
+            page.evaluate('() => { state.coins = 900; }'); page.click('#btnShop'); page.click('#shopTabLifts'); page.wait_for_timeout(300)
             page.screenshot(path=str(shots / '3-shop.png')); page.click('#btnCloseShop')
             page.evaluate('() => { state.score = 3260; state.timeElapsed = SHIFT_DURATION; }'); page.wait_for_timeout(1500)
             page.screenshot(path=str(shots / '4-report.png'))
