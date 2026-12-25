@@ -1,19 +1,22 @@
 // =========================================================================
 // 4c. АЛЬБОМ МЕШКАНЦІВ
 // =========================================================================
-// Підвіз сусіда додому чи з дому стільки разів, скільки треба, - фото лишається назавжди, навіть після програшу.
+// Мешканців збирають у кар'єрі. Підвіз сусіда додому чи з дому стільки разів, скільки треба, - фото лишається назавжди,
+// навіть після програшу. У спринті їздять ті самі люди, але поїздки там не рахуються.
 // Альбом не дає ні очок, ні грошей, тому рейтинг і дуелі від нього не залежать. Самі мешканці - RESIDENTS у js/config.js.
 
-// { rides: { grandma: 3 }, photos: ['grandma'], seen: ['grandma'] }: скільки разів возили, чиї фото зібрано
-// й чиї з них гравець уже бачив в альбомі. Зібране фото не зникне, навіть якщо згодом зміниться потрібна кількість поїздок
+// { rides: { grandma: 3 }, photos: ['grandma'], seen: ['grandma'], counted: { main: { seed: 'ABCD', day: 2, rides: { grandma: 1 } } } }:
+// скільки разів возили, чиї фото зібрано, чиї з них гравець уже бачив в альбомі й що зараховано за нинішній день кожної кар'єри.
+// Зібране фото не зникне, навіть якщо згодом зміниться потрібна кількість поїздок
 function loadAlbum() {
   let saved = null;
   try { saved = JSON.parse(lsGet(LS_ALBUM, 'null')); } catch {}
-  const { rides, photos, seen } = saved || {};
+  const { rides, photos, seen, counted } = saved || {};
   return {
     rides: Object.fromEntries(Object.entries(rides && typeof rides === 'object' ? rides : {}).filter(([, n]) => Number.isFinite(n) && n > 0)),
     photos: Array.isArray(photos) ? photos : [],
-    seen: Array.isArray(seen) ? seen : []
+    seen: Array.isArray(seen) ? seen : [],
+    counted: counted && typeof counted === 'object' ? counted : {}
   };
 }
 function saveAlbum(album) { lsSet(LS_ALBUM, JSON.stringify(album)); }
@@ -27,33 +30,32 @@ function getNewResidents(album = loadAlbum()) {
 function hasNewResidents() { return getNewResidents().length > 0; }
 // Скільки поїздок лишилося до фото
 function getRidesLeft(r, album) { return Math.max(1, r.need - (album.rides[r.id] || 0)); }
-// Рідкісний сусід цієї зміни, чийого фото ще немає, або null
-function getMissingRare(code, album = loadAlbum()) {
-  const guest = getRareGuest(code);
-  return guest ? RESIDENTS.find(r => r.arch === guest.arch && !album.photos.includes(r.id)) || null : null;
-}
-// Код нового власного спринту. Якщо за ним їде рідкісний сусід, який уже є в альбомі, беремо інший код, де їде той,
-// кого ще бракує: інакше на останнє фото довелося б чекати десятки змін. Самі пасажири й далі залежать лише від коду
-function pickSprintCode() {
-  const album = loadAlbum(), first = generateSeedCode();
-  if (!getRareGuest(first) || !RESIDENTS.some(r => ARCHETYPES[r.arch].rare && !album.photos.includes(r.id))) return first;
-  let code = first;
-  for (let i = 0; i < 60 && !getMissingRare(code, album); i++) code = generateSeedCode();
-  return code;
-}
 // З ким уже знайомі й кому до фото лишилося найменше поїздок, або null
 function getClosestResident(album = loadAlbum()) {
   return RESIDENTS.filter(r => album.rides[r.id] && !album.photos.includes(r.id))
     .sort((a, b) => getRidesLeft(a, album) - getRidesLeft(b, album))[0] || null;
 }
 
+// Недограний день кар'єри починається знову з тими самими пасажирами: досить вийти в меню чи перезавантажити сторінку.
+// Тому зараховуємо лише те, чого за цей день ще не було. true - поїздка нова
+function countDayRide(album, id) {
+  const { seed, day, careerSlot, dayRides } = state;
+  if (dayRides.day !== day) Object.assign(dayRides, { day, rides: {} });
+  const now = dayRides.rides[id] = (dayRides.rides[id] || 0) + 1;
+  const last = album.counted[careerSlot], rides = last && last.seed === seed && last.day === day ? { ...last.rides } : {};
+  if (now <= (rides[id] || 0)) return false;
+  album.counted[careerSlot] = { seed, day, rides: { ...rides, [id]: now } };
+  return true;
+}
+
 // Пасажир вийшов на своєму поверсі. Записуємо одразу: гру можуть закрити будь-якої миті
 function meetResident(p) {
+  if (state.mode !== 'career') return;
   const who = RESIDENTS.find(r => r.arch === p.arch && (r.floor === p.fromFloor || r.floor === p.toFloor));
   if (!who) return;
-  const album = loadAlbum();
-  album.rides[who.id] = (album.rides[who.id] || 0) + 1;
-  const isNew = !album.photos.includes(who.id) && album.rides[who.id] >= who.need;
+  const album = loadAlbum(), counts = countDayRide(album, who.id);
+  if (counts) album.rides[who.id] = (album.rides[who.id] || 0) + 1;
+  const isNew = counts && !album.photos.includes(who.id) && album.rides[who.id] >= who.need;
   if (isNew) album.photos.push(who.id);
   saveAlbum(album);
   if (!isNew) return;
@@ -82,7 +84,7 @@ function formatRides(n) {
   return `${n} ${ones === 1 ? 'поїздка' : ones >= 2 && ones <= 4 ? 'поїздки' : 'поїздок'}`;
 }
 
-// Другий дотик подвійного влучив би вже у відкрите вікно (альбом, ліга): у «Їдемо» чи в чужу картку. Перші миті його не рахуємо
+// Другий дотик подвійного влучив би вже у відкрите вікно (альбом, ліга): у кнопку гри чи в чужу картку. Перші миті його не рахуємо
 const WINDOW_TAP_GUARD_MS = 400;
 let windowTapAt = -Infinity;
 function isWindowFresh() { return performance.now() - windowTapAt < WINDOW_TAP_GUARD_MS; }
@@ -114,7 +116,13 @@ function renderAlbum(album) {
   document.getElementById('albumCount').textContent = have === total ? "Увесь під'їзд у зборі!" : `${have} із ${total} мешканців`;
   document.getElementById('albumFill').style.width = `${Math.round(100 * have / total)}%`;
   const grid = document.getElementById('albumGrid');
-  grid.innerHTML = RESIDENTS.map((r, i) => {
+  // Записка вгорі дошки пояснює, як збирати. Коли зібрано всіх, вона вже не потрібна
+  const help = have === total ? '' : `
+    <div class="paper album-help">
+      <h3 class="paper-title">Як збирати мешканців</h3>
+      ${ALBUM_HELP.map(line => `<p>${line}</p>`).join('')}
+    </div>`;
+  grid.innerHTML = help + RESIDENTS.map((r, i) => {
     const locked = !album.photos.includes(r.id), { rare } = ARCHETYPES[r.arch];
     return `
     <button class="photo-card album-card${rare ? ' is-rare' : ''}" data-resident="${i}">
@@ -123,32 +131,48 @@ function renderAlbum(album) {
       <span class="album-name">${r.title}</span>
       ${albumFresh.includes(r.id) ? '<span class="album-new">Нове!</span>' : ''}
     </button>`;
-  }).join('');
+  }).join('') + (have || Object.keys(album.rides).length ? '<button id="btnResetAlbum" class="link album-reset">Обнулити альбом</button>' : '');
+  const reset = document.getElementById('btnResetAlbum');
+  if (reset) reset.addEventListener('click', () => askAlbumReset(reset));
   grid.querySelectorAll('[data-resident]').forEach(btn => btn.addEventListener('click', () => { if (takeWindowTap()) openResident(Number(btn.dataset.resident)); }));
-  refreshAlbumHint(album);
+  document.getElementById('albumHint').textContent = getAlbumHint(album);
 }
 
-// Окремо від карток: альбом могли лишити відкритим до півночі
-function refreshAlbumHint(album) {
-  const { have, total } = getAlbumCount(album);
-  document.getElementById('btnAlbumDaily').textContent = DAILY_ON ? 'Їдемо' : 'Спринт';
-  if (!DAILY_ON) {
-    document.getElementById('albumHint').textContent = have === total ? 'Усі фото зібрано. А рекорд спринту вже побито?'
-      : 'Решта мешканців їздить у кожній зміні, а рідкісні сусіди ★ - лише іноді у звичайному спринті.';
+// Фото вже не повернути, тому просить другого дотику. Рахуємо від останнього дотику, а не від першого:
+// швидка серія, хоч яка довга, нічого не стирає
+const ALBUM_RESET_ASK_MS = 4000;
+let albumResetTapAt = -Infinity;
+function askAlbumReset(btn) {
+  const now = performance.now(), calm = now - Math.max(albumResetTapAt, windowTapAt) > 500;
+  albumResetTapAt = now;
+  if (!calm) return;
+  sfx.click();
+  if (btn.classList.contains('is-asking')) {
+    lsSet(LS_ALBUM, '');
+    state.newResidents = [];
+    if (state.gameOver) renderEndAlbum(); // альбом відкрито зі звіту
+    openAlbum();
+    showToast('Альбом обнулено', true);
     return;
   }
-  const code = getDailyCode(), missing = getMissingRare(code, album), guest = getRareGuest(code);
-  document.getElementById('albumHint').textContent = missing ? 'Сьогодні в зміні дня їде рідкісний сусід. Устигнеш забрати?'
-    : have === total ? 'Усі фото зібрано. А рекорд дня вже побито?'
-    : guest ? `Сьогодні в зміні дня знову їде ${ARCHETYPES[guest.arch].label.replace(/^[СГ]/, c => c.toLowerCase())}.`
-    : 'Сьогодні рідкісних сусідів немає. Решта мешканців їздить у кожній зміні.';
+  btn.classList.add('is-asking');
+  btn.textContent = 'Стерти всі фото й поїздки? Торкнися ще раз';
+  setTimeout(() => { btn.classList.remove('is-asking'); btn.textContent = 'Обнулити альбом'; }, ALBUM_RESET_ASK_MS);
+}
+
+// Під дошкою: до кого найближче
+function getAlbumHint(album) {
+  const { have, total } = getAlbumCount(album), next = getClosestResident(album);
+  return have === total ? 'Усі фото зібрано. Сусіди й далі чекають на ліфт!'
+    : next ? `${next.title}: до фото ще ${formatRides(getRidesLeft(next, album))}.`
+    : have ? "Нові фото чекають на тебе в кар'єрі." : "Перше фото чекає на тебе в кар'єрі.";
 }
 
 function openResident(i) {
   const r = RESIDENTS[i], album = loadAlbum(), rides = album.rides[r.id] || 0, known = album.photos.includes(r.id);
   const how = ARCHETYPES[r.arch].rare
-    ? (DAILY_ON ? 'Рідкісний сусід. Їздить лише в зміні дня, раз на тиждень.' : 'Рідкісний сусід. Іноді приїздить у звичайному спринті, тож не проґав!')
-    : `Живе на ${r.floor}-му поверсі. Вози додому або з дому: до фото ще ${formatRides(getRidesLeft(r, album))}.`;
+    ? "Рідкісний сусід. Приїздить лише в кар'єрі, раз на кілька днів. Довези його, і фото твоє!"
+    : `Живе на ${r.floor}-му поверсі. Вози в кар'єрі додому або з дому: до фото ще ${formatRides(getRidesLeft(r, album))}.`;
   document.getElementById('residentCard').innerHTML = `
     ${residentPhoto(r, i, !known)}
     <span class="resident-name">${known ? r.name : r.title}</span>
@@ -159,7 +183,7 @@ function openResident(i) {
 }
 function closeResident() { document.getElementById('residentView').classList.add('hidden'); }
 
-// Меню: скільки зібрано, чи є нові картки й чи їде сьогодні хтось рідкісний
+// Меню: скільки зібрано й чи є нові картки
 function refreshAlbumButton() {
   const album = loadAlbum(), { have, total } = getAlbumCount(album);
   // На стіні меню висить останнє зібране фото, а доки їх немає - силует першого сусіда
@@ -167,21 +191,19 @@ function refreshAlbumButton() {
   document.getElementById('albumBtnPhoto').innerHTML = residentPhoto(last || RESIDENTS[0], RESIDENTS.indexOf(last || RESIDENTS[0]), !last);
   document.getElementById('albumBtnCount').textContent = `${have} із ${total}`;
   document.getElementById('albumBtnNew').classList.toggle('hidden', !hasNewResidents());
-  document.getElementById('dailyRareNote').classList.toggle('hidden', !getMissingRare(getDailyCode(), album));
-  refreshAlbumHint(album);
 }
 
-// Звіт: нові фото цієї гри, рідкісний сусід, якого не довезли, або той, кому до фото лишилося найменше
+// Звіт кар'єри: нові фото цієї гри або той, кому до фото лишилося найменше. У звіті спринту альбому немає
 function renderEndAlbum() {
-  const album = loadAlbum(), fresh = state.newResidents, { have, total } = getAlbumCount(album);
-  const missed = state.mode === 'shift' ? getMissingRare(state.seed, album) : null, next = missed || getClosestResident(album);
+  const album = loadAlbum(), fresh = state.newResidents, { have, total } = getAlbumCount(album), next = getClosestResident(album);
+  const show = state.mode === 'career' && (fresh.length > 0 || Boolean(next));
+  document.getElementById('btnEndAlbum').classList.toggle('hidden', !show);
+  if (!show) return;
   document.getElementById('toastContainer').innerHTML = ''; // про нове фото тепер каже сам звіт
-  document.getElementById('btnEndAlbum').classList.toggle('hidden', !fresh.length && !next);
-  if (!fresh.length && !next) return;
   const shown = fresh.length ? RESIDENTS.filter(r => fresh.includes(r.id)).slice(-3) : [next];
   document.getElementById('endAlbumPhotos').innerHTML = shown.map(r => residentPhoto(r, RESIDENTS.indexOf(r), !fresh.length)).join('');
   document.getElementById('endAlbumTitle').textContent = fresh.length > 1 ? `Нових фото в альбомі: ${fresh.length}`
-    : fresh.length ? `Нове фото: ${shown[0].title}` : missed ? 'Рідкісний сусід без фото' : `До альбому: ${next.title}`;
+    : fresh.length ? `Нове фото: ${shown[0].title}` : `До альбому: ${next.title}`;
   document.getElementById('endAlbumText').textContent = fresh.length ? `Уже ${have} із ${total} мешканців`
-    : missed ? `${missed.title}. Переграй, і фото буде твоє` : `До фото ще ${formatRides(getRidesLeft(next, album))}`;
+    : `До фото ще ${formatRides(getRidesLeft(next, album))}`;
 }

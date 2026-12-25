@@ -42,11 +42,8 @@ function pickDayCard(id) {
   return true;
 }
 
-// Підпис для смуги статусу: залишок страховки або коротка назва картки
-function getDayCardLabel() {
-  if (!state.card) return '';
-  return getCardFx('shield') ? `Захист: ${state.shield}` : CARD_MAP[state.card].short;
-}
+// Назва картки для паузи. Скільки втрат ще пробачить страховка, показують золоті серця вгорі
+function getDayCardLabel() { return state.card ? CARD_MAP[state.card].short : ''; }
 
 const CARD_SHOW_GUARD = 600; // мс: екран з'являється посеред гри, тож дотик, призначений ліфту, не рахується
 const CARD_CLOSE_DELAY = 400; // мс: другий дотик подвійного має влучити в цей екран, а не в шахту під ним
@@ -87,6 +84,8 @@ function renderCard(id) {
 
 // finished - щойно пройдений день { day, healed } або null, якщо гравець продовжує збережену кар'єру
 function showCardPicker(finished) {
+  const guest = getCareerGuest(`${state.mode}-${state.seed}`, state.day);
+  if (guest) loadRareLook(guest.arch); // доки гравець вибирає картку, картинки встигнуть завантажитися
   cardsShownAt = performance.now();
   document.getElementById('cardsTitle').textContent = `ДЕНЬ ${state.day}: ЯКИМ ВІН БУДЕ?`;
   const aging = getLateDays(state.day) === 1 ? ' Далі будинок старіє: поломок і подій більшає.' : '';

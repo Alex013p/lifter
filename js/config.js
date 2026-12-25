@@ -1,7 +1,7 @@
 // =========================================================================
 // 0. CLOUD LEADERBOARD CONFIG (Optional Firebase Realtime DB REST URL)
 // =========================================================================
-const GAME_VERSION = '7.20.0';
+const GAME_VERSION = '7.23.0';
 const PUBLIC_URL = 'https://alex013p.github.io/lifter/';
 // Адреса не секретна: базу захищають правила docs/firebase.rules.json.
 // На своєму комп'ютері рейтинг вимкнено, щоб перевірки не засмічували таблицю гравців.
@@ -37,13 +37,13 @@ const LS_PLAYED = 'liftrush_played_v1'; // хоч одну гру дограно
 const LS_MUTE = 'liftrush_mute_v6';
 const LS_MUSIC = 'liftrush_music_v6'; // '0' - гравець вимкнув лише музику
 
+// Кольори екрана гри: темний каркас будинку, теплий відблиск на його краях, бурштин головного й світлі написи
+const FRAME_DARK = '#0e1020', FRAME_EDGE = 'rgba(255,205,150,0.2)', AMBER = '#ffb75e', AMBER_INK = '#23130a', CREAM = '#ffe9cf';
+
 const SVG_ICONS = {
   heartFull: '<svg class="w-3.5 h-3.5 text-rose-500 drop-shadow-[0_0_5px_rgba(244,63,94,0.8)]" viewBox="0 0 24 24" fill="currentColor"><path d="M12 21.35l-1.45-1.32C5.4 15.36 2 12.28 2 8.5 2 5.42 4.42 3 7.5 3c1.74 0 3.41.81 4.5 2.09C13.09 3.81 14.76 3 16.5 3 19.58 3 22 5.42 22 8.5c0 3.78-3.4 6.86-8.55 11.54L12 21.35z"/></svg>',
-  heartEmpty: '<svg class="w-3.5 h-3.5 text-slate-600 opacity-50" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 21.35l-1.45-1.32C5.4 15.36 2 12.28 2 8.5 2 5.42 4.42 3 7.5 3c1.74 0 3.41.81 4.5 2.09C13.09 3.81 14.76 3 16.5 3 19.58 3 22 5.42 22 8.5c0 3.78-3.4 6.86-8.55 11.54L12 21.35z"/></svg>',
-  skyMorning: '<svg class="w-4 h-4 text-amber-300" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M12 2v3M4.9 6.9l2.1 2.1M19.1 6.9l-2.1 2.1M3 16h18"/><path d="M8 16a4 4 0 0 1 8 0" fill="currentColor"/></svg>',
-  skyDay: '<svg class="w-4 h-4 text-yellow-300" viewBox="0 0 24 24" fill="currentColor"><circle cx="12" cy="12" r="5"/><path stroke="currentColor" stroke-width="2" stroke-linecap="round" d="M12 2v2m0 16v2M4.93 4.93l1.41 1.41m11.32 11.32l1.41 1.41M2 12h2m16 0h2M4.93 19.07l1.41-1.41m11.32-11.32l1.41-1.41"/></svg>',
-  skyEvening: '<svg class="w-4 h-4 text-orange-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M3 17h18"/><path d="M7 17a5 5 0 0 1 10 0" fill="currentColor"/><path d="M12 5v4M5 10l2 2M19 10l-2 2"/></svg>',
-  skyNight: '<svg class="w-4 h-4 text-indigo-300" viewBox="0 0 24 24" fill="currentColor"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg>',
+  heartShield: '<svg class="w-3.5 h-3.5 text-amber-300" viewBox="0 0 24 24" fill="currentColor"><path d="M12 21.35l-1.45-1.32C5.4 15.36 2 12.28 2 8.5 2 5.42 4.42 3 7.5 3c1.74 0 3.41.81 4.5 2.09C13.09 3.81 14.76 3 16.5 3 19.58 3 22 5.42 22 8.5c0 3.78-3.4 6.86-8.55 11.54L12 21.35z"/></svg>',
+  heartEmpty: '<svg class="w-3.5 h-3.5 text-slate-200 opacity-60" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 21.35l-1.45-1.32C5.4 15.36 2 12.28 2 8.5 2 5.42 4.42 3 7.5 3c1.74 0 3.41.81 4.5 2.09C13.09 3.81 14.76 3 16.5 3 19.58 3 22 5.42 22 8.5c0 3.78-3.4 6.86-8.55 11.54L12 21.35z"/></svg>',
   bolt: '<svg class="w-3.5 h-3.5 shrink-0" viewBox="0 0 24 24" fill="currentColor"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></svg>',
   crown: '<svg class="w-3.5 h-3.5 shrink-0" viewBox="0 0 24 24" fill="currentColor"><path d="M3 18h18l-2-11-4.5 4.5L12 6l-2.5 5.5L5 7l-2 11z"/></svg>',
   box: '<svg class="w-3.5 h-3.5 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z"/><polyline points="3.27 6.96 12 12.01 20.73 6.96"/><line x1="12" y1="22.08" x2="12" y2="12"/></svg>',
@@ -222,7 +222,7 @@ const ARCHETYPES = {
   fashionista: { label: 'Модниця',     weight: 1, patience: 25, boardMult: 1.0,  tipMult: 1.20 },
   builder:     { label: 'Будівельник', weight: 2, patience: 31, boardMult: 1.15, tipMult: 1.25 },
   vip:         { label: 'VIP',         weight: 1, patience: 20, boardMult: 0.90, tipMult: 2.00, isVip: true },
-  // Рідкісні сусіди: їздять по одному за зміну й не щоразу (RARE_GUEST нижче)
+  // Рідкісні сусіди: їздять лише в кар'єрі, по одному раз на кілька днів (RARE_GUEST нижче)
   osbbhead:    { label: 'Голова ОСББ',       weight: 1, patience: 45, boardMult: 1.0,  tipMult: 1.0, rare: true },
   sofa:        { label: 'Сусід із диваном',  weight: 3, patience: 50, boardMult: 1.35, tipMult: 1.0, rare: true },
   dogwalker:   { label: 'Сусідка з таксою',  weight: 1, patience: 45, boardMult: 1.0,  tipMult: 1.0, rare: true },
@@ -232,10 +232,9 @@ const ARCHETYPES = {
 const REGULAR_ARCH_KEYS = ['manager', 'grandma', 'student', 'courier', 'fashionista', 'builder'];
 const RARE_ARCH_KEYS = Object.keys(ARCHETYPES).filter(a => ARCHETYPES[a].rare);
 
-// Рідкісний сусід. У спринт приїздить із шансом sprintChance, хто саме - вирішує код зміни.
-// За кодом зміни дня кожен приїздить раз на тиждень (cycleDays), решта днів тижня тихі.
-// from і spread - на якій секунді з'являється: між першою і другою подією ОСББ, коли шахт уже кілька
-const RARE_GUEST = { sprintChance: 0.5, cycleDays: 7, from: 64, spread: 36 };
+// Рідкісний сусід у кар'єрі. Від дня firstDay кожні everyDays днів приїздить рівно один, усі по черзі.
+// from і spread - на якій секунді дня з'являється: так, щоб його встигли довезти до вечора
+const RARE_GUEST = { firstDay: 2, everyDays: 2, from: 10, spread: 25 };
 
 // Альбом мешканців. floor - де сусід живе, need - скільки поїздок туди або звідти треба для фото.
 // Числа підібрано ботом: щозміни приблизно одне нове фото, усі сім звичайних - за 4-6 змін. id назавжди: він у збереженні.
@@ -253,6 +252,13 @@ const RESIDENTS = [
   { id: 'dogwalker',   arch: 'dogwalker',   floor: 5, need: 1, title: 'Сусідка з таксою', name: 'Оксана і Пиріжок', joke: 'Пиріжок міг би сходами, але в нього лапки.' },
   { id: 'plumber',     arch: 'plumber',     floor: 6, need: 1, title: 'Сантехнік',     name: 'Дядько Микола', joke: "Обіцяв прийти з дев'ятої до шостої. І справді прийшов!" },
   { id: 'robe',        arch: 'robe',        floor: 4, need: 1, title: 'Сусід у халаті', name: 'Віктор', joke: 'Вийшов на хвилинку викинути сміття. А двері зачинилися.' }
+];
+
+// Записка вгорі альбому
+const ALBUM_HELP = [
+  "Вози сусідів у режимі «Кар'єра» додому або з дому. Кілька поїздок, і фото твоє назавжди.",
+  'Рідкісні сусіди ★ приїздять раз на кілька днів, їхній поверх світиться золотом. Для фото досить однієї поїздки.',
+  'У спринті поїздки не рахуються.'
 ];
 
 // Перші дні кар'єри: як часто з'являються пасажири, раз на стільки секунд. Від першого дня
@@ -284,11 +290,10 @@ const HARDCORE = {
   ]
 };
 
-// noTips - підпис для хардкору: чайових там немає
 const OSBB_EVENTS = [
-  { id: 'blackout', iconKey: 'bolt',  title: 'МІНІБЛЕКАУТ',    sub: 'Чайові ×1.5 • Працює 1 ліфт', noTips: 'Працює 1 ліфт', color: '#f59e0b', dur: 15 },
+  { id: 'blackout', iconKey: 'bolt',  title: 'МІНІБЛЕКАУТ',    sub: 'Працює 1 ліфт', bonus: 'ЧАЙОВІ ×1.5', color: '#f59e0b', dur: 15 },
   { id: 'vip_wave', iconKey: 'crown', title: 'VIP-ДЕЛЕГАЦІЯ',   sub: 'Їдуть нагору!', color: '#facc15', dur: 15 },
-  { id: 'delivery', iconKey: 'box',   title: 'ГОДИНА ДОСТАВОК', sub: 'Чайові ×1.5', noTips: "Кур'єри!", color: '#fb923c', dur: 15 }
+  { id: 'delivery', iconKey: 'box',   title: 'ГОДИНА ДОСТАВОК', sub: '', bonus: 'ЧАЙОВІ ×1.5', color: '#fb923c', dur: 15 }
 ];
 
 // Пізня кар'єра: після дня afterDay будинок щодня трохи важчий, і так без межі.
@@ -380,7 +385,7 @@ const LESSON_TEXTS = {
   pickup:   f => ({ title: `На ${f}-му поверсі чекають`, desc: 'Тисни туди, де світиться, і ліфт поїде.' }),
   openHere: () => ({ title: 'Пасажир уже поруч', desc: 'Тисни на кабіну, і двері відчиняться.' }),
   coming:   () => ({ title: 'Ліфт уже їде', desc: 'Двері відчиняться самі, і пасажир зайде.' }),
-  deliver:  f => ({ title: `Пасажиру на ${f}-й поверх`, desc: 'Номер видно на кабіні. Тисни туди!' }),
+  deliver:  f => ({ title: `Пасажиру на ${f}-й поверх`, desc: 'Тисни на поверх, який світиться в шахті.' }),
   riding:   shop => ({ title: 'Їдемо', desc: shop ? 'Що швидше, то більші чайові.' : 'Що швидше, то більше очок.' }),
   broken:   () => ({ title: 'Ліфт зламався', desc: 'Натисни на кабіну кілька разів.' }),
   done:     shop => shop ? { title: 'Перші чайові!', desc: 'Купуй за них нові шахти й кращі ліфти.' }

@@ -6,7 +6,7 @@
 //   параметри: --games 200  --skill novice|average|master  --plan none|cheap|panel|steady|rush|otis  --days 30  --json
 //   купівля кнопкою під шахтою, коли гра не стоїть: --live 0.5 (яку частку паузи між командами забирає дотик)
 //   темп гравця: --think 2.4 (секунд між командами замість звичайних для рівня)
-//   зміна дня з рідкісними сусідами: --daily (коди від 01.01.2027 замість випадкових), --daily off - ті самі зміни без них
+//   ті самі дні кар'єри без рідкісних сусідів: --guests off
 //   картки дня в кар'єрі: --cards mixed|none|risk|calm|paid
 import fs from 'node:fs';
 import path from 'node:path';
@@ -27,27 +27,26 @@ const context = vm.createContext({
   console, Math, performance, setTimeout: () => 0, clearTimeout: () => 0, requestAnimationFrame: () => 0,
   document: noop, window: noop, navigator: noop, history: noop,
   localStorage: { getItem: () => null, setItem() {}, removeItem() {} },
-  sfx: noop, botHooks: { lost() {}, met() {} }
+  sfx: noop, botHooks: { lost() {}, met() {}, guest() {} }
 });
 const load = file => vm.runInContext(fs.readFileSync(file, 'utf8'), context, { filename: file });
 for (const f of ['config', 'timeline', 'save', 'album', 'state', 'cards', 'engine']) load(path.join(root, 'js', `${f}.js`));
 // Малювання та інтерфейс боту не потрібні
 vm.runInContext(`
   getCabCenter = () => ({ x: 0, y: 0 }); floorToY = () => 0;
-  updateHUD = showToast = announceRareGuest = updateInfoStrip = launchFlyingCoins = spawnSparks = spawnSmoke = addPopup = saveCareerProgress = countShiftEnd = showCardPicker = hideCardPicker = () => {};
+  updateHUD = showToast = updateInfoStrip = launchFlyingCoins = spawnSparks = spawnSmoke = addPopup = saveCareerProgress = countShiftEnd = showCardPicker = hideCardPicker = () => {};
   endGame = () => { state.gameOver = true; };
   meetResident = p => botHooks.met(p);
+  announceRareGuest = () => botHooks.guest();
   { const lost = handleLostPassenger; handleLostPassenger = (...args) => { botHooks.lost(); lost(...args); }; }
 `, context);
 load(path.join(here, 'bot.js'));
-const daily = process.argv.includes('--daily') && mode === 'shift';
-if (daily && arg('daily') === 'off') vm.runInContext('getRareGuest = () => null', context);
-const dailyCode = i => new Date(Date.UTC(2027, 0, 1 + i)).toISOString().slice(2, 10).split('-').reverse().join('');
+if (arg('guests') === 'off') vm.runInContext('getCareerGuest = () => null', context);
 const think = Number(arg('think', 0));
 if (think) vm.runInContext(`for (const s of Object.values(BOT_SKILLS)) { s.think = ${think}; s.label += ', команда раз на ${think} с'; }`, context);
 
 const run = (skill, plan) => Array.from({ length: games }, (_, i) => {
-  context.job = { mode, seed: daily ? dailyCode(i) : `SIM${i}`, skill, plan, maxDays, cards, live: Number(arg('live', 0)) };
+  context.job = { mode, seed: `SIM${i}`, skill, plan, maxDays, cards, live: Number(arg('live', 0)) };
   return vm.runInContext('playGame(job)', context);
 });
 const sorted = (rows, f) => rows.map(f).filter(v => v !== undefined).sort((a, b) => a - b);
@@ -74,12 +73,10 @@ for (const skill of skills) for (const plan of plans) {
     row['пройшли день 2/4/6, %'] = [2, 4, 6].map(d => share(rows, r => r.day > d)).join('/');
     row['на картки ₴'] = pct(sorted(rows, r => r.cardSpend), 0.5);
     row['лишилося ₴'] = pct(sorted(rows, r => r.coins), 0.5);
+    const total = f => rows.reduce((sum, r) => sum + r[f], 0);
+    row['рідкісних довезено'] = total('rareSeen') ? `${Math.round(100 * total('rareMet') / total('rareSeen'))}% із ${total('rareSeen')}` : '-';
+    row['фото до кінця дня 1/3/5/10'] = [1, 3, 5, 10].map(d => pct(sorted(rows, r => r.photoDays.filter(at => at <= d).length), 0.5)).join('/');
   }
-  if (daily) {
-    const rare = rows.filter(r => r.rare !== null);
-    row['рідкісного довезено'] = rare.length ? `${share(rare, r => r.rare)}% із ${rare.length}` : '-';
-  }
-  if (mode !== 'career') row['знайомих за зміну, із 7'] = pct(sorted(rows, r => r.met), 0.5);
   if (mode === 'hardcore') {
     const held = sorted(rows, r => r.time);
     row['протримався, с (10% / медіана)'] = `${pct(held, 0.1)} / ${pct(held, 0.5)}`;
