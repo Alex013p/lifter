@@ -8,7 +8,7 @@ function parseUrlHash() {
   if (!raw) return { mode: null, seed: null, duel: null };
   const parts = raw.split('&');
   const [modePart, seedPart] = parts[0].split('=');
-  const mode = modePart === 'career' ? 'career' : modePart === 'shift' ? 'shift' : null;
+  const mode = Object.hasOwn(MODE_NAMES, modePart) ? modePart : null;
   const seed = seedPart ? seedPart.toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 6) : null;
   let duel = null;
   for (let i = 1; i < parts.length; i++) {
@@ -72,11 +72,11 @@ function setIncomingChallenge(challenge) {
     const isDaily = mode === 'shift' && seed === getDailyCode();
     const txtEl = document.getElementById('seedChallengeText');
     if (duel) {
-      txtEl.innerHTML = `Дуель проти <b>${escapeHtml(duel.nick)}</b>: побий <b class="red-ink">${duel.score}</b> у ${mode === 'career' ? "кар'єрі" : isDaily ? 'зміні дня' : 'спринті'}`;
+      txtEl.innerHTML = `Дуель проти <b>${escapeHtml(duel.nick)}</b>: побий <b class="red-ink">${duel.score}</b> у ${isDaily ? 'зміні дня' : MODE_NAMES[mode].where}`;
     } else if (isDaily) {
       txtEl.textContent = 'Виклик друга: зміна дня';
     } else {
-      txtEl.textContent = `Виклик друга: ${mode === 'career' ? "кар'єра з тими самими" : 'спринт із тими самими'} пасажирами`;
+      txtEl.textContent = `Виклик друга: ${MODE_NAMES[mode].same} пасажирами`;
     }
   }
   refreshMenu();
@@ -85,8 +85,8 @@ function setIncomingChallenge(challenge) {
 // Що запускає велика кнопка: виклик друга чи запрошення в лігу, а без них - зміну дня
 function getMainStart() {
   if (!incomingChallenge) return leagueInvite ? 'league' : 'daily';
-  if (incomingChallenge.mode === 'career') return 'career';
-  return incomingChallenge.seed === getDailyCode() ? 'daily' : 'shift';
+  const { mode, seed } = incomingChallenge;
+  return mode === 'shift' && seed === getDailyCode() ? 'daily' : mode;
 }
 
 function refreshMenu() {
@@ -103,10 +103,11 @@ function refreshMenu() {
 // Табло на пульті по черзі показує, чого гравець уже досяг
 let menuLedStep = 0;
 function getMenuLedLines() {
-  const lines = [], streak = getDailyStreak(), save = loadCareerSave('main'), best = getOwnBest('shift', playerNickname);
+  const lines = [], streak = getDailyStreak(), save = loadCareerSave('main'), best = getOwnBest('shift', playerNickname), blitzBest = getOwnBest('blitz', playerNickname);
   if (streak > 1) lines.push(`${formatDays(streak)} поспіль`);
   if (save) lines.push(`Кар'єра: день ${save.day}, ${save.coins} ₴`);
   if (best) lines.push(`Рекорд спринту ${best}`);
+  if (blitzBest) lines.push(`Рекорд бліцу ${blitzBest}`);
   return lines.length ? lines : ['Ліфти чекають на тебе'];
 }
 function showMenuLed() {
@@ -403,14 +404,14 @@ function closeLeaderboard() {
 }
 
 function updateLbTabStyles() {
-  const on = { lbTabShift: currentLbTab === 'shift', lbTabCareer: currentLbTab === 'career', lbScopeGlobal: currentLbScope === 'global', lbScopeSeed: currentLbScope === 'seed' };
+  const on = { lbTabShift: currentLbTab === 'shift', lbTabBlitz: currentLbTab === 'blitz', lbTabCareer: currentLbTab === 'career', lbScopeGlobal: currentLbScope === 'global', lbScopeSeed: currentLbScope === 'seed' };
   for (const [id, isOn] of Object.entries(on)) document.getElementById(id).classList.toggle('is-on', isOn);
 }
 
 function buildChallengeText(s) {
   const hash = `#${s.mode}=${s.seed}&beat=${encodeURIComponent(playerNickname)}:${s.score}`;
   const url = getShareUrl(hash);
-  const modeName = s.dailyDay ? `Зміна дня, ${getDailyDate(s.dailyDay)}` : s.mode === 'career' ? `Кар'єра (день ${s.day})` : 'Спринт 3:00';
+  const modeName = s.dailyDay ? `Зміна дня, ${getDailyDate(s.dailyDay)}` : s.mode === 'career' ? `Кар'єра (день ${s.day})` : MODE_NAMES[s.mode].share;
   return [
     `ГОДИНА ПІК: ЛІФТЕР - ${modeName}`,
     `Ранг: ${s.grade} | Рахунок: ${s.score} | Пасажирів: ${s.delivered}`,
