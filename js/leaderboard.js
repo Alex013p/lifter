@@ -194,7 +194,7 @@ async function renderLeaderboardModal() {
   }
 
   // Без зв'язку показуємо результати з цього телефона, але прямо про це кажемо.
-  const offlineNote = isOffline ? '<div class="px-3 py-2 text-center text-xs text-slate-400">Спільний рейтинг зараз недоступний. Це результати з цього телефона.</div>' : '';
+  const offlineNote = isOffline ? '<div class="px-3 py-2 text-center text-xs text-slate-400">Спільний рейтинг зараз недоступний. Це результати з цього пристрою.</div>' : '';
   listEl.innerHTML = offlineNote + filtered.map((r, i) => {
     const isMe = myNick && r.nickname.toLowerCase() === myNick;
     const rankColor = i === 0 ? 'text-amber-300' : i === 1 ? 'text-slate-200' : i === 2 ? 'text-orange-300' : 'text-slate-400';

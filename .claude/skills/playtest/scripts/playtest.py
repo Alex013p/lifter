@@ -276,7 +276,7 @@ def main():
         formal = []
         for f in [ROOT / 'index.html', *sorted((ROOT / 'js').glob('*.js'))]:
             text = re.sub(r'<!--.*?-->|/\*.*?\*/|(?<!:)//[^\n]*', '', f.read_text(encoding='utf-8'), flags=re.S)
-            formal += [f'{f.name}: {w}' for w in re.findall(r"(?i)\b(?:ви|вас|вам|вами|ваш\w*|[\w']+(?:іть|йте|ьте))\b", text) if w.lower() != 'навіть']
+            formal += [f'{f.name}: {w}' for w in re.findall(r"(?i)\b(?:ви|вас|вам|вами|ваш\w*|[\w']+(?:іть|йте|ьте)(?:ся)?)\b", text) if w.lower() != 'навіть']
         t.check('Гра звертається до гравця лише на «ти»', not formal, ', '.join(formal))
 
         # --- Урок і підказки: __frame - один кадр справжнього циклу, час рухає тест
