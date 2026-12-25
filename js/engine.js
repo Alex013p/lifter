@@ -408,6 +408,7 @@ function updateGame(dt) {
         checkDuelBeaten();
         commitCareerCheckpoint();
         saveCareerProgress();
+        countShiftEnd();
         sfx.fanfare();
         offerDayCards({ day: state.day - 1, healed });
         return;
