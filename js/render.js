@@ -233,8 +233,7 @@ function drawWalkers(light, live) {
 
 function drawShaftCab(shaft, now) {
   const s = shaft.index, w = getShaftW(s), center = getCabCenter(s, shaft.y), brand = BRAND_MAP[shaft.brandId];
-  const cabW = Math.max(20, Math.min(w - 16, layout.cabMax)), cabH = layout.floorH - (layout.floorH < 40 ? 9 : 11), y = center.y - 2 + shaft.springOffset * 10;
-  const still = reducedMotion.matches;
+  const cabW = Math.max(20, Math.min(w - 16, layout.cabMax)), cabH = layout.floorH - (layout.floorH < 40 ? 9 : 11), still = reducedMotion.matches, y = center.y - 2 + (still ? 0 : shaft.springOffset * 10);
   let x = center.x;
   if (shaft.brandId === 'sovlift' && shaft.state === 'moving' && !still) x += Math.sin(now * 48) * 0.8;
   if (shaft.shakeTimer > 0 && !still) x += (Math.random() - 0.5) * 6;
