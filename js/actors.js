@@ -233,7 +233,7 @@ function drawElevatorCab(c, brandId, cx, cy, w, h, opts) {
   if (passengers.length) {
     c.save();
     c.beginPath(); c.rect(x + 1, y + 1, w - 2, h * 0.964 - 1); c.clip();
-    drawCabPeople(c, low ? x + 38 : x, low ? Math.max(24, w - 40 - chips.length * (chipW + 2)) : w, h, low ? y + 1 : y + 14, passengers, {
+    drawCabPeople(c, low ? x + 38 : x, low ? Math.max(24, w - 40 - chips.length * (chipW + 2)) : w, h, low ? y + 1 : y + (look.windowed ? Math.min(14, h * 0.27) : 14), passengers, {
       t: playTime, still: reducedMotion.matches, windowed: look.windowed && !low, dark: blackoutPaused, lit: phones,
       getArrival: p => (p.toFloor === targetFloor ? arrivesIn : Infinity)
     });
