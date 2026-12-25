@@ -7,14 +7,12 @@
 //   параметри: --games 200  --tries 60  --plans steady,cheap,otis (none - без покупок)  --park a,b,c («-» - зачинена шахта)
 // Втратою вважаємо і пасажира, який не дочекався, і того, хто не прийшов, бо на поверсі вже шестеро.
 // Знайдена гра доводить, що зміна прохідна. Не знайдена - ще не доказ неможливості: збільште --tries.
-import fs from 'node:fs';
 import os from 'node:os';
-import path from 'node:path';
-import vm from 'node:vm';
 import { fileURLToPath } from 'node:url';
 import { Worker, isMainThread, parentPort, workerData } from 'node:worker_threads';
+import { loadGame } from './game.mjs';
 
-const self = fileURLToPath(import.meta.url), here = path.dirname(self), root = path.resolve(here, '../../../..');
+const self = fileURLToPath(import.meta.url);
 
 if (isMainThread) {
   const arg = (name, def) => { const i = process.argv.indexOf(`--${name}`); return i < 0 ? def : process.argv[i + 1]; };
@@ -36,24 +34,9 @@ if (isMainThread) {
   if (hard.length) console.log(`Втрат у найкращій знайденій грі: у середньому ${(hard.reduce((s, r) => s + r.lost.length, 0) / games).toFixed(2)}, найбільше ${hard[0].lost.length}`);
   for (const r of hard.slice(0, 10)) console.log(`  ${r.seed}: на ${r.lost.join(', ')} с`);
 } else {
-  const noop = new Proxy(function () {}, { get: (t, k) => (k === Symbol.toPrimitive ? () => 0 : noop), apply: () => noop, construct: () => noop, set: () => true });
-  const context = vm.createContext({
-    console, Math, performance, setTimeout: () => 0, clearTimeout: () => 0, requestAnimationFrame: () => 0,
-    document: noop, window: noop, navigator: noop, history: noop,
-    localStorage: { getItem: () => null, setItem() {}, removeItem() {} }, sfx: noop, botHooks: { lost() {}, turnedAway() {} }
-  });
-  const load = file => vm.runInContext(fs.readFileSync(file, 'utf8'), context, { filename: file });
-  for (const f of ['config', 'timeline', 'save', 'state', 'cards', 'engine']) load(path.join(root, 'js', `${f}.js`));
-  vm.runInContext(`
-    getCabCenter = () => ({ x: 0, y: 0 }); floorToY = () => 0;
-    updateHUD = showToast = announceRareGuest = updateInfoStrip = launchFlyingCoins = spawnSparks = spawnSmoke = addPopup = saveCareerProgress = meetResident = countShiftEnd = () => {};
-    { const lost = handleLostPassenger; handleLostPassenger = (x, y) => { botHooks.lost(); lost(x, y); }; }
-    { const spawn = spawnPassenger; spawnPassenger = spec => { if (state.waitingByFloor[spec.fromFloor].length >= 6) botHooks.turnedAway(); spawn(spec); }; }
-  `, context);
-  load(path.join(here, 'bot.js')); load(path.join(here, 'search.js'));
+  const searchBestGame = loadGame()('searchBestGame');
   const { job, games, first, threads } = workerData;
   for (let i = first; i < games; i += threads) {
-    context.job = { ...job, seed: `SIM${i}` };
-    parentPort.postMessage({ seed: `SIM${i}`, lost: Array.from(vm.runInContext('searchBestGame(job)', context)) });
+    parentPort.postMessage({ seed: `SIM${i}`, lost: searchBestGame({ ...job, seed: `SIM${i}` }) });
   }
 }

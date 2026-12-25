@@ -147,11 +147,11 @@ function repairShaftClick(shaftIdx) {
   }
 }
 
-// Шанс поломки на поверх. У пізній кар'єрі зношуються всі ліфти, навіть найкращі
+// Шанс поломки на поверх. На початку кар'єри він менший, у пізній зношуються всі ліфти, навіть найкращі
 function getBreakdownRate(brand) {
-  const wear = state.mode === 'career' ? getLateDays(state.day) * CAREER_LATE.wearPerDay : 0;
+  const wear = state.mode === 'career' ? getCareerDifficulty(state.day).wear : 0;
   const care = 1 - state.upgrades.toolkit * UPGRADE_FX.toolkitBreakdown;
-  return (brand.breakdownRate + wear + getCardFx('wear')) * getCardFx('breakdown') * care;
+  return Math.max(0, brand.breakdownRate + wear + getCardFx('wear')) * getCardFx('breakdown') * care;
 }
 
 function triggerBreakdown(shaft) {

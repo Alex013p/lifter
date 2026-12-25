@@ -86,9 +86,9 @@ function renderCard(id) {
 function showCardPicker(finished) {
   cardsShownAt = performance.now();
   document.getElementById('cardsTitle').textContent = `ДЕНЬ ${state.day}: ЯКИМ ВІН БУДЕ?`;
-  const aging = getLateDays(state.day) === 1 ? ' Далі будинок старіє: поломок і подій більшає.' : '';
+  const harder = getLateDays(state.day) === 1 ? ' Далі важче: мешканці щодня нетерплячіші, поломок і подій більшає.' : '';
   document.getElementById('cardsInfo').textContent = finished
-    ? `День ${finished.day} пройдено: +250 очок${finished.healed ? ' і +1 серце' : ''}.${aging}`
+    ? `День ${finished.day} пройдено: +250 очок${finished.healed ? ' і +1 серце' : ''}.${harder}`
     : 'Картка діє один день. Час стоїть.';
   document.getElementById('cardsCoins').textContent = state.coins;
   document.getElementById('cardsHearts').textContent = state.hearts;
