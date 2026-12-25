@@ -185,6 +185,91 @@ def main():
         t.check('Кожен ліфт гуде по-своєму і лише в русі', not bad and not page.errors, ', '.join(bad + page.errors))
         page.context.close()
 
+        # --- Музика: грає лише під час зміни, рівно прискорюється, у фіналі збігається з пульсом
+        page = new_page(); open_game(page); page.click('#btnStartShift')
+        page.wait_for_function("sfx.ctx && sfx.ctx.state === 'running'")
+        bad = page.evaluate("""() => {
+          const bad = [], plays = () => { music.update(); return music.playing; };
+          if (!plays()) bad.push('мовчить у грі');
+          state.paused = true; if (plays()) bad.push('грає на паузі'); state.paused = false;
+          sfx.muted = true; if (plays()) bad.push('грає без звуку'); sfx.muted = false;
+          music.off = true; if (plays()) bad.push('грає вимкнена'); music.off = false;
+          if (!plays()) bad.push('мовчить після паузи');
+          let notes, step = music.playStep, final = music.playFinal;
+          music.playStep = (n, at) => notes.push(at); music.playFinal = (k, at) => notes.push([k, at]);
+          const run = (fps, mode = 'shift', total = SHIFT_DURATION) => {
+            notes = []; music.nextAt = 0; state.mode = mode;
+            for (let now = 0; now < total; now += 1 / fps) { state.timeLeft = total - now; music.schedule(now); }
+            state.mode = 'shift'; return notes;
+          };
+          for (const fps of [30, 60, 120]) {
+            const all = run(fps), main = all.filter(Number.isFinite), end = all.filter(Array.isArray), gap = i => main[i + 1] - main[i];
+            for (let i = 1; i < main.length - 1; i++) if (gap(i) > gap(i - 1) + 0.001) { bad.push(`${fps}: сповільнюється на ${main[i].toFixed(1)} с`); break; }
+            if (gap(main.length - 2) > gap(1) * 0.7) bad.push(`${fps}: майже не прискорюється`);
+            if (end.map(e => e[0]).join() !== Array.from({ length: 80 }, (_, k) => k).join()) bad.push(`${fps}: у фіналі ${end.length} нот`);
+            if (end.some(([k, at]) => Math.abs(at - 170 - k / 8) > 0.03)) bad.push(`${fps}: фінал не збігається з пульсом`);
+          }
+          notes = []; music.nextAt = 0; // 12 кадрів на секунду: час гри відстає від справжнього
+          for (let now = 0, left = 14; left > 0; now += 1 / 12, left -= 0.05) { state.timeLeft = left; music.schedule(now); }
+          const slowEnd = notes.filter(Array.isArray).map(e => e[0]);
+          if (slowEnd.length < 70 || slowEnd.some((k, i) => i && k <= slowEnd[i - 1])) bad.push(`слабкий телефон: ноти фіналу повторюються або губляться, ${slowEnd.length}`);
+          if (run(60, 'career', CAREER_DAY_DURATION).some(Array.isArray)) bad.push("фінал у кар'єрі");
+          music.playStep = step; music.playFinal = final;
+          returnToMenu(); if (plays()) bad.push('грає в меню');
+          return bad;
+        }""")
+        t.check('Музика грає лише під час зміни й прискорюється до фіналу', not bad and not page.errors, ', '.join(bad + page.errors))
+        page.context.close()
+
+        # --- Фінал: десять ударів, червоний час, один сигнал кінця. У кар'єрі й на паузі тихо
+        FINALE = """(mode) => {
+          const beats = [], ends = []; sfx.heartbeat = s => beats.push(s); sfx.timeUp = () => ends.push(1);
+          const red = () => document.getElementById('hudTimePill').classList.contains('is-final');
+          const play = sec => { for (let i = 0; i < sec * 60 && !state.gameOver; i++) { updateGame(1 / 60); updateFinale(); } updateFinale(); };
+          const length = mode === 'career' ? CAREER_DAY_DURATION : SHIFT_DURATION;
+          state.timeElapsed = length - 11; state.passengerTimeline.takeUntil(length); state.waitingByFloor.forEach(q => q.splice(0));
+          play(0.5); const early = red() || beats.length > 0; play(3); const during = red();
+          state.paused = true; const had = beats.length; play(2); const held = beats.length === had; state.paused = false;
+          play(8); return { beats: beats.join(), ends: ends.length, early, during, held, after: red() };
+        }"""
+        for mode, want in (('Shift', '10,9,8,7,6,5,4,3,2,1'), ('Career', '')):
+            page = new_page(); open_game(page); page.click(f'#btnStart{mode}')
+            got = page.evaluate(FINALE, mode.lower())
+            t.check(f'Останні 10 секунд: пульс, червоний час і сигнал кінця ({mode})' if want else "Кінець дня кар'єри без пульсу",
+                    got == {'beats': want, 'ends': 1 if want else 0, 'early': False, 'during': bool(want), 'held': True, 'after': False} and not page.errors, str(got))
+            page.context.close()
+
+        # --- Повна кабіна: один «дзень», коли всі зайшли. Є вільне місце - тихо
+        page = new_page(); open_game(page); page.click('#btnStartShift')
+        got = page.evaluate("""() => {
+          const sh = state.shafts[0], cap = BRAND_MAP[sh.brandId].weightCap, light = Object.keys(ARCHETYPES).find(a => ARCHETYPES[a].weight === 1), out = [];
+          state.breakdownRngs = state.breakdownRngs.map(() => () => 1); state.passengerTimeline.takeUntil(SHIFT_DURATION);
+          let dings = 0, inside = 0; sfx.cabFull = () => { dings++; inside = state.walkers.filter(w => w.isBoarding).length; };
+          for (const people of [cap - 1, cap, cap + 1]) {
+            state.waitingByFloor.forEach(q => q.splice(0)); state.walkers = []; state.walkingIds.clear();
+            Object.assign(sh, { y: 1, state: 'idle', queue: [], passengers: [], doorProgress: 0 }); dings = 0;
+            for (let i = 0; i < people; i++) state.waitingByFloor[1].push({ id: 9000 + i, arch: light, fromFloor: 1, toFloor: 8, patience: 30, maxPatience: 30, bobPhase: 0 });
+            arriveAtFloor(sh, 1); const early = dings; let low = 0;
+            for (let i = 0; i < 120; i++) { updateGame(1 / 60); low = Math.max(low, sh.springOffset); }
+            out.push([early, dings, inside, low > 0.3]);
+          }
+          Object.assign(sh, { y: 1, state: 'idle', queue: [], passengers: [] }); dings = 0; // повну кабіну одразу перетягнули
+          for (let i = 0; i < cap; i++) state.waitingByFloor[1].push({ id: 9100 + i, arch: light, fromFloor: 1, toFloor: 8, patience: 30, maxPatience: 30, bobPhase: 0 });
+          arriveAtFloor(sh, 1); dispatchShaftToFloor(0, 6, true); for (let i = 0; i < 90; i++) updateGame(1 / 60);
+          out.push(dings);
+          return out; }""")
+        t.check('Повна кабіна дзенькає один раз і осідає, напівпорожня - ні', got == [[0, 0, 0, False], [0, 1, 0, True], [0, 1, 0, True], 0] and not page.errors, str(got + page.errors))
+
+        # --- Кнопка звуку: три стани, вибір переживає перезавантаження, старе «без звуку» діє
+        page.click('#btnPause'); label = lambda: page.inner_text('#muteLabel').strip(); seen = [label()]
+        for _ in range(3): page.click('#btnMute'); seen.append(label())
+        page.click('#btnMute'); page.reload(wait_until='load')
+        kept = page.evaluate('[sfx.muted, music.off]')
+        page.evaluate("() => { localStorage.removeItem(LS_MUSIC); lsSet(LS_MUTE, '1'); }"); page.reload(wait_until='load')
+        old = page.evaluate('[sfx.muted, music.off]')
+        t.check('Музику можна вимкнути окремо від звуків', seen == ['Звук є', 'Без музики', 'Без звуку', 'Звук є'] and kept == [False, True] and old == [True, False], f'{seen} {kept} {old}')
+        page.context.close()
+
         # --- Шахти відкриваються по одній
         tap_shaft = lambda s, f: page.touchscreen.tap(*page.evaluate("([s, f]) => { const r = canvas.getBoundingClientRect(), c = getCabCenter(s, f); return [r.left + c.x, r.top + c.y]; }", [s, f]))
         settle = "() => { for (let i = 0; i < 90; i++) updateGame(1 / 60); }"
@@ -315,7 +400,7 @@ def main():
           const bad = [], seen = el => el.offsetParent !== null || getComputedStyle(el).position === 'fixed';
           const root = document.getElementById(where), name = el => `${where} ${el.id || el.className || el.tagName}`;
           for (const el of root.querySelectorAll('*')) {
-            if (!seen(el)) continue;
+            if (!seen(el) || el.closest('.sr-only')) continue; // текст для читачів екрана на екрані не видно
             const r = el.getBoundingClientRect(), font = parseFloat(getComputedStyle(el).fontSize);
             if (!r.width) continue;
             if ([...el.childNodes].some(n => n.nodeType === 3 && n.textContent.trim()) && font < 12) bad.push(`${name(el)}: літери ${font}`);
@@ -539,7 +624,7 @@ def main():
         page.click('#btnStartDaily'); finish(page, 2000)
         page.click('#btnReplaySameSeed'); finish(page, 1500)
         t.check('Зміна дня: повторна гра лишає кращий рахунок і не додає день', page.evaluate('(d => d.best === 2000 && d.streak === 1)(loadDaily())'))
-        page.evaluate('() => { copyTextToClipboard = text => { window.__copied = text; }; }'); page.click('#btnShareChallenge')
+        page.evaluate('async () => { await lastEndSummary.ready; copyTextToClipboard = text => { window.__copied = text; }; }'); page.click('#btnShareChallenge')
         text = page.evaluate('window.__copied')
         t.check('Зміна дня: у тексті для друга є дата й посилання', 'Зміна дня, 24 грудня' in text and '#shift=241226&beat=' in text and '—' not in text, text)
         at(page, '2026-12-25T10:00:00Z')
@@ -774,7 +859,8 @@ def main():
         t.check('Звіт показує, скільки забракло до наступного рангу',
                 page.inner_text('#endRankText') == 'До рангу B забракло 1766 очок', page.inner_text('#endRankText'))
         page.evaluate('() => { window.__copied = ""; delete Navigator.prototype.share; copyTextToClipboard = text => { window.__copied = text; }; }')
-        page.click('#btnShareChallenge')
+        page.click('#btnShareChallenge')  # одразу, доки картинка ще малюється
+        page.wait_for_function('window.__copied', polling=100)
         text = page.evaluate('window.__copied')
         t.check('Текст виклику містить код зміни й рахунок', '#shift=' in text and 'beat=' in text and '1234' in text, text)
         t.check('У тексті виклику немає довгого тире', '—' not in text)
@@ -810,6 +896,7 @@ def main():
           const out = [];
           copyTextToClipboard = () => out.push('копія');
           const fail = name => () => { out.push('вікно'); return Promise.reject(new DOMException('', name)); };
+          await lastEndSummary.ready;
           for (const share of [data => { out.push(data.text.includes('beat=') ? 'вікно' : 'без посилання'); return Promise.resolve(); }, fail('AbortError'), fail('NotAllowedError'), () => { throw new Error(); }, undefined]) {
             Object.defineProperty(navigator, 'share', { value: share, configurable: true });
             document.getElementById('btnShareChallenge').click();
@@ -823,6 +910,23 @@ def main():
         on_top = """id => { const m = document.getElementById(id), r = m.firstElementChild.getBoundingClientRect();
           return m.contains(document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2)); }"""
         page.evaluate('closeLeaderboard()')
+        # Картинка «Протокол зміни» йде друзям разом із посиланням, а посилання ще й копіюється: деякі застосунки гублять текст
+        shared = page.evaluate("""async () => {
+          const out = [], copy = copyTextToClipboard; copyTextToClipboard = text => { out.push(text.includes('beat=') ? 'копія' : '?'); return true; };
+          const set = (name, value) => Object.defineProperty(navigator, name, { value, configurable: true });
+          set('canShare', () => true); set('share', data => { out.push(data.files ? 'дочекалися картинки' : 'без картинки'); return Promise.resolve(); });
+          endGame(); await shareChallenge(); await new Promise(r => setTimeout(r)); out.splice(0, out.length - 1);
+          await lastEndSummary.ready;
+          const pic = lastEndSummary.picture, img = await createImageBitmap(pic);
+          out.push(`${pic.type} ${img.width}x${img.height}`, pic.size < 500000 ? 'легка' : `важка ${pic.size}`);
+          set('share', data => { out.push(`${data.files ? 'картинка' : 'без картинки'} ${data.text.includes('beat=') ? 'з посиланням' : 'без посилання'}`); return Promise.resolve(); });
+          set('canShare', data => data.files.length === 1); shareChallenge(); await new Promise(r => setTimeout(r));
+          set('canShare', () => false); shareChallenge(); await new Promise(r => setTimeout(r));
+          set('canShare', undefined); shareChallenge(); await new Promise(r => setTimeout(r));
+          copyTextToClipboard = copy; return out.join(' / ');
+        }""")
+        t.check('Картинка йде друзям разом із викликом, а де не можна - лише текст',
+                shared == 'дочекалися картинки / image/jpeg 1080x1350 / легка / копія / картинка з посиланням / без картинки з посиланням / без картинки з посиланням', shared)
         t.check('Після таблиці лідерів знову видно звіт', page.evaluate(on_top, 'gameOverModal'))
         page.evaluate('() => { startGame("shift"); lsSet(LS_LB, "[null]"); LeaderboardService.submit = async () => false; endGame(); }')
         t.check('Пошкоджена таблиця в пам’яті не ховає звіт', page.is_visible('#gameOverModal'))
@@ -835,7 +939,20 @@ def main():
         page.reload(wait_until='load'); page.click('#btnStartCareer')
         page.evaluate('() => { state.hearts = 1; handleLostPassenger(0, 0); }')
         t.check('Старе збереження відкривається, а невідоме число втрачених - це риска', page.inner_text('#endLost') == '-', page.inner_text('#endLost'))
-        for vp in (SMALL, PHONE, {'width': 412, 'height': 915}):
+        # Сітка на картинці: що сталося, те й видно, і вона переживає перезавантаження кар'єри
+        grid = "getTrackGrid().map(r => r.label + r.cells.map(v => v ?? '.').join('')).join(' ')"
+        page = new_page(); open_game(page)
+        got = page.evaluate("""() => {
+          startGame('shift', { seed: 'AAAA' });
+          const at = (t, lost) => { state.timeElapsed = t; lost ? handleLostPassenger(0, 0) : noteTrouble(TRACK_NERVOUS); };
+          at(5, false); at(41, true); at(42, false); at(179.99, false); at(180.02, true); return """ + grid + ' }')
+        t.check('Сітка спринту показує, коли хтось нервував і коли пішов', got == '010000000 020000000 000000000 000000000 000000001', got)
+        page.evaluate("""() => { startGame('career', { seed: 'AAAA', save: { ...state, seed: 'AAAA', day: 7, hearts: 5, score: 0, coins: 0, lost: 0, track: undefined, shafts: [] } });
+          noteTrouble(TRACK_LOST); state.day = 8; state.timeElapsed = 7 * CAREER_DAY_DURATION + 1; noteTrouble(TRACK_NERVOUS); commitCareerCheckpoint(); saveCareerProgress(); }""")
+        page.reload(wait_until='load'); page.click('#btnStartCareer')
+        got = page.evaluate(grid)
+        t.check('Сітка кар’єри: рядок - це день, а старе збереження починає з нинішнього дня', got == 'День 7200000000 День 81........ День 9......... День 10......... День 11.........', got)
+        for vp in (SMALL, {'width': 390, 'height': 664}, PHONE, {'width': 412, 'height': 915}):
             page = new_page(viewport=vp); open_game(page)
             page.evaluate('document.fonts.ready')
             cut = page.evaluate("""() => {
@@ -846,11 +963,18 @@ def main():
               Object.assign(state.shafts[0], { brandId: 'schindler', totalCarried: 1234 });
               endGame();
               const modal = document.getElementById('gameOverModal'), bad = modal.scrollHeight > innerHeight ? [`висота ${modal.scrollHeight}`] : [];
-              for (const el of modal.querySelectorAll('button, [id^=end]:not(#endGradeStamp)')) if (el.scrollWidth > el.clientWidth + 1 && el.clientWidth) bad.push(el.id || el.textContent.trim().slice(0, 20));
+              for (const el of modal.querySelectorAll('button, [id^=end], .truncate')) if (!el.closest('.sr-only') && el.scrollWidth > el.clientWidth + 1 && el.clientWidth) bad.push(el.id || el.textContent.trim().slice(0, 20));
               return bad;
             }""")
             t.check(f'Звіт уміщується на екрані ({vp["width"]}×{vp["height"]})', not cut, ', '.join(cut))
-            if shots: page.wait_for_timeout(1200); page.screenshot(path=str(shots / f'7-report-{vp["width"]}.png'))
+            high = page.evaluate("""() => {
+              LeaderboardService.submit({ nickname: 'Тест', mode: 'shift', seed: 'AAAA', score: 11111 });
+              startGame('shift', { seed: getDailyCode(), duel: { nick: 'Олександр', score: 9000 } }); state.score = 4000; state.newResidents = ['grandma', 'vip']; endGame();
+              return [document.getElementById('gameOverModal').scrollHeight - innerHeight, Math.round(document.getElementById('endPicture').getBoundingClientRect().height)];
+            }""")
+            t.check(f'Звіт дуелі у зміні дня з новим фото теж уміщується ({vp["width"]}×{vp["height"]})', high[0] <= 0 and high[1] >= 220, f'зайвих {high[0]}, картинка {high[1]}')
+            if shots: page.wait_for_timeout(300); page.screenshot(path=str(shots / f'7-report-duel-{vp["width"]}-{vp["height"]}.png'))
+            if shots: page.wait_for_timeout(1200); page.screenshot(path=str(shots / f'7-report-{vp["width"]}-{vp["height"]}.png'))
             page.context.close()
 
         page = new_page(viewport=SMALL); open_game(page)

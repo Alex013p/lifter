@@ -27,11 +27,13 @@ function getDailyDate(day = getDailyDay()) {
   return `${d.getUTCDate()} ${MONTHS_GENITIVE[d.getUTCMonth()]}`;
 }
 
-function formatDays(n) {
+// «1 день, 2 дні, 5 днів»
+function formatCount(n, one, few, many) {
   const tens = n % 100, ones = n % 10;
-  if (tens >= 11 && tens <= 14) return `${n} днів`;
-  return `${n} ${ones === 1 ? 'день' : ones >= 2 && ones <= 4 ? 'дні' : 'днів'}`;
+  if (tens >= 11 && tens <= 14) return `${n} ${many}`;
+  return `${n} ${ones === 1 ? one : ones >= 2 && ones <= 4 ? few : many}`;
 }
+function formatDays(n) { return formatCount(n, 'день', 'дні', 'днів'); }
 
 // Один день ще не «поспіль», тому його не показуємо
 function streakSuffix(streak) {

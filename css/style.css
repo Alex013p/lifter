@@ -92,12 +92,6 @@ html, body {
 }
 .cash-pop { animation: cashBounce 0.24s ease-out; }
 
-@keyframes stampDrop {
-  0% { transform: scale(2.8) rotate(-20deg); opacity: 0; }
-  70% { transform: scale(0.92) rotate(-6deg); opacity: 1; }
-  100% { transform: scale(1) rotate(-8deg); opacity: 1; }
-}
-.stamp-anim { animation: stampDrop 0.45s cubic-bezier(0.22, 1, 0.36, 1) forwards; }
 
 canvas#gameCanvas {
   display: block;
