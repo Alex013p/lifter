@@ -233,6 +233,7 @@ function startGame(mode, { seed = null, duel = null, save = null, careerSlot = '
   document.getElementById('pauseOverlay').classList.add('hidden');
   document.getElementById('shopModal').classList.add('hidden');
   hideCardPicker();
+  document.getElementById('pauseCareerNote').classList.toggle('hidden', mode !== 'career');
   document.getElementById('pauseSeedInfo').textContent = `Код зміни: ${seedToUse}`;
   shopPreviews = [];
   updateInfoStrip();
@@ -499,7 +500,7 @@ function returnToMenu() {
     scoreAnimRaf = null;
   }
   let unfinishedChallenge = null;
-  // Недограний день не зберігаємо: у слоті вже лежить знімок початку цього дня
+  // Недограний день не зберігаємо: у слоті вже лежить знімок початку цього дня з усіма втратами
   if (state && !state.isDemo && state.mode === 'career' && !state.gameOver && state.hearts > 0) {
     if (state.careerSlot === 'challenge') unfinishedChallenge = { mode: 'career', seed: state.seed, duel: state.duel };
   }

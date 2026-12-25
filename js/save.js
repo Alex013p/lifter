@@ -12,6 +12,7 @@ function loadCareerSave(slot = 'main') {
 }
 // Знімок кар'єри на початок дня. Продовження починає день заново, тому зберігаємо лише цей знімок:
 // інакше заробіток недограного дня лишався б, і той самий день можна було б грати без кінця.
+// Виняток - втрати, див. saveCareerLoss.
 function commitCareerCheckpoint() {
   if (!state || state.isDemo || state.mode !== 'career') return;
   state.checkpoint = {
@@ -35,6 +36,14 @@ function commitCareerCheckpoint() {
 function saveCareerProgress() {
   if (!state || state.isDemo || state.mode !== 'career' || state.gameOver || !state.checkpoint) return;
   lsSet(CAREER_SLOTS[state.careerSlot], JSON.stringify(state.checkpoint));
+}
+// Втрачене серце записуємо у знімок одразу: день після перерви починається з ранку, але серця не повертаються.
+// Разом із ним і лічильник втрат, щоб звіт не розходився із серцями
+function saveCareerLoss() {
+  if (!state.checkpoint) return;
+  state.checkpoint.hearts = state.hearts;
+  state.checkpoint.lost = state.lost;
+  saveCareerProgress();
 }
 function clearCareerSave(slot = 'main') {
   try { localStorage.removeItem(CAREER_SLOTS[slot]); } catch {}
