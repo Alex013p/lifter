@@ -130,7 +130,7 @@ function playGame({ mode, seed, skill, plan, maxDays, cards = 'mixed', live = 0 
     }
   }
   return {
-    ...res, rare: guest ? met.has(guest.arch) : null, met: RESIDENTS.filter(r => met.has(r.id) && !ARCHETYPES[r.arch].rare).length, coins: state.coins, score: state.score, delivered: state.delivered, earned: state.totalEarned, cleanTrips: state.cleanTrips,
+    ...res, rare: guest ? met.has(guest.arch) : null, met: RESIDENTS.filter(r => met.has(r.id) && !ARCHETYPES[r.arch].rare).length, coins: state.coins, score: state.score, delivered: state.delivered, earned: state.totalEarned, time: Math.round(state.timeElapsed), hearts: state.hearts, cleanTrips: state.cleanTrips,
     maxCombo: state.maxCombo, day: state.day, topTier: Math.max(...state.shafts.map(s => s.brandId ? BRAND_MAP[s.brandId].tier : 0))
   };
 }

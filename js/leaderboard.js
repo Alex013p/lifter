@@ -62,7 +62,7 @@ const LeaderboardService = {
     const rec = {
       nickname: raw.nickname.trim().slice(0, 16),
       mode,
-      seed: typeof raw.seed === 'string' ? raw.seed.slice(0, 6) : '',
+      seed: typeof raw.seed === 'string' ? raw.seed.slice(mode === 'hardcore' ? 1 : 0, 6) : '', // у хардкорі перша літера - позначка режиму
       score,
       delivered,
       cleanTrips: num(raw.cleanTrips) || 0,

@@ -1,6 +1,7 @@
 #!/usr/bin/env node
 // Бот грає сотні змін на справжньому коді гри й показує, як працює баланс.
 //   node .claude/skills/balance-sim/scripts/sim.mjs                      спринт, усі стратегії
+//   node .claude/skills/balance-sim/scripts/sim.mjs --mode hardcore      хардкор: купівель немає, тому по рядку на рівень гравця
 //   node .claude/skills/balance-sim/scripts/sim.mjs --mode career        кар'єра
 //   параметри: --games 200  --skill novice|average|master  --plan none|cheap|panel|steady|rush|otis  --days 30  --json
 //   купівля кнопкою під шахтою, коли гра не стоїть: --live 0.5 (яку частку паузи між командами забирає дотик)
@@ -36,7 +37,7 @@ vm.runInContext(`
   updateHUD = showToast = announceRareGuest = updateInfoStrip = launchFlyingCoins = spawnSparks = spawnSmoke = addPopup = saveCareerProgress = countShiftEnd = showCardPicker = hideCardPicker = () => {};
   endGame = () => { state.gameOver = true; };
   meetResident = p => botHooks.met(p);
-  { const lost = handleLostPassenger; handleLostPassenger = (x, y) => { botHooks.lost(); lost(x, y); }; }
+  { const lost = handleLostPassenger; handleLostPassenger = (...args) => { botHooks.lost(); lost(...args); }; }
 `, context);
 load(path.join(here, 'bot.js'));
 const daily = process.argv.includes('--daily') && mode === 'shift';
@@ -57,14 +58,15 @@ const tiers = vm.runInContext('ELEVATOR_BRANDS.map(b => b.id)', context);
 const ranks = vm.runInContext('RANKS', context)[mode].map(r => r.id);
 
 const skills = arg('skill') ? [arg('skill')] : ['novice', 'average', 'master'];
-const plans = arg('plan') ? [arg('plan')] : ['none', 'cheap', 'panel', 'steady', 'rush', 'otis'];
+const plans = arg('plan') ? [arg('plan')] : mode === 'hardcore' ? ['none'] : ['none', 'cheap', 'panel', 'steady', 'rush', 'otis'];
 const report = [];
 for (const skill of skills) for (const plan of plans) {
   const rows = run(skill, plan), s = sorted(rows, r => r.score);
   const row = {
-    'гравець': labels.skills[skill].label, 'купівлі': labels.plans[plan].label,
+    'гравець': labels.skills[skill].label, ...(mode === 'hardcore' ? {} : { 'купівлі': labels.plans[plan].label }),
     'рахунок (медіана)': pct(s, 0.5), 'від-до (10-90%)': `${pct(s, 0.1)}-${pct(s, 0.9)}`,
-    'перевезено': pct(sorted(rows, r => r.delivered), 0.5), 'втрачено': pct(sorted(rows, r => r.lost), 0.5), 'зароблено ₴': pct(sorted(rows, r => r.earned), 0.5)
+    'перевезено': pct(sorted(rows, r => r.delivered), 0.5), 'втрачено': pct(sorted(rows, r => r.lost), 0.5),
+    ...(mode === 'hardcore' ? {} : { 'зароблено ₴': pct(sorted(rows, r => r.earned), 0.5) })
   };
   const when = id => { const l = sorted(rows, r => r.bought[id]); return `${share(rows, r => id in r.bought)}%${l.length ? ` (${mode === 'career' ? `день ${pct(l, 0.5)}` : `${Math.round(pct(l, 0.5))} с`})` : ''}`; };
   if (mode === 'career') {
@@ -78,15 +80,21 @@ for (const skill of skills) for (const plan of plans) {
     row['рідкісного довезено'] = rare.length ? `${share(rare, r => r.rare)}% із ${rare.length}` : '-';
   }
   if (mode !== 'career') row['знайомих за зміну, із 7'] = pct(sorted(rows, r => r.met), 0.5);
-  row['шахта 2'] = when('shaft2');
-  row['шахта 3'] = when('shaft3');
-  row['Сяйво Люкс'] = when('kone');
+  if (mode === 'hardcore') {
+    const held = sorted(rows, r => r.time);
+    row['протримався, с (10% / медіана)'] = `${pct(held, 0.1)} / ${pct(held, 0.5)}`;
+    row['усі 3 хвилини, %'] = share(rows, r => r.hearts > 0);
+  } else {
+    row['шахта 2'] = when('shaft2');
+    row['шахта 3'] = when('shaft3');
+    row['Сяйво Люкс'] = when('kone');
+  }
   if (mode !== 'career') row[`ранги ${ranks.join('/')}, %`] = ranks.map(id => share(rows, r => vm.runInContext('getRank', context)(mode, r.score).id === id)).join('/');
   report.push(row);
 }
 if (process.argv.includes('--json')) console.log(JSON.stringify(report, null, 1));
 else {
-  console.log(`${mode === 'career' ? `Кар'єра (до дня ${maxDays}, картки: ${labels.cards[cards].label})` : 'Спринт'}: ${games} ігор на рядок, ліфти: ${tiers.join(', ')}\n`);
+  console.log(`${mode === 'career' ? `Кар'єра (до дня ${maxDays}, картки: ${labels.cards[cards].label})` : mode === 'hardcore' ? 'Хардкор' : 'Спринт'}: ${games} ігор на рядок, ліфти: ${tiers.join(', ')}\n`);
   const keys = Object.keys(report[0]);
   console.log(`| ${keys.join(' | ')} |\n| ${keys.map(() => '---').join(' | ')} |`);
   for (const r of report) console.log(`| ${keys.map(k => r[k]).join(' | ')} |`);

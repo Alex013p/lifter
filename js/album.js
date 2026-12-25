@@ -134,7 +134,7 @@ function refreshAlbumHint(album) {
   document.getElementById('btnAlbumDaily').textContent = DAILY_ON ? 'Їдемо' : 'Спринт';
   if (!DAILY_ON) {
     document.getElementById('albumHint').textContent = have === total ? 'Усі фото зібрано. А рекорд спринту вже побито?'
-      : 'Решта мешканців їздить у кожній зміні, а рідкісні сусіди ★ - лише іноді у спринті.';
+      : 'Решта мешканців їздить у кожній зміні, а рідкісні сусіди ★ - лише іноді у звичайному спринті.';
     return;
   }
   const code = getDailyCode(), missing = getMissingRare(code, album), guest = getRareGuest(code);
@@ -147,7 +147,7 @@ function refreshAlbumHint(album) {
 function openResident(i) {
   const r = RESIDENTS[i], album = loadAlbum(), rides = album.rides[r.id] || 0, known = album.photos.includes(r.id);
   const how = ARCHETYPES[r.arch].rare
-    ? (DAILY_ON ? 'Рідкісний сусід. Їздить лише в зміні дня, раз на тиждень.' : 'Рідкісний сусід. Іноді приїздить у спринті, тож не проґав!')
+    ? (DAILY_ON ? 'Рідкісний сусід. Їздить лише в зміні дня, раз на тиждень.' : 'Рідкісний сусід. Іноді приїздить у звичайному спринті, тож не проґав!')
     : `Живе на ${r.floor}-му поверсі. Вози додому або з дому: до фото ще ${formatRides(getRidesLeft(r, album))}.`;
   document.getElementById('residentCard').innerHTML = `
     ${residentPhoto(r, i, !known)}

@@ -2,10 +2,11 @@
 // Чи можна пройти зміну без жодної втрати: шукає таку гру на кожному коді зміни.
 //   node .claude/skills/balance-sim/scripts/passable.mjs                                   спринт, миттєві команди
 //   node .claude/skills/balance-sim/scripts/passable.mjs --gap 1                           людський темп: одна команда на секунду
+//   node .claude/skills/balance-sim/scripts/passable.mjs --mode hardcore --gap 1           хардкор
 //   node .claude/skills/balance-sim/scripts/passable.mjs --mode career --days 8            кар'єра з нуля, дні 1-8 поспіль
 //   node .claude/skills/balance-sim/scripts/passable.mjs --mode career --from 20 --days 1 --park kone,kone,kone --upgrades 3
 //   параметри: --games 200  --tries 60  --plans steady,cheap,otis (none - без покупок)  --park a,b,c («-» - зачинена шахта)
-// Втратою вважаємо і пасажира, який не дочекався, і того, хто не прийшов, бо на поверсі вже шестеро.
+// Втратою вважаємо і пасажира, який не дочекався, і того, хто не прийшов, бо на поверсі вже шестеро. У хардкорі - лише першого: він забирає серце.
 // Знайдена гра доводить, що зміна прохідна. Не знайдена - ще не доказ неможливості: збільште --tries.
 import fs from 'node:fs';
 import os from 'node:os';
@@ -48,7 +49,7 @@ if (isMainThread) {
   vm.runInContext(`
     getCabCenter = () => ({ x: 0, y: 0 }); floorToY = () => 0;
     updateHUD = showToast = announceRareGuest = updateInfoStrip = launchFlyingCoins = spawnSparks = spawnSmoke = addPopup = saveCareerProgress = meetResident = countShiftEnd = () => {};
-    { const lost = handleLostPassenger; handleLostPassenger = (x, y) => { botHooks.lost(); lost(x, y); }; }
+    { const lost = handleLostPassenger; handleLostPassenger = (...args) => { botHooks.lost(); lost(...args); }; }
     { const spawn = spawnPassenger; spawnPassenger = spec => { if (state.waitingByFloor[spec.fromFloor].length >= 6) botHooks.turnedAway(); spawn(spec); }; }
   `, context);
   load(path.join(here, 'bot.js')); load(path.join(here, 'search.js'));
