@@ -93,6 +93,32 @@ const LeaderboardService = {
       return null;
     }
   },
+  // Новачок грає під готовим нікнеймом «Диспетчер 4721». Щойно впише власний, його рекорди переходять на нього.
+  // Видалити рядок із бази не можна, тому результат надсилаємо ще раз, а старий двійник ховає hideReadyTwins
+  claimReadyRecords(nickname) {
+    const nick = nickname.trim().slice(0, 16);
+    if (!nick || isReadyNickname(nick)) return;
+    const records = this.getLocal();
+    if (!records.some(r => isReadyNickname(r.nickname))) return;
+    const kept = new Map(); // для кожної зміни один запис на нікнейм, як і в submit
+    for (const r of records) {
+      const isReady = isReadyNickname(r.nickname);
+      const rec = isReady ? { ...r, nickname: nick } : r;
+      if (isReady && rec.sent) { delete rec.sent; rec.pending = true; }
+      const key = [rec.mode, rec.seed, rec.nickname.toLowerCase()].join('|'), prev = kept.get(key);
+      if (!prev || rec.score > prev.score) kept.set(key, rec);
+    }
+    this.saveLocal([...kept.values()]);
+    if (this.isCloud) this.flushPending();
+  },
+  // Той самий результат під готовим і під власним нікнеймом - це один гравець. Тоді ховаємо всі рядки готового
+  // нікнейма: у базі могли лишитися й гірші спроби, які телефон уже замінив кращими
+  hideReadyTwins(records) {
+    const key = r => [r.seed, r.score, r.delivered, r.cleanTrips].join('|');
+    const named = new Set(records.filter(r => !isReadyNickname(r.nickname)).map(key));
+    const renamed = new Set(records.filter(r => isReadyNickname(r.nickname) && named.has(key(r))).map(r => r.nickname));
+    return records.filter(r => !renamed.has(r.nickname));
+  },
   // Один рядок на гравця: його найкращий результат.
   bestPerPlayer(records) {
     const best = new Map();
@@ -112,7 +138,7 @@ const LeaderboardService = {
       this.lastSource = this.isCloud ? 'offline' : 'local';
       records = this.getLocal().filter(r => r.mode === mode && (!seedFilter || r.seed === seedFilter));
     }
-    return this.bestPerPlayer(records)
+    return this.bestPerPlayer(this.hideReadyTwins(records))
       .sort((a, b) => b.score - a.score)
       .slice(0, LB_SHOW_LIMIT);
   },
@@ -122,7 +148,8 @@ const LeaderboardService = {
     return this.pendingSubmit;
   },
   async sendPending() {
-    for (const rec of this.getLocal().filter(r => r.pending).slice(0, LB_SEND_LIMIT)) {
+    // Найкращі першими: за найкращим таблиця впізнає гравця, який змінив готовий нікнейм
+    for (const rec of this.getLocal().filter(r => r.pending).sort((a, b) => b.score - a.score).slice(0, LB_SEND_LIMIT)) {
       const { nickname, mode, seed, score, bestLift, delivered, cleanTrips, day } = rec;
       const isHardcore = mode === 'hardcore', branch = isHardcore ? 'shift' : mode;
       let status;

@@ -84,7 +84,7 @@ function setIncomingChallenge(challenge) {
     const isDaily = mode === 'shift' && isDailyCode(seed);
     const txtEl = document.getElementById('seedChallengeText');
     if (duel) {
-      txtEl.innerHTML = `Дуель проти <b>${escapeHtml(duel.nick)}</b>: побий <b class="red-ink">${duel.score}</b> у ${isDaily ? 'зміні дня' : MODE_NAMES[mode].where}`;
+      txtEl.innerHTML = `Тебе викликає <b>${escapeHtml(duel.nick)}</b>: побий <b class="red-ink">${duel.score}</b> у ${isDaily ? 'зміні дня' : MODE_NAMES[mode].where}`;
     } else if (isDaily) {
       txtEl.textContent = 'Виклик друга: зміна дня';
     } else {
@@ -180,9 +180,14 @@ function takeNickname() {
     document.getElementById('nicknameInput').focus();
     return false;
   }
+  setNickname(nick);
+  return true;
+}
+
+function setNickname(nick) {
   playerNickname = nick;
   lsSet(LS_NICK, nick);
-  return true;
+  LeaderboardService.claimReadyRecords(nick);
 }
 
 function startGame(mode, { seed = null, duel = null, save = null, careerSlot = 'main' } = {}) {
@@ -284,6 +289,14 @@ function describePassenger({ arch, fromFloor }) {
   return `${label === 'VIP' ? label : label.toLowerCase()}, ${fromFloor}-й поверх`;
 }
 
+// Дивимося на кінцевий рахунок: рекорд друга можна побити посеред зміни, а потім втратити очки
+function getDuelResult(duel, score) {
+  const gap = duel.score - score;
+  return gap < 0 ? `Дуель виграно!\n${duel.nick}: ${duel.score}, твій рахунок: ${score}`
+    : gap > 0 ? `Дуель програно\n${duel.nick}: ${duel.score}, забракло ${gap} ${pointsWord(gap)}`
+    : `Нічия!\n${duel.nick}: ${duel.score}, у тебе стільки ж`;
+}
+
 function endGame() {
   state.gameOver = true;
   state.running = false;
@@ -309,9 +322,11 @@ function endGame() {
   const multStr = getScoreMult(state.maxCombo).toFixed(2).replace(/\.00$/, '.0').replace(/(\.\d)0$/, '$1');
   const subtitleEl = document.getElementById('endSubtitle');
   subtitleEl.classList.toggle('hidden', !state.duel);
-  if (state.duel) {
-    subtitleEl.textContent = state.duel.beaten ? `Дуель виграно! Побито рекорд ${state.duel.nick}` : `Дуель проти ${state.duel.nick} (${state.duel.score})`;
-  }
+  if (state.duel) subtitleEl.textContent = getDuelResult(state.duel, state.score);
+  // Без сердець власна кар'єра закінчується, тож і «Переграти», і «Нова зміна» були б тим самим першим днем
+  const isOwnCareer = state.mode === 'career' && state.careerSlot === 'main';
+  document.getElementById('gameOverModal').classList.toggle('is-own-career', isOwnCareer);
+  document.getElementById('btnPlayNewSeed').textContent = isOwnCareer ? "Почати кар'єру знову" : state.mode === 'career' ? "Моя кар'єра" : 'Нова зміна';
 
   document.getElementById('endGrade').textContent = grade;
   document.getElementById('endDelivered').textContent = state.delivered;
@@ -445,10 +460,7 @@ function updateMuteUI() {
 
 function openLeaderboard(tab = null, scope = 'global') {
   const typedNick = readNickname();
-  if (typedNick) {
-    playerNickname = typedNick;
-    lsSet(LS_NICK, typedNick);
-  }
+  if (typedNick) setNickname(typedNick);
   currentLbTab = tab || (state && !state.isDemo ? state.mode : 'shift');
   currentLbScope = scope;
   updateLbTabStyles();
