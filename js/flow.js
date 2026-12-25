@@ -46,6 +46,14 @@ function clearUrlHash() {
 }
 
 function applyIncomingHash(isBoot = false) {
+  const invite = parseLeagueInvite();
+  if (invite) {
+    const mine = loadLeague(), isMine = mine && mine.code === invite.code;
+    setLeagueInvite(isMine ? null : invite);
+    setIncomingChallenge(null);
+    if (isMine) { clearUrlHash(); openLeague(); }
+    return;
+  }
   const parsed = parseUrlHash();
   const challenge = parsed.seed ? { mode: parsed.mode || 'shift', seed: parsed.seed, duel: parsed.duel } : null;
   if (challenge && isOwnHash(challenge, isBoot)) {
@@ -59,7 +67,6 @@ function applyIncomingHash(isBoot = false) {
 function setIncomingChallenge(challenge) {
   incomingChallenge = challenge;
   document.getElementById('seedChallengeBanner').classList.toggle('hidden', !challenge);
-  document.getElementById('dailyNotice').classList.toggle('hidden', Boolean(challenge));
   if (challenge) {
     const { mode, seed, duel } = challenge;
     const isDaily = mode === 'shift' && seed === getDailyCode();
@@ -75,17 +82,21 @@ function setIncomingChallenge(challenge) {
   refreshMenu();
 }
 
-// Що запускає велика кнопка: виклик друга, а без нього - зміну дня
+// Що запускає велика кнопка: виклик друга чи запрошення в лігу, а без них - зміну дня
 function getMainStart() {
-  if (!incomingChallenge) return 'daily';
+  if (!incomingChallenge) return leagueInvite ? 'league' : 'daily';
   const { mode, seed } = incomingChallenge;
   return mode === 'shift' && seed === getDailyCode() ? 'daily' : mode;
 }
 
 function refreshMenu() {
-  document.getElementById('mainStartLabel').textContent = incomingChallenge ? 'Виклик друга' : 'Зміна дня';
+  document.getElementById('mainStartLabel').textContent = incomingChallenge ? 'Виклик друга' : leagueInvite ? 'Увійти в лігу' : 'Зміна дня';
+  document.getElementById('leagueInviteBanner').classList.toggle('hidden', Boolean(incomingChallenge) || !leagueInvite);
+  document.getElementById('dailyNotice').classList.toggle('hidden', Boolean(incomingChallenge || leagueInvite));
+  document.getElementById('btnStartLeague').classList.toggle('hidden', Boolean(incomingChallenge || leagueInvite)); // оголошення з кнопкою вище, місця для таблички немає
   refreshStartCareerCard();
   refreshDailyCard();
+  refreshLeague();
   showMenuLed();
 }
 
@@ -287,6 +298,7 @@ function endGame() {
   lastEndSummary.quote = pickProtocolQuote(lastEndSummary);
 
   const endScoreSnapshot = state.score;
+  if (state.dailyDay) recordLeagueDay(state.dailyDay, { score: state.score, bestLift: bestTierBrand.name, delivered: state.delivered, cleanTrips: state.cleanTrips });
   // Рекорд читаємо до запису цього результату, інакше порівнювали б його із самим собою
   const ownBest = getOwnBest(state.mode, playerNickname);
   document.getElementById('endNewRecord').classList.toggle('hidden', endScoreSnapshot <= (ownBest || 0));
@@ -306,12 +318,13 @@ function endGame() {
   document.getElementById('gameOverModal').classList.remove('hidden');
   renderEndGoals(state.mode, endScoreSnapshot, ownBest);
   renderEndAlbum();
+  renderEndLeague();
 
   document.getElementById('endScoreAnim').textContent = endScoreSnapshot;
   document.getElementById('endQuote').textContent = `${lastEndSummary.quote.who}: «${lastEndSummary.quote.text}»`;
-  // Дуель, рекорд дня й альбом є не в кожному звіті. Їхнє місце віддає картинка, щоб звіт не доводилося прокручувати
-  const extra = ['endSubtitle', 'endDaily', 'btnEndAlbum'].map(id => document.getElementById(id).getBoundingClientRect().height)
-    .reduce((sum, h, i) => sum + (h ? h + [10, 1, 12][i] : 0), 0);
+  // Дуель, рекорд дня, ліга й альбом є не в кожному звіті. Їхнє місце віддає картинка, щоб звіт не доводилося прокручувати
+  const extra = ['endSubtitle', 'endDaily', 'endLeague', 'btnEndAlbum'].map(id => document.getElementById(id).getBoundingClientRect().height)
+    .reduce((sum, h, i) => sum + (h ? h + [10, 1, 1, 12][i] : 0), 0);
   document.getElementById('endPicture').style.setProperty('--end-extra', `${Math.ceil(extra)}px`);
   showProtocol(lastEndSummary);
   refreshMenu();
@@ -421,13 +434,14 @@ async function shareChallenge() {
 // Меню лежить поверх поля гри, а панель над будинком на цей час ховається.
 // Щойно відкрите, воно мить не приймає дотиків: другий дотик подвійного по «Меню» запускав би нову гру
 const MENU_TAP_GUARD_MS = 400;
-function showMenu(show) {
+function guardMenuTap() {
   const menu = document.getElementById('startModal');
-  menu.classList.toggle('hidden', !show);
-  if (show) {
-    menu.style.pointerEvents = 'none';
-    setTimeout(() => { menu.style.pointerEvents = ''; }, MENU_TAP_GUARD_MS);
-  }
+  menu.style.pointerEvents = 'none';
+  setTimeout(() => { menu.style.pointerEvents = ''; }, MENU_TAP_GUARD_MS);
+}
+function showMenu(show) {
+  document.getElementById('startModal').classList.toggle('hidden', !show);
+  if (show) guardMenuTap();
   document.body.classList.toggle('in-menu', show);
 }
 

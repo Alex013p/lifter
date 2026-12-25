@@ -21,12 +21,12 @@ document.getElementById('btnStartBlitz').addEventListener('click', () => { sfx.i
 document.getElementById('btnStartCareer').addEventListener('click', () => { sfx.init(); sfx.click(); startCareer(); });
 document.getElementById('btnStartDaily').addEventListener('click', () => {
   sfx.init(); sfx.click();
-  ({ daily: startDailyShift, shift: startSprint, blitz: startBlitz, career: startCareer })[getMainStart()]();
+  ({ daily: startDailyShift, shift: startSprint, blitz: startBlitz, career: startCareer, league: startLeagueInvite })[getMainStart()]();
 });
 setInterval(() => { if (state.isDemo) { menuLedStep++; showMenuLed(); } }, 3500);
 // Гру могли лишити відкритою до наступного дня
-document.addEventListener('visibilitychange', () => { if (!document.hidden) refreshDailyCard(); });
-setInterval(refreshDailyCard, 60000);
+document.addEventListener('visibilitychange', () => { if (!document.hidden) { refreshDailyCard(); refreshLeague(); } });
+setInterval(() => { refreshDailyCard(); refreshLeague(); }, 60000);
 // У згорнутій грі кадри не йдуть, тому двигуни й музику треба спинити окремо
 document.addEventListener('visibilitychange', () => { updateMotorSounds(); music.update(); });
 
@@ -69,12 +69,23 @@ document.getElementById('btnRestartFromPause').addEventListener('click', () => {
 document.getElementById('btnMenuFromPause').addEventListener('click', () => { sfx.click(); returnToMenu(); });
 
 document.getElementById('btnStartLb').addEventListener('click', () => { sfx.init(); sfx.click(); openLeaderboard('shift', 'global'); });
-document.getElementById('btnEndLb').addEventListener('click', () => { sfx.click(); openLeaderboard(state ? state.mode : 'shift', state && state.dailyDay ? 'seed' : 'global'); });
+document.getElementById('btnEndLb').addEventListener('click', () => {
+  sfx.click();
+  if (state && state.dailyDay && loadLeague()) openLeague();
+  else openLeaderboard(state ? state.mode : 'shift', state && state.dailyDay ? 'seed' : 'global');
+});
+document.getElementById('btnStartLeague').addEventListener('click', () => { sfx.init(); sfx.click(); openLeague(); });
+document.getElementById('btnCloseLeague').addEventListener('click', () => { if (takeWindowTap()) closeLeague(); });
+document.getElementById('btnLeagueShare').addEventListener('click', () => { if (takeWindowTap()) shareLeague(); });
+document.getElementById('btnLeaguePlay').addEventListener('click', () => { if (takeWindowTap()) { closeLeague(); startDailyShift(); } });
+document.getElementById('btnLeagueLeave').addEventListener('click', () => { if (takeWindowTap()) leaveLeague(); });
+document.getElementById('btnLeagueCreate').addEventListener('click', () => { if (takeWindowTap()) createLeague(); });
+document.getElementById('btnLeagueDecline').addEventListener('click', () => { sfx.click(); setLeagueInvite(null); clearUrlHash(); refreshMenu(); });
 document.getElementById('btnStartAlbum').addEventListener('click', () => { sfx.init(); sfx.click(); openAlbum(); });
 document.getElementById('btnEndAlbum').addEventListener('click', () => { sfx.click(); openAlbum(); });
-document.getElementById('btnCloseAlbum').addEventListener('click', () => { if (takeAlbumTap()) closeAlbum(); });
-document.getElementById('residentView').addEventListener('click', () => { if (takeAlbumTap()) closeResident(); });
-document.getElementById('btnAlbumDaily').addEventListener('click', () => { if (takeAlbumTap()) { closeAlbum(); startDailyShift(); } });
+document.getElementById('btnCloseAlbum').addEventListener('click', () => { if (takeWindowTap()) closeAlbum(); });
+document.getElementById('residentView').addEventListener('click', () => { if (takeWindowTap()) closeResident(); });
+document.getElementById('btnAlbumDaily').addEventListener('click', () => { if (takeWindowTap()) { closeAlbum(); startDailyShift(); } });
 document.getElementById('btnCloseLeaderboard').addEventListener('click', () => { sfx.click(); closeLeaderboard(); });
 document.getElementById('lbTabShift').addEventListener('click', () => { sfx.click(); currentLbTab = 'shift'; updateLbTabStyles(); renderLeaderboardModal(); });
 document.getElementById('lbTabBlitz').addEventListener('click', () => { sfx.click(); currentLbTab = 'blitz'; updateLbTabStyles(); renderLeaderboardModal(); });

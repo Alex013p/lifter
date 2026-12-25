@@ -16,9 +16,9 @@
   <meta name="twitter:card" content="summary_large_image" />
   <link rel="preload" href="fonts/unbounded-cyrillic.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="preload" href="fonts/manrope-cyrillic.woff2" as="font" type="font/woff2" crossorigin>
-  <link rel="stylesheet" href="css/style.css?v=7.11.0">
-  <link rel="stylesheet" href="css/tailwind.css?v=7.11.0">
-  <link rel="stylesheet" href="css/panel.css?v=7.11.0">
+  <link rel="stylesheet" href="css/style.css?v=7.12.0">
+  <link rel="stylesheet" href="css/tailwind.css?v=7.12.0">
+  <link rel="stylesheet" href="css/panel.css?v=7.12.0">
 </head>
 <body class="in-menu flex flex-col h-[100dvh] w-screen overflow-hidden select-none">
 
@@ -169,12 +169,22 @@
           <p id="challengeNote" class="hidden"></p>
           <button id="btnClearSeed" class="link">Відмовитися</button>
         </div>
+        <div id="leagueInviteBanner" class="hidden">
+          <p id="leagueInviteText"></p>
+          <button id="btnLeagueDecline" class="link">Відмовитися</button>
+        </div>
       </section>
       <button id="btnStartAlbum" class="photo-card menu-album">
         <span id="albumBtnPhoto"></span>
         <span class="album-name">Альбом</span>
         <span id="albumBtnCount"></span>
         <span id="albumBtnNew" class="album-new hidden">Нове!</span>
+      </button>
+      <button id="btnStartLeague" class="metal league-plate">
+        <svg class="w-6 h-6 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>
+        <span class="league-plate-text"><b id="leaguePlateTitle"></b><span id="leaguePlateText"></span></span>
+        <span class="league-plate-go" aria-hidden="true">›</span>
+        <span id="leaguePlateNew" class="album-new hidden">Нове!</span>
       </button>
     </div>
     <div class="metal console menu-console">
@@ -251,6 +261,39 @@
     </div>
   </div>
 
+  <!-- Ліга під'їзду: таблиця тижня для своєї компанії -->
+  <div id="leagueModal" class="hidden window !z-[60]">
+    <div class="metal console console-tall">
+      <div class="window-head">
+        <h2 id="leagueTitle" class="panel-title flex-1 min-w-0 truncate"></h2>
+        <button id="btnCloseLeague" class="key key-close" aria-label="Закрити лігу">✕</button>
+      </div>
+      <div id="leagueInside" class="hidden league-inside">
+        <div class="led led-line mb-2 shrink-0"><i class="led-arrow" aria-hidden="true"></i><span id="leagueWeek" class="flex-1 truncate text-center"></span></div>
+        <div id="leagueWinner" class="hidden paper league-winner"></div>
+        <div id="leagueList" class="led scroll-area min-h-[180px]"></div>
+        <p class="league-rules">Щодня одна зміна, однакова для всіх. У залік ідуть 5 найкращих днів із 7. Тиждень закінчується в неділю.</p>
+        <div class="grid grid-cols-2 gap-2 shrink-0">
+          <button id="btnLeagueShare" class="key key-main">Покликати друзів</button>
+          <button id="btnLeaguePlay" class="key">Зміна дня</button>
+        </div>
+        <button id="btnLeagueLeave" class="link shrink-0"></button>
+      </div>
+      <div id="leagueOutside" class="hidden">
+        <div class="paper league-about">
+          <p>Одне посилання на всю компанію, і в кожного та сама таблиця.</p>
+          <p>Щодня всі грають ту саму зміну дня. Рахунки 5 найкращих днів додаються.</p>
+          <p>Після неділі гра оголошує <b class="red-ink">Диспетчера тижня</b>.</p>
+        </div>
+        <label class="badge">
+          <span>Назва ліги</span>
+          <input id="leagueNameInput" type="text" maxlength="24" autocomplete="off" />
+        </label>
+        <button id="btnLeagueCreate" class="key key-main key-big w-full mt-2.5">Створити й покликати друзів</button>
+      </div>
+    </div>
+  </div>
+
   <!-- Звіт: картинка «Протокол зміни» на аркуші, під нею кнопки -->
   <div id="gameOverModal" class="hidden window window-center">
     <div class="sheet">
@@ -270,6 +313,7 @@
           <div id="endBestText"></div>
         </div>
         <div id="endDaily" class="hidden"></div>
+        <div id="endLeague" class="hidden truncate"></div>
         <div id="endStats">
           <div class="truncate">Зароблено <span id="endEarned">0</span> • <span id="endComboClean"></span></div>
           <div class="truncate">Найбільше перевіз <span id="endMvpLift">-</span></div>
@@ -317,27 +361,28 @@
   <!-- TOAST -->
   <div id="toastContainer" class="fixed bottom-24 left-1/2 -translate-x-1/2 z-[70] pointer-events-none"></div>
 
-  <script src="js/config.js?v=7.11.0"></script>
-  <script src="js/timeline.js?v=7.11.0"></script>
-  <script src="js/audio.js?v=7.11.0"></script>
-  <script src="js/music.js?v=7.11.0"></script>
-  <script src="js/leaderboard.js?v=7.11.0"></script>
-  <script src="js/save.js?v=7.11.0"></script>
-  <script src="js/daily.js?v=7.11.0"></script>
-  <script src="js/album.js?v=7.11.0"></script>
-  <script src="js/stats.js?v=7.11.0"></script>
-  <script src="js/state.js?v=7.11.0"></script>
-  <script src="js/cards.js?v=7.11.0"></script>
-  <script src="js/engine.js?v=7.11.0"></script>
-  <script src="js/scene.js?v=7.11.0"></script>
-  <script src="js/actors.js?v=7.11.0"></script>
-  <script src="js/render.js?v=7.11.0"></script>
-  <script src="js/input.js?v=7.11.0"></script>
-  <script src="js/hud.js?v=7.11.0"></script>
-  <script src="js/shop.js?v=7.11.0"></script>
-  <script src="js/tutorial.js?v=7.11.0"></script>
-  <script src="js/protocol.js?v=7.11.0"></script>
-  <script src="js/flow.js?v=7.11.0"></script>
-  <script src="js/main.js?v=7.11.0"></script>
+  <script src="js/config.js?v=7.12.0"></script>
+  <script src="js/timeline.js?v=7.12.0"></script>
+  <script src="js/audio.js?v=7.12.0"></script>
+  <script src="js/music.js?v=7.12.0"></script>
+  <script src="js/leaderboard.js?v=7.12.0"></script>
+  <script src="js/save.js?v=7.12.0"></script>
+  <script src="js/daily.js?v=7.12.0"></script>
+  <script src="js/league.js?v=7.12.0"></script>
+  <script src="js/album.js?v=7.12.0"></script>
+  <script src="js/stats.js?v=7.12.0"></script>
+  <script src="js/state.js?v=7.12.0"></script>
+  <script src="js/cards.js?v=7.12.0"></script>
+  <script src="js/engine.js?v=7.12.0"></script>
+  <script src="js/scene.js?v=7.12.0"></script>
+  <script src="js/actors.js?v=7.12.0"></script>
+  <script src="js/render.js?v=7.12.0"></script>
+  <script src="js/input.js?v=7.12.0"></script>
+  <script src="js/hud.js?v=7.12.0"></script>
+  <script src="js/shop.js?v=7.12.0"></script>
+  <script src="js/tutorial.js?v=7.12.0"></script>
+  <script src="js/protocol.js?v=7.12.0"></script>
+  <script src="js/flow.js?v=7.12.0"></script>
+  <script src="js/main.js?v=7.12.0"></script>
 </body>
 </html>

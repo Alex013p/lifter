@@ -73,13 +73,13 @@ function formatRides(n) {
   return `${n} ${ones === 1 ? 'поїздка' : ones >= 2 && ones <= 4 ? 'поїздки' : 'поїздок'}`;
 }
 
-// Другий дотик подвійного влучив би вже у відкритий альбом: у «Їдемо» чи в чужу картку. Перші миті його не рахуємо
-const ALBUM_TAP_GUARD_MS = 400;
-let albumTapAt = -Infinity;
-function takeAlbumTap() {
+// Другий дотик подвійного влучив би вже у відкрите вікно (альбом, ліга): у «Їдемо» чи в чужу картку. Перші миті його не рахуємо
+const WINDOW_TAP_GUARD_MS = 400;
+let windowTapAt = -Infinity;
+function takeWindowTap() {
   const now = performance.now();
-  if (now - albumTapAt < ALBUM_TAP_GUARD_MS) return false;
-  albumTapAt = now;
+  if (now - windowTapAt < WINDOW_TAP_GUARD_MS) return false;
+  windowTapAt = now;
   sfx.click();
   return true;
 }
@@ -94,7 +94,7 @@ function openAlbum() {
   closeResident();
   document.getElementById('albumModal').classList.remove('hidden');
   document.getElementById('albumGrid').scrollTop = 0;
-  albumTapAt = performance.now();
+  windowTapAt = performance.now();
   refreshAlbumButton();
 }
 
@@ -115,7 +115,7 @@ function renderAlbum(album) {
       ${albumFresh.includes(r.id) ? '<span class="album-new">Нове!</span>' : ''}
     </button>`;
   }).join('');
-  grid.querySelectorAll('[data-resident]').forEach(btn => btn.addEventListener('click', () => { if (takeAlbumTap()) openResident(Number(btn.dataset.resident)); }));
+  grid.querySelectorAll('[data-resident]').forEach(btn => btn.addEventListener('click', () => { if (takeWindowTap()) openResident(Number(btn.dataset.resident)); }));
   refreshAlbumHint(album);
 }
 
