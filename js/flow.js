@@ -147,6 +147,7 @@ function startGame(mode, { seed = null, duel = null, save = null, careerSlot = '
 
   selectedShaftIdx = 0;
   pendingInstallFx = [];
+  placeShafts();
 
   document.getElementById('startModal').classList.add('hidden');
   document.getElementById('gameOverModal').classList.add('hidden');
@@ -425,6 +426,7 @@ function returnToMenu() {
 
   stopCoach();
   state = createState('shift', { isDemo: true });
+  placeShafts();
   spawnOpeningPassengers(2);
   updateInfoStrip();
   setIncomingChallenge(unfinishedChallenge);

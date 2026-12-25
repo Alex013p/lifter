@@ -63,6 +63,7 @@ for (const skill of skills) for (const plan of plans) {
     row['на картки ₴'] = pct(sorted(rows, r => r.cardSpend), 0.5);
     row['лишилося ₴'] = pct(sorted(rows, r => r.coins), 0.5);
   }
+  row['шахта 2'] = when('shaft2');
   row['шахта 3'] = when('shaft3');
   row['KONE DX'] = when('kone');
   if (mode === 'shift') row[`ранги ${ranks.join('/')}, %`] = ranks.map(id => share(rows, r => vm.runInContext('getRank', context)(mode, r.score).id === id)).join('/');

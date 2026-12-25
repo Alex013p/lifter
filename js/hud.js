@@ -4,7 +4,8 @@
 function getNextCheapestGoal() {
   if (!state || state.isDemo) return { minCost: 9999, canAfford: false };
   let minCost = Infinity;
-  if (state.shafts[2].locked) minCost = Math.min(minCost, getShaft3Cost(state.mode));
+  const offer = getNextShaftOffer();
+  if (offer) minCost = Math.min(minCost, offer.cost);
   for (const s of state.shafts) {
     if (s.locked || !s.brandId) continue;
     const ci = ELEVATOR_BRANDS.findIndex(b => b.id === s.brandId);

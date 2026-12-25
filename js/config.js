@@ -129,7 +129,9 @@ const BRAND_MAP = Object.fromEntries(ELEVATOR_BRANDS.map(b => [b.id, b]));
 function getBrandName(b) { return safeNamesMode ? b.safeName : b.name; }
 function getBrandShort(b) { return safeNamesMode ? b.safeShort : b.short; }
 function getBrandCost(brand, mode) { return mode === 'career' ? brand.costCareer : brand.costShift; }
-function getShaft3Cost(mode) { return mode === 'career' ? 450 : 200; }
+// Гра починається з однією шахтою, решту відкривають по черзі. Перше число - для стартової шахти
+const SHAFT_COSTS = { shift: [0, 80, 200], career: [0, 100, 450] };
+function getShaftCost(mode, shaftIdx) { return SHAFT_COSTS[mode === 'career' ? 'career' : 'shift'][shaftIdx]; }
 
 const TRADE_IN_RATE = 0.25;
 function getTradeIn(brand, mode) { return Math.floor(getBrandCost(brand, mode) * TRADE_IN_RATE); }
@@ -177,7 +179,12 @@ const ARCHETYPES = {
 };
 const REGULAR_ARCH_KEYS = ['manager', 'grandma', 'student', 'courier', 'fashionista', 'builder'];
 
+// Спокійний початок: одна шахта має встигати за пасажирами, доки гравець збирає на другу.
+// Залежить лише від часу, а не від покупок, тому однаковий для всіх гравців
+const CAREER_WARMUP = { until: CAREER_DAY_DURATION, interval: 3.80 }; // увесь перший день
+
 const SHIFT_PHASES = [
+  { end: 25,  name: 'Перші сусіди',   interval: 3.40, bias: 'morning', vip: 0.12 },
   { end: 45,  name: 'Ранковий виїзд', interval: 2.35, bias: 'morning', vip: 0.12 },
   { end: 95,  name: 'Денний рух',     interval: 1.95, bias: 'mixed',   vip: 0.18 },
   { end: 140, name: 'Вечірній наплив',interval: 1.70, bias: 'evening', vip: 0.24 },
@@ -246,7 +253,7 @@ const LESSON_TEXTS = {
   deliver:  f => ({ title: `Пасажиру на ${f}-й поверх`, desc: 'Номер видно над ним. Дотик туди!' }),
   riding:   () => ({ title: 'Їдемо', desc: 'Що швидше, то більші чайові.' }),
   broken:   () => ({ title: 'Ліфт зламався', desc: 'Кілька дотиків до кабіни його полагодять.' }),
-  done:     () => ({ title: 'Перші чайові!', desc: 'На них купують кращі ліфти. Гарної зміни!' })
+  done:     () => ({ title: 'Перші чайові!', desc: 'На них купують нові шахти й кращі ліфти.' })
 };
 
 // Підказки перших змін. Кожна з'являється вчасно, найбільше двічі, і зникає назавжди, щойно гравець зробив це сам

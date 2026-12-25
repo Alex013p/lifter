@@ -94,21 +94,6 @@ function lessonHoldsTime() {
 }
 
 // ---------- Підказки ----------
-// Наступна зачинена шахта або null. Коли шахти відкриватимуться по одній, engine.js матиме власні
-// getNextShaftOffer, unlockShaft і getShaftW. Доти підходить теперішня третя шахта
-function getShaftOffer() {
-  if (typeof getNextShaftOffer === 'function') return getNextShaftOffer();
-  const shaft = state.shafts.find(s => s.locked);
-  return shaft ? { shaftIdx: shaft.index, cost: getShaft3Cost(state.mode) } : null;
-}
-function openOfferedShaft(shaftIdx) {
-  if (typeof unlockShaft === 'function') unlockShaft(shaftIdx, false);
-  else unlockShaft3(false);
-}
-function getTargetWidth(shaftIdx) {
-  return typeof getShaftW === 'function' ? getShaftW(shaftIdx) : layout.shaftW;
-}
-
 // Наступний клас для найслабшого ліфта або null
 function getLiftOffer() {
   const open = state.shafts.filter(s => !s.locked);
@@ -129,9 +114,9 @@ function findHints() {
   const red = state.waitingByFloor.flat().find(p => p.patience / p.maxPatience < 0.25);
   if (red) out.push({ id: 'red', kind: 'red', target: { floor: red.fromFloor, lobby: true } });
 
-  const shaft = getShaftOffer();
+  const shaft = getNextShaftOffer();
   if (shaft && state.coins >= shaft.cost) {
-    out.push({ id: `shaft${shaft.shaftIdx}`, kind: 'shaft', action: () => openOfferedShaft(shaft.shaftIdx) });
+    out.push({ id: `shaft${shaft.shaftIdx}`, kind: 'shaft', action: () => unlockShaft(shaft.shaftIdx) });
   }
 
   // У спринті, а також із єдиним ліфтом спершу вигідніша нова шахта, тому кращу кабіну радимо після неї
@@ -248,7 +233,7 @@ function drawCoachTarget(c) {
     c.beginPath(); c.roundRect(3, y, layout.lobbyW - 6, h, 8); c.stroke();
   }
   if (shaftIdx !== undefined) {
-    const x = getShaftX(shaftIdx) + 4, w = Math.max(0, getTargetWidth(shaftIdx) - 8);
+    const x = getShaftX(shaftIdx) + 4, w = Math.max(0, getShaftW(shaftIdx) - 8);
     c.fillStyle = `rgba(251, 191, 36, ${0.12 + pulse * 0.16})`;
     c.strokeStyle = '#fbbf24';
     c.lineWidth = 2.5 + pulse * 1.5;
