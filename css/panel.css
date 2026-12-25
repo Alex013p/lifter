@@ -154,9 +154,9 @@ body:not(.sky-light) :is(#hudPanel, #liftBar) { --metal-hi: #a9afba; --metal: #8
 #liftBar { position: relative; flex: none; height: 82px; }
 #liftBar .key { position: absolute; top: 9px; bottom: 9px; min-height: 0; margin: 0; }
 #liftBar .hud-shop { left: 4px; flex-direction: column; gap: 3px; padding: 4px 4px 7px; }
-#liftBar #shopBadge { top: auto; bottom: 10px; left: auto; right: 4px; }
+#liftBar #shopBadge { top: auto; bottom: 10px; left: auto; right: 3px; width: 15px; height: 15px; line-height: 15px; }
 #liftBar .hud-shop-text { align-items: center; gap: 4px; }
-#hudCashPill { padding: 2px 9px; border-radius: 7px; color: var(--led-text); background: var(--led-bg); font-family: 'JetBrains Mono', monospace; }
+#hudCashPill { padding: 2px 6px; white-space: nowrap; border-radius: 7px; color: var(--led-text); background: var(--led-bg); font-family: 'JetBrains Mono', monospace; }
 #hudCashPill::after { content: ' ₴'; }
 .buy { flex-direction: column; gap: 2px; padding: 3px 2px 7px; overflow: hidden; }
 .buy-up { display: none; font-size: 12px; line-height: 1; }

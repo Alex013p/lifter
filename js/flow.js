@@ -301,6 +301,7 @@ function endGame() {
   document.getElementById('shopModal').classList.add('hidden');
   document.getElementById('pauseOverlay').classList.add('hidden');
   document.getElementById('gameOverModal').classList.remove('hidden');
+  ignoreTaps('gameOverModal'); // дотик, призначений ліфту, не має натискати кнопку звіту
   renderEndGoals(state.mode, endScoreSnapshot, ownBest);
   renderEndAlbum();
 
@@ -415,16 +416,18 @@ async function shareChallenge() {
   shareText(buildChallengeText(s), 'Виклик скопійовано! Тепер надішли його другу.', s.picture);
 }
 
-// Меню лежить поверх поля гри, а панель над будинком на цей час ховається.
-// Щойно відкрите, воно мить не приймає дотиків: другий дотик подвійного по «Меню» запускав би нову гру
-const MENU_TAP_GUARD_MS = 400;
+// Щойно відкрите вікно мить не приймає дотиків: вони призначені тому, що було на цьому місці раніше
+const WINDOW_TAP_GUARD_MS = 400;
+function ignoreTaps(id) {
+  const el = document.getElementById(id);
+  el.style.pointerEvents = 'none';
+  setTimeout(() => { el.style.pointerEvents = ''; }, WINDOW_TAP_GUARD_MS);
+}
+
+// Меню лежить поверх поля гри, а панель над будинком на цей час ховається
 function showMenu(show) {
-  const menu = document.getElementById('startModal');
-  menu.classList.toggle('hidden', !show);
-  if (show) {
-    menu.style.pointerEvents = 'none';
-    setTimeout(() => { menu.style.pointerEvents = ''; }, MENU_TAP_GUARD_MS);
-  }
+  document.getElementById('startModal').classList.toggle('hidden', !show);
+  if (show) ignoreTaps('startModal'); // другий дотик подвійного по «Меню» запускав би нову гру
   document.body.classList.toggle('in-menu', show);
   resizeCanvas(); // у меню пульта під будинком немає, тож поле стає вищим
 }

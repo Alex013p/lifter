@@ -1069,6 +1069,32 @@ def main():
         t.check('Кнопка міняє ліфт саме у своїй шахті, дві різні можна натиснути поспіль', page.evaluate(brands) == 'schindler,huinyan,huinyan', page.evaluate(brands))
         page.wait_for_timeout(950); page.evaluate("() => { installLift(0, 'kone'); updateHUD(); }")
         t.check('Під найкращим ліфтом купувати вже нічого', 'Найкращий' in page.inner_text('[data-buy-next="0"]') and page.is_disabled('[data-buy-next="0"]') and not page.errors, '; '.join(page.errors))
+        for vp in (SMALL, PHONE, {'width': 412, 'height': 915}):  # ремонт на першому поверсі, а палець потроху сповзає на кнопку
+            slipped = []
+            for step in (14, 28, 60):
+                page = new_page(viewport=vp); open_game(page); page.click('#btnStartShift')
+                give(5000); page.evaluate('() => { triggerBreakdown(state.shafts[0]); state.shafts[0].brokenClicksNeeded = 99; }')
+                x, y = page.evaluate('() => { const r = canvas.getBoundingClientRect(), c = getCabCenter(0, 1); return [r.left + c.x, r.top + c.y]; }')
+                for k in range(12): page.touchscreen.tap(x, min(y + step * k, vp['height'] - 20)); page.wait_for_timeout(60)
+                if page.evaluate('state.coins') != 5000: slipped.append(f'крок {step}')
+                page.context.close()
+            t.check(f'Ремонт зі сповзанням пальця не купує ліфт ({vp["width"]}×{vp["height"]})', not slipped, ', '.join(slipped))
+        page = new_page(); open_game(page); page.click('#btnStartShift'); give(5000)
+        for _ in range(8): press(0); page.wait_for_timeout(220); page.evaluate('updateHUD()')
+        t.check('Швидка серія дотиків по кнопці купує один ліфт', page.evaluate('state.coins') == 4890, str(page.evaluate('state.coins')))
+        page.wait_for_timeout(650); give(300)
+        for _ in range(4): press(0); page.wait_for_timeout(200)
+        give(5000); press(0)
+        t.check('Нетерплячі дотики до того, як вистачить грошей, купівлі не заважають', page.evaluate('state.shafts[0].brandId') == 'otis', page.evaluate(brands))
+        for vp in (SMALL, {'width': 844, 'height': 390}, {'width': 640, 'height': 360}):
+            page = new_page(viewport=vp); open_game(page); page.click('#btnStartShift')
+            page.evaluate('() => { state.coins = 9000; for (const s of [1, 2]) { shaftUnlockedAt = -Infinity; unlockShaft(s); } for (let i = 0; i < 90; i++) updateGame(1 / 60); }')
+            spots = [page.evaluate(spot_of, i) for i in range(3)]; page.evaluate('() => { window.__game = state; endGame(); }')
+            for s in spots: page.touchscreen.tap(*s)
+            t.check(f'Дотик у мить кінця зміни не натискає кнопок звіту ({vp["width"]}×{vp["height"]})', page.evaluate('state === window.__game') and page.is_visible('#gameOverModal') and not page.is_visible('#leaderboardModal'))
+            page.wait_for_timeout(450); page.click('#btnEndMenu')
+            t.check(f'За мить звіт слухається ({vp["width"]}×{vp["height"]})', page.is_visible('#startModal'))
+            page.context.close()
         for vp in (SMALL, PHONE, {'width': 412, 'height': 915}, {'width': 640, 'height': 360}, {'width': 568, 'height': 320}, {'width': 1280, 'height': 720}):
             page = new_page(viewport=vp); open_game(page); page.click('#btnStartCareer'); page.evaluate('document.fonts.ready'); bad = []
             for n in range(3):
@@ -1076,7 +1102,7 @@ def main():
                 for tier in range(5):
                     bad += page.evaluate('''([n, tier]) => {
                       const bad = [], cv = canvas.getBoundingClientRect(), shown = [...document.querySelectorAll('#liftBar .key')].filter(b => b.offsetParent);
-                      state.shafts.forEach(s => { if (!s.locked) s.brandId = ELEVATOR_BRANDS[tier].id; }); state.coins = 12400; updateHUD();
+                      state.shafts.forEach(s => { if (!s.locked) s.brandId = ELEVATOR_BRANDS[tier].id; }); state.coins = tier % 2 ? 123456 : 12400; updateHUD();
                       if (shown.length !== n + 2) bad.push(`кнопок ${shown.length}`);
                       let edge = 0;
                       for (const b of shown) {
@@ -1087,6 +1113,7 @@ def main():
                         for (const el of b.querySelectorAll('.buy-name, .buy-price, .hud-label, #hudCashPill')) {
                           const range = document.createRange(); range.selectNodeContents(el); const q = range.getBoundingClientRect();
                           if (q.left < r.left + 2 || q.right > r.right - 2 || q.top < r.top + 2 || q.bottom > r.bottom - 5) bad.push(`${ELEVATOR_BRANDS[tier].id}: «${el.textContent}» не вміщується`);
+                          if (el.id === 'hudCashPill' && q.height > 30) bad.push('гроші у два рядки');
                         }
                       }
                       if (layout.baseH < 4) bad.push(`фундамент ${layout.baseH}`);

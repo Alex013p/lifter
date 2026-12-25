@@ -2,11 +2,13 @@
 // 9a. ПУЛЬТ ПІД БУДИНКОМ: ГРОШІ Й КНОПКА НАСТУПНОГО ЛІФТА ПІД КОЖНОЮ ШАХТОЮ
 // =========================================================================
 // Один дотик міняє ліфт, гра не зупиняється. Тому головне тут - не купити випадково:
-// 1) після купівлі кнопка коротко показує «Готово» і другий дотик подвійного вже не рахує;
-// 2) дотик майже туди, куди щойно торкалися з іншою метою (ремонт, поверх, кнопка вікна), не купує;
-// 3) на паузі й у вікнах кнопки не діють.
+// 1) після купівлі кнопка коротко показує «Готово» і другого ліфта не продає;
+// 2) дотик майже туди, куди щойно торкалися з іншою метою (поверх, кнопка вікна), не купує;
+// 3) під час ремонту цієї шахти не купує жоден дотик, хоч би куди сповз палець;
+// 4) глуха серія лишається глухою, доки палець не зупиниться: інакше купив би другий дотик поспіль;
+// 5) на паузі й у вікнах кнопки не діють.
 const LIFT_BOUGHT_PAUSE_MS = 900;
-const LIFT_TAP_ECHO = { ms: 600, px: 60 };
+const LIFT_TAP_GUARD = { ms: 600, px: 60 };
 const LIFT_BTN_MAX_W = 220;
 
 const liftBar = document.getElementById('liftBar');
@@ -20,24 +22,28 @@ const liftBtns = Array.from({ length: NUM_SHAFTS }, (_, i) => {
   return btn;
 });
 let liftBoughtAt = [];
-let lastTap = null, isEchoTap = false;
+let lastTap = null; // останній дотик до екрана: де, коли, по якій кнопці. deaf - купувати він не мав права або вже купив
 
 document.addEventListener('pointerdown', e => {
-  const now = performance.now(), on = e.target.closest ? e.target.closest('[data-buy-next]') : null;
-  // Нетерплячі дотики по тій самій кнопці - не випадковість: від подвійної купівлі береже пауза
-  isEchoTap = Boolean(lastTap && lastTap.on !== on && now - lastTap.at < LIFT_TAP_ECHO.ms
-    && Math.hypot(e.clientX - lastTap.x, e.clientY - lastTap.y) < LIFT_TAP_ECHO.px);
-  lastTap = { x: e.clientX, y: e.clientY, at: now, on };
+  const at = performance.now(), prev = lastTap;
+  const btn = e.target.closest ? e.target.closest('[data-buy-next]') : null, idx = btn ? Number(btn.dataset.buyNext) : -1;
+  const soon = Boolean(prev) && at - prev.at < LIFT_TAP_GUARD.ms;
+  const near = soon && Math.hypot(e.clientX - prev.x, e.clientY - prev.y) < LIFT_TAP_GUARD.px;
+  // Нетерплячі дотики по кнопці, на яку ще бракує грошей, глухими не стають
+  const deaf = idx >= 0 && ((near && prev.idx !== idx) || (soon && prev.idx === idx && prev.deaf)
+    || (lastRepairShaft === idx && at - lastRepairTapAt < LIFT_TAP_GUARD.ms) || isLiftJustBought(idx));
+  lastTap = { x: e.clientX, y: e.clientY, at, idx, deaf };
 }, true);
 
 function isLiftJustBought(idx) { return performance.now() - (liftBoughtAt[idx] ?? -Infinity) < LIFT_BOUGHT_PAUSE_MS; }
 
 function tapLiftButton(idx, fromKeyboard) {
   if (!state || state.isDemo || !state.running || state.paused || state.gameOver) return;
-  if ((isEchoTap && !fromKeyboard) || isLiftJustBought(idx)) return;
+  if ((lastTap && lastTap.deaf && !fromKeyboard) || isLiftJustBought(idx)) return;
   const offer = getNextLiftOffer(idx);
   if (!offer || !installLift(idx, offer.brand.id)) return;
   liftBoughtAt[idx] = performance.now();
+  if (lastTap) lastTap.deaf = true;
   const shaft = state.shafts[idx], pos = getCabCenter(idx, shaft.y);
   shaft.arrivalPulse = 1.0;
   spawnSparks(pos.x, pos.y, 28, offer.brand.accent);
@@ -78,7 +84,7 @@ function updateLiftBar() {
     name.textContent = offer && !fresh ? offer.brand.short : here;
     price.textContent = fresh ? 'Готово!' : offer ? `${offer.cost} ₴` : 'Найкращий';
     goal.firstElementChild.style.width = `${pct}%`;
-    btn.disabled = !can;
+    btn.disabled = !can && !fresh; // «Готово» має чути дотики: серія, що почалася з купівлі, другого ліфта не купує
     btn.classList.toggle('is-ready', can);
     btn.classList.toggle('is-done', fresh || !offer);
     btn.classList.toggle('is-hinted', hinted === i);
