@@ -59,20 +59,48 @@ function applyIncomingHash(isBoot = false) {
 function setIncomingChallenge(challenge) {
   incomingChallenge = challenge;
   document.getElementById('seedChallengeBanner').classList.toggle('hidden', !challenge);
+  document.getElementById('dailyNotice').classList.toggle('hidden', Boolean(challenge));
   if (challenge) {
     const { mode, seed, duel } = challenge;
     const isDaily = mode === 'shift' && seed === getDailyCode();
     const txtEl = document.getElementById('seedChallengeText');
     if (duel) {
-      txtEl.innerHTML = `Дуель проти <b>${escapeHtml(duel.nick)}</b>: побий <span class="font-mono-led text-amber-300 font-extrabold">${duel.score}</span> у ${mode === 'career' ? "кар'єрі" : isDaily ? 'зміні дня' : 'спринті'}`;
+      txtEl.innerHTML = `Дуель проти <b>${escapeHtml(duel.nick)}</b>: побий <b class="red-ink">${duel.score}</b> у ${mode === 'career' ? "кар'єрі" : isDaily ? 'зміні дня' : 'спринті'}`;
     } else if (isDaily) {
       txtEl.textContent = 'Виклик друга: зміна дня';
     } else {
       txtEl.textContent = `Виклик друга: ${mode === 'career' ? "кар'єра з тими самими" : 'спринт із тими самими'} пасажирами`;
     }
   }
+  refreshMenu();
+}
+
+// Що запускає велика кнопка: виклик друга, а без нього - зміну дня
+function getMainStart() {
+  if (!incomingChallenge) return 'daily';
+  if (incomingChallenge.mode === 'career') return 'career';
+  return incomingChallenge.seed === getDailyCode() ? 'daily' : 'shift';
+}
+
+function refreshMenu() {
+  document.getElementById('mainStartLabel').textContent = incomingChallenge ? 'Виклик друга' : 'Зміна дня';
   refreshStartCareerCard();
   refreshDailyCard();
+  showMenuLed();
+}
+
+// Табло на пульті по черзі показує, чого гравець уже досяг
+let menuLedStep = 0;
+function getMenuLedLines() {
+  const lines = [], streak = getDailyStreak(), save = loadCareerSave('main'), best = getOwnBest('shift', playerNickname);
+  if (streak > 1) lines.push(`${formatDays(streak)} поспіль`);
+  if (save) lines.push(`Кар'єра: день ${save.day}, ${save.coins} ₴`);
+  if (best) lines.push(`Рекорд спринту ${best}`);
+  return lines.length ? lines : ['Ліфти чекають на тебе'];
+}
+function showMenuLed() {
+  const lines = getMenuLedLines();
+  document.getElementById('menuLed').textContent = lines[menuLedStep % lines.length];
 }
 
 let scoreAnimRaf = null;
@@ -85,10 +113,13 @@ function readNickname() {
   return /[\p{L}\p{N}\p{P}\p{S}]/u.test(visible) ? nick : '';
 }
 
+// Готовий нікнейм для новачка, щоб можна було грати одразу. Число відрізняє його від інших у рейтингу
+function suggestNickname() { return `Диспетчер ${100 + Math.floor(Math.random() * 900)}`; }
+
 function showNicknameError(show) {
   const input = document.getElementById('nicknameInput');
   document.getElementById('nicknameError').classList.toggle('hidden', !show);
-  input.classList.toggle('nick-missing', show);
+  input.parentElement.classList.toggle('nick-missing', show);
   input.setAttribute('aria-invalid', String(show));
 }
 
@@ -149,7 +180,7 @@ function startGame(mode, { seed = null, duel = null, save = null, careerSlot = '
   pendingInstallFx = [];
   placeShafts();
 
-  document.getElementById('startModal').classList.add('hidden');
+  showMenu(false);
   document.getElementById('gameOverModal').classList.add('hidden');
   document.getElementById('pauseOverlay').classList.add('hidden');
   document.getElementById('shopModal').classList.add('hidden');
@@ -213,24 +244,17 @@ function endGame() {
   const multStr = getScoreMult(state.maxCombo).toFixed(2).replace(/\.00$/, '.0').replace(/(\.\d)0$/, '$1');
   document.getElementById('endModeBadge').textContent = state.dailyDay ? `Зміна дня, ${getDailyDate(state.dailyDay)}` : state.mode === 'career' ? "Кар'єра" : 'Спринт';
   document.getElementById('endSubtitle').textContent = state.mode === 'career'
-    ? `Кар'єру завершено • Пройдено днів: ${state.day}`
+    ? `Кар'єру завершено. Пройдено днів: ${state.day}`
     : (state.duel
         ? (state.duel.beaten ? `Дуель виграно! Побито рекорд ${state.duel.nick}` : `Дуель проти ${state.duel.nick} (${state.duel.score})`)
         : 'Офіційний протокол диспетчерської');
 
-  const stampEl = document.getElementById('endGradeStamp');
-  stampEl.textContent = grade;
-  stampEl.className = 'stamp-anim w-16 h-16 rounded-2xl border-4 flex items-center justify-center font-display text-3xl font-extrabold shadow-lg shrink-0 ' + (
-    grade === 'S' ? 'border-amber-300 bg-gradient-to-br from-amber-400/30 to-orange-500/20 text-amber-300 shadow-amber-500/25'
-    : grade === 'A' ? 'border-emerald-400 bg-gradient-to-br from-emerald-400/25 to-teal-500/20 text-emerald-300 shadow-emerald-500/25'
-    : grade === 'B' ? 'border-sky-400 bg-gradient-to-br from-sky-400/25 to-blue-500/20 text-sky-300 shadow-sky-500/25'
-    : 'border-slate-400 bg-slate-800/60 text-slate-300 shadow-slate-900/40'
-  );
+  document.getElementById('endGradeStamp').textContent = grade;
 
   document.getElementById('endDelivered').textContent = state.delivered;
   document.getElementById('endLost').textContent = state.lost ?? '-';
   document.getElementById('endEarned').textContent = `${state.totalEarned} ₴`;
-  document.getElementById('endComboClean').textContent = `×${multStr} • ${state.cleanTrips}`;
+  document.getElementById('endComboClean').textContent = `×${multStr}, ${state.cleanTrips}`;
   document.getElementById('endMvpLift').textContent = mvpLabel;
   document.getElementById('endScoreAnim').textContent = '0';
 
@@ -294,8 +318,7 @@ function endGame() {
     }
   }
   scoreAnimRaf = requestAnimationFrame(stepScore);
-  refreshStartCareerCard();
-  refreshDailyCard();
+  refreshMenu();
 }
 
 // «Почати спочатку» в кар'єрі стирає прогрес, тому просить другого натискання.
@@ -307,7 +330,7 @@ function resetRestartConfirm() {
   const btn = document.getElementById('btnRestartFromPause');
   restartAskedAt = 0;
   btn.textContent = RESTART_LABEL;
-  btn.classList.replace('btn-coral', 'btn-slate');
+  btn.classList.remove('key-danger');
 }
 
 function confirmRestart() {
@@ -316,7 +339,7 @@ function confirmRestart() {
   const btn = document.getElementById('btnRestartFromPause');
   restartAskedAt = performance.now();
   btn.textContent = 'Стерти прогрес і почати з дня 1?';
-  btn.classList.replace('btn-slate', 'btn-coral');
+  btn.classList.add('key-danger');
   return false;
 }
 
@@ -341,7 +364,7 @@ function togglePause() {
 function showToast(msg) {
   const container = document.getElementById('toastContainer');
   if (!container) return;
-  container.innerHTML = `<div class="gloss-panel px-4 py-2 rounded-2xl border border-amber-400/45 text-xs sm:text-sm font-bold text-white shadow-2xl text-center">${escapeHtml(msg)}</div>`;
+  container.innerHTML = `<div class="led toast">${escapeHtml(msg)}</div>`;
   if (toastTimer) clearTimeout(toastTimer);
   toastTimer = setTimeout(() => { container.innerHTML = ''; }, 2600);
 }
@@ -370,18 +393,8 @@ function closeLeaderboard() {
 }
 
 function updateLbTabStyles() {
-  document.getElementById('lbTabShift').className = currentLbTab === 'shift'
-    ? 'btn-3d btn-gold py-2 rounded-xl font-display font-extrabold text-xs'
-    : 'btn-3d btn-slate py-2 rounded-xl font-display font-bold text-xs';
-  document.getElementById('lbTabCareer').className = currentLbTab === 'career'
-    ? 'btn-3d btn-gold py-2 rounded-xl font-display font-extrabold text-xs'
-    : 'btn-3d btn-slate py-2 rounded-xl font-display font-bold text-xs';
-  document.getElementById('lbScopeGlobal').className = currentLbScope === 'global'
-    ? 'btn-3d btn-cyan py-1.5 rounded-xl font-bold text-[11px]'
-    : 'btn-3d btn-slate py-1.5 rounded-xl font-bold text-[11px]';
-  document.getElementById('lbScopeSeed').className = currentLbScope === 'seed'
-    ? 'btn-3d btn-cyan py-1.5 rounded-xl font-bold text-[11px]'
-    : 'btn-3d btn-slate py-1.5 rounded-xl font-bold text-[11px]';
+  const on = { lbTabShift: currentLbTab === 'shift', lbTabCareer: currentLbTab === 'career', lbScopeGlobal: currentLbScope === 'global', lbScopeSeed: currentLbScope === 'seed' };
+  for (const [id, isOn] of Object.entries(on)) document.getElementById(id).classList.toggle('is-on', isOn);
 }
 
 function buildChallengeText(s) {
@@ -401,6 +414,12 @@ function buildChallengeText(s) {
 function shareChallenge() {
   if (!lastEndSummary) return;
   shareText(buildChallengeText(lastEndSummary), 'Виклик скопійовано! Тепер надішли його другу.');
+}
+
+// Меню лежить поверх поля гри, а панель над будинком на цей час ховається
+function showMenu(show) {
+  document.getElementById('startModal').classList.toggle('hidden', !show);
+  document.body.classList.toggle('in-menu', show);
 }
 
 function returnToMenu() {
@@ -430,6 +449,6 @@ function returnToMenu() {
   placeShafts();
   spawnOpeningPassengers(2);
   updateInfoStrip();
+  showMenu(true);
   setIncomingChallenge(unfinishedChallenge);
-  document.getElementById('startModal').classList.remove('hidden');
 }

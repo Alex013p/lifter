@@ -57,12 +57,12 @@ let cardClosing = false;
 function closeCardsWith(btn, action) {
   if (cardClosing || performance.now() - cardsShownAt < CARD_SHOW_GUARD) return;
   cardClosing = true;
-  btn.classList.add('ring-2', 'ring-amber-300');
+  btn.classList.add('is-picked');
   sfx.click();
   const game = state;
   setTimeout(() => {
     cardClosing = false;
-    btn.classList.remove('ring-2', 'ring-amber-300');
+    btn.classList.remove('is-picked');
     if (state === game && state.cardOffer) action();
   }, CARD_CLOSE_DELAY);
 }
@@ -71,16 +71,16 @@ function renderCard(id) {
   const card = CARD_MAP[id];
   const price = getCardPrice(card, state.day);
   const short = Math.max(0, price - state.coins);
-  const { label, color } = card.group;
+  const { id: kind, label } = card.group;
   return `
-    <button data-day-card="${id}" ${short ? 'disabled' : ''} class="btn-3d gloss-panel w-full min-h-[88px] rounded-2xl p-3 border-l-4 text-left ${short ? 'opacity-70 cursor-not-allowed' : ''}" style="border-left-color:${color}">
-      <div class="flex items-center justify-between gap-2 mb-1">
-        <span class="font-display text-[10px] font-extrabold uppercase tracking-wider" style="color:${color}">${label}</span>
-        ${price ? `<span class="font-mono-led text-xs font-extrabold px-2 py-0.5 rounded-lg shrink-0 ${short ? 'bg-slate-950/85 text-amber-300' : 'bg-amber-400 text-slate-950'}">${short ? `бракує ${short}` : price} ₴</span>` : ''}
+    <button data-day-card="${id}" ${short ? 'disabled' : ''} class="paper day-card">
+      <div class="flex items-center justify-between gap-2">
+        <span class="day-card-kind kind-${kind}">${label}</span>
+        ${price ? `<span class="day-card-price">${short ? `бракує ${short}` : price} ₴</span>` : ''}
       </div>
-      <div class="font-display text-sm font-extrabold text-white leading-tight mb-1.5">${card.name}</div>
-      <div class="text-xs font-bold text-emerald-300 leading-snug">▲ ${card.plus}</div>
-      ${card.minus ? `<div class="text-xs font-bold text-rose-300 leading-snug">▼ ${card.minus}</div>` : ''}
+      <div class="paper-title">${card.name}</div>
+      <div class="good">▲ ${card.plus}</div>
+      ${card.minus ? `<div class="bad">▼ ${card.minus}</div>` : ''}
     </button>
   `;
 }

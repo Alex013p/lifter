@@ -1,38 +1,41 @@
 // =========================================================================
 // 12. UI EVENT LISTENERS & MAIN ANIMATION LOOP
 // =========================================================================
-document.getElementById('btnStartShift').addEventListener('click', () => {
-  sfx.init(); sfx.click();
+function startSprint() {
   const challenge = incomingChallenge && incomingChallenge.mode === 'shift' ? incomingChallenge : null;
   startGame('shift', challenge ? { seed: challenge.seed, duel: challenge.duel } : {});
-});
-
-document.getElementById('btnStartDaily').addEventListener('click', () => {
-  sfx.init(); sfx.click();
+}
+function startDaily() {
   const seed = getDailyCode();
   const challenge = incomingChallenge && incomingChallenge.mode === 'shift' && incomingChallenge.seed === seed ? incomingChallenge : null;
   startGame('shift', { seed, duel: challenge ? challenge.duel : null });
-});
-// Гру могли лишити відкритою до наступного дня
-document.addEventListener('visibilitychange', () => { if (!document.hidden) refreshDailyCard(); });
-setInterval(refreshDailyCard, 60000);
-// У згорнутій грі кадри не йдуть, тому двигуни треба спинити окремо
-document.addEventListener('visibilitychange', updateMotorSounds);
-
-document.getElementById('btnStartCareer').addEventListener('click', () => {
-  sfx.init(); sfx.click();
+}
+function startCareer() {
   const { careerSlot, challenge, save } = getCareerStartPlan();
   startGame('career', {
     seed: challenge ? challenge.seed : null,
     duel: (challenge && challenge.duel) || (save && save.duel) || null,
     save, careerSlot
   });
+}
+document.getElementById('btnStartShift').addEventListener('click', () => { sfx.init(); sfx.click(); startSprint(); });
+document.getElementById('btnStartCareer').addEventListener('click', () => { sfx.init(); sfx.click(); startCareer(); });
+document.getElementById('btnStartDaily').addEventListener('click', () => {
+  sfx.init(); sfx.click();
+  ({ daily: startDaily, shift: startSprint, career: startCareer })[getMainStart()]();
 });
+setInterval(() => { if (state.isDemo) { menuLedStep++; showMenuLed(); } }, 3500);
+// Гру могли лишити відкритою до наступного дня
+document.addEventListener('visibilitychange', () => { if (!document.hidden) refreshDailyCard(); });
+setInterval(refreshDailyCard, 60000);
+// У згорнутій грі кадри не йдуть, тому двигуни треба спинити окремо
+document.addEventListener('visibilitychange', updateMotorSounds);
 
 document.getElementById('btnResetCareerSave').addEventListener('click', () => {
   sfx.init(); sfx.click();
+  if (!confirmCareerReset()) return;
   clearCareerSave(getCareerStartPlan().careerSlot);
-  refreshStartCareerCard();
+  refreshMenu();
   showToast("Прогрес кар'єри скинуто");
 });
 
@@ -119,9 +122,11 @@ function loop(ts) {
 }
 
 document.getElementById('nicknameInput').addEventListener('input', () => { if (readNickname()) showNicknameError(false); });
+// Готовий нікнейм новачка виділяємо цілком: перша ж літера замінить його
+document.getElementById('nicknameInput').addEventListener('focus', e => { if (!playerNickname) e.target.select(); });
 
 // Boot
-document.getElementById('nicknameInput').value = playerNickname;
+document.getElementById('nicknameInput').value = playerNickname || suggestNickname();
 updateMuteUI();
 loadLook();
 resizeCanvas();

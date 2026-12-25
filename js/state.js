@@ -81,7 +81,7 @@ function createState(mode, { isDemo = false, seed = generateSeedCode(), duel = n
     walkers: [],
     walkingIds: new Set(),
     shafts: isDemo
-      ? [createShaft(0, 'otis', false), createShaft(1, 'schindler', false), createShaft(2, 'kone', false)]
+      ? ['otis', 'schindler', 'kone'].map((brandId, i) => ({ ...createShaft(i, brandId), y: 5 + i }))
       : [createShaft(0, 'sovlift', false), createShaft(1, null, true), createShaft(2, null, true)],
     activeEvent: null,
     particles: [], popups: []
@@ -210,8 +210,6 @@ function updateInfoStrip() {
   const titleEl = document.getElementById('infoStripTitle');
   const subEl = document.getElementById('infoStripSub');
   const rightEl = document.getElementById('infoStripRight');
-  // Спокійна смуга світла вдень і темна ввечері, як решта панелей. Подія й дуель завжди на темному, щоб колір було видно
-  inner.classList.toggle('strip-loud', Boolean(state && !state.isDemo && (state.activeEvent || state.duel)));
   if (!state || state.isDemo) {
     inner.style.borderColor = '';
     iconEl.innerHTML = '';
@@ -230,7 +228,7 @@ function updateInfoStrip() {
     titleEl.textContent = ev.title;
     titleEl.style.color = ev.color;
     subEl.textContent = ev.sub;
-    rightEl.innerHTML = `<span class="font-mono-led font-extrabold text-[11px] px-1.5 py-0.5 rounded-md bg-slate-950/75" style="color:${ev.color}">${Math.ceil(ev.timeLeft)}с</span>`;
+    rightEl.innerHTML = `<span class="font-mono-led font-extrabold text-sm" style="color:${ev.color}">${Math.ceil(ev.timeLeft)}с</span>`;
     return;
   }
 
@@ -243,7 +241,7 @@ function updateInfoStrip() {
       titleEl.textContent = 'РЕКОРД ПОБИТО!';
       titleEl.style.color = '#34d399';
       subEl.textContent = `${d.nick}: ${d.score}`;
-      rightEl.innerHTML = `<span class="font-extrabold text-[10px] text-emerald-300">${getDayCardLabel() || '100%'}</span>`;
+      rightEl.innerHTML = `<span class="font-extrabold text-xs text-emerald-300">${getDayCardLabel() || '100%'}</span>`;
     } else {
       titleEl.textContent = `Ціль ${d.score}: ${d.nick}`;
       titleEl.style.color = '#fbbf24';
@@ -251,8 +249,8 @@ function updateInfoStrip() {
       const card = getDayCardLabel();
       subEl.textContent = card ? '' : getCurrentPhase().name;
       rightEl.innerHTML = `
-        <div class="w-16 sm:w-24">
-        ${card ? `<div id="duelCardLabel" class="text-[10px] leading-none font-semibold text-slate-300 text-center whitespace-nowrap mb-0.5">${card}</div>` : ''}
+        <div class="w-[72px] sm:w-24">
+        ${card ? `<div id="duelCardLabel" class="text-xs leading-none font-semibold text-center whitespace-nowrap mb-0.5">${card}</div>` : ''}
         <div class="w-full h-1.5 bg-slate-900 rounded-full overflow-hidden">
           <div class="h-full bg-gradient-to-r from-amber-400 to-emerald-400 transition-all duration-200" style="width:${pct}%"></div>
         </div>

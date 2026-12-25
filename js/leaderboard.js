@@ -178,7 +178,7 @@ async function renderLeaderboardModal() {
   const activeSeed = getLbSeed();
   document.getElementById('lbScopeSeed').textContent = activeSeed === getDailyCode() ? 'Зміна дня' : 'Ця зміна';
 
-  listEl.innerHTML = '<div class="p-6 text-center text-xs text-slate-400">Завантаження рейтингу...</div>';
+  listEl.innerHTML = '<div class="lb-note">Завантаження рейтингу...</div>';
   const filtered = await LeaderboardService.fetchRecords(currentLbTab, currentLbScope === 'seed' ? activeSeed : null);
   if (renderId !== lbRenderId) return;
   const isOffline = LeaderboardService.lastSource === 'offline';
@@ -189,28 +189,23 @@ async function renderLeaderboardModal() {
     const emptyText = isOffline ? 'Спільний рейтинг зараз недоступний.'
       : currentLbScope === 'seed' ? 'У цій зміні ще немає записів. Твій може бути першим!'
       : 'Записів ще немає. Перше місце вільне!';
-    listEl.innerHTML = `<div class="p-6 text-center text-xs text-slate-400">${emptyText}</div>`;
+    listEl.innerHTML = `<div class="lb-note">${emptyText}</div>`;
     return;
   }
 
   // Без зв'язку показуємо результати з цього телефона, але прямо про це кажемо.
-  const offlineNote = isOffline ? '<div class="px-3 py-2 text-center text-xs text-slate-400">Спільний рейтинг зараз недоступний. Це результати з цього пристрою.</div>' : '';
+  const offlineNote = isOffline ? '<div class="lb-note">Спільний рейтинг зараз недоступний. Це результати з цього пристрою.</div>' : '';
   listEl.innerHTML = offlineNote + filtered.map((r, i) => {
     const isMe = myNick && r.nickname.toLowerCase() === myNick;
-    const rankColor = i === 0 ? 'text-amber-300' : i === 1 ? 'text-slate-200' : i === 2 ? 'text-orange-300' : 'text-slate-400';
-    const rowCls = isMe ? 'bg-amber-500/18 border-amber-400/55' : 'bg-slate-950/70 border-white/10';
-    const meTag = isMe ? '<span class="text-[10px] text-amber-300 font-extrabold">(ти)</span>' : '';
-    const dayPart = r.mode === 'career' ? ` • День ${r.day}` : '';
+    const dayPart = r.mode === 'career' ? `, день ${r.day}` : '';
     return `
-      <div class="flex items-center justify-between px-3.5 py-2.5 rounded-2xl border ${rowCls}">
-        <div class="flex items-center gap-2.5 min-w-0">
-          <span class="w-7 text-center font-mono-led font-extrabold text-sm ${rankColor}">#${i + 1}</span>
-          <div class="min-w-0">
-            <div class="font-bold text-sm text-white truncate">${escapeHtml(r.nickname)} ${meTag}</div>
-            <div class="text-[11px] text-slate-400">${escapeHtml(getCurrentLiftName(r.bestLift))} • Пасажирів: ${r.delivered}${dayPart}</div>
-          </div>
+      <div class="lb-row ${isMe ? 'is-me' : ''}">
+        <span class="lb-place">${i + 1}</span>
+        <div class="min-w-0 flex-1">
+          <div class="lb-nick truncate">${escapeHtml(r.nickname)}${isMe ? ' (ти)' : ''}</div>
+          <div class="lb-info">${escapeHtml(getCurrentLiftName(r.bestLift))}, пасажирів: ${r.delivered}${dayPart}</div>
         </div>
-        <div class="font-mono-led font-extrabold text-base text-emerald-400">${r.score}</div>
+        <span class="lb-score">${r.score}</span>
       </div>
     `;
   }).join('');

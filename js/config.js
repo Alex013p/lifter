@@ -1,7 +1,7 @@
 // =========================================================================
 // 0. CLOUD LEADERBOARD CONFIG (Optional Firebase Realtime DB REST URL)
 // =========================================================================
-const GAME_VERSION = '7.5.0';
+const GAME_VERSION = '7.6.0';
 const PUBLIC_URL = 'https://alex013p.github.io/lifter/';
 // Адреса не секретна: базу захищають правила docs/firebase.rules.json.
 // На своєму комп'ютері рейтинг вимкнено, щоб перевірки не засмічували таблицю гравців.
@@ -228,18 +228,18 @@ const CARD_FX_NONE = {
   heartLoss: 1, shield: 0 // скільки сердець коштує втрачений пасажир і скільки втрат минеться без цього
 };
 const CARD_GROUPS = [
-  { id: 'risk', label: 'Ризик', color: '#fb7185', cards: [
+  { id: 'risk', label: 'Ризик', cards: [
     { id: 'rush', name: 'Усі спізнюються', short: 'Усі спішать', plus: 'Чайові +30%', minus: 'Терпіння -15%', fx: { tips: 1.3, patience: 0.85 } },
     { id: 'inspection', name: 'Комісія в будинку', short: 'Комісія', plus: 'Очки за доставку +50%', minus: 'Втрачений пасажир коштує 2 серця', hard: true, fx: { score: 1.5, heartLoss: 2 } },
     { id: 'savings', name: 'Економія на запчастинах', short: 'Економія', plus: 'Чайові +40%', minus: 'Ліфти ламаються значно частіше', hard: true, fx: { tips: 1.4, wear: 0.025 } },
     { id: 'sticky', name: 'Двері заїдають', short: 'Тугі двері', plus: 'Очки за доставку +30%', minus: 'Посадка на 30% довша', fx: { score: 1.3, doors: 1.3 } }
   ] },
-  { id: 'calm', label: 'Спокій', color: '#38bdf8', cards: [
+  { id: 'calm', label: 'Спокій', cards: [
     { id: 'dayoff', name: 'Нікому не горить', short: 'Спокій', plus: 'Терпіння +20%', minus: 'Чайові -25%', fx: { patience: 1.2, tips: 0.75 } },
     { id: 'mechanic', name: 'Черговий механік', short: 'Механік', plus: 'Поломок удвічі менше', minus: 'Очки за доставку -20%', fx: { breakdown: 0.5, score: 0.8 } },
     { id: 'polite', name: 'Ввічливі сусіди', short: 'Чемність', plus: 'Посадка на 35% швидша', minus: 'Чайові -20%', fx: { doors: 0.65, tips: 0.8 } }
   ] },
-  { id: 'paid', label: 'За гроші', color: '#fbbf24', cards: [
+  { id: 'paid', label: 'За гроші', cards: [
     { id: 'insurance', name: 'Страховка ОСББ', short: 'Страховка', plus: 'Перші 2 втрати не забирають сердець', price: 1.2, fx: { shield: 2 } },
     { id: 'turbo', name: 'Турборежим', short: 'Турбо', plus: 'Ліфти на 20% швидші', price: 1, fx: { speed: 1.2 } },
     { id: 'treat', name: "Кава для всього під'їзду", short: 'Кава всім', plus: 'Терпіння +25%', price: 1, fx: { patience: 1.25 } },

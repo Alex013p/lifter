@@ -267,8 +267,8 @@ function closeHelp() {
 
 document.getElementById('helpRows').innerHTML = HELP_ROWS.map(r => `
   <div class="flex items-start gap-3">
-    <span class="w-7 h-7 shrink-0 flex items-center justify-center text-sky-300">${SVG_ICONS[r.iconKey]}</span>
-    <p class="text-[13px] text-slate-200 leading-snug">${r.text}</p>
+    <span class="w-7 h-7 shrink-0 flex items-center justify-center">${SVG_ICONS[r.iconKey]}</span>
+    <p>${r.text}</p>
   </div>
 `).join('');
 
