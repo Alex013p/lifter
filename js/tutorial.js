@@ -265,9 +265,8 @@ function closeHelp() {
   }
 }
 
-// У хардкорі магазину немає, тож і рядка про нього теж
 function renderHelpRows() {
-  document.getElementById('helpRows').innerHTML = HELP_ROWS.filter(r => hasShop() || !r.shop).map(r => `
+  document.getElementById('helpRows').innerHTML = HELP_ROWS.map(r => ({ ...r, ...r[state.mode] })).map(r => `
     <div class="flex items-start gap-3">
       <span class="w-7 h-7 shrink-0 flex items-center justify-center">${SVG_ICONS[r.iconKey]}</span>
       <p>${r.text}</p>

@@ -277,10 +277,10 @@ function renderEndGoals(mode, score, ownBest) {
 
 // 125 секунд -> «2:05»
 function formatHeldTime(sec) { return `${Math.floor(sec / 60)}:${String(Math.floor(sec % 60)).padStart(2, '0')}`; }
-// «кур'єр із 5-го поверху», «бабуся з 6-го поверху»
+// «кур'єр, 5-й поверх»
 function describePassenger({ arch, fromFloor }) {
-  const { label } = ARCHETYPES[arch], name = label === label.toUpperCase() ? label : label.toLowerCase();
-  return `${name} ${/[аеиіоуюя]$/.test(name) ? 'з' : 'із'} ${fromFloor}-го поверху`;
+  const { label } = ARCHETYPES[arch];
+  return `${label === 'VIP' ? label : label.toLowerCase()}, ${fromFloor}-й поверх`;
 }
 
 function endGame() {
@@ -317,9 +317,9 @@ function endGame() {
   // У хардкорі грошей немає, а ліфти однакові. Там важливо, скільки протримано і хто поклав зміні край
   const isHardcore = state.mode === 'hardcore', heldTime = formatHeldTime(state.timeElapsed);
   document.getElementById('endEarnedLabel').textContent = isHardcore ? 'Протримано' : 'Зароблено';
-  document.getElementById('endEarned').textContent = isHardcore ? `${heldTime} з ${formatHeldTime(SHIFT_DURATION)}` : `${state.totalEarned} ₴`;
+  document.getElementById('endEarned').textContent = isHardcore ? heldTime : `${state.totalEarned} ₴`;
   document.getElementById('endComboClean').textContent = `Комбо ×${multStr} • Чисті рейси ${state.cleanTrips}`;
-  document.getElementById('endMvpLabel').textContent = !isHardcore ? 'Найбільше перевіз' : state.hearts ? 'Витримано до кінця, сердець лишилося' : 'Останнє серце забирає';
+  document.getElementById('endMvpLabel').textContent = !isHardcore ? 'Найбільше перевіз' : state.hearts ? 'Сердець лишилося:' : 'Останнє серце забирає';
   document.getElementById('endMvpLift').textContent = !isHardcore ? mvpLabel : state.hearts || describePassenger(state.lastLost);
 
   const daily = state.dailyDay ? recordDaily(state.dailyDay, state.score) : null;

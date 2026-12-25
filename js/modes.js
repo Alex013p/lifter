@@ -37,7 +37,8 @@ function renderModeInfo() {
     btn.classList.toggle('is-on', btn.dataset.kind === shownMode);
     btn.setAttribute('aria-pressed', String(btn.dataset.kind === shownMode));
   }
-  document.getElementById('modeLines').innerHTML = MODE_INFO[shownMode].lines.map(line => `<li>${line}</li>`).join('');
+  document.getElementById('modeLines').innerHTML = (withKinds ? ['shift', 'hardcore'] : [shownMode]).map(mode =>
+    `<ul class="${mode === shownMode ? 'is-on' : ''}">${MODE_INFO[mode].lines.map(line => `<li>${line}</li>`).join('')}</ul>`).join('');
   document.getElementById('modeLed').textContent = getModeLed(save);
   document.getElementById('btnModeGo').textContent = save ? `Їдемо, день ${save.day}` : 'Їдемо';
   resetCareerAsk(!save);
