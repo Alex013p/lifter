@@ -63,6 +63,7 @@ function searchTry({ mode, seed, fromDay, days, park, upgrades, gap }, style, rn
   spawnOpeningPassengers(3);
   let pause = 0;
   while (!state.gameOver && state.timeElapsed < end - 2 * dt && lostAt.length < limit) {
+    if (state.cardOffer) { state.cardOffer = null; state.paused = false; } // картку дня не беремо: перевіряємо саму гру
     updateGame(dt);
     while (coming.length && coming[0].at <= state.timeElapsed) coming.shift();
     for (let goal = strategy && strategy.next(); goal && state.coins >= goal.cost; goal = strategy.next()) goal.buy();

@@ -3,6 +3,7 @@
 //   node .claude/skills/balance-sim/scripts/sim.mjs                      спринт, усі стратегії
 //   node .claude/skills/balance-sim/scripts/sim.mjs --mode career        кар'єра
 //   параметри: --games 200  --skill novice|average|master  --plan none|cheap|steady|rush|otis  --days 30  --json
+//   картки дня в кар'єрі: --cards mixed|none|risk|calm|paid
 import fs from 'node:fs';
 import path from 'node:path';
 import vm from 'node:vm';
@@ -14,6 +15,7 @@ const arg = (name, def) => { const i = process.argv.indexOf(`--${name}`); return
 const mode = arg('mode', 'shift');
 const games = Number(arg('games', mode === 'career' ? 60 : 200));
 const maxDays = Number(arg('days', 30));
+const cards = arg('cards', 'mixed');
 
 // Заглушка для елементів сторінки: приймає будь-які звернення й нічого не робить
 const noop = new Proxy(function () {}, { get: (t, k) => (k === Symbol.toPrimitive ? () => 0 : noop), apply: () => noop, construct: () => noop, set: () => true });
@@ -24,24 +26,24 @@ const context = vm.createContext({
   sfx: noop, botHooks: { lost() {} }
 });
 const load = file => vm.runInContext(fs.readFileSync(file, 'utf8'), context, { filename: file });
-for (const f of ['config', 'timeline', 'save', 'state', 'engine']) load(path.join(root, 'js', `${f}.js`));
+for (const f of ['config', 'timeline', 'save', 'state', 'cards', 'engine']) load(path.join(root, 'js', `${f}.js`));
 // Малювання та інтерфейс боту не потрібні
 vm.runInContext(`
   getCabCenter = () => ({ x: 0, y: 0 }); floorToY = () => 0;
-  updateHUD = showToast = updateInfoStrip = launchFlyingCoins = spawnSparks = spawnSmoke = addPopup = saveCareerProgress = () => {};
+  updateHUD = showToast = updateInfoStrip = launchFlyingCoins = spawnSparks = spawnSmoke = addPopup = saveCareerProgress = showCardPicker = hideCardPicker = () => {};
   endGame = () => { state.gameOver = true; };
   { const lost = handleLostPassenger; handleLostPassenger = (x, y) => { botHooks.lost(); lost(x, y); }; }
 `, context);
 load(path.join(here, 'bot.js'));
 
 const run = (skill, plan) => Array.from({ length: games }, (_, i) => {
-  context.job = { mode, seed: `SIM${i}`, skill, plan, maxDays };
+  context.job = { mode, seed: `SIM${i}`, skill, plan, maxDays, cards };
   return vm.runInContext('playGame(job)', context);
 });
 const sorted = (rows, f) => rows.map(f).filter(v => v !== undefined).sort((a, b) => a - b);
 const pct = (list, q) => list.length ? list[Math.min(list.length - 1, Math.floor(q * list.length))] : null;
 const share = (rows, f) => Math.round(100 * rows.filter(f).length / rows.length);
-const labels = vm.runInContext('({ skills: BOT_SKILLS, plans: BOT_PLANS })', context);
+const labels = vm.runInContext('({ skills: BOT_SKILLS, plans: BOT_PLANS, cards: BOT_CARDS })', context);
 const tiers = vm.runInContext('ELEVATOR_BRANDS.map(b => b.id)', context);
 const ranks = vm.runInContext('RANKS', context)[mode].map(r => r.id);
 
@@ -56,7 +58,11 @@ for (const skill of skills) for (const plan of plans) {
     'перевезено': pct(sorted(rows, r => r.delivered), 0.5), 'втрачено': pct(sorted(rows, r => r.lost), 0.5), 'зароблено ₴': pct(sorted(rows, r => r.earned), 0.5)
   };
   const when = id => { const l = sorted(rows, r => r.bought[id]); return `${share(rows, r => id in r.bought)}%${l.length ? ` (${mode === 'career' ? `день ${pct(l, 0.5)}` : `${Math.round(pct(l, 0.5))} с`})` : ''}`; };
-  if (mode === 'career') row['днів (медіана)'] = pct(sorted(rows, r => r.day), 0.5);
+  if (mode === 'career') {
+    row['днів (медіана)'] = pct(sorted(rows, r => r.day), 0.5);
+    row['на картки ₴'] = pct(sorted(rows, r => r.cardSpend), 0.5);
+    row['лишилося ₴'] = pct(sorted(rows, r => r.coins), 0.5);
+  }
   row['шахта 3'] = when('shaft3');
   row['KONE DX'] = when('kone');
   if (mode === 'shift') row[`ранги ${ranks.join('/')}, %`] = ranks.map(id => share(rows, r => vm.runInContext('getRank', context)(mode, r.score).id === id)).join('/');
@@ -64,7 +70,7 @@ for (const skill of skills) for (const plan of plans) {
 }
 if (process.argv.includes('--json')) console.log(JSON.stringify(report, null, 1));
 else {
-  console.log(`${mode === 'career' ? `Кар'єра (до дня ${maxDays})` : 'Спринт'}: ${games} ігор на рядок, ліфти: ${tiers.join(', ')}\n`);
+  console.log(`${mode === 'career' ? `Кар'єра (до дня ${maxDays}, картки: ${labels.cards[cards].label})` : 'Спринт'}: ${games} ігор на рядок, ліфти: ${tiers.join(', ')}\n`);
   const keys = Object.keys(report[0]);
   console.log(`| ${keys.join(' | ')} |\n| ${keys.map(() => '---').join(' | ')} |`);
   for (const r of report) console.log(`| ${keys.map(k => r[k]).join(' | ')} |`);

@@ -18,7 +18,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@600;700;800&family=Manrope:wght@500;600;700;800&family=Unbounded:wght@600;700;800&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="css/style.css?v=6.7.0">
+  <link rel="stylesheet" href="css/style.css?v=6.8.0">
 </head>
 <body class="flex flex-col h-[100dvh] w-screen overflow-hidden select-none">
 
@@ -165,6 +165,24 @@
       <div id="helpRows" class="space-y-3 mb-5"></div>
       <button id="btnHelpClose" class="btn-3d btn-cyan w-full py-3 rounded-2xl font-display font-extrabold text-xs sm:text-sm">Зрозуміло</button>
       <button id="btnHelpLesson" class="w-full mt-2 py-2.5 text-xs font-bold text-slate-300">Пройти навчання ще раз</button>
+    </div>
+  </div>
+
+  <!-- CAREER DAY CARDS -->
+  <div id="cardsModal" class="hidden fixed inset-0 bg-slate-950/75 backdrop-blur-md z-40 flex items-center justify-center p-3 overflow-y-auto">
+    <div class="gloss-panel rounded-3xl max-w-md w-full p-4 sm:p-5 my-auto">
+      <div class="flex items-start justify-between gap-2 mb-3">
+        <div class="min-w-0">
+          <h2 id="cardsTitle" class="font-display text-sm sm:text-base font-extrabold text-white leading-tight"></h2>
+          <p id="cardsInfo" class="text-xs text-slate-300 mt-1 leading-snug"></p>
+        </div>
+        <div class="flex flex-col items-end gap-1 shrink-0 font-mono-led font-extrabold text-xs">
+          <div class="gloss-pill px-2.5 py-1 rounded-xl text-amber-300"><span id="cardsCoins">0</span> ₴</div>
+          <div class="gloss-pill px-2.5 py-1 rounded-xl text-rose-300"><span id="cardsHearts">5</span> ♥</div>
+        </div>
+      </div>
+      <div id="cardsList" class="flex flex-col gap-2.5 mb-3"></div>
+      <button id="btnMenuFromCards" class="btn-3d btn-slate w-full py-2.5 rounded-xl font-bold text-xs text-slate-300">Перерва: до меню</button>
     </div>
   </div>
 
@@ -401,21 +419,22 @@
   <!-- TOAST -->
   <div id="toastContainer" class="fixed bottom-24 left-1/2 -translate-x-1/2 z-[70] pointer-events-none"></div>
 
-  <script src="js/config.js?v=6.7.0"></script>
-  <script src="js/timeline.js?v=6.7.0"></script>
-  <script src="js/textures.js?v=6.7.0"></script>
-  <script src="js/audio.js?v=6.7.0"></script>
-  <script src="js/leaderboard.js?v=6.7.0"></script>
-  <script src="js/save.js?v=6.7.0"></script>
-  <script src="js/daily.js?v=6.7.0"></script>
-  <script src="js/state.js?v=6.7.0"></script>
-  <script src="js/engine.js?v=6.7.0"></script>
-  <script src="js/render.js?v=6.7.0"></script>
-  <script src="js/input.js?v=6.7.0"></script>
-  <script src="js/hud.js?v=6.7.0"></script>
-  <script src="js/shop.js?v=6.7.0"></script>
-  <script src="js/tutorial.js?v=6.7.0"></script>
-  <script src="js/flow.js?v=6.7.0"></script>
-  <script src="js/main.js?v=6.7.0"></script>
+  <script src="js/config.js?v=6.8.0"></script>
+  <script src="js/timeline.js?v=6.8.0"></script>
+  <script src="js/textures.js?v=6.8.0"></script>
+  <script src="js/audio.js?v=6.8.0"></script>
+  <script src="js/leaderboard.js?v=6.8.0"></script>
+  <script src="js/save.js?v=6.8.0"></script>
+  <script src="js/daily.js?v=6.8.0"></script>
+  <script src="js/state.js?v=6.8.0"></script>
+  <script src="js/cards.js?v=6.8.0"></script>
+  <script src="js/engine.js?v=6.8.0"></script>
+  <script src="js/render.js?v=6.8.0"></script>
+  <script src="js/input.js?v=6.8.0"></script>
+  <script src="js/hud.js?v=6.8.0"></script>
+  <script src="js/shop.js?v=6.8.0"></script>
+  <script src="js/tutorial.js?v=6.8.0"></script>
+  <script src="js/flow.js?v=6.8.0"></script>
+  <script src="js/main.js?v=6.8.0"></script>
 </body>
 </html>

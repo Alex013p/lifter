@@ -43,7 +43,7 @@ if (isMainThread) {
     localStorage: { getItem: () => null, setItem() {}, removeItem() {} }, sfx: noop, botHooks: { lost() {}, turnedAway() {} }
   });
   const load = file => vm.runInContext(fs.readFileSync(file, 'utf8'), context, { filename: file });
-  for (const f of ['config', 'timeline', 'save', 'state', 'engine']) load(path.join(root, 'js', `${f}.js`));
+  for (const f of ['config', 'timeline', 'save', 'state', 'cards', 'engine']) load(path.join(root, 'js', `${f}.js`));
   vm.runInContext(`
     getCabCenter = () => ({ x: 0, y: 0 }); floorToY = () => 0;
     updateHUD = showToast = updateInfoStrip = launchFlyingCoins = spawnSparks = spawnSmoke = addPopup = saveCareerProgress = () => {};
