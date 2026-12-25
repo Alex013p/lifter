@@ -70,7 +70,7 @@ function renderShop() {
     shaftTabs.style.gridTemplateColumns = `repeat(${visible.length}, minmax(0, 1fr))`;
     shaftTabs.innerHTML = visible.map((sh, i) => {
       const act = i === shopSelectedShaft;
-      const lbl = sh.locked ? 'Закрито' : getBrandShort(BRAND_MAP[sh.brandId]);
+      const lbl = sh.locked ? 'Закрито' : BRAND_MAP[sh.brandId].short;
       const cls = act ? 'bg-sky-500/25 border-sky-400 text-white' : 'bg-slate-950/70 border-white/10 text-slate-400';
       return `
         <button data-shop-shaft="${i}" class="btn-3d p-2 rounded-xl border text-left ${cls}">
@@ -117,7 +117,7 @@ function renderShop() {
             </div>
             <div class="min-w-0 flex-1">
               <div class="flex items-center gap-2 flex-wrap">
-                <span class="font-display font-extrabold text-xs sm:text-sm text-white">${getBrandName(b)}</span>
+                <span class="font-display font-extrabold text-xs sm:text-sm text-white">${b.name}</span>
                 <span class="text-[10px] font-bold px-2 py-0.5 rounded-md bg-white/10 text-slate-200">${b.origin}</span>
                 <span class="text-[10px] font-extrabold px-2 py-0.5 rounded-md bg-amber-500/20 text-amber-300">Чайові ×${b.tipMult}</span>
               </div>
@@ -156,9 +156,9 @@ function renderShop() {
         const bid = btn.dataset.buyLift;
         const b = BRAND_MAP[bid];
         if (!installLift(shopSelectedShaft, bid)) return;
-        pendingInstallFx.push({ shaftIdx: shopSelectedShaft, color: b.accent, label: `${getBrandShort(b)}!` });
+        pendingInstallFx.push({ shaftIdx: shopSelectedShaft, color: b.accent, label: `${b.short}!` });
         sfx.fanfare();
-        showToast(`Встановлено ${getBrandName(b)} у шахту ${shopSelectedShaft + 1}!`);
+        showToast(`Встановлено ${b.name} у шахту ${shopSelectedShaft + 1}!`);
         updateHUD(); renderShop();
       });
     });

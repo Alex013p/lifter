@@ -208,7 +208,7 @@ function endGame() {
     if (b && b.tier > bestTierBrand.tier) bestTierBrand = b;
   }
   const mvpBrand = BRAND_MAP[mvpShaft.brandId] || ELEVATOR_BRANDS[0];
-  const mvpLabel = `${getBrandShort(mvpBrand)} (${mvpShaft.totalCarried || 0})`;
+  const mvpLabel = `${mvpBrand.short} (${mvpShaft.totalCarried || 0})`;
 
   const multStr = getScoreMult(state.maxCombo).toFixed(2).replace(/\.00$/, '.0').replace(/(\.\d)0$/, '$1');
   document.getElementById('endModeBadge').textContent = state.dailyDay ? `Зміна дня, ${getDailyDate(state.dailyDay)}` : state.mode === 'career' ? "Кар'єра" : 'Спринт';
@@ -247,7 +247,7 @@ function endGame() {
     score: state.score,
     grade,
     delivered: state.delivered,
-    bestLift: getBrandName(bestTierBrand),
+    bestLift: bestTierBrand.name,
     day: state.day,
     dailyDay: state.dailyDay,
     streak: daily ? daily.streak : 0
@@ -262,7 +262,7 @@ function endGame() {
     mode: state.mode,
     seed: state.seed,
     score: endScoreSnapshot,
-    bestLift: getBrandName(bestTierBrand),
+    bestLift: bestTierBrand.name,
     delivered: state.delivered,
     cleanTrips: state.cleanTrips,
     day: state.day
