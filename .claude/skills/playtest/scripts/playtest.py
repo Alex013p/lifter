@@ -637,7 +637,7 @@ def main():
             page.evaluate('() => { startLesson(); updateCoach(0); }'); bad += page.evaluate(small, 'coachCard')
             bad += page.evaluate(small, 'liftBar'); page.click('#btnShop'); bad += page.evaluate(small, 'shopModal'); page.click('#shopTabLifts'); bad += page.evaluate(small, 'shopModal'); page.click('#btnCloseShop')
             page.click('#btnPause'); bad += page.evaluate(small, 'pauseOverlay'); page.click('#btnHelp'); bad += page.evaluate(small, 'tutorialOverlay'); page.click('#btnHelpClose')
-            page.evaluate("() => { startGame('career'); state.day = 9; offerDayCards({ day: 8, healed: true }); }"); bad += page.evaluate(small, 'cardsModal')
+            page.evaluate("() => { startGame('career'); state.day = 11; offerDayCards({ day: 10, healed: true }); }"); bad += page.evaluate(small, 'cardsModal')
             page.evaluate('() => { state.cardOffer = null; hideCardPicker(); endGame(); }'); page.wait_for_timeout(500); bad += page.evaluate(small, 'gameOverModal')
             t.check(f'Кнопки великі, текст не дрібний, усе на екрані ({vp["width"]}×{vp["height"]}{", зі зміною дня" if daily else ""})', not bad and not page.errors, ', '.join(bad[:8] + page.errors))
             page.context.close()
@@ -731,7 +731,7 @@ def main():
         t.check('Зайві дотики одразу після ремонту не відправляють ліфт', page.evaluate('state.shafts[0].state === "idle" && !state.shafts[0].queue.length'))
         page.wait_for_timeout(700); page.touchscreen.tap(*cab)
         t.check('Дотик до кабіни, що застрягла між поверхами, рушає її', page.evaluate('state.shafts[0].queue[0] === 4'), str(page.evaluate('[state.shafts[0].state, state.shafts[0].queue]')))
-        page.click('#btnPause'); page.click('#btnRestartFromPause')
+        page.click('#btnPause'); page.click('#btnRestartFromPause'); page.wait_for_timeout(600); page.click('#btnRestartFromPause')
         t.check('Нова зміна починається без старої підказки', not page.is_visible('#coachCard'))
         page = new_page(); open_game(page); page.click('#btnStartShift')
         page.evaluate('() => { for (let i = 0; i < 1200; i++) window.__frame((window.__ts = (window.__ts || performance.now()) + 1000 / 60)); }')
@@ -828,8 +828,9 @@ def main():
         page = new_page(); open_game(page); page.click('#btnStartCareer')
         page.evaluate('() => { state.day = 6; state.timeElapsed = 5 * CAREER_DAY_DURATION; commitCareerCheckpoint(); saveCareerProgress(); }')
         saved_day = 'JSON.parse(localStorage.getItem(LS_CAREER_SAVE)).day'
-        page.click('#btnPause'); page.dblclick('#btnRestartFromPause')
-        t.check('«Почати спочатку» в кар’єрі перепитує, подвійний дотик не стирає прогрес', page.evaluate(f'{saved_day} === 6 && state.day === 6'))
+        page.click('#btnPause')
+        for _ in range(6): page.click('#btnRestartFromPause'); page.wait_for_timeout(120)  # разом довше за пів секунди
+        t.check('«Почати спочатку» в кар’єрі перепитує, швидка серія дотиків не стирає прогрес', page.evaluate(f'{saved_day} === 6 && state.day === 6'))
         page.click('#btnResume'); page.click('#btnPause')
         t.check('Після повернення в гру запитання скидається', page.inner_text('#btnRestartFromPause') == '↺ Почати спочатку')
         page.click('#btnRestartFromPause'); page.wait_for_timeout(600); page.click('#btnRestartFromPause')
@@ -839,6 +840,47 @@ def main():
         page.click('#btnStartCareer'); page.evaluate('() => { state.hearts = 1; handleLostPassenger(0, 0); }')
         page.reload(wait_until='load')
         t.check('Завершена власна кар’єра після перезавантаження не вважається викликом', not page.is_visible('#seedChallengeBanner'))
+
+        # --- «Назад» закриває вікно або ставить паузу, з меню виходить із гри. Згорнута гра чекає на паузі
+        page = new_page(); open_game(page); bad = []
+        def go_back(): page.evaluate('() => { setTimeout(() => history.back()); }'); page.wait_for_timeout(200)
+        def want(name, ok):
+            if not ok: bad.append(f"{name}: {page.evaluate('JSON.stringify([history.state, history.length, location.hash, state.isDemo, state.paused])')}")
+        for button, modal in (('#btnStartShift', '#modeModal'), ('#btnStartLb', '#leaderboardModal'), ('#btnStartAlbum', '#albumModal')):
+            page.wait_for_timeout(450); page.tap(button); opened = page.is_visible(modal); page.wait_for_timeout(50); go_back()
+            want(modal, opened and not page.is_visible(modal) and page.evaluate("history.state.backDepth === 0"))
+        entries = page.evaluate('history.length')
+        for _ in range(3):
+            page.wait_for_timeout(450); page.click('#btnStartShift'); go_back(); want('пауза', page.is_visible('#pauseOverlay') and page.evaluate('state.paused'))
+            page.click('#btnHelp'); go_back(); want('шпаргалка', not page.is_visible('#tutorialOverlay') and page.is_visible('#pauseOverlay'))
+            go_back(); want('знову гра', not page.is_visible('#pauseOverlay') and not page.evaluate('state.paused'))
+            page.click('#btnPause'); page.click('#btnMenuFromPause'); page.wait_for_timeout(200)
+            want('меню', page.evaluate("history.state.backDepth === 0 && !incomingChallenge") and page.evaluate('history.length') == entries)
+        # Chrome пропускає записи історії, додані без дотику, тож «Назад» сам нічого не додає
+        page.wait_for_timeout(450); page.click('#btnStartShift'); page.wait_for_timeout(50)
+        page.evaluate('() => { window.__pushes = 0; const push = history.pushState; history.pushState = function (...a) { window.__pushes++; return push.apply(this, a); }; }')
+        for paused in (True, False, True): go_back(); want('«Назад» поспіль', page.is_visible('#pauseOverlay') == paused and page.evaluate('window.__pushes === 0'))
+        page.evaluate("() => { togglePause(); canvas.dispatchEvent(new PointerEvent('pointerup', { bubbles: true, pointerId: 1 })); }"); page.wait_for_timeout(50)
+        want('перетягування повертає запас', page.evaluate('history.state.backDepth === BACK_DEPTH'))
+        page.click('#btnPause'); page.click('#btnMenuFromPause'); page.wait_for_timeout(200)
+        t.check('«Назад» закриває вікно або ставить паузу, а в меню зайвих кроків не лишається', not bad, '; '.join(bad)); bad = []
+        page.wait_for_timeout(450); page.click('#btnStartShift'); page.evaluate('() => { endGame(); }'); go_back(); page.wait_for_timeout(200)
+        want('звіт', page.evaluate('state.isDemo') and not page.is_visible('#gameOverModal') and not page.is_visible('#seedChallengeBanner'))
+        go_back(); t.check('«Назад» зі звіту веде в меню, а з меню - геть із гри', not bad and page.url == 'about:blank', '; '.join(bad) or page.url)
+        page = new_page(); open_game(page, '#shift=ABCD&beat=Олег:900'); page.click('#btnStartShift')
+        page.evaluate('''() => { window.__hide = on => { Object.defineProperty(document, 'hidden', { value: on, configurable: true }); document.dispatchEvent(new Event('visibilitychange')); }; __hide(true); __hide(false); }''')
+        paused = page.is_visible('#pauseOverlay') and page.evaluate('state.paused'); page.evaluate('() => { __hide(true); __hide(false); }')
+        t.check('Згорнута гра чекає на паузі', paused and page.is_visible('#pauseOverlay') and page.evaluate('state.paused'))
+        page.click('#btnMenuFromPause'); page.wait_for_timeout(200)
+        t.check('Недограний виклик друга у спринті лишається в меню', page.is_visible('#seedChallengeBanner') and page.evaluate('incomingChallenge.duel.score === 900'))
+        page.evaluate('() => { __hide(true); __hide(false); }'); t.check('У меню згортання паузи не вмикає', not page.is_visible('#pauseOverlay'))
+        page.evaluate("location.hash = '#shift=QWER'"); page.wait_for_timeout(450); page.click('#btnStartShift')
+        page.click('#btnPause'); page.click('#btnRestartFromPause'); page.wait_for_timeout(600); page.click('#btnRestartFromPause')
+        page.click('#btnPause'); page.click('#btnMenuFromPause'); page.wait_for_timeout(200)
+        t.check('Зміна з посилання без рахунку теж лишається в меню', page.evaluate("incomingChallenge && incomingChallenge.seed === 'QWER'"))
+        page.click('#btnClearSeed'); page.click('#btnStartCareer'); page.evaluate('() => { state.day = 3; offerDayCards(); }'); page.wait_for_timeout(700)
+        page.click('#cardsList button'); page.evaluate('() => { __hide(true); }'); page.wait_for_timeout(700); page.evaluate('() => { __hide(false); }')
+        t.check('Гру згорнули одразу після вибору картки: вона теж чекає на паузі', page.is_visible('#pauseOverlay') and not page.evaluate('Boolean(state.cardOffer)'))
 
         # --- Чесність дуелей
         for mode, seconds in (('shift', 179), ('hardcore', 179), ('career', 300)):
@@ -1071,33 +1113,44 @@ def main():
         t.check('Альбом: пошкоджене чи чуже збереження не ламає гри', not broken and not page.errors, ', '.join(broken + page.errors))
         page.context.close()
 
-        # --- Пізня кар'єра: після дня 8 складність росте далі, а перші дні лишаються як були
+        # --- Складність кар'єри: рядки CAREER_DAYS діють у свої дні, між ними все міняється рівним кроком
         page = new_page(); open_game(page)
-        late = page.evaluate("""() => {
-          const D = CAREER_DAY_DURATION, days = [8, 9, 15, 25, 40];
+        curve = page.evaluate("""() => {
+          const D = CAREER_DAY_DURATION, days = Array.from({ length: 60 }, (_, i) => i + 1);
           const ev = createEventTimeline('career', 'career-LATE'), starts = new Set();
-          for (let t = 0; t < 40 * D; t += 0.5) { const e = ev.at(t); if (e) starts.add(e.startsAt); }
+          for (let t = 0; t < 50 * D; t += 0.5) { const e = ev.at(t); if (e) starts.add(e.startsAt); }
           const perDay = (a, b) => [...starts].filter(s => s >= (a - 1) * D && s < b * D).length / (b - a + 1);
-          state = createState('career', { seed: 'LATE' });
-          return {
-            interval: days.map(d => getPhaseAt('career', (d - 1) * D + 1).interval),
-            wear: days.map(d => { state.day = d; return getBreakdownRate(BRAND_MAP.kone); }),
-            early: perDay(1, 8), late: perDay(10, 40)
+          const patience = (mode, day) => {
+            state = createState(mode, { seed: 'LATE' }); state.day = day; spawnPassenger({ fromFloor: 3, toFloor: 1, arch: 'manager', bobPhase: 0 });
+            return state.waitingByFloor[3][0].maxPatience / ARCHETYPES.manager.patience;
           };
+          const wear = brand => days.map(d => { state = createState('career', { seed: 'LATE', day: d }); return getBreakdownRate(BRAND_MAP[brand]); });
+          const got = { interval: days.map(d => getPhaseAt('career', (d - 1) * D + 1).interval), patience: days.map(d => patience('career', d)), wear: wear('sovlift') };
+          const off = CAREER_DAYS.filter(r => Math.abs(got.interval[r.day - 1] - r.interval) + Math.abs(got.patience[r.day - 1] - r.patience) + Math.abs(got.wear[r.day - 1] - BRAND_MAP.sovlift.breakdownRate - r.wear) > 1e-9);
+          return { ...got, best: wear('kone'), off: off.map(r => r.day), shift: [1, 30, 50].map(d => patience('shift', d)), early: perDay(1, 10), late: perDay(12, 50) };
         }""")
-        t.check('Перші 8 днів кар’єри без додаткового зносу', late['interval'][0] == 1.15 and late['wear'][0] == 0.0005, str(late))
-        ramp = page.evaluate("Array.from({ length: 8 }, (_, i) => getPhaseAt('career', i * CAREER_DAY_DURATION + 1).interval)")
-        steps = [a - b for a, b in zip(ramp, ramp[1:])]
-        t.check('Перші 8 днів кар’єри важчають рівним кроком, без стрибка на 2-й день',
-                ramp[0] == 3.8 and ramp[7] == 1.15 and min(steps) > 0 and max(steps) - min(steps) < 0.01, str(ramp))
-        t.check('Після дня 8 поломок щодня більше', late['wear'] == sorted(set(late['wear'])), str(late['wear']))
-        t.check('Після дня 8 пасажири йдуть частіше, але не частіше за межу',
-                late['interval'][1] < 1.15 and late['interval'] == sorted(late['interval'], reverse=True) and late['interval'][-1] == 1, str(late['interval']))
-        t.check('Після дня 8 близько двох подій за день', 1.8 <= late['late'] <= 2.2 and late['early'] < 1.5, f"{late['early']:.2f} / {late['late']:.2f}")
+        harder = {'interval': -1, 'patience': -1, 'wear': 1}
+        steps = {k: [(b - a) * way for a, b in zip(curve[k], curve[k][1:])] for k, way in harder.items()}
+        t.check('Складність кар’єри: кожен рядок таблиці діє у свій день', not curve['off'], str(curve['off']))
+        t.check('Кар’єра не легшає з дня на день і не стрибає', all(min(s) > -1e-9 for s in steps.values()) and max(steps['interval']) < 0.25 and max(steps['patience']) < 0.06 and max(steps['wear']) < 0.004,
+                str({k: (round(min(s), 4), round(max(s), 4)) for k, s in steps.items()}))
+        t.check('Пасажири в кар’єрі не частіше ніж раз на 1.15 с, а після 50-го дня важче вже не стає', min(curve['interval']) >= 1.15 and all(curve[k][49] == curve[k][59] for k in harder), str(curve['interval'][-1]))
+        t.check('Шанс поломки ніколи не від’ємний, навіть у найкращого ліфта на початку кар’єри', min(curve['best']) == 0 and curve['best'][-1] > 0, str(min(curve['best'])))
+        t.check('Перші 11 днів терпіння звичайне, а спринту таблиця кар’єри не чіпає', all(abs(x - 1) < 1e-9 for x in curve['patience'][:11] + curve['shift']) and curve['patience'][11] < 1, str(curve['shift']))
+        t.check('У перші десять днів близько однієї події за день, далі дві', curve['early'] < 1.5 and 1.8 <= curve['late'] <= 2.2, f"{curve['early']:.2f} / {curve['late']:.2f}")
+        warn = page.evaluate("""() => [10, 11, 12].map(day => {
+          state = createState('career', { seed: 'LATE', day }); state.running = true; state.cardOffer = getCardOffer('career-LATE', day); showCardPicker({ day: day - 1, healed: true });
+          const info = document.getElementById('cardsInfo').textContent; showCardPicker(null); // null - повернення після перерви
+          const back = document.getElementById('cardsInfo').textContent; state.cardOffer = null; hideCardPicker();
+          return [info.includes('Далі важче'), back.includes('нетерплячіші')];
+        })""")
+        t.check('Гра попереджає перед 11-м днем, що далі важче, і нагадує про це після перерви', warn == [[False, False], [True, True], [False, True]], str(warn))
+        t.check('Складність кар’єри без помилок у консолі', not page.errors, '; '.join(page.errors))
+        page.context.close()
         runs = []
         for fps, active in ((60, False), (30, True)):
             page = new_page(); open_game(page, '#career=DUEL'); page.click('#btnStartCareer')
-            page.evaluate('() => { state.day = 10; state.timeElapsed = 9 * CAREER_DAY_DURATION; commitCareerCheckpoint(); saveCareerProgress(); }')
+            page.evaluate('() => { state.day = 30; state.timeElapsed = 29 * CAREER_DAY_DURATION; commitCareerCheckpoint(); saveCareerProgress(); }')
             page.reload(wait_until='load'); page.click('#btnStartCareer')
             page.evaluate('() => { state.hearts = state.maxHearts = 9999; }')
             runs.append(page.evaluate(RUN, {'seconds': 150, 'fps': fps, 'active': active, 'card': int(active)}))
@@ -1271,7 +1324,7 @@ def main():
             ('рекорд повторено', ['shift', 'CCCC', 3000, 0], 'До рангу A забракло 3000 очок | Власний рекорд 3000 повторено |  | 0'),
             ('новий рекорд', ['shift', 'CCCC', 8500, 0], 'Найвищий ранг! | Попередній рекорд: 3000 | рекорд | 0'),
             ('за крок до рангу', ['shift', 'DDDD', 8499, 0], 'До рангу S забракло 1 очка | До власного рекорду 8500 забракло 1 очка |  | 0'),
-            ('кар’єра рахує рекорд окремо', ['career', 'AAAA', 0, 5], 'До рангу B забракло 5000 очок |  |  | 5')):
+            ('кар’єра рахує рекорд окремо', ['career', 'AAAA', 0, 5], 'До рангу B забракло 15000 очок |  |  | 5')):
             page.evaluate('() => { LeaderboardService.isRealistic = () => true; }')
             got = page.evaluate(report, args)
             t.check(f'Звіт: {name}', got == want, got)
@@ -1480,6 +1533,13 @@ def main():
                 if got != (want if hash_ else ['shift', got[1], 0]) or page.errors: bad.append(f'{hash_}: {got} {page.errors}')
                 page.context.close()
         t.check('Виклик друга зберігає режим: хардкор починає хардкор, спринт - спринт', not bad, '; '.join(bad))
+        page = new_page(); open_game(page, '#hardcore=ABCD&beat=Олег:900'); page.click('#btnStartShift'); page.wait_for_timeout(50); go_back()
+        stops = [page.is_visible('#pauseOverlay') and page.evaluate("state.paused && state.mode === 'hardcore'")]; go_back(); stops.append(not page.evaluate('state.paused'))
+        page.evaluate("() => { Object.defineProperty(document, 'hidden', { value: true, configurable: true }); document.dispatchEvent(new Event('visibilitychange')); }"); stops.append(page.evaluate('state.paused'))
+        page.click('#btnRestartFromPause'); stops.append(page.evaluate("state.paused && btnRestartFromPause.textContent !== RESTART_LABEL"))
+        page.click('#btnMenuFromPause'); page.wait_for_timeout(450); left = page.evaluate('[incomingChallenge.mode, incomingChallenge.seed, incomingChallenge.duel.score, seedChallengeText.textContent]')
+        page.click('#btnClearSeed'); page.tap('#btnStartShift'); page.wait_for_timeout(450); page.tap('#modeKinds [data-kind=hardcore]'); go_back(); stops.append(not page.is_visible('#modeModal') and page.evaluate('state.isDemo'))
+        t.check('«Назад» і згорнута гра діють у хардкорі так само, а недограний виклик лишається хардкором', all(stops) and left[:3] == ['hardcore', 'ABCD', 900] and 'у хардкорі' in left[3] and not page.errors, str([stops, left, page.errors]))
         page = new_page(newcomer=True); page.goto(url + '#hardcore=ABCD', wait_until='load'); page.click('#btnStartShift')
         page.evaluate("() => { window.play = sec => { for (let i = 0; i < sec * 60; i++) window.__frame((window.__ts = (window.__ts || performance.now()) + 1000 / 60)); }; state.breakdownRngs = state.breakdownRngs.map(() => () => 1); play(1); }"); said = []
         for _ in range(60):
@@ -2006,11 +2066,10 @@ def main():
             page = new_page(viewport=vp); open_game(page); page.click('#btnStartCareer'); page.evaluate('document.fonts.ready')
             bad = page.evaluate("""() => {
               const bad = [], groups = CARD_GROUPS.map(g => g.cards.map(c => c.id));
-              state.day = 20; state.coins = 123456;
               for (let i = 0; i < 5; i++) {
                 state.cardOffer = groups.map(g => g[i % g.length]);
-                for (const coins of [123456, 0]) {
-                  state.coins = coins; showCardPicker({ day: 8, healed: true });
+                for (const [day, coins] of [[20, 123456], [20, 0], [11, 0]]) { // перед 11-м днем найдовше пояснення
+                  state.day = day; state.coins = coins; showCardPicker({ day: day - 1, healed: true });
                   for (const el of document.querySelectorAll('#cardsModal button, #cardsTitle')) {
                     const r = el.getBoundingClientRect();
                     if (r.left < 0 || r.right > innerWidth || r.top < 0 || r.bottom > innerHeight || el.scrollWidth > el.clientWidth + 1) bad.push(`${el.dataset.dayCard || el.id} ${Math.round(r.top)}-${Math.round(r.bottom)}`);
@@ -2031,13 +2090,18 @@ def main():
                 if (title.scrollWidth > title.clientWidth + 1) bad.push(`подія: ${title.textContent}`);
                 clearActiveEvent();
               }
+              for (const id of Object.keys(CARD_MAP)) { // табло паузи: картка дня
+                state.card = id; togglePause(); const note = document.getElementById('pauseNote');
+                if (!note.textContent.includes('Сьогодні') || note.scrollWidth > note.clientWidth + 1) bad.push(`пауза: ${note.textContent}`);
+                togglePause();
+              }
               if (document.getElementById('hudScorePill').getBoundingClientRect().left - document.getElementById('hudTimePill').getBoundingClientRect().right < 6) bad.push('день торкається рахунку');
               state.shield = 0; state.score = 0; state.day = 1; state.popups = []; updateHUD(true);
               return bad;
             }""")
             t.check(f'Картки дня, ціль виклику й серця видно повністю ({vp["width"]}×{vp["height"]})', not bad, ', '.join(bad))
             if shots:
-                page.evaluate("() => { state.day = 8; state.coins = 2400; state.hearts = 3; state.timeElapsed = 8 * CAREER_DAY_DURATION - 0.01; state.paused = false; state.card = null; state.shield = 0; updateGame(0.05); }")
+                page.evaluate("() => { state.day = 10; state.coins = 2400; state.hearts = 3; state.timeElapsed = 10 * CAREER_DAY_DURATION - 0.01; state.paused = false; state.card = null; state.shield = 0; updateGame(0.05); }")
                 page.wait_for_timeout(300); page.screenshot(path=str(shots / f'5-cards-{vp["width"]}.png'))
                 page.evaluate("() => { pickDayCard(state.cardOffer[1]); state.duel = { nick: 'Оля', score: 12000 }; updateHUD(true); updateInfoStrip(); render(); }")
                 page.screenshot(path=str(shots / f'6-card-duel-{vp["width"]}.png'), clip={'x': 0, 'y': 0, 'width': vp['width'], 'height': 110})

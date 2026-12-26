@@ -10,9 +10,17 @@ const EVENT_GAP_MIN = 46;
 const EVENT_GAP_SPREAD = 10;
 
 function getCareerDayAt(t) { return Math.floor(t / CAREER_DAY_DURATION) + 1; }
-// Скільки днів будинок уже «старіє»: 0 до дня CAREER_LATE.afterDay включно
+// Скільки вже триває важка частина кар'єри, у днях: 0 до дня CAREER_LATE.afterDay включно
 function getLateDays(day) {
   return Math.max(0, day - CAREER_LATE.afterDay);
+}
+// Складність цього дня кар'єри: { interval, patience, wear } між сусідніми рядками CAREER_DAYS
+function getCareerDifficulty(day) {
+  const i = CAREER_DAYS.findIndex(row => row.day >= day);
+  if (i <= 0) return CAREER_DAYS[i < 0 ? CAREER_DAYS.length - 1 : 0];
+  const a = CAREER_DAYS[i - 1], b = CAREER_DAYS[i], part = (day - a.day) / (b.day - a.day);
+  const mix = key => a[key] + (b[key] - a[key]) * part;
+  return { interval: mix('interval'), patience: mix('patience'), wear: mix('wear') };
 }
 
 // Фаза за ігровим часом t (секунди від початку зміни або від дня 1 кар'єри)
@@ -24,12 +32,9 @@ function getPhaseAt(mode, t) {
     const day = getCareerDayAt(t);
     const prog = (t % CAREER_DAY_DURATION) / CAREER_DAY_DURATION;
     const isPause = prog > 0.46 && prog < 0.54;
-    const early = Math.max(0, CAREER_RAMP.fullDay - day) / (CAREER_RAMP.fullDay - 1); // 1 у перший день, 0 від fullDay
-    const baseInt = Math.max(CAREER_LATE.intervalMin,
-      CAREER_RAMP.full + (CAREER_RAMP.firstDay - CAREER_RAMP.full) * early - getLateDays(day) * CAREER_LATE.intervalStep);
     const bias = prog < 0.46 ? 'morning' : prog > 0.54 ? 'evening' : 'mixed';
     const name = isPause ? 'Перерва' : bias === 'morning' ? 'Ранковий виїзд' : 'Вечірній наплив';
-    return { name, interval: isPause ? 5.5 : baseInt, bias, vip: Math.min(0.35, 0.12 + (day - 1) * 0.045), sky: prog };
+    return { name, interval: isPause ? 5.5 : getCareerDifficulty(day).interval, bias, vip: Math.min(0.35, 0.12 + (day - 1) * 0.045), sky: prog };
   }
   const phases = mode === 'hardcore' ? HARDCORE.phases : SHIFT_PHASES;
   const ph = phases.find(p => t < p.end) || phases[phases.length - 1];
