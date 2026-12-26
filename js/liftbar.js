@@ -58,13 +58,14 @@ function buyNextLift(idx) {
   return true;
 }
 
-// Порожня шахта: дотик до неї ставить найпростіший ліфт, як і кнопка під нею.
-// Дотики, що лишилися від купівлі самої шахти, ліфта не купують
+// Порожня шахта: дотик до місця «+ Ліфт» ставить найпростіший ліфт, як і кнопка під нею. Дотик вище не купує: хтось збирає на кращий.
+// Дотики, що лишилися від купівлі самої шахти чи від ремонту сусіднього ліфта, теж не купують
 let shaftFilledAt = -Infinity, lastFilledShaft = -1;
-function tapEmptyShaft(idx) {
-  if (performance.now() - shaftUnlockedAt < SHAFT_UNLOCK_PAUSE_MS) return;
-  if (buyNextLift(idx)) { shaftFilledAt = performance.now(); lastFilledShaft = idx; return; }
-  const { brand, cost } = getNextLiftOffer(idx);
+function tapEmptyShaft(idx, floor) {
+  const at = performance.now(), { brand, cost } = getNextLiftOffer(idx);
+  if (at - shaftUnlockedAt < SHAFT_UNLOCK_PAUSE_MS || at - lastRepairTapAt < REPAIR_TAP_GUARD_MS) return;
+  if (state.coins >= cost && floor > state.shafts[idx].y + 1) { showToast('Тисни «+ Ліфт» унизу шахти'); return; }
+  if (buyNextLift(idx)) { shaftFilledAt = at; lastFilledShaft = idx; return; }
   showToast(`На ${brand.short} бракує ${cost - state.coins} ₴`);
 }
 

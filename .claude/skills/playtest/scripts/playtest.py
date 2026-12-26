@@ -493,7 +493,11 @@ def main():
             if page.inner_text('[data-buy-next="1"]').split('\n')[-2:] != ['СовЛіфт', f'{price} ₴']: bad.append('кнопка: ' + page.inner_text('[data-buy-next="1"]'))
             page.evaluate("() => { state.waitingByFloor[1] = [{ id: 9001, arch: 'manager', fromFloor: 1, toFloor: 5, patience: 27, maxPatience: 27, bobPhase: 0 }]; for (let i = 0; i < 120; i++) { updateGame(1 / 60); render(); } }")
             if not page.evaluate("state.waitingByFloor[1].some(p => p.id === 9001) && !state.shafts[1].passengers.length"): bad.append('у порожню шахту хтось сів')
-            page.evaluate('p => { state.coins = p; }', price); tap_shaft(1, 6); tap_shaft(1, 6)
+            page.evaluate('p => { state.coins = p; }', price); tap_shaft(1, 6)
+            if not page.evaluate(f"{empty} && state.coins > 0 && toastContainer.textContent.includes('+ Ліфт')"): bad.append('дотик угорі шахти купив ліфт')
+            page.evaluate("() => { triggerBreakdown(state.shafts[0]); }"); tap_shaft(0, 1); tap_shaft(1, 1)
+            if not page.evaluate(empty): bad.append('серія ударів під час ремонту купила ліфт')
+            page.wait_for_timeout(650); tap_shaft(1, 1); tap_shaft(1, 1)
             if not page.evaluate("state.shafts[1].brandId === 'sovlift' && state.coins === 0 && state.shafts[1].state === 'idle' && !state.shafts[1].queue.length"): bad.append('дотик до порожньої шахти не поставив ліфт або відразу його відправив')
             page.wait_for_timeout(550); tap_shaft(1, 6); page.evaluate('updateGame(1 / 60)')
             if not page.evaluate("state.shafts[1].targetFloor === 6"): bad.append('новий ліфт не слухається')
@@ -916,7 +920,7 @@ def main():
         page.evaluate("() => { state.shafts[0].state = 'idle'; state.shafts[0].queue = []; state.shafts[0].passengers = []; state.coins = 1000; for (let i = 0; i < 60; i++) window.__frame(window.__ts += 1000 / 60); }")
         held = page.evaluate('lessonHoldsTime()'); tap(1, 4)
         page.evaluate('() => { for (let i = 0; i < 60; i++) window.__frame(window.__ts += 1000 / 60); }')
-        t.check('Шахта, куплена під час уроку, розсувається одразу', held and page.evaluate('lessonHoldsTime() && !shaftSlide && !state.shafts[1].locked && getShaftW(1) === getShaftW(0)'), str(page.evaluate('[lessonHoldsTime(), layout.shaftWidths]')))
+        t.check('Шахта, куплена під час уроку, розсувається одразу разом із кнопками', held and page.evaluate('lessonHoldsTime() && !shaftSlide && !state.shafts[1].locked && getShaftW(1) === getShaftW(0) && !liftBtns[1].classList.contains("hidden")'), str(page.evaluate('[lessonHoldsTime(), layout.shaftWidths]')))
 
         # --- Збереження кар'єри
         page = new_page(); open_game(page)

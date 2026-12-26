@@ -129,7 +129,7 @@ function loop(ts) {
   lastTime = ts;
 
   if (!lessonHoldsTime()) updateGame(dt);
-  else if (!state.paused) updateEffects(dt);
+  else if (!state.paused) { updateEffects(dt); updateHUD(); } // урок тримає час, а куплена шахта все одно розсувається разом із кнопками
   updateMotorSounds();
   music.update();
   updateFinale();

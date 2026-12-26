@@ -49,7 +49,7 @@ canvas.addEventListener('pointerdown', (e) => {
     return;
   }
   if (!hasLift(shaft)) {
-    if (performance.now() - cardPickedAt >= CARD_PICK_TAP_GUARD_MS) tapEmptyShaft(shaftIdx);
+    if (performance.now() - cardPickedAt >= CARD_PICK_TAP_GUARD_MS) tapEmptyShaft(shaftIdx, floor);
     return;
   }
   if (shaftIdx === lastFilledShaft && performance.now() - shaftFilledAt < NEW_LIFT_TAP_GUARD_MS) return;
