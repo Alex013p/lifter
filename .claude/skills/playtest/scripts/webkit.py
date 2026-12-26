@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Перевірка гри на рушії Safari (WebKit): головний шлях гравця, далі пів хвилини випадкових дотиків.
 
-Один раз у хмарі:   apt-get update && apt-get install -y webkit2gtk-driver xvfb
+Один раз у хмарі:   apt-get update && apt-get install -y webkit2gtk-driver xvfb gstreamer1.0-libav
 Запуск з кореня:    python3 .claude/skills/playtest/scripts/webkit.py [--shots ТЕКА] [--seconds 30]
 
 Це той самий рушій, що в iPhone, але збірка для Linux: помилки коду, вигляд і звуковий рушій він показує,
@@ -78,6 +78,7 @@ class Browser:
 
 def play(b, check, shot, url):
     b.open(url); check('Меню відкривається', b.get('state.isDemo')); shot('menu')
+    b.click('#btnTrailer'); check('Трейлер грає', b.wait('trailerVideo.currentTime > 1')); shot('trailer'); b.click('#btnCloseTrailer'); check('Трейлер закрито', b.get('!isTrailerOpen() && trailerVideo.paused'))
     b.click('#btnStartShift'); check('«Спринт» пояснює режим', b.get("shownMode === 'shift'"))
     b.click('#btnModeGo'); check('Гра починається', b.get("state.mode === 'shift' && !state.isDemo"))
     check('Звук увімкнувся від дотику', b.wait("sfx.ctx && sfx.ctx.state === 'running'"))
@@ -113,7 +114,7 @@ def poke(b, check, seconds):
 
 def main():
     ap = argparse.ArgumentParser(); ap.add_argument('--shots'); ap.add_argument('--seconds', type=int, default=30); args = ap.parse_args()
-    if not BINARY.exists(): sys.exit('Немає WebKit: apt-get update && apt-get install -y webkit2gtk-driver xvfb')
+    if not BINARY.exists(): sys.exit('Немає WebKit: apt-get update && apt-get install -y webkit2gtk-driver xvfb gstreamer1.0-libav')
     rows = []
     def check(name, ok, info=''): rows.append(bool(ok)); print(('✓ ' if ok else '✗ ') + name + (f'  [{info}]' if info and not ok else ''), flush=True)
     srv = http.server.ThreadingHTTPServer(('127.0.0.1', 0), Server); threading.Thread(target=srv.serve_forever, daemon=True).start()

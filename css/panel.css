@@ -425,10 +425,23 @@
   .album-foot { padding-top: 6px; padding-bottom: max(6px, var(--below)); }
     .resident-card { flex-flow: row wrap; column-gap: 12px; width: min(460px, 100%); }
 }
-.menu-album { flex: none; width: clamp(92px, 27vw, 118px); margin-left: auto; box-shadow: 0 6px 18px rgba(4, 7, 18, 0.45); }
+#startModal { --card: clamp(92px, 27vw, 118px); } /* завширшки з картку альбому */
+.menu-album { flex: none; width: var(--card); margin-left: auto; box-shadow: 0 6px 18px rgba(4, 7, 18, 0.45); }
 .menu-album .album-name { min-height: 0; margin-top: 5px; font-size: 14px; }
-#albumBtnCount { font-weight: 700; font-size: 12px; line-height: 1.25; }
-@media (max-height: 460px) and (min-width: 560px) { .menu-wall { column-gap: 10px; } .menu-album { width: clamp(72px, 12vw, 104px); } }
+.menu-card-note { font-weight: 700; font-size: 12px; line-height: 1.25; }
+/* Трейлер - така сама картка, як альбом, на вільному боці стіни. Ширина така, щоб обидві були однаково високі */
+.menu-trailer { grid-column: 1; width: calc(var(--card) * 1.743 - 7px); box-shadow: 0 6px 18px rgba(4, 7, 18, 0.45); }
+.menu-trailer .album-name { min-height: 0; margin-top: 5px; font-size: 14px; }
+.trailer-poster { position: relative; display: flex; align-items: center; justify-content: center; width: 100%; aspect-ratio: 16 / 9; border-radius: var(--r-key); background: var(--night) 50% / cover; }
+.trailer-play { display: flex; align-items: center; justify-content: center; width: 44px; height: 44px; border-radius: 50%; background: var(--cream); box-shadow: 0 3px 12px rgba(4, 7, 18, 0.5); }
+.trailer-play::after { content: ''; margin-left: 4px; border: 9px solid transparent; border-right: 0; border-left: 15px solid var(--ink); }
+.has-notice .menu-trailer { display: none; } /* місце оголошенню: друг уже покликав */
+/* Відео займає стільки місця, скільки є, але заголовок із хрестиком завжди на екрані */
+.trailer-box { width: min(100%, 860px, calc((100dvh - 130px) * 16 / 9 + 24px)); padding: 12px; border-radius: var(--r-window); }
+.trailer-box .window-head { margin: 0 0 10px 6px; }
+.trailer-box video { display: block; width: 100%; max-height: calc(100dvh - 130px); aspect-ratio: 16 / 9; border-radius: var(--r-card); background: #000; }
+#trailerError { margin: 12px 6px 4px; font-weight: 600; font-size: 14px; line-height: 1.4; color: var(--bad); }
+@media (max-height: 460px) and (min-width: 560px) { .menu-wall { column-gap: 10px; } #startModal { --card: clamp(72px, 12vw, 104px); } }
 
 /* ---------- Ліга під'їзду: латунна табличка на стіні й вікно з таблицею тижня ---------- */
 .league-plate {

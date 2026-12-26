@@ -26,6 +26,7 @@ function getBackAction() {
   if (isOpen('albumModal')) return isOpen('residentView') ? closeResident : closeAlbum;
   if (isOpen('leaderboardModal')) return closeLeaderboard;
   if (isOpen('leagueModal')) return closeLeague;
+  if (isOpen('trailerModal')) return closeTrailer;
   if (isOpen('modeModal')) return closeModeInfo;
   if (isOpen('tutorialOverlay')) return closeHelp;
   if (!state || state.isDemo) return null;
