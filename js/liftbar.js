@@ -48,7 +48,7 @@ function tapLiftButton(idx, fromKeyboard) {
   shaft.arrivalPulse = 1.0;
   spawnSparks(pos.x, pos.y, 28, offer.brand.accent);
   addPopup(pos.x, pos.y - 18, `${offer.brand.short}!`, offer.brand.accent, idx);
-  sfx.fanfare();
+  sfx.fanfare('lift', offer.brand.id);
   sfx.vibrate(25);
   updateHUD();
 }
