@@ -36,7 +36,7 @@ def drip(r, end, top):
 
 
 def curtain(drips, width, base):
-    """Смуга з патьоками. Між ними дуги, а крайня дуга спільна, тому картинку можна повторювати поруч."""
+    """Смуга з патьоками. Між ними дуги, а крайня дуга спільна, тому смугу можна повторювати поруч."""
     start, stop = drips[0][0] - drips[0][1], drips[-1][0] + drips[-1][1]
     edge = (start + width - stop) / 2
     path, x, half = f'M0 0V{nums(base)}A{nums(edge, edge)} 0 0 1 {nums(start, base + edge)}', start, edge
@@ -102,7 +102,8 @@ IMAGES = {
     'left': (16, 240, edge_drip(5, 236)),
     'right': (16, 180, edge_drip(4.5, 172)),
     'splat': (200, 200, f"<g fill='{DARK}'>{splat(100, 100, 42, 11)}</g>"),
-    'tab': (172, 26, f"<path fill='{RED}' d='{curtain(TAB, 172, 3)}'/>{shine(TAB, opacity=.6)}"),
+    # Ця картинка повторюється, тому верхній піксель порожній: інакше під час руху він просвічує смужкою знизу
+    'tab': (172, 27, f"<g transform='translate(0 1)'><path fill='{RED}' d='{curtain(TAB, 172, 3)}'/>{shine(TAB, opacity=.6)}</g>"),
     'paws': (112, 40, paws()),
 }
 
