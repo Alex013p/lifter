@@ -1,7 +1,7 @@
 // =========================================================================
 // 0. CLOUD LEADERBOARD CONFIG (Optional Firebase Realtime DB REST URL)
 // =========================================================================
-const GAME_VERSION = '7.52.0';
+const GAME_VERSION = '7.54.0';
 // Відбиток усіх картинок з img/look. Поки вони ті самі, телефон не качає їх заново з кожною версією. Рахує bump.mjs
 const LOOK_VERSION = '8af99955';
 const PUBLIC_URL = 'https://alex013p.github.io/lifter/';
@@ -398,18 +398,18 @@ const HARDCORE = {
   catDelay: 3,        // за скільки секунд після своєї появи кіт уперше стрибає на пульт
   newsTime: 8         // скільки секунд рядок угорі розповідає про нову капость
 };
-// Капості хардкору. Порядок вирішує код зміни. name і desc бачить гравець, tag - підпис рядка на картинці «Протокол зміни».
+// Капості хардкору. Порядок вирішує код зміни. name і desc бачить гравець.
 // fx: doors, speed, patience і wear діють так само, як у картках дня. Решта: cat - раз на скільки секунд кіт збиває ліфт із дороги,
 // dark - не видно, кому на який поверх, boxes - скільки місць займають речі, crowd - множник часу між пасажирами
 const MISCHIEFS = [
-  { id: 'doors', iconKey: 'door',     name: 'Двері заїдають',      desc: 'ліфт довго стоїть',        tag: 'двері',    fx: { doors: 3.5 } },
-  { id: 'cat',   iconKey: 'cat',      name: 'Кіт на пульті',       desc: 'сам обирає поверхи',       tag: 'кіт',      fx: { cat: 7 } },
-  { id: 'dark',  iconKey: 'lampOff',  name: "У під'їзді темно",    desc: 'куди везти, видно в шахті', tag: 'темно',   fx: { dark: 1 } },
-  { id: 'boxes', iconKey: 'box',      name: 'Хтось переїжджає',    desc: 'у ліфті менше місць',      tag: 'речі',     fx: { boxes: 2 } },
-  { id: 'slow',  iconKey: 'bolt',     name: 'Напруга впала',       desc: 'ліфти вдвічі повільніші',  tag: 'напруга',  fx: { speed: 0.5 } },
-  { id: 'rust',  iconKey: 'wrench',   name: 'Майстер у відпустці', desc: 'ліфти часто ламаються',    tag: 'поломки',  fx: { wear: 0.09 } },
-  { id: 'crowd', iconKey: 'people',   name: 'Сходи фарбують',      desc: 'усі йдуть до ліфтів',      tag: 'натовп',   fx: { crowd: 0.85 } },
-  { id: 'rush',  iconKey: 'clock',    name: 'Усі спізнюються',     desc: 'терпіння менше',           tag: 'поспіх',   fx: { patience: 0.82 } }
+  { id: 'doors', iconKey: 'door',     name: 'Двері заїдають',      desc: 'ліфт довго стоїть',           fx: { doors: 3.5 } },
+  { id: 'cat',   iconKey: 'cat',      name: 'Кіт на пульті',       desc: 'сам обирає поверхи',          fx: { cat: 7 } },
+  { id: 'dark',  iconKey: 'lampOff',  name: "У під'їзді темно",    desc: 'куди везти, видно в шахті',   fx: { dark: 1 } },
+  { id: 'boxes', iconKey: 'box',      name: 'Хтось переїжджає',    desc: 'у ліфті менше місць',         fx: { boxes: 2 } },
+  { id: 'slow',  iconKey: 'bolt',     name: 'Напруга впала',       desc: 'ліфти вдвічі повільніші',     fx: { speed: 0.5 } },
+  { id: 'rust',  iconKey: 'wrench',   name: 'Майстер у відпустці', desc: 'ліфти часто ламаються',       fx: { wear: 0.09 } },
+  { id: 'crowd', iconKey: 'people',   name: 'Сходи фарбують',      desc: 'усі йдуть до ліфтів',         fx: { crowd: 0.85 } },
+  { id: 'rush',  iconKey: 'clock',    name: 'Усі спізнюються',     desc: 'терпіння менше',              fx: { patience: 0.82 } }
 ];
 
 const OSBB_EVENTS = [
@@ -493,11 +493,6 @@ const CARD_PRICE = { base: 60, power: 1.7 };
 function getCardPrice(card, day) {
   return card.price ? Math.round(card.price * CARD_PRICE.base * Math.pow(day, CARD_PRICE.power) / 10) * 10 : 0;
 }
-
-// Картинка «Протокол зміни»: сітка показує, як ішла зміна. У спринті це вся зміна підряд, у кар'єрі рядок - це день,
-// а в хардкорі - капость. Рівні: 1 - хтось нервував, 2 - хтось пішов. Малює js/protocol.js
-const TRACK_ROWS = 5, TRACK_COLS = 9;
-const TRACK_NERVOUS = 1, TRACK_LOST = 2;
 
 // Репліка мешканця на картинці. clean - нікого не втрачено, few - дехто пішов, many - пішов щонайменше кожен дев'ятий
 const PROTOCOL_QUOTES = {

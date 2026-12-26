@@ -296,10 +296,9 @@ function getShareUrl(hash) {
 // тому виклик із посиланням спершу копіюємо: його можна вставити наступним повідомленням.
 async function shareText(text, copiedMsg, picture = null) {
   if (navigator.share) {
-    const withPicture = canSharePicture(picture);
-    const copied = withPicture && copyTextToClipboard(text);
+    const copied = picture && copyTextToClipboard(text);
     try {
-      await navigator.share(withPicture ? { files: [picture], text } : { text });
+      await navigator.share(picture ? { files: [picture], text } : { text });
       if (copied) showToast('Якщо картинка дійшла без посилання, встав його: воно вже скопійоване.');
       return;
     } catch (err) {

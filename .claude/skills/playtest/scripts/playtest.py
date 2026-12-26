@@ -1203,7 +1203,6 @@ def main():
           spawnPassenger({ ...state.passengerTimeline.takeUntil(state.timeElapsed + 20)[0] }); state.waitingByFloor.flat().forEach(p => { p.patience = 100; }); state.waitingByFloor.flat()[0].patience = 0.001; updateGame(1 / 60); }''')
         now = 'JSON.stringify([state.day, state.hearts, state.lost, state.coins])'; seen = [page.evaluate(now)]
         page.reload(wait_until='load'); page.click('#btnStartCareer'); seen.append(page.evaluate(now))
-        t.check('Протокол після перерви пам’ятає втрату', page.evaluate('Object.values(state.track.marks).includes(TRACK_LOST)'), page.evaluate('JSON.stringify(state.track)'))
         page.evaluate("() => { pickDayCard(state.cardOffer[1]); state.card = 'inspection'; state.shield = 0; handleLostPassenger(0, 0, { arch: 'courier', fromFloor: 5 }); }")
         page.click('#btnPause'); page.click('#btnMenuFromPause'); page.click('#btnStartCareer'); seen.append(page.evaluate(now))
         page.evaluate("() => { state.cardOffer = null; hideCardPicker(); state.paused = false; state.card = 'insurance'; state.shield = 1; handleLostPassenger(0, 0, { arch: 'courier', fromFloor: 5 }); returnToMenu(); }")
@@ -1327,7 +1326,7 @@ def main():
         t.check('Зміна дня: повторна гра лишає кращий рахунок і не додає день', page.evaluate('(d => d.best === 2000 && d.streak === 1)(loadDaily())'))
         page.evaluate('async () => { await lastEndSummary.ready; copyTextToClipboard = text => { window.__copied = text; }; }'); page.click('#btnShareChallenge')
         text = page.evaluate('window.__copied')
-        t.check('Зміна дня: у тексті для друга є дата й посилання', 'Зміна дня, 24 грудня' in text and '#shift=241226&beat=' in text and '—' not in text, text)
+        t.check('Зміна дня: у тексті для друга є дата й посилання', 'Зміна дня, 24 грудня' in text and '#s241226-' in text and '—' not in text, text)
         at(page, '2026-12-25T10:00:00Z')
         t.check('Зміна дня: вчорашній код після перезавантаження не вважається викликом', not page.is_visible('#seedChallengeBanner'))
         page.click('#btnStartDaily'); finish(page, 1000)
@@ -1620,18 +1619,18 @@ def main():
         t.check('Зірки кар’єри лишаються у збереженні, а підсумок удруге не з’являється', page.evaluate("state.stars.join() === '2'") and not page.is_visible('#eveningWeek'))
         page.evaluate(week_end, 15)
         t.check('Після 3-го тижня гравець стає диспетчером', 'Нова посада: диспетчер' in page.inner_text('#eveningWeek'), page.inner_text('#eveningWeek'))
-        # Програш: рекорд і посада, хто забрав останнє серце, а книжка лишається й нова кар'єра починається з нуля
+        # Програш: рекорд і посада, а книжка лишається й нова кар'єра починається з нуля
         page.evaluate('() => { state.cardOffer = null; hideCardPicker(); state.paused = false; state.hearts = 1; }'); page.evaluate(lose)
-        end = page.evaluate("[endRankText.textContent, endNewRecord.classList.contains('hidden'), endMvpLabel.textContent + ' ' + endMvpLift.textContent]")
-        t.check('Звіт програшу: скільки до посади, новий рекорд і хто забрав останнє серце', end == ['До старшого диспетчера забракло 15 днів', False, "Останнє серце: кур'єр, 5-й поверх"], str(end))
+        end = page.evaluate("[endGoal.textContent, endNewRecord.classList.contains('hidden')]")
+        t.check('Звіт програшу: скільки до посади й новий рекорд', end == ['До старшого диспетчера забракло 15 днів', False], str(end))
         page.evaluate('returnToMenu()'); page.click('#btnStartCareer')
         fresh = page.evaluate('[state.day, state.coins, state.stars.length, state.bestDay]')
         t.check('Нова кар’єра починається з нуля, а книжка пам’ятає рекорд', fresh == [1, 0, 0, 16] and page.evaluate(book).startswith('[16,"2'), f'{fresh} {page.evaluate(book)}')
         page.evaluate(week_end, 5)
         t.check('У книжці лишаються найкращі зірки', page.evaluate('loadBook().stars[0] === 3 && loadBook().stars[2] === 3'), page.evaluate(book))
         page.evaluate('() => { state.cardOffer = null; hideCardPicker(); state.paused = false; state.hearts = 1; }'); page.evaluate(lose)
-        end = page.evaluate('[endRankText.textContent, endBestText.textContent, endNewRecord.classList.contains("hidden")]')
-        t.check('Звіт гіршої спроби каже, скільки забракло до рекорду', end == ['До рекорду забракло 10 днів', 'До старшого диспетчера забракло 25 днів', True], str(end))
+        end = page.evaluate('[endGoal.textContent, endNewRecord.classList.contains("hidden")]')
+        t.check('Звіт гіршої спроби каже, скільки забракло до рекорду', end == ['До рекорду забракло 10 днів', True], str(end))
         # Старі збереження: без зірок, посеред тижня й далі за 50-й день
         old = "day => { lsSet(LS_CAREER_SAVE, JSON.stringify({ seed: 'OLD2', day, hearts: 4, coins: 10, totalEarned: 10, score: 100, maxCombo: 1, delivered: 5, cleanTrips: 0, lost: 7, upgrades: { doors: 1 }, shafts: [{ brandId: 'kone', locked: false, totalCarried: 5 }] })); lsSet(LS_BOOK, ''); lsSet(LS_LB, '[]'); returnToMenu(); }"
         page.evaluate(old, 13); page.click('#btnStartCareer')
@@ -1642,20 +1641,20 @@ def main():
         page.evaluate(old, 57); page.click('#btnStartCareer'); beyond = page.evaluate('hudWeek.textContent + hudTimer.textContent'); page.evaluate(week_end, 57)
         t.check('Збереження після 50-го дня отримує фінал наприкінці цього дня', beyond == "Тиждень 10п'ятниця" and page.evaluate('state.won && state.gameOver && loadBook().wins === 1 && !lsGet(LS_CAREER_SAVE, "")') and page.is_visible('#gameOverModal'), beyond)
         page.evaluate(old, 57); page.click('#btnStartCareer'); page.evaluate('() => { lsSet(LS_LB, "[]"); state.hearts = 1; }'); page.evaluate(lose)
-        got = page.evaluate('[endRankText.textContent, endRankFill.style.width, endNewRecord.classList.contains("hidden"), LeaderboardService.getLocal()[0].day]')
+        got = page.evaluate('[endGoal.textContent, endGoalFill.style.width, endNewRecord.classList.contains("hidden"), LeaderboardService.getLocal()[0].day]')
         t.check('Програш після 50-го дня: до фіналу забракло дня, у таблиці це не перемога', got == ['До головного диспетчера забракло 1 день', '98%', True, 50], str(got))
         page.evaluate(old, 57); page.click('#btnStartCareer'); page.evaluate('() => { lsSet(LS_BOOK, JSON.stringify({ day: 50, stars: [], wins: 1 })); state.hearts = 1; }'); page.evaluate(lose)
-        t.check('Хто вже пройшов кар’єру, тому звіт рахує до фіналу', page.evaluate('endRankText.textContent') == 'До фіналу забракло 1 день', page.evaluate('endRankText.textContent'))
+        t.check('Хто вже пройшов кар’єру, тому звіт рахує до фіналу', page.evaluate('endGoal.textContent') == 'До фіналу забракло 1 день', page.evaluate('endGoal.textContent'))
         page.evaluate(old, 8); page.click('#btnStartCareer'); page.evaluate("() => { commitCareerCheckpoint(); saveCareerProgress(); returnToMenu(); startGame('career', { seed: 'FRND', duel: { nick: 'Олег', score: 9 }, careerSlot: 'challenge' }); recordCareerDay(20); returnToMenu(); incomingChallenge = null; startCareer(); state.hearts = 1; }"); page.evaluate(lose)
-        got = page.evaluate('[state.day, state.careerSlot, endRankText.textContent, endNewRecord.classList.contains("hidden")]')
+        got = page.evaluate('[state.day, state.careerSlot, endGoal.textContent, endNewRecord.classList.contains("hidden")]')
         t.check('Рекорд з виклику друга власна кар’єра теж враховує', got == [8, 'main', 'До рекорду забракло 12 днів', True], str(got))
         # Фінал
         page.evaluate('() => { lsSet(LS_BOOK, ""); lsSet(LS_LB, "[]"); returnToMenu(); }'); page.click('#btnStartCareer'); page.evaluate(week_end, 49); page.evaluate('() => { eveningModal.classList.add("hidden"); showCardPicker(); }')
         t.check('Перед останнім днем гра каже, що він останній', 'Останній день' in page.inner_text('#cardsInfo') and page.inner_text('#cardsTitle') == "Тиждень 10, п'ятниця", page.inner_text('#cardsInfo'))
         page.evaluate(week_end, 50)
-        won = page.evaluate("""async () => { await lastEndSummary.ready; return [state.won, state.day, endSubtitle.textContent.includes(WEEK_NOTES.at(-1)), endRankText.textContent, btnPlayNewSeed.textContent, LeaderboardService.getLocal()[0].day,
+        won = page.evaluate("""async () => { await lastEndSummary.ready; return [state.won, state.day, endSubtitle.textContent.includes(WEEK_NOTES.at(-1)), endGoal.textContent, btnPlayNewSeed.textContent, LeaderboardService.getLocal()[0].day,
           buildChallengeText(lastEndSummary).includes("Кар'єру пройдено!"), Boolean(lastEndSummary.picture), loadBook().wins, lsGet(LS_CAREER_SAVE, '')]; }""")
-        t.check('Остання п’ятниця завершує кар’єру перемогою', won == [True, 50, True, 'Головний диспетчер', "Нова кар'єра", 51, True, True, 1, ''], str(won))
+        t.check('Остання п’ятниця завершує кар’єру перемогою', won == [True, 50, True, 'Зірок 3 із 30', "Нова кар'єра", 51, True, True, 1, ''], str(won))
         if shots: page.wait_for_timeout(1600); page.screenshot(path=str(shots / '4-win-390.png'))
         page.evaluate('openLeaderboard("career")'); page.wait_for_selector('#leaderboardList .lb-row')
         t.check('Таблиця лідерів показує, хто пройшов кар’єру', "Кар'єру пройдено" in page.inner_text('#leaderboardList'), page.inner_text('#leaderboardList'))
@@ -1851,7 +1850,7 @@ def main():
         today = page.evaluate('getDailyCode()'); open_game(page, f'#shift={today}&beat=Олег:900'); text = page.inner_text('#seedChallengeText'); page.click('#btnStartShift')
         t.check('Старий виклик на зміну дня - звичайна дуель у спринті', text == 'Тебе викликає Олег: побий 900 у спринті' and page.evaluate('state.duel.score === 900 && state.dailyDay === null') and not page.errors, text)
         page.evaluate("() => { state.score = 950; endGame(); }"); text = page.evaluate('buildChallengeText(lastEndSummary)')
-        if page.is_visible('#endDaily') or page.is_visible('#endLeague') or 'Спринт 3:00' not in text or page.evaluate('getProtocolMode(lastEndSummary)') != 'Спринт': bad.append(text)
+        if page.is_visible('#endDaily') or page.is_visible('#endLeague') or 'Спринт: 950 очок за 3 хвилини' not in text or page.evaluate('getProtocolMode(lastEndSummary)') != 'Спринт': bad.append(text)
         page.evaluate('returnToMenu()')
         keep = page.evaluate("""() => { const keep = { [LS_DAILY]: JSON.stringify({ day: getDailyDay() - 1, best: 500, streak: 9, sick: 0 }), [LS_LEAGUE]: JSON.stringify({ code: 'ABCDEF', name: 'Свої', tag: 'abcdefghi', from: 0, here: '', sent: {}, seen: 0 }), [LS_LEAGUE_DAYS]: '{"20000":{"score":5}}' };
           for (const [k, v] of Object.entries(keep)) lsSet(k, v); return keep; }""")
@@ -1883,6 +1882,25 @@ def main():
 
         # --- Посилання
         page = new_page(); open_game(page, '#shift=ABCD&beat=100%:500')
+        # Коротке посилання читається назад без втрат у кожному режимі, навіть із рідкісними літерами
+        lost = page.evaluate('''() => { const lost = [], was = location.href;
+          for (const nick of ['Alex', 'Оля', "Мар'яна", 'Ґалаґан Їжак', 'х-_~ .!)', 'a~b', 'Ліфт😀', '100%', 'Щ'.repeat(16), '№1’ʼ']) for (const mode of ['shift', 'hardcore', 'career']) for (const score of [1, 10622, 999999]) {
+            const hash = getShortHash({ mode, seed: 'LK5D', score, held: 172 }, nick); history.replaceState(null, '', hash); const got = JSON.stringify(parseUrlHash());
+            if (got !== JSON.stringify({ mode, seed: 'LK5D', duel: { nick, score, ...(mode === 'hardcore' && { held: 172 }) } }) || !/^#[\\w.~%!'()*-]+$/.test(hash)) lost.push(hash + ' ' + got); }
+          history.replaceState(null, '', was); return lost; }''')
+        t.check('Коротке посилання зберігає режим, код зміни, рахунок, час і нікнейм', not lost, '; '.join(lost[:5]))
+        bad = []
+        for hash_, want in (('#hLK5D-872.4s-~nrvP', 'Тебе викликає Оля: протримайся в хардкорі 2:52 і набери 10 622'), ('#sLK5D-41k-Alex', 'Тебе викликає Alex: побий 5240 у спринті'), ('#cLK5D-gwc-Alex', "Тебе викликає Alex: побий 21 900 у кар'єрі"),
+                            ('#sLK5D-41k-~%%%', 'Виклик друга: спринт із тими самими пасажирами'), ('#hLK5D-zzz.zzzz-%', 'Тебе викликає %: побий 46 655 у хардкорі')):
+            page = new_page(); open_game(page, hash_); text = page.inner_text('#seedChallengeText').replace('\u00a0', ' ')
+            if text != want or page.errors: bad.append(f'{hash_}: {text} {page.errors}')
+            page.context.close()
+        page = new_page(); open_game(page, '#hLK5D-872.4s-~nrvP'); page.click('#btnStartShift'); got = page.evaluate('[state.mode, state.seed, { nick: state.duel.nick, score: state.duel.score, held: state.duel.held }]')
+        if got != ['hardcore', 'LK5D', {'nick': 'Оля', 'score': 10622, 'held': 172}]: bad.append(str(got))
+        page.reload(wait_until='load')
+        if 'Оля' not in page.inner_text('#seedChallengeText'): bad.append('після перезавантаження виклик зник')
+        t.check('Виклик за коротким посиланням відкривається в кожному режимі, а зіпсований не ламає гру', not bad, '; '.join(bad))
+        page = new_page(); open_game(page, '#shift=ABCD&beat=100%:500')
         t.check('Пошкоджене посилання не ламає запуск', not page.errors and page.is_visible('#seedChallengeBanner'), '; '.join(page.errors))
 
         # --- Магазин
@@ -1913,12 +1931,12 @@ def main():
         page.wait_for_function('LeaderboardService.getLocal().some(r => r.nickname === "Тест" && r.score === 1234)', timeout=3000)
         t.check('Результат потрапляє в таблицю лідерів', True)
         t.check('Звіт показує, скільки забракло до наступного рангу',
-                page.inner_text('#endRankText') == 'До рангу B забракло 1766 очок', page.inner_text('#endRankText'))
+                page.inner_text('#endGoal') == 'До рангу B забракло 1766 очок', page.inner_text('#endGoal'))
         page.evaluate('() => { window.__copied = ""; delete Navigator.prototype.share; copyTextToClipboard = text => { window.__copied = text; }; }')
         page.click('#btnShareChallenge')  # одразу, доки картинка ще малюється
         page.wait_for_function('window.__copied', polling=100)
         text = page.evaluate('window.__copied')
-        t.check('Текст виклику містить код зміни й рахунок', '#shift=' in text and 'beat=' in text and '1234' in text, text)
+        t.check('Текст виклику містить код зміни й рахунок', re.fullmatch(r'Спринт: 1234 очки за 3 хвилини\nМожеш краще\?\nhttp\S+#s[A-Z0-9]{4,6}-ya-~\S+', text), text)
         t.check('У тексті виклику немає довгого тире', '—' not in text)
         t.check('Жодної помилки в консолі за сесію', not page.errors, '; '.join(page.errors))
 
@@ -1934,17 +1952,18 @@ def main():
           for (let i = 0; i < lost; i++) handleLostPassenger(0, 0, { arch: 'courier', fromFloor: 5 });
           if (!state.gameOver) endGame();
           const text = id => { const el = document.getElementById(id); return el.classList.contains('hidden') ? '' : el.textContent; };
-          return [text('endRankText'), text('endBestText'), text('endNewRecord') ? 'рекорд' : '', text('endLost')].join(' | ');
+          return [text('endGoal'), text('endNewRecord') ? 'рекорд' : '', text('endLost')].join(' | ');
         }"""
         # «Ілля» - ще й вигаданий гравець старих версій: чужий результат не має стати рекордом тезки
         for name, args, want in (
-            ('перша гра', ['shift', 'AAAA', 3000, 2], 'До рангу A забракло 3000 очок |  | рекорд | 2'),
-            ('гірше за рекорд', ['shift', 'BBBB', 1799, 0], 'До рангу B забракло 1201 очка | До рекорду 3000 забракло 1201 очка |  | 0'),
-            ('краще лише в цій зміні', ['shift', 'BBBB', 2000, 0], 'До рангу B забракло 1000 очок | До рекорду 3000 забракло 1000 очок |  | 0'),
-            ('рекорд повторено', ['shift', 'CCCC', 3000, 0], 'До рангу A забракло 3000 очок | Рекорд 3000 повторено |  | 0'),
-            ('новий рекорд', ['shift', 'CCCC', 8500, 0], 'Найвищий ранг! | Попередній рекорд: 3000 | рекорд | 0'),
-            ('за крок до рангу', ['shift', 'DDDD', 8499, 0], 'До рангу S забракло 1 очка | До рекорду 8500 забракло 1 очка |  | 0'),
-            ('кар’єра рахує дні до посади', ['career', 'AAAA', 0, 5], 'До диспетчера забракло 15 днів |  |  | 5')):
+            ('перша гра', ['shift', 'AAAA', 3000, 2], 'До рангу A забракло 3000 очок | рекорд | 2'),
+            ('гірше за рекорд', ['shift', 'BBBB', 1799, 0], 'До рангу B забракло 1201 очка |  | 0'),
+            ('краще лише в цій зміні', ['shift', 'BBBB', 2000, 0], 'До рангу B забракло 1000 очок |  | 0'),
+            ('рекорд повторено', ['shift', 'CCCC', 3000, 0], 'До рангу A забракло 3000 очок |  | 0'),
+            ('новий рекорд', ['shift', 'CCCC', 8500, 0], 'Найвищий ранг! | рекорд | 0'),
+            ('за крок до рангу', ['shift', 'DDDD', 8499, 0], 'До рангу S забракло 1 очка |  | 0'),
+            ('ранг і рекорд однаково далеко', ['shift', 'DDDD', 6200, 0], 'До рангу S забракло 2300 очок |  | 0'),
+            ('кар’єра рахує дні до посади', ['career', 'AAAA', 0, 5], 'До диспетчера забракло 15 днів |  | 5')):
             page.evaluate('() => { LeaderboardService.isRealistic = () => true; }')
             got = page.evaluate(report, args)
             t.check(f'Звіт: {name}', got == want, got)
@@ -1954,7 +1973,7 @@ def main():
           copyTextToClipboard = () => out.push('копія');
           const fail = name => () => { out.push('вікно'); return Promise.reject(new DOMException('', name)); };
           await lastEndSummary.ready;
-          for (const share of [data => { out.push(data.text.includes('beat=') ? 'вікно' : 'без посилання'); return Promise.resolve(); }, fail('AbortError'), fail('NotAllowedError'), () => { throw new Error(); }, undefined]) {
+          for (const share of [data => { out.push(/Можеш краще\\?\\nhttp\\S+#[sc]\\w+-/.test(data.text) ? 'вікно' : 'без посилання'); return Promise.resolve(); }, fail('AbortError'), fail('NotAllowedError'), () => { throw new Error(); }, undefined]) {
             Object.defineProperty(navigator, 'share', { value: share, configurable: true });
             document.getElementById('btnShareChallenge').click();
             await new Promise(r => setTimeout(r)); out.push('/');
@@ -1967,23 +1986,23 @@ def main():
         on_top = """id => { const m = document.getElementById(id), r = m.firstElementChild.getBoundingClientRect();
           return m.contains(document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2)); }"""
         page.evaluate('closeLeaderboard()')
-        # Картинка «Протокол зміни» йде друзям разом із посиланням, а посилання ще й копіюється: деякі застосунки гублять текст
+        # Картинка результату йде друзям разом із посиланням, а посилання ще й копіюється: деякі застосунки гублять текст
         shared = page.evaluate("""async () => {
-          const out = [], copy = copyTextToClipboard; copyTextToClipboard = text => { out.push(text.includes('beat=') ? 'копія' : '?'); return true; };
+          const out = [], copy = copyTextToClipboard; copyTextToClipboard = text => { out.push(/#[sc]\\w+-/.test(text) ? 'копія' : '?'); return true; };
           const set = (name, value) => Object.defineProperty(navigator, name, { value, configurable: true });
           set('canShare', () => true); set('share', data => { out.push(data.files ? 'дочекалися картинки' : 'без картинки'); return Promise.resolve(); });
           state.hearts = 1; endGame(); await shareChallenge(); await new Promise(r => setTimeout(r)); out.splice(0, out.length - 1);
           await lastEndSummary.ready;
           const pic = lastEndSummary.picture, img = await createImageBitmap(pic);
           out.push(`${pic.type} ${img.width}x${img.height}`, pic.size < 500000 ? 'легка' : `важка ${pic.size}`);
-          set('share', data => { out.push(`${data.files ? 'картинка' : 'без картинки'} ${data.text.includes('beat=') ? 'з посиланням' : 'без посилання'}`); return Promise.resolve(); });
+          set('share', data => { out.push(`${data.files ? 'картинка' : 'без картинки'} ${/\\nhttp\\S+#[sc]\\w+-/.test(data.text) ? 'з посиланням' : 'без посилання'}, ${data.text.startsWith('Можеш краще?') ? 'лише заклик' : 'з результатом'}`); return Promise.resolve(); });
           set('canShare', data => data.files.length === 1); shareChallenge(); await new Promise(r => setTimeout(r));
           set('canShare', () => false); shareChallenge(); await new Promise(r => setTimeout(r));
           set('canShare', undefined); shareChallenge(); await new Promise(r => setTimeout(r));
           copyTextToClipboard = copy; return out.join(' / ');
         }""")
         t.check('Картинка йде друзям разом із викликом, а де не можна - лише текст',
-                shared == 'дочекалися картинки / image/jpeg 1080x1350 / легка / копія / картинка з посиланням / без картинки з посиланням / без картинки з посиланням', shared)
+                shared == 'дочекалися картинки / image/jpeg 1080x1350 / легка / копія / картинка з посиланням, лише заклик / без картинки з посиланням, з результатом / без картинки з посиланням, з результатом', shared)
         page.wait_for_function('() => !document.getElementById("gameOverModal").style.pointerEvents', polling=100)  # щойно відкритий звіт мить не приймає дотиків
         t.check('Після таблиці лідерів знову видно звіт', page.evaluate(on_top, 'gameOverModal'))
         page.evaluate('() => { startGame("shift"); lsSet(LS_LB, "[null]"); LeaderboardService.submit = async () => false; endGame(); }')
@@ -2002,21 +2021,8 @@ def main():
         for how, route in (('зависли', lambda q: None), ('недоступні', lambda q: q.abort())):
             slow = new_page(); open_game(slow); slow.route(re.compile(r'/img/look/(report-lift|[a-z]+-photo)[.]webp'), route); slow.click('#btnStartShift')
             got = slow.evaluate("async () => { endGame(); await Promise.race([lastEndSummary.ready, new Promise(r => setTimeout(r, 4000))]); return Boolean(lastEndSummary.picture); }")
-            t.check(f'«Протокол зміни» складається, навіть коли картинки {how}', got and not slow.errors, '; '.join(slow.errors))
+            t.check(f'Картинка результату складається, навіть коли картинки {how}', got and not slow.errors, '; '.join(slow.errors))
             slow.context.close()
-        # Сітка на картинці: що сталося, те й видно, і вона переживає перезавантаження кар'єри
-        grid = "getTrackGrid().map(r => r.label + r.cells.map(v => v ?? '.').join('')).join(' ')"
-        page = new_page(); open_game(page)
-        got = page.evaluate("""() => {
-          startGame('shift', { seed: 'AAAA' });
-          const at = (t, lost) => { state.timeElapsed = t; lost ? handleLostPassenger(0, 0, { arch: 'courier', fromFloor: 5 }) : noteTrouble(TRACK_NERVOUS); };
-          at(5, false); at(41, true); at(42, false); at(179.99, false); at(180.02, true); return """ + grid + ' }')
-        t.check('Сітка спринту показує, коли хтось нервував і коли пішов', got == '010000000 020000000 000000000 000000000 000000001', got)
-        page.evaluate("""() => { startGame('career', { seed: 'AAAA', save: { ...state, seed: 'AAAA', day: 7, hearts: 5, score: 0, coins: 0, lost: 0, track: undefined, shafts: [] } });
-          noteTrouble(TRACK_LOST); state.day = 8; state.timeElapsed = 7 * CAREER_DAY_DURATION + 1; noteTrouble(TRACK_NERVOUS); commitCareerCheckpoint(); saveCareerProgress(); }""")
-        page.reload(wait_until='load'); page.click('#btnStartCareer')
-        got = page.evaluate(grid)
-        t.check('Сітка кар’єри: рядок - це день, а старе збереження починає з нинішнього дня', got == "вівторок200000000 середа1........ четвер......... п'ятниця......... понеділок.........", got)
         for vp in (SMALL, {'width': 390, 'height': 664}, PHONE, {'width': 412, 'height': 915}):
             page = new_page(viewport=vp, daily=True); open_game(page)
             page.evaluate('document.fonts.ready')
@@ -2237,11 +2243,10 @@ def main():
         last = page.evaluate('[...window.__last, state.gameOver]'); text = page.evaluate('buildChallengeText(lastEndSummary)')
         drawn = page.evaluate("""() => { const proto = CanvasRenderingContext2D.prototype, write = proto.fillText, seen = []; proto.fillText = function (w, ...at) { seen.push(String(w)); return write.call(this, w, ...at); };
           paintOffscreen(PROTOCOL_W, PROTOCOL_H, 1, c => { paintSheet(c, lastEndSummary); paintResult(c, lastEndSummary, 1, 1); }); proto.fillText = write; return seen; }""")
-        tags = page.evaluate("getMischiefPlan('hardcore-ABCD').slice(0, 3).map(m => m.tag)")
         t.check('Хардкор: про останню скаргу рядок угорі попереджає навіть під час новини про капость, а час на екрані росте', last == ['Ще скарга - і кінець!', 'кожен довезений +1 с', False, '1:05', True] and page.is_visible('#gameOverModal'), str(last))
-        t.check('Звіт і картинка хардкору кажуть, скільки протримано, які були капості й чия скарга остання', all(w in drawn for w in ['Протримано 1:05', 'Остання скарга', "Кур'єр, 5-й поверх", '21 пасажир, капостей 3 з 8', *tags]) and any(w.startswith('Хардкор • ') for w in drawn)
-                and not page.is_visible('#endStats') and page.evaluate('endHeld.textContent') == 'Протримано 1:05. ' and page.inner_text('#endRankText') == 'До рангу A забракло 3500 очок', str([drawn, page.inner_text('#endRankText')]))
-        t.check('Виклик із хардкору веде в хардкор і хвалиться часом', text.startswith('Година пік: ліфтер - Хардкор\nПротримано 1:05 | Рахунок: 2500 | Ранг: B\n') and 'Капостей: 3 з 8' in text and '#hardcore=ABCD&beat=' in text and text.endswith('&held=65') and 'Найкращий ліфт' not in text and '—' not in text, text)
+        t.check('Звіт і картинка хардкору кажуть, скільки очок і скільки протримано', all(w in drawn for w in ['очок, протримано 1:05', 'Новий рекорд!', 'B', 'Година пік: ліфтер']) and any(w.startswith('Хардкор • ') for w in drawn)
+                and page.evaluate('endHeld.textContent') == 'Протримано 1:05. ' and page.inner_text('#endGoal') == 'До рангу A забракло 3500 очок', str([drawn, page.inner_text('#endGoal')]))
+        t.check('Виклик із хардкору веде в хардкор і хвалиться часом', text.startswith('Хардкор: 2500 очок, протримано 1:05\nМожеш краще?\nhttp') and '#hABCD-1xg.1t-~' in text and '—' not in text, text)
         page.wait_for_function('() => !document.getElementById("gameOverModal").style.pointerEvents', polling=100)
         page.click('#btnReplaySameSeed'); again = page.evaluate('[state.mode, state.seed, state.shafts.map(s => s.brandId).join(), state.lost]'); page.evaluate("() => { state.lastLost = { arch: 'vip', fromFloor: 2 }; endGame(); }")
         page.wait_for_function('() => !document.getElementById("gameOverModal").style.pointerEvents', polling=100); page.click('#btnPlayNewSeed')
@@ -2325,7 +2330,7 @@ def main():
             rows = sorted(((key(i, r), i) for i, r in hard_db.items() if r['mode'] == branch and all(op(key(i, r), q[name]) for name, op in (('equalTo', str.__eq__), ('startAt', str.__ge__), ('endAt', str.__le__)) if name in q)))[-q['limitToLast']:]
             route.fulfill(content_type='application/json', body=json.dumps({i: hard_db[i] for _, i in rows} or None), headers=head)
         finish_ = """([mode, score, delivered = 90]) => { startGame(mode, { seed: 'ABCD' }); Object.assign(state, { delivered, score, cleanTrips: Math.floor(delivered / 3), timeElapsed: 107, lastLost: { arch: 'builder', fromFloor: 8 } }); endGame();
-          return [endRankText.textContent, endBestText.classList.contains('hidden') ? '' : endBestText.textContent, !endNewRecord.classList.contains('hidden')]; }"""
+          return [endGoal.textContent, !endNewRecord.classList.contains('hidden')]; }"""
         def table(page, tab, scope='global'):
             page.evaluate('([tab, scope]) => openLeaderboard(tab, scope)', [tab, scope]); page.wait_for_function("!leaderboardList.textContent.includes('Завантаження')", polling=50)
             return re.sub(r'\s+', ' ', page.inner_text('#leaderboardList')).strip()
@@ -2334,8 +2339,8 @@ def main():
         hard_db['H009900_0123456789ab'] = {'nickname': 'Давній', 'mode': 'shift', 'seed': 'HABCD', 'score': 0, 'bestLift': 'СовЛіфт-79', 'delivered': 90, 'cleanTrips': 10, 'day': 1, 'ts': 1}
         olia.evaluate("() => LeaderboardService.saveLocal([{ nickname: 'Оля', mode: 'hardcore', seed: 'ABCD', score: 6900, bestLift: 'СовЛіфт-79', delivered: 90, cleanTrips: 10, day: 1, ts: 1, sent: true }])")
         reports = [olia.evaluate(finish_, args) for args in (['shift', 5000], ['hardcore', 3000], ['hardcore', 2500], ['shift', 4000])]; olia.evaluate('async () => { await LeaderboardService.flushPending(); }')
-        t.check('Рекорди спринту й хардкору не змішуються у звіті, а хардкор за старими правилами не рахується', reports == [['До рангу A забракло 1000 очок', '', True], ['До рангу A забракло 3000 очок', '', True],
-                ['До рангу A забракло 3500 очок', 'До рекорду 3000 забракло 500 очок', False], ['До рангу A забракло 2000 очок', 'До рекорду 5000 забракло 1000 очок', False]], str(reports))
+        t.check('Рекорди спринту й хардкору не змішуються у звіті, а хардкор за старими правилами не рахується', reports == [['До рангу A забракло 1000 очок', True], ['До рангу A забракло 3000 очок', True],
+                ['До рекорду 3000 забракло 500 очок', False], ['До рекорду 5000 забракло 1000 очок', False]], str(reports))
         olia.evaluate('returnToMenu()'); led = olia.evaluate('getMenuLedLines().join()'); olia.tap('#btnStartShift'); leds = [olia.inner_text('#modeLed')]; olia.wait_for_timeout(450); olia.tap('#modeKinds [data-kind=hardcore]'); leds.append(olia.inner_text('#modeLed')); olia.evaluate('closeModeInfo()')
         t.check('Меню й вікно спринту показують обидва рекорди окремо', 'Рекорд спринту 5000' in led and 'Рекорд хардкору 3000' in led and leds == ['Твій рекорд 5000', 'Твій рекорд 1:47 і 3000'], str([led, leds]))
         ihor.evaluate(finish_, ['hardcore', 7100]); ihor.evaluate('async () => { await LeaderboardService.flushPending(); }')
@@ -2366,15 +2371,15 @@ def main():
         ready.fill('#nicknameInput', 'Соломія'); ready.locator('#nicknameInput').blur(); ready.evaluate('async () => { await LeaderboardService.flushPending(); }')
         moved = [table(ready, 'hardcore'), table(cloud_page(hard_cloud), 'hardcore'), table(ready, 'shift')]
         t.check('Рекорд хардкору теж переходить на вписаний нікнейм', moved[0] == '1 Соломія (ти) 1:47 • 90 пасажирів 5200' and moved[1] == '1 Соломія 1:47 • 90 пасажирів 5200' and 'Записів ще немає' in moved[2] and len(hard_puts) == 2 and not refused and not ready.errors, str([moved, hard_puts, refused, ready.errors]))
-        # Усі репліки вміщуються на картинці поруч із кабіною: не заходять ні на сітку, ні на адресу гри
+        # Усі репліки вміщуються у хмарку поруч із кабіною, а хмарка не доходить до підлоги
         page = new_page(); open_game(page); page.evaluate('document.fonts.ready')
         bad = page.evaluate("""async () => { const bad = []; startGame('hardcore', { seed: 'ABCD' }); Object.assign(state, { timeElapsed: 235, delivered: 121, score: 12345, mischiefs: MISCHIEFS }); state.lastLost = { arch: 'fashionista', fromFloor: 8 }; endGame(); await lastEndSummary.ready;
           const proto = CanvasRenderingContext2D.prototype, write = proto.fillText;
-          for (const q of HARDCORE_QUOTES) for (const arch of q.arch ? [q.arch] : ['fashionista', 'builder']) { const who = describePassenger({ arch, fromFloor: 8 }); lastEndSummary.quote = { arch, text: q.text, who: who[0].toUpperCase() + who.slice(1) };
-            proto.fillText = function (w, x, y) { if (x === QUOTE.x && (x + this.measureText(w).width > PROTOCOL_W - PROTOCOL_PAD + 1 || y < 790 || y > PROTOCOL_H - 80)) bad.push(`${Math.round(y)}: ${w}`); return write.call(this, w, x, y); };
+          for (const q of [...HARDCORE_QUOTES, ...Object.values(PROTOCOL_QUOTES).flat()]) for (const arch of q.arch ? [q.arch] : ['fashionista', 'builder']) { const who = describePassenger({ arch, fromFloor: 8 }); lastEndSummary.quote = { arch, text: q.text, who: who[0].toUpperCase() + who.slice(1) };
+            proto.fillText = function (w, x, y) { if (x === BUBBLE.x + BUBBLE.pad && (x + this.measureText(w).width > BUBBLE.x + BUBBLE.w - 20 || y > PROTOCOL_H - 190)) bad.push(`${Math.round(y)}: ${w}`); return write.call(this, w, x, y); };
             paintOffscreen(PROTOCOL_W, PROTOCOL_H, 1, c => paintSheet(c, lastEndSummary)); }
           proto.fillText = write; return bad; }""")
-        t.check('Репліки хардкору вміщуються на картинці', not bad and not page.errors, '; '.join(bad[:5] + page.errors)); page.context.close()
+        t.check('Репліки мешканців уміщуються у хмарку на картинці', not bad and not page.errors, '; '.join(bad[:5] + page.errors)); page.context.close()
         for vp in (SMALL, {'width': 390, 'height': 664}, {'width': 360, 'height': 740}, PHONE, {'width': 412, 'height': 915}, {'width': 844, 'height': 390}):
             page = new_page(viewport=vp); open_game(page); page.evaluate('document.fonts.ready')
             bad = page.evaluate("""() => { startGame('hardcore', { seed: 'ABCD', duel: { nick: 'Олександр', score: 9000, held: 107 } });

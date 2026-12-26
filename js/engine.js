@@ -223,7 +223,6 @@ function arriveAtFloor(shaft, floor) {
       const fast = (p.patience / p.maxPatience) > 0.40;
 
       if (!state.isDemo) {
-        if (!fast) noteTrouble(TRACK_NERVOUS);
         meetResident(p);
         if (fast) {
           hadFast = true;
@@ -343,7 +342,6 @@ function handleLostPassenger(x, y, passenger, cab = null) {
   state.dayLost++;
   if (state.weekLost !== null) state.weekLost++;
   state.lastLost = passenger; // чия скарга була останньою і хто забрав останнє серце, каже звіт
-  noteTrouble(TRACK_LOST);
   state.combo = 1;
   state.comboTimer = 0;
   sfx.angry();
@@ -472,7 +470,6 @@ function updateGame(dt) {
       p.patience = Math.max(0, p.patience - dt * blackoutPatienceMult);
       if (!state.isDemo && !p.warnedRed && (p.patience / p.maxPatience) < 0.25) {
         p.warnedRed = true;
-        noteTrouble(TRACK_NERVOUS);
         sfx.urgentTick();
       }
       if (p.patience <= 0 && state.timeElapsed >= state.complaintAt) {
