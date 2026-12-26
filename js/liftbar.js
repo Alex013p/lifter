@@ -70,7 +70,8 @@ function placeLiftBar() {
 
 function updateLiftBar() {
   placeLiftBar();
-  const hinted = coach && coach.hint && coach.hint.kind === 'lift' ? coach.hint.shaftIdx : -1;
+  const hinted = coach && coach.hint && coach.hint.shaftIdx !== undefined ? coach.hint.shaftIdx : -1;
+  document.getElementById('btnShop').classList.toggle('is-hinted', Boolean(coach && coach.hint && coach.hint.kind === 'upgrade'));
   liftBtns.forEach((btn, i) => {
     const shaft = state.shafts[i];
     if (shaft.locked) return;

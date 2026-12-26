@@ -135,7 +135,7 @@
 #liftBar .buy.is-done { color: #9fe6b8; background: none; }
 .buy.is-done .buy-price { font-size: 13px; font-weight: 600; letter-spacing: -0.02em; }
 @keyframes buyHint { 50% { box-shadow: 0 0 0 4px rgba(255, 183, 94, 0.45), 0 0 24px 6px rgba(255, 183, 94, 0.7); } }
-#liftBar .buy.is-hinted { animation: buyHint 1s ease-in-out infinite; }
+#liftBar .is-hinted { animation: buyHint 1s ease-in-out infinite; }
 .in-menu #liftBar, .no-shop #liftBar { display: none; }
 @media (max-width: 379px) { .buy.is-done .buy-price { font-size: 12px; letter-spacing: -0.03em; } #hudCashPill { font-size: 17px; } .hud-label { font-size: 12px; } .buy-price { font-size: 15px; } }
 @media (min-width: 640px) { #liftBar { margin-top: 8px; border-radius: 16px; } }
@@ -283,6 +283,8 @@
 .mode-kinds { margin-top: 14px; }
 /* Тексти обох вкладок спринту лежать один на одному, тому вікно має висоту довшого, а вкладки не стрибають під пальцем */
 .mode-lines { display: grid; margin: 14px 0 18px; padding-left: 20px; font-weight: 500; font-size: 16px; line-height: 1.4; }
+#modeLines.hidden { display: none; }
+#modeLines.hidden ~ #modeBook, #modeLines.hidden ~ #modeBook.hidden + #btnModeGo { margin-top: 16px; }
 .mode-lines ul { grid-area: 1 / 1; display: flex; flex-direction: column; gap: 11px; list-style: disc; }
 .mode-lines ul:not(.is-on) { visibility: hidden; }
 #btnResetCareerSave { display: block; margin: 8px auto -8px; }
@@ -492,7 +494,8 @@
 @media (max-width: 400px) { .toast-high .toast { padding: 7px 9px; font-size: 12px; } }
 
 @media (prefers-reduced-motion: reduce) {
-  .cash-pop, .badge.nick-missing, .buy.is-hinted { animation: none; }
+  .cash-pop, .badge.nick-missing { animation: none; }
+  #liftBar .is-hinted { animation: none; box-shadow: 0 0 0 4px rgba(255, 183, 94, 0.6); } /* без блимання, але видно, про яку кнопку мова */
 }
 
 /* ---------- Тижні кар'єри, зірки й трудова книжка ---------- */
