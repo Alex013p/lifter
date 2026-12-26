@@ -1,7 +1,7 @@
 // =========================================================================
 // 0. CLOUD LEADERBOARD CONFIG (Optional Firebase Realtime DB REST URL)
 // =========================================================================
-const GAME_VERSION = '7.49.0';
+const GAME_VERSION = '7.50.0';
 // Відбиток усіх картинок з img/look. Поки вони ті самі, телефон не качає їх заново з кожною версією. Рахує bump.mjs
 const LOOK_VERSION = '8af99955';
 const PUBLIC_URL = 'https://alex013p.github.io/lifter/';
@@ -26,21 +26,21 @@ const DAILY_ON = false;
 // інакше телефон покаже старий із пам'яті. Як підготувати файл - docs/style.md
 const TRAILER = { video: 'video/trailer.mp4', poster: 'video/trailer.webp', seconds: 48, version: 1 };
 
-// Ключі на _v7 з'явилися 26.12.2026, коли власник попросив почати з нуля в усіх (див. dropOldSaves). Далі їх не перейменовуй
-const LS_TUT = 'liftrush_tut_v7';
-const LS_HINTS = 'liftrush_hints_v7'; // які підказки вже показано. Немає ключа - гравець навчився ще до них
-const LS_NICK = 'liftrush_nick_v7';
-const LS_LB = 'liftrush_lb_v7';
-const LS_CAREER_SAVE = 'liftrush_career_save_v7';
-const LS_CAREER_CHALLENGE_SAVE = 'liftrush_career_challenge_v7'; // кар'єра з виклику друга, окремо від власної
-const LS_OWN_HASH = 'liftrush_own_hash_v7'; // код останньої власної зміни, щоб не плутати його з викликом
-const LS_DAILY = 'liftrush_daily_v7'; // зміна дня: останній день, рекорд за нього, дні поспіль, лікарняний
-const LS_STATS = 'liftrush_stats_v7'; // що лічильник гравців сьогодні вже порахував на цьому телефоні
-const LS_ALBUM = 'liftrush_album_v7'; // альбом мешканців: чиї фото вже є й скільки разів кого возили
-const LS_BOOK = 'liftrush_book_v7'; // трудова книжка: найдальший день кар'єри, найкращі зірки за кожен тиждень, скільки разів її пройдено
-const LS_LEAGUE = 'liftrush_league_v7'; // ліга під'їзду: її код і назва, мітка гравця, що вже надіслано
-const LS_LEAGUE_DAYS = 'liftrush_league_days_v7'; // найкращий результат кожної зміни дня за два тижні
-const LS_PLAYED = 'liftrush_played_v7'; // хоч одну гру дограно: замість меню новачка відкрито повне
+// Ключі на _v8 з'явилися ввечері 26.12.2026, коли власник удруге попросив почати з нуля в усіх (див. dropOldSaves). Далі їх не перейменовуй
+const LS_TUT = 'liftrush_tut_v8';
+const LS_HINTS = 'liftrush_hints_v8'; // які підказки вже показано. Немає ключа - гравець навчився ще до них
+const LS_NICK = 'liftrush_nick_v8';
+const LS_LB = 'liftrush_lb_v8';
+const LS_CAREER_SAVE = 'liftrush_career_save_v8';
+const LS_CAREER_CHALLENGE_SAVE = 'liftrush_career_challenge_v8'; // кар'єра з виклику друга, окремо від власної
+const LS_OWN_HASH = 'liftrush_own_hash_v8'; // код останньої власної зміни, щоб не плутати його з викликом
+const LS_DAILY = 'liftrush_daily_v8'; // зміна дня: останній день, рекорд за нього, дні поспіль, лікарняний
+const LS_STATS = 'liftrush_stats_v8'; // що лічильник гравців сьогодні вже порахував на цьому телефоні
+const LS_ALBUM = 'liftrush_album_v8'; // альбом мешканців: чиї фото вже є й скільки разів кого возили
+const LS_BOOK = 'liftrush_book_v8'; // трудова книжка: найдальший день кар'єри, найкращі зірки за кожен тиждень, скільки разів її пройдено
+const LS_LEAGUE = 'liftrush_league_v8'; // ліга під'їзду: її код і назва, мітка гравця, що вже надіслано
+const LS_LEAGUE_DAYS = 'liftrush_league_days_v8'; // найкращий результат кожної зміни дня за два тижні
+const LS_PLAYED = 'liftrush_played_v8'; // хоч одну гру дограно: замість меню новачка відкрито повне
 const LS_MUTE = 'liftrush_mute_v6';
 const LS_MUSIC = 'liftrush_music_v6'; // '0' - гравець вимкнув лише музику
 
@@ -81,23 +81,27 @@ const SVG_ICONS = {
 function lsGet(k, fallback) { try { const v = localStorage.getItem(k); return v !== null ? v : fallback; } catch { return fallback; } }
 function lsSet(k, v) { try { localStorage.setItem(k, v); } catch {} }
 
-// Скидання 26.12.2026: рекорди, кар'єра, альбом, нікнейм, навчання й лічильник гравців у всіх починаються з нуля. Нові збереження лежать під
-// новими ключами, тому старі можна прибирати під час кожного запуску: нових це не зачепить. Навіть якщо стара версія гри
-// ще відкрита в іншій вкладці й запише щось під старим ключем, нова цього не прочитає. Налаштування звуку лишаються.
-const OLD_LS = {
-  tut: 'liftrush_tut_v6', hints: 'liftrush_hints_v6', nick: 'liftrush_nick_v6', lb: 'liftrush_lb_v6_s2', career: 'liftrush_career_save_v6',
-  challenge: 'liftrush_career_challenge_v6', ownHash: 'liftrush_own_hash_v6', daily: 'liftrush_daily_v6', album: 'liftrush_album_v1',
-  book: 'liftrush_book_v1', league: 'liftrush_league_v1', leagueDays: 'liftrush_league_days_v1', played: 'liftrush_played_v1', stats: 'liftrush_stats_v6', safe: 'liftrush_safe_v6'
-};
+// Скидання 26.12.2026 (двічі: 7.31.0 і 7.50.0): рекорди, кар'єра, альбом, нікнейм, навчання й лічильник гравців у всіх починаються з нуля.
+// Нові збереження лежать під новими ключами, тому старі можна прибирати під час кожного запуску: нових це не зачепить. Навіть якщо
+// стара версія гри ще відкрита в іншій вкладці й запише щось під старим ключем, нова цього не прочитає. Налаштування звуку лишаються.
+const OLD_LS = [
+  'liftrush_tut_v6', 'liftrush_hints_v6', 'liftrush_nick_v6', 'liftrush_lb_v6_s2', 'liftrush_career_save_v6', 'liftrush_career_challenge_v6', 'liftrush_own_hash_v6',
+  'liftrush_daily_v6', 'liftrush_album_v1', 'liftrush_book_v1', 'liftrush_league_v1', 'liftrush_league_days_v1', 'liftrush_played_v1', 'liftrush_stats_v6', 'liftrush_safe_v6',
+  'liftrush_tut_v7', 'liftrush_hints_v7', 'liftrush_nick_v7', 'liftrush_lb_v7', 'liftrush_career_save_v7', 'liftrush_career_challenge_v7', 'liftrush_own_hash_v7',
+  'liftrush_daily_v7', 'liftrush_album_v7', 'liftrush_book_v7', 'liftrush_league_v7', 'liftrush_league_days_v7', 'liftrush_played_v7', 'liftrush_stats_v7'
+];
 function dropOldSaves() {
-  const old = Object.fromEntries(Object.entries(OLD_LS).map(([name, key]) => [name, lsGet(key, '')]));
-  if (!Object.values(old).some(Boolean)) return;
+  const old = OLD_LS.map(key => [key, lsGet(key, '')]).filter(([, value]) => value);
+  if (!old.length) return;
   // Код власної старої гри міг лишитися в адресі сторінки. Без старих збережень гра прийняла б його за виклик друга
-  let seed = null;
-  try { seed = JSON.parse(old.career).seed; } catch {}
   const { hash, pathname, search } = window.location;
-  if (hash && (hash === old.ownHash || hash === `#career=${seed}`)) { try { history.replaceState(history.state, '', pathname + search); } catch {} }
-  for (const key of Object.values(OLD_LS)) { try { localStorage.removeItem(key); } catch {} }
+  const isOwn = old.some(([key, value]) => {
+    if (key.startsWith('liftrush_own_hash')) return value === hash;
+    if (!key.startsWith('liftrush_career_save')) return false;
+    try { return hash === `#career=${JSON.parse(value).seed}`; } catch { return false; }
+  });
+  if (hash && isOwn) { try { history.replaceState(history.state, '', pathname + search); } catch {} }
+  for (const key of OLD_LS) { try { localStorage.removeItem(key); } catch {} }
 }
 dropOldSaves();
 
