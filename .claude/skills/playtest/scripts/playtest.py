@@ -1326,7 +1326,7 @@ def main():
         t.check('Зміна дня: повторна гра лишає кращий рахунок і не додає день', page.evaluate('(d => d.best === 2000 && d.streak === 1)(loadDaily())'))
         page.evaluate('async () => { await lastEndSummary.ready; copyTextToClipboard = text => { window.__copied = text; }; }'); page.click('#btnShareChallenge')
         text = page.evaluate('window.__copied')
-        t.check('Зміна дня: у тексті для друга є дата й посилання', 'Зміна дня, 24 грудня' in text and '#s241226-' in text and '—' not in text, text)
+        t.check('Зміна дня: у тексті для друга є дата й посилання', 'Зміна дня, 24 грудня' in text and '#s241226-~' in text and '—' not in text, text)
         at(page, '2026-12-25T10:00:00Z')
         t.check('Зміна дня: вчорашній код після перезавантаження не вважається викликом', not page.is_visible('#seedChallengeBanner'))
         page.click('#btnStartDaily'); finish(page, 1000)
@@ -1885,18 +1885,18 @@ def main():
         page = new_page(); open_game(page, '#shift=ABCD&beat=100%:500')
         # Коротке посилання читається назад без втрат у кожному режимі, навіть із рідкісними літерами
         lost = page.evaluate('''() => { const lost = [], was = location.href;
-          for (const nick of ['Alex', 'Оля', "Мар'яна", 'Ґалаґан Їжак', 'х-_~ .!)', 'a~b', 'Ліфт😀', '100%', 'Щ'.repeat(16), '№1’ʼ']) for (const mode of ['shift', 'hardcore', 'career']) for (const score of [1, 10622, 999999]) {
+          for (const nick of ['Alex', 'Оля', "Мар'яна", 'Ґалаґан Їжак', 'х-_~ .!)', 'a~b', 'Ліфт😀', '100%', 'Щ'.repeat(16), '№1’ʼ', 'Дмитро']) for (const mode of ['shift', 'hardcore', 'career']) for (const score of [1, 10622, 999999]) {
             const hash = getShortHash({ mode, seed: 'LK5D', score, held: 172 }, nick); history.replaceState(null, '', hash); const got = JSON.stringify(parseUrlHash());
-            if (got !== JSON.stringify({ mode, seed: 'LK5D', duel: { nick, score, ...(mode === 'hardcore' && { held: 172 }) } }) || !/^#[\\w.~%!'()*-]+$/.test(hash)) lost.push(hash + ' ' + got); }
+            if (got !== JSON.stringify({ mode, seed: 'LK5D', duel: { nick, score, ...(mode === 'hardcore' && { held: 172 }) } }) || !/^#[\\w.~%!'()*-]+\\w$/.test(hash)) lost.push(hash + ' ' + got); }
           history.replaceState(null, '', was); return lost; }''')
         t.check('Коротке посилання зберігає режим, код зміни, рахунок, час і нікнейм', not lost, '; '.join(lost[:5]))
         bad = []
-        for hash_, want in (('#hLK5D-872.4s-~nrvP', 'Тебе викликає Оля: протримайся в хардкорі 2:52 і набери 10 622'), ('#sLK5D-41k-Alex', 'Тебе викликає Alex: побий 5240 у спринті'), ('#cLK5D-gwc-Alex', "Тебе викликає Alex: побий 21 900 у кар'єрі"),
-                            ('#sLK5D-41k-~%%%', 'Виклик друга: спринт із тими самими пасажирами'), ('#hLK5D-zzz.zzzz-%', 'Тебе викликає %: побий 46 655 у хардкорі')):
+        for hash_, want in (('#hLK5D-~nrvP-872.4s', 'Тебе викликає Оля: протримайся в хардкорі 2:52 і набери 10 622'), ('#sLK5D-Alex-41k', 'Тебе викликає Alex: побий 5240 у спринті'), ('#cLK5D-Alex-gwc&fbclid=a-b1', "Тебе викликає Alex: побий 21 900 у кар'єрі"),
+                            ('#sLK5D-~%%%-41k', 'Виклик друга: спринт із тими самими пасажирами'), ('#hLK5D-%-zzz.zzzz', 'Тебе викликає %: побий 46 655 у хардкорі'), ('#hLK5D-~nr', 'Виклик друга: хардкор із тими самими пасажирами'), ('#hLK5D-%7EnrvP-872.4s', 'Тебе викликає Оля: протримайся в хардкорі 2:52 і набери 10 622')):
             page = new_page(); open_game(page, hash_); text = page.inner_text('#seedChallengeText').replace('\u00a0', ' ')
             if text != want or page.errors: bad.append(f'{hash_}: {text} {page.errors}')
             page.context.close()
-        page = new_page(); open_game(page, '#hLK5D-872.4s-~nrvP'); page.click('#btnStartShift'); got = page.evaluate('[state.mode, state.seed, { nick: state.duel.nick, score: state.duel.score, held: state.duel.held }]')
+        page = new_page(); open_game(page, '#hLK5D-~nrvP-872.4s'); page.click('#btnStartShift'); got = page.evaluate('[state.mode, state.seed, { nick: state.duel.nick, score: state.duel.score, held: state.duel.held }]')
         if got != ['hardcore', 'LK5D', {'nick': 'Оля', 'score': 10622, 'held': 172}]: bad.append(str(got))
         page.reload(wait_until='load')
         if 'Оля' not in page.inner_text('#seedChallengeText'): bad.append('після перезавантаження виклик зник')
@@ -1937,7 +1937,7 @@ def main():
         page.click('#btnShareChallenge')  # одразу, доки картинка ще малюється
         page.wait_for_function('window.__copied', polling=100)
         text = page.evaluate('window.__copied')
-        t.check('Текст виклику містить код зміни й рахунок', re.fullmatch(r'Спринт: 1234 очки за 3 хвилини\nМожеш краще\?\nhttp\S+#s[A-Z0-9]{4,6}-ya-~\S+', text), text)
+        t.check('Текст виклику містить код зміни й рахунок', re.fullmatch(r'Спринт: 1234 очки за 3 хвилини\nМожеш краще\?\nhttp\S+#s[A-Z0-9]{4,6}-~[\w-]+-ya', text), text)
         t.check('У тексті виклику немає довгого тире', '—' not in text)
         t.check('Жодної помилки в консолі за сесію', not page.errors, '; '.join(page.errors))
 
@@ -2000,10 +2000,11 @@ def main():
           set('canShare', data => data.files.length === 1); shareChallenge(); await new Promise(r => setTimeout(r));
           set('canShare', () => false); shareChallenge(); await new Promise(r => setTimeout(r));
           set('canShare', undefined); shareChallenge(); await new Promise(r => setTimeout(r));
+          set('canShare', () => true); set('share', () => Promise.reject(new DOMException('', 'NotAllowedError'))); copyTextToClipboard = text => { out.push(text.startsWith('Можеш краще?') ? 'заклик' : 'результат'); return true; }; shareChallenge(); await new Promise(r => setTimeout(r));
           copyTextToClipboard = copy; return out.join(' / ');
         }""")
         t.check('Картинка йде друзям разом із викликом, а де не можна - лише текст',
-                shared == 'дочекалися картинки / image/jpeg 1080x1350 / легка / копія / картинка з посиланням, лише заклик / без картинки з посиланням, з результатом / без картинки з посиланням, з результатом', shared)
+                shared == 'дочекалися картинки / image/jpeg 1080x1350 / легка / копія / картинка з посиланням, лише заклик / без картинки з посиланням, з результатом / без картинки з посиланням, з результатом / заклик / результат', shared)
         page.wait_for_function('() => !document.getElementById("gameOverModal").style.pointerEvents', polling=100)  # щойно відкритий звіт мить не приймає дотиків
         t.check('Після таблиці лідерів знову видно звіт', page.evaluate(on_top, 'gameOverModal'))
         page.evaluate('() => { startGame("shift"); lsSet(LS_LB, "[null]"); LeaderboardService.submit = async () => false; endGame(); }')
@@ -2247,7 +2248,7 @@ def main():
         t.check('Хардкор: про останню скаргу рядок угорі попереджає навіть під час новини про капость, а час на екрані росте', last == ['Ще скарга - і кінець!', 'кожен довезений +1 с', False, '1:05', True] and page.is_visible('#gameOverModal'), str(last))
         t.check('Звіт і картинка хардкору кажуть, скільки очок і скільки протримано', all(w in drawn for w in ['очок, протримано 1:05', 'Новий рекорд!', 'B', 'Година пік: ліфтер']) and any(w.startswith('Хардкор • ') for w in drawn)
                 and page.evaluate('endHeld.textContent') == 'Протримано 1:05. ' and page.inner_text('#endGoal') == 'До рангу A забракло 3500 очок', str([drawn, page.inner_text('#endGoal')]))
-        t.check('Виклик із хардкору веде в хардкор і хвалиться часом', text.startswith('Хардкор: 2500 очок, протримано 1:05\nМожеш краще?\nhttp') and '#hABCD-1xg.1t-~' in text and '—' not in text, text)
+        t.check('Виклик із хардкору веде в хардкор і хвалиться часом', text.startswith('Хардкор: 2500 очок, протримано 1:05\nМожеш краще?\nhttp') and re.search(r'#hABCD-~[\w-]+-1xg\.1t$', text) and '—' not in text, text)
         page.wait_for_function('() => !document.getElementById("gameOverModal").style.pointerEvents', polling=100)
         page.click('#btnReplaySameSeed'); again = page.evaluate('[state.mode, state.seed, state.shafts.map(s => s.brandId).join(), state.lost]'); page.evaluate("() => { state.lastLost = { arch: 'vip', fromFloor: 2 }; endGame(); }")
         page.wait_for_function('() => !document.getElementById("gameOverModal").style.pointerEvents', polling=100); page.click('#btnPlayNewSeed')

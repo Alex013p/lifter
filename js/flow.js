@@ -444,7 +444,6 @@ function endGame() {
     heldTime, held: Math.floor(state.timeElapsed),
     mischiefs: state.mischiefs.map(m => m.id),
     lastLost: state.lastLost,
-    streak: daily ? daily.streak : 0,
     nick: playerNickname,
     lost: state.lost,
     date: getDailyDate(state.dailyDay || getDailyDay()),
@@ -586,14 +585,16 @@ function updateLbTabStyles() {
   document.getElementById('lbRule').textContent = LB_RULES[currentLbTab];
 }
 
-// Коротке посилання: літера режиму, код зміни, рахунок і час хардкору в системі з основою 36, нікнейм.
-// Наприклад, #hLK5D-86a.4s-Alex. Довгі посилання старих версій parseUrlHash теж розуміє
+// Коротке посилання: літера режиму, код зміни, нікнейм, рахунок і час хардкору в системі з основою 36.
+// Наприклад, #hLK5D-Alex-872.4s. Рахунок останній, бо розділовий знак у кінці месенджери від посилання відрізають. Довгі посилання старих версій parseUrlHash теж розуміє
 const LINK_MODES = { s: 'shift', h: 'hardcore', c: 'career' };
 function getShortHash({ mode, seed, score, held }, nick) {
-  return `#${mode[0]}${seed}-${score.toString(36)}${mode === 'hardcore' ? `.${held.toString(36)}` : ''}-${packNick(nick)}`;
+  return `#${mode[0]}${seed}-${packNick(nick)}-${score.toString(36)}${mode === 'hardcore' ? `.${held.toString(36)}` : ''}`;
 }
 function parseShortHash(raw) {
-  const [, letter, seed, score, held, nick] = /^([shc])([A-Z0-9]{1,6})-([0-9a-z]{1,6})(?:\.([0-9a-z]{1,4}))?-(.+)$/i.exec(raw) || [];
+  const text = raw.split('&')[0]; // далі - те, що дописують до посилань соцмережі
+  // Обрізане посилання без рахунку все одно веде в ту саму зміну
+  const [, letter, seed, nick = '', score, held] = /^([shc])([A-Z0-9]{1,6})-(.+)-([0-9a-z]{1,6})(?:\.([0-9a-z]{1,4}))?$/i.exec(text) || /^([shc])([A-Z0-9]{1,6})-/i.exec(text) || [];
   return letter ? { mode: LINK_MODES[letter.toLowerCase()], seed, score: parseInt(score, 36), held: parseInt(held, 36), nick: unpackNick(nick) } : null;
 }
 
@@ -606,7 +607,8 @@ function packNick(nick) {
   if (bytes.includes(-1)) return encodeURIComponent(nick).replace(/~/g, '%7E');
   return `~${btoa(String.fromCharCode(...bytes)).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '')}`;
 }
-function unpackNick(text) {
+function unpackNick(packed) {
+  const text = packed.replace(/^%7E(?=[\w-]+$)/i, '~'); // хтось дорогою закодував саму позначку
   if (text[0] !== '~') return safeDecode(text);
   try { return [...atob(text.slice(1).replace(/-/g, '+').replace(/_/g, '/'))].map(ch => NICK_LETTERS[ch.charCodeAt(0)] || '').join(''); } catch { return ''; }
 }
@@ -624,7 +626,7 @@ async function shareChallenge() {
   if (!s) return;
   if (!s.picture) await Promise.race([s.ready, new Promise(done => setTimeout(done, PICTURE_WAIT_MS))]);
   const withPicture = canSharePicture(s.picture);
-  shareText(buildChallengeText(s, withPicture), 'Виклик скопійовано! Тепер надішли його другу.', withPicture ? s.picture : null);
+  shareText(buildChallengeText(s), 'Виклик скопійовано! Тепер надішли його другу.', withPicture && { files: [s.picture], text: buildChallengeText(s, true) });
 }
 
 // Щойно відкрите вікно мить не приймає дотиків: вони призначені тому, що було на цьому місці раніше.
