@@ -30,9 +30,9 @@
   </style>
   <link rel="preload" href="fonts/golos-cyrillic.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="preload" href="fonts/golos-latin.woff2" as="font" type="font/woff2" crossorigin>
-  <link rel="stylesheet" href="css/style.css?v=7.39.0">
-  <link rel="stylesheet" href="css/tailwind.css?v=7.39.0">
-  <link rel="stylesheet" href="css/panel.css?v=7.39.0">
+  <link rel="stylesheet" href="css/style.css?v=7.41.0">
+  <link rel="stylesheet" href="css/tailwind.css?v=7.41.0">
+  <link rel="stylesheet" href="css/panel.css?v=7.41.0">
 </head>
 <body class="in-menu is-loading flex flex-col h-[100dvh] w-screen overflow-hidden select-none">
 
@@ -177,14 +177,7 @@
       <!-- Трейлер бачить і новачок: відео для нього найпотрібніше. Кадр і тривалість підставляє js/trailer.js -->
       <button id="btnTrailer" class="photo-card menu-trailer" aria-label="Дивитися трейлер">
         <span id="trailerPoster" class="trailer-poster"><i class="trailer-play" aria-hidden="true"></i></span>
-        <span class="album-name">Трейлер</span>
-        <span id="trailerTime" class="menu-card-note"></span>
-      </button>
-      <button id="btnStartAlbum" class="photo-card menu-album">
-        <span id="albumBtnPhoto"></span>
-        <span class="album-name">Альбом</span>
-        <span id="albumBtnCount" class="menu-card-note"></span>
-        <span id="albumBtnNew" class="album-new hidden">Нове!</span>
+        <span class="trailer-name">Трейлер <span id="trailerTime"></span></span>
       </button>
       <button id="btnStartLeague" class="metal league-plate">
         <svg class="w-6 h-6 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>
@@ -237,6 +230,13 @@
       <div id="modeLines" class="mode-lines"></div>
       <!-- Трудова книжка: посада й найкращі зірки за всі кар'єри (js/career.js) -->
       <div id="modeBook" class="hidden book"></div>
+      <!-- Альбом збирають у кар'єрі, тому вхід до нього лише тут, навіть коли незавершеної кар'єри немає (js/album.js) -->
+      <button id="btnStartAlbum" class="hidden mode-album">
+        <span id="albumBtnPhoto"></span>
+        <span class="mode-album-text"><b>Альбом мешканців</b><span id="albumBtnCount"></span></span>
+        <span id="albumBtnNew" class="mode-album-new hidden">Нове!</span>
+        <span class="end-album-go" aria-hidden="true">›</span>
+      </button>
       <button id="btnModeGo" class="key key-main key-big w-full"></button>
       <button id="btnResetCareerSave" class="hidden link"></button>
     </div>
@@ -400,35 +400,35 @@
     <button onclick="location.reload()">Спробувати ще раз</button>
   </div>
 
-  <script src="js/config.js?v=7.39.0"></script>
-  <script src="js/timeline.js?v=7.39.0"></script>
-  <script src="js/audio.js?v=7.39.0"></script>
-  <script src="js/music.js?v=7.39.0"></script>
-  <script src="js/leaderboard.js?v=7.39.0"></script>
-  <script src="js/save.js?v=7.39.0"></script>
-  <script src="js/daily.js?v=7.39.0"></script>
-  <script src="js/league.js?v=7.39.0"></script>
-  <script src="js/album.js?v=7.39.0"></script>
-  <script src="js/career.js?v=7.39.0"></script>
-  <script src="js/stats.js?v=7.39.0"></script>
-  <script src="js/state.js?v=7.39.0"></script>
-  <script src="js/cards.js?v=7.39.0"></script>
-  <script src="js/hardcore.js?v=7.39.0"></script>
-  <script src="js/engine.js?v=7.39.0"></script>
-  <script src="js/newyear.js?v=7.39.0"></script>
-  <script src="js/scene.js?v=7.39.0"></script>
-  <script src="js/actors.js?v=7.39.0"></script>
-  <script src="js/render.js?v=7.39.0"></script>
-  <script src="js/input.js?v=7.39.0"></script>
-  <script src="js/hud.js?v=7.39.0"></script>
-  <script src="js/liftbar.js?v=7.39.0"></script>
-  <script src="js/shop.js?v=7.39.0"></script>
-  <script src="js/tutorial.js?v=7.39.0"></script>
-  <script src="js/protocol.js?v=7.39.0"></script>
-  <script src="js/flow.js?v=7.39.0"></script>
-  <script src="js/modes.js?v=7.39.0"></script>
-  <script src="js/trailer.js?v=7.39.0"></script>
-  <script src="js/back.js?v=7.39.0"></script>
-  <script src="js/main.js?v=7.39.0"></script>
+  <script src="js/config.js?v=7.41.0"></script>
+  <script src="js/timeline.js?v=7.41.0"></script>
+  <script src="js/audio.js?v=7.41.0"></script>
+  <script src="js/music.js?v=7.41.0"></script>
+  <script src="js/leaderboard.js?v=7.41.0"></script>
+  <script src="js/save.js?v=7.41.0"></script>
+  <script src="js/daily.js?v=7.41.0"></script>
+  <script src="js/league.js?v=7.41.0"></script>
+  <script src="js/album.js?v=7.41.0"></script>
+  <script src="js/career.js?v=7.41.0"></script>
+  <script src="js/stats.js?v=7.41.0"></script>
+  <script src="js/state.js?v=7.41.0"></script>
+  <script src="js/cards.js?v=7.41.0"></script>
+  <script src="js/hardcore.js?v=7.41.0"></script>
+  <script src="js/engine.js?v=7.41.0"></script>
+  <script src="js/newyear.js?v=7.41.0"></script>
+  <script src="js/scene.js?v=7.41.0"></script>
+  <script src="js/actors.js?v=7.41.0"></script>
+  <script src="js/render.js?v=7.41.0"></script>
+  <script src="js/input.js?v=7.41.0"></script>
+  <script src="js/hud.js?v=7.41.0"></script>
+  <script src="js/liftbar.js?v=7.41.0"></script>
+  <script src="js/shop.js?v=7.41.0"></script>
+  <script src="js/tutorial.js?v=7.41.0"></script>
+  <script src="js/protocol.js?v=7.41.0"></script>
+  <script src="js/flow.js?v=7.41.0"></script>
+  <script src="js/modes.js?v=7.41.0"></script>
+  <script src="js/trailer.js?v=7.41.0"></script>
+  <script src="js/back.js?v=7.41.0"></script>
+  <script src="js/main.js?v=7.41.0"></script>
 </body>
 </html>

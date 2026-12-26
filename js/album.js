@@ -224,13 +224,13 @@ function openResident(i) {
 }
 function closeResident() { document.getElementById('residentView').classList.add('hidden'); }
 
-// Меню: скільки зібрано й чи є нові картки
+// Вікно кар'єри: скільки зібрано й чи є нові картки
 function refreshAlbumButton() {
   const album = loadAlbum(), { have, total } = getAlbumCount(album);
-  // На стіні меню висить останнє зібране фото, а доки їх немає - силует першого сусіда
+  // На кнопці - останнє зібране фото, а доки їх немає - силует першого сусіда
   const last = RESIDENTS.find(r => r.id === album.photos.filter(id => RESIDENTS.some(q => q.id === id)).pop());
   document.getElementById('albumBtnPhoto').innerHTML = residentPhoto(last || RESIDENTS[0], RESIDENTS.indexOf(last || RESIDENTS[0]), !last);
-  document.getElementById('albumBtnCount').textContent = `${have} із ${total}`;
+  document.getElementById('albumBtnCount').textContent = have ? `${have} із ${total} фото` : 'Збирай фото сусідів';
   document.getElementById('albumBtnNew').classList.toggle('hidden', !hasNewResidents());
 }
 
