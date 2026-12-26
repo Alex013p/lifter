@@ -71,7 +71,7 @@ function renderCard(id) {
   const short = Math.max(0, price - state.coins);
   const { id: kind, label } = card.group;
   return `
-    <button data-day-card="${id}" ${short ? 'disabled' : ''} class="paper day-card">
+    <button data-day-card="${id}" ${short ? 'disabled' : ''} class="day-card">
       <div class="flex items-center justify-between gap-2">
         <span class="day-card-kind kind-${kind}">${label}</span>
         ${price ? `<span class="day-card-price">${short ? `бракує ${short}` : price} ₴</span>` : ''}
@@ -88,7 +88,7 @@ function showCardPicker(finished) {
   const guest = getCareerGuest(`${state.mode}-${state.seed}`, state.day);
   if (guest) loadRareLook(guest.arch); // доки гравець вибирає картку, картинки встигнуть завантажитися
   cardsShownAt = performance.now();
-  document.getElementById('cardsTitle').textContent = `ДЕНЬ ${state.day}: ЯКИМ ВІН БУДЕ?`;
+  document.getElementById('cardsTitle').textContent = `День ${state.day}: яким він буде?`;
   // Про важку частину кар'єри кажемо перед першим її днем і щоразу, коли гравець повертається в неї після перерви
   const late = getLateDays(state.day);
   document.getElementById('cardsInfo').textContent = finished

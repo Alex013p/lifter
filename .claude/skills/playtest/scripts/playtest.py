@@ -1400,6 +1400,12 @@ def main():
         page.reload(wait_until='load'); page.click('#btnStartCareer')
         page.evaluate('() => { state.hearts = 1; handleLostPassenger(0, 0); }')
         t.check('Старе збереження відкривається, а невідоме число втрачених - це риска', page.inner_text('#endLost') == '-', page.inner_text('#endLost'))
+        # Картинки для звіту вантажаться на вимогу: ні зависла мережа, ні помилка не мають забрати файл у «Поділитися»
+        for how, route in (('зависли', lambda q: None), ('недоступні', lambda q: q.abort())):
+            slow = new_page(); open_game(slow); slow.route(re.compile(r'/img/look/(report-lift|[a-z]+-photo)[.]webp'), route); slow.click('#btnStartShift')
+            got = slow.evaluate("async () => { endGame(); await Promise.race([lastEndSummary.ready, new Promise(r => setTimeout(r, 4000))]); return Boolean(lastEndSummary.picture); }")
+            t.check(f'«Протокол зміни» складається, навіть коли картинки {how}', got and not slow.errors, '; '.join(slow.errors))
+            slow.context.close()
         # Сітка на картинці: що сталося, те й видно, і вона переживає перезавантаження кар'єри
         grid = "getTrackGrid().map(r => r.label + r.cells.map(v => v ?? '.').join('')).join(' ')"
         page = new_page(); open_game(page)
@@ -1685,6 +1691,7 @@ def main():
         t.check('Звіт власної кар’єри має одну кнопку, щоб почати знову', own == ['Поділитися з друзями', "Почати кар'єру знову", 'Лідери', 'Меню'] and again and other[1:3] == ['↺ Переграти', "Моя кар'єра"] and sprint[1:3] == ['↺ Переграти', 'Нова зміна'], str([own, again, other, sprint]))
 
         # --- Кнопки під шахтами: один дотик міняє ліфт, гра йде далі, випадкових купівель немає
+        for old in list(browser.contexts): old.close()  # три десятки відкритих меню з анімацією гальмують браузер, а далі важать паузи між дотиками
         spot_of = '''i => { const r = document.querySelector(`[data-buy-next="${i}"]`).getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2]; }'''
         page = new_page(); open_game(page); page.click('#btnStartShift')
         brands = 'state.shafts.map(s => s.brandId).join()'
