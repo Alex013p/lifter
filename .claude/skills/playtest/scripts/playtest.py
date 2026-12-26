@@ -142,7 +142,7 @@ def main():
                     page.evaluate('() => { windowTapAt = -Infinity; }'); tap_button('#btnModeGo')
                     page.wait_for_timeout(50)  # нова адреса сторінки доходить до гри трохи згодом
             page.click = click
-            known = ('hasPlayed = true; ' if not newcomer else '') + (f"if (!hasNickname()) {{ nicknameInput.value = playerNickname = '{nick}'; Object.assign(NickService.load(), {{ back: playerNickname, mine: {{ [getNickKey(playerNickname)]: 1 }} }}); }} " if nick else '')
+            known = ('hasPlayed = true; ' if not newcomer else '') + (f"if (!hasNickname()) {{ nicknameInput.value = playerNickname = '{nick}'; Object.assign(NickService.load(), {{ back: playerNickname, mine: {{ [getNickKey(playerNickname)]: 1 }} }}); NickService.save(); }} " if nick else '')
             if known: page.add_init_script("addEventListener('DOMContentLoaded', () => { if (window.refreshMenu) { " + known + "refreshMenu(); } })")
             return page
 
@@ -2106,20 +2106,20 @@ def main():
                 and 'Аня' in own and 'Олександр' not in own and not offline.errors, own)
         if shots: offline.screenshot(path=str(shots / '6-leaderboard-offline.png'))
         offline.unroute('https://lifter.test/**'); offline.route('https://lifter.test/**', fake_firebase)
-        before = len(cloud['shift'])
+        rows = lambda: [r['score'] for r in cloud['shift'].values() if r['score']]; before = len(rows())  # без записів, які займають нікнейми
         for _ in range(2): back = board(offline)
         t.check("Спільний рейтинг: результат без інтернету надсилається, щойно є зв'язок, і лише раз",
-                len(cloud['shift']) == before + 1 and list(cloud['shift'].values())[-1]['score'] == 900 and 'недоступний' not in back, str(cloud['shift']))
+                len(rows()) == before + 1 and rows()[-1] == 900 and 'недоступний' not in back, str(cloud['shift']))
         # Гравець уже грав цю зміну до запуску рейтингу й тепер зіграв гірше
         old = cloud_page(fake_firebase)
         old.evaluate('''async () => { const rec = { nickname: 'Богдан', mode: 'shift', seed: 'CD45', bestLift: 'KONE DX', delivered: 40, cleanTrips: 10, day: 1 };
           lsSet(LS_LB, JSON.stringify([{ ...rec, score: 2000, ts: 1 }]));
           for (const score of [700, 800]) await LeaderboardService.submit({ ...rec, score }); await LeaderboardService.pendingSubmit; }''')
         t.check('Спільний рейтинг: найкращий результат, зіграний до запуску, теж потрапляє в хмару',
-                [r['score'] for r in cloud['shift'].values() if r['nickname'] == 'Богдан'] == [2000], str(cloud['shift']))
+                [r['score'] for r in cloud['shift'].values() if r['nickname'] == 'Богдан' and r['score']] == [2000], str(cloud['shift']))
 
         # --- Скидання 26.12.2026: усі починають з нуля, рівно один раз
-        t.check('Спільний рейтинг: нові записи мають позначку й проходять правила бази', all(re.fullmatch(r'_-[0-9A-Za-z]{18}', i) for i in cloud['shift']), str(list(cloud['shift'])))
+        t.check('Спільний рейтинг: нові записи мають позначку й проходять правила бази', all(re.fullmatch(r'_-[0-9A-Za-z]{18}', i) for i, r in cloud['shift'].items() if r['score']), str(list(cloud['shift'])))
         old_rec = {'nickname': 'Давній', 'mode': 'shift', 'seed': 'AB23', 'score': 5000, 'bestLift': 'KONE DX', 'delivered': 90, 'cleanTrips': 10, 'day': 1, 'ts': 1}
         aside, cloud['shift'] = cloud['shift'], {'-P9hWtcoJKONN_E-En3x': old_rec, 'H0050000123456789abc': {**old_rec, 'seed': 'HAB23', 'score': 0}, 'X005000_0123456789ab': {**old_rec, 'seed': 'XAB23', 'score': 0, 'bestLift': '1:47'}, '_2CrY2ZpUdBnNZ7CYEyB': old_rec, '_-0123456789abcdefgh': {**old_rec, 'nickname': 'Новенька', 'score': 700}}
         tables = [board(cloud_page(fake_firebase))]; hard = cloud_page(fake_firebase)
@@ -2448,22 +2448,31 @@ def main():
         alone.reload(wait_until='load'); got += [ask_nick(alone, 'Ігор другий')]; alone.evaluate('async () => { await LeaderboardService.flushPending(); }')
         got += [[r['nickname'] for r in nick_db.values() if r['score'] == 1500], alone.evaluate("getOwnBest('shift', 'Ігор другий')")]
         t.check("Без зв'язку нікнейм приймається, а чужий потім просять змінити, і результат не губиться", got == ['Ігор', 0, 'Нікнейм «Ігор» уже зайнято, впиши інший', True, 'Ігор другий', ['Ігор другий'], 1500], str(got))
+        # Нікнейм змінили двічі без зв'язку: результат під чужим іде нинішньому, вільний лишається за гравцем
+        roman = nick_page(); ask_nick(roman, 'Роман'); roman.evaluate('() => { hasPlayed = true; refreshMenu(); }'); switch(roman, dead); got = []
+        for name, points in (('Ігор', 1700), ('Соня', 1600)):
+            change_nick(roman, name); roman.evaluate("async points => { startGame('shift', { seed: 'AB' + points }); Object.assign(state, { score: points, delivered: 40 }); endGame(); await LeaderboardService.pendingSubmit; returnToMenu(); }", points)
+        change_nick(roman, 'Роман'); switch(roman, nick_cloud); roman.evaluate('async () => { await LeaderboardService.flushPending(); await LeaderboardService.flushPending(); }')
+        got = [sorted((r['score'], r['nickname']) for r in nick_db.values() if r['score'] in (1600, 1700)), change_nick(roman, 'Соня')[0]]
+        t.check("Результат, зіграний без зв'язку під чужим нікнеймом, чужим не стає", got == [[(1600, 'Соня'), (1700, 'Роман')], 'Соня'], str(got))
+        roman.evaluate("() => { nicknameInput.focus(); nicknameInput.value = 'Ігор'; takeNickname(); nicknameInput.value = 'Орися'; }"); roman.wait_for_timeout(500)
+        t.check('Відповідь «зайнято» не чіпає поле, у якому саме пишуть', roman.evaluate('[nicknameInput.value, playerNickname]') == ['Орися', 'Соня'])
         # База мовчить: двері відчиняються за 4 секунди, другий дотик нічого не псує
         held = []; mute = nick_page(lambda r: held.append(r)); mute.fill('#nickAskInput', 'Тиша'); mute.click('#btnNickGo'); busy = mute.evaluate("[btnNickGo.disabled, btnNickGo.textContent.trim()]"); mute.evaluate('() => { answerNickname(); }')
         mute.wait_for_function("!startModal.classList.contains('no-nick')", timeout=7000, polling=50)
         t.check('База мовчить, а перший екран не зависає', busy == [True, 'Перевіряю нікнейм...'] and mute.evaluate('playerNickname') == 'Тиша', str(busy))
         for r in held: r.abort()
         rows = anna.evaluate("async () => (await LeaderboardService.fetchRecords('shift')).map(r => r.nickname)"); hard = anna.evaluate("async () => (await LeaderboardService.fetchRecords('hardcore')).map(r => r.nickname).join()")
-        t.check('Записи про нікнейми в таблиці не потрапляють і мають id за правилами бази', sorted(rows) == sorted(['Давня', 'Ігор другий']) and hard == 'Хардкорна' and all(re.fullmatch(r'[-\w]{20}', i, re.A) for i in nick_db), str([rows, hard, list(nick_db)]))
+        t.check('Записи про нікнейми в таблиці не потрапляють і мають id за правилами бази', sorted(rows) == sorted(['Давня', 'Ігор другий', 'Роман', 'Соня']) and hard == 'Хардкорна' and all(re.fullmatch(r'[-\w]{20}', i, re.A) for i in nick_db), str([rows, hard, list(nick_db)]))
         bad = []
         for w, h in ((320, 568), (360, 640), (390, 664), (844, 390)):
             page = nick_page(viewport={'width': w, 'height': h}); page.evaluate('document.fonts.ready'); wide = 'Щ' * 16
             page.evaluate('nick => { document.getElementById("nickAskInput").value = nick; nicknameError.textContent = `${getTakenText(nick)}, впиши інший`; showNicknameError(true); showNickCheck(true); }', wide)
             bad += page.evaluate("""() => [nicknameError, btnNickGo, nickGoText].filter(el => { const r = el.getBoundingClientRect(), box = nickAsk.getBoundingClientRect(); return !r.width || r.left < box.left || r.right > box.right || el.scrollWidth > el.clientWidth + 1 && el !== nickGoText || r.bottom > innerHeight; }).map(el => `${innerWidth}: ${el.id}`)""")
             page.context.close()
-        errors = [e for page in (anna, bohdan, fresh, owner, *pair, alone, mute) for e in page.errors]
+        errors = [e for page in (anna, bohdan, fresh, owner, *pair, alone, roman, mute) for e in page.errors]
         t.check('Попередження про зайнятий нікнейм уміщується на всіх екранах', not bad and not errors, ', '.join(bad + errors))
-        for page in (anna, bohdan, fresh, owner, *pair, alone, mute): page.context.close()
+        for page in (anna, bohdan, fresh, owner, *pair, alone, roman, mute): page.context.close()
 
         # --- Хто грав під готовим нікнеймом, вписав свій: рекорд і місце в рейтингу переходять на нове ім'я
         fresh = cloud_page(fake_firebase)
@@ -2474,8 +2483,8 @@ def main():
         led = fresh.evaluate('getMenuLedLines().join()'); fresh.evaluate('async () => { await LeaderboardService.pendingSubmit; }')
         texts = [board(fresh), board(cloud_page(fake_firebase))]
         t.check('Рекорд новачка переходить на вписаний нікнейм, у меню й у таблиці', 'Рекорд спринту 3000' in led and all(x.count('Соломія') == 1 and 'Диспетчер' not in x for x in texts), str([led, texts]))
-        sent = len(cloud['shift']); fresh.evaluate("async () => { closeLeaderboard(); setNickname('Соломія'); setNickname('Інше ім’я'); await LeaderboardService.pendingSubmit; }")
-        t.check('Перенесений рекорд надсилається раз, а зміна власного нікнейма чужих рекордів не забирає', len(cloud['shift']) == sent and fresh.evaluate("getOwnBest('shift', 'Соломія') === 3000 && getOwnBest('shift', 'Інше ім’я') === null"))
+        real = lambda: sum(r['score'] > 0 for r in cloud['shift'].values()); sent = real(); fresh.evaluate("async () => { closeLeaderboard(); setNickname('Соломія'); setNickname('Інше ім’я'); await LeaderboardService.pendingSubmit; }")
+        t.check('Перенесений рекорд надсилається раз, а зміна власного нікнейма чужих рекордів не забирає', real() == sent and fresh.evaluate("getOwnBest('shift', 'Соломія') === 3000 && getOwnBest('shift', 'Інше ім’я') === null"))
         moved = fresh.evaluate('''() => { LeaderboardService.isCloud = false; const rec = { mode: 'shift', seed: 'AB23', bestLift: 'KONE DX', delivered: 40, cleanTrips: 1, day: 1 };
           lsSet(LS_LB, JSON.stringify([{ ...rec, nickname: 'Диспетчер 1111', score: 900, ts: 1 }, { ...rec, nickname: 'Оля', score: 700, ts: 2 }, { ...rec, nickname: 'Диспетчер 1111', seed: 'CD45', score: 50, ts: 3 }]));
           LeaderboardService.claimReadyRecords('Диспетчер 2222'); const before = getOwnBest('shift', 'Оля'); LeaderboardService.claimReadyRecords('Оля');

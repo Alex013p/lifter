@@ -162,10 +162,16 @@ const LeaderboardService = {
     return this.pendingSubmit;
   },
   async sendPending() {
-    if (this.getLocal().some(r => r.pending) && await NickService.confirm() === 'offline') return; // чужий нікнейм у таблицю не потрапляє
-    const lost = getNickKey(NickService.load().lost);
+    if (this.getLocal().some(r => r.pending)) await NickService.confirm();
     // Найкращі першими: за найкращим таблиця впізнає гравця, який змінив готовий нікнейм
-    for (const rec of this.getLocal().filter(r => r.pending && (!lost || getNickKey(r.nickname) !== lost)).sort((a, b) => b.score - a.score).slice(0, LB_SEND_LIMIT)) {
+    for (const rec of this.getLocal().filter(r => r.pending).sort((a, b) => b.score - a.score).slice(0, LB_SEND_LIMIT)) {
+      // Чужий нікнейм у таблицю не потрапляє, навіть якщо гравець уже встиг його змінити: такий результат переходить на нинішній
+      const answer = isReadyNickname(rec.nickname) ? 'mine' : await NickService.check(rec.nickname);
+      if (answer === 'offline') return;
+      if (answer === 'taken') {
+        if (hasNickname() && await NickService.confirm() === 'mine') this.claimReadyRecords(playerNickname, rec.nickname);
+        continue;
+      }
       const { nickname, mode, seed, score, bestLift, day } = rec, isHardcore = mode === 'hardcore', branch = isHardcore ? 'shift' : mode;
       // За довгий хардкор довозять і понад 200 людей: зайвих у базу не пишемо, а рейсів має бути не більше, ніж людей на них
       const delivered = isHardcore ? Math.min(SHIFT_MAX_DELIVERED, rec.delivered) : rec.delivered, cleanTrips = Math.min(rec.cleanTrips, Math.floor(delivered / 3));

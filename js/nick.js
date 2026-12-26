@@ -28,6 +28,7 @@ function hashNick(key) {
 }
 
 const NickService = {
+  canSave: true, // чи працює пам'ять браузера
   checks: new Map(), // перевірки, що тривають: одну й ту саму двічі не починаємо
   book: null,
   // Що пам'ятає телефон: своя мітка, власні нікнейми (1 - зайнято в базі, 0 - ще ні), останній підтверджений
@@ -37,7 +38,8 @@ const NickService = {
     let saved = null;
     try { saved = JSON.parse(lsGet(LS_NICK_OWN, 'null')); } catch {}
     if (saved && typeof saved === 'object' && typeof saved.tag === 'string' && saved.mine && typeof saved.mine === 'object') {
-      this.book = { back: '', lost: '', ...saved };
+      this.book = { tag: saved.tag, mine: saved.mine, back: String(saved.back || ''), lost: String(saved.lost || '') };
+      this.save();
     } else {
       // Хто грав до 7.52.0, лишається зі своїм нікнеймом і з тими, під якими вже має результати
       this.book = { tag: Array.from({ length: 12 }, () => ID_CHARS[Math.floor(Math.random() * ID_CHARS.length)]).join(''), mine: {}, back: '', lost: '' };
@@ -47,8 +49,13 @@ const NickService = {
     }
     return this.book;
   },
-  save() { lsSet(LS_NICK_OWN, JSON.stringify(this.book)); },
-  isMine(nick) { return !LeaderboardService.isCloud || Object.hasOwn(this.load().mine, getNickKey(nick)); },
+  save() {
+    const text = JSON.stringify(this.book);
+    lsSet(LS_NICK_OWN, text);
+    this.canSave = lsGet(LS_NICK_OWN, '') === text;
+  },
+  has(key) { return Object.prototype.hasOwnProperty.call(this.load().mine, key); },
+  isMine(nick) { return !LeaderboardService.isCloud || this.has(getNickKey(nick)); },
   getUrl(nick) { return `${LeaderboardService.baseUrl()}/scores/shift/${NICK_MARK}${hashNick(getNickKey(nick))}.json`; },
   // Хто зайняв нікнейм: 'mine', 'taken' або '', якщо ніхто
   async readHolder(nick) {
@@ -65,21 +72,22 @@ const NickService = {
     if (holder) return holder;
     if (boards.some(board => board && board.some(r => getNickKey(r.nickname) === getNickKey(nick)))) return 'taken';
     if (boards.includes(null)) return 'offline';
+    if (!this.canSave) return 'mine'; // після оновлення сторінки телефон не впізнав би своєї мітки, тому не займаємо
     const res = await fetchWithTimeout(this.getUrl(nick), {
       method: 'PUT',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ nickname: nick.slice(0, 16), mode: 'shift', seed: NICK_MARK[0], score: 0, bestLift: this.load().tag, delivered: 0, cleanTrips: 0, day: 1, ts: { '.sv': 'timestamp' } })
     });
-    return res.ok ? 'mine' : (await this.readHolder(nick)) || 'unknown'; // відмова означає, що хтось устиг раніше
+    return res.ok ? 'mine' : (await this.readHolder(nick)) || 'offline'; // відмова означає, що хтось устиг раніше
   },
-  // 'mine' - нікнейм твій, 'taken' - його має інший гравець, 'offline' - база не відповіла, 'unknown' - не дала його зайняти
+  // 'mine' - нікнейм твій, 'taken' - його має інший гравець, 'offline' - дізнатися поки не вдалося
   check(nick) {
     const key = getNickKey(nick), book = this.load();
     if (!LeaderboardService.isCloud || book.mine[key] === 1) return Promise.resolve('mine');
     if (!this.checks.has(key)) {
       this.checks.set(key, this.claim(nick).catch(() => 'offline').then(answer => {
         this.checks.delete(key);
-        if (Object.hasOwn(book.mine, key) && answer === 'taken') answer = 'mine'; // двоє взяли однаковий ще до 7.52.0: не відбираємо
+        if (this.has(key) && answer === 'taken') answer = 'mine'; // двоє взяли однаковий ще до 7.52.0: не відбираємо
         if (answer === 'mine') { book.mine[key] = 1; this.save(); }
         return answer;
       }));
@@ -99,12 +107,15 @@ const NickService = {
     this.save();
     if (book.back) {
       const field = document.getElementById('nicknameInput');
-      field.value = book.back;
-      field.parentElement.classList.add('nick-missing'); // червона рамка, доки поле не торкнуть
+      if (document.activeElement !== field) { // поле, у якому саме пишуть, не чіпаємо
+        field.value = book.back;
+        field.parentElement.classList.add('nick-missing'); // червона рамка, доки поле не торкнуть
+      }
       setNickname(book.back);
       showToast(`${getTakenText(nick)}. Лишаємо «${book.back}»`, 5000);
       if (state && state.isDemo) showMenuLed();
     } else if (state && state.isDemo) askNicknameAgain();
+    else if (state && state.gameOver) showToast(`${getTakenText(nick)}. Інший впишеш у меню`, 5000);
     return answer;
   }
 };

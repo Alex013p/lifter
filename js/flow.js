@@ -204,11 +204,12 @@ function getTakenText(nick) { return `Нікнейм «${nick}» уже зайн
 // Доки не було зв'язку, нікнейм зайняв хтось інший, а попереднього в гравця немає: питаємо ще раз
 function askNicknameAgain() {
   const { lost } = NickService.load();
-  if (!lost || playerNickname !== lost) return;
+  if (!lost || (playerNickname && playerNickname !== lost)) return;
   playerNickname = '';
   lsSet(LS_NICK, '');
   document.getElementById('nicknameInput').value = '';
   closeModeInfo();
+  hideToast(); // те саме вже каже панель
   document.getElementById('nickAskInput').value = lost;
   document.getElementById('nicknameError').textContent = `${getTakenText(lost)}, впиши інший`;
   showNicknameError(true);
