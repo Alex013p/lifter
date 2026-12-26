@@ -92,7 +92,7 @@ document.getElementById('btnLeagueDecline').addEventListener('click', () => { sf
 document.getElementById('btnTrailer').addEventListener('click', openTrailer);
 document.getElementById('btnCloseTrailer').addEventListener('click', () => { if (takeWindowTap()) closeTrailer(); });
 document.getElementById('btnStartAlbum').addEventListener('click', () => { if (takeWindowTap()) openAlbum(); });
-document.getElementById('btnEveningAlbum').addEventListener('click', () => { if (takeWindowTap()) openAlbum(); });
+document.getElementById('btnEveningAlbum').addEventListener('click', () => { if (!isCardTapEarly() && takeWindowTap()) openAlbum(); });
 document.getElementById('btnEndAlbum').addEventListener('click', () => { sfx.click(); openAlbum(); });
 document.getElementById('btnCloseAlbum').addEventListener('click', () => { if (takeWindowTap()) closeAlbum(); });
 document.getElementById('residentView').addEventListener('click', () => { if (takeWindowTap()) closeResident(); });

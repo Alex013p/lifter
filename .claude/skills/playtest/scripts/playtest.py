@@ -1578,7 +1578,8 @@ def main():
         page.evaluate("() => { state.delivered = 7; state.totalEarned = 90; %s; }" % lose_one); page.evaluate(day_end); text = page.inner_text('#eveningModal')
         nums = "[...document.querySelectorAll('#eveningStats b')].map(e => e.textContent).join('|')"
         t.check('Вечір показує день, скільки довезено, зароблено й утрачено', 'Тиждень 1, понеділок' in text and page.evaluate(nums) == '7|90 ₴|1' and 'усього' not in text, f'{text} {page.evaluate(nums)}')
-        t.check('Увечері видно дні тижня й зірки, на які він іде', page.locator('#eveningDays .is-done').count() == 1 and page.locator('#eveningDays .stars .is-on').count() == 2 and 'Втрачено 1 з дозволених 3' in text, text)
+        t.check('Увечері видно дні тижня й зірки, на які він іде', page.locator('#eveningDays .is-done').count() == 1 and page.locator('#eveningDays .stars .is-on').count() == 2 and 'Втрат за тиждень: 1' in text, text)
+        page.evaluate('() => { cardsShownAt = performance.now(); btnEveningAlbum.click(); }'); t.check('Дотик, призначений ліфту, не відкриває альбом', not page.is_visible('#albumModal'))
         page.wait_for_timeout(650); page.click('#btnEveningAlbum'); label = page.inner_text('#btnAlbumCareer'); page.wait_for_timeout(450); page.click('#btnAlbumCareer')
         t.check('З вечора можна зайти в альбом і повернутися', label == 'Назад' and page.is_visible('#eveningModal') and not page.is_visible('#albumModal') and not page.is_visible('#modeModal') and page.evaluate('state.day === 2'), label)
         page.evaluate("document.getElementById('btnNextDay').click()")

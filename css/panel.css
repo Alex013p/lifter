@@ -627,6 +627,7 @@ body:has(:is(#coachCard, #leaderboardModal):not(.hidden)) #toastContainer { top:
 #eveningStats b { display: block; font-weight: 800; font-size: 18px; line-height: 1.35; font-variant-numeric: tabular-nums; white-space: nowrap; }
 #eveningModal :is(.book, .mode-album, .week-note) { margin: 0 0 10px; }
 #eveningBook .stars svg { width: 8px; height: 8px; }
+@media (max-width: 340px) { #eveningBook .stars svg { width: 7px; height: 7px; } }
 #eveningModal .mode-album { gap: 10px; padding-right: 10px; }
 #eveningModal .link { position: relative; z-index: 2; margin-bottom: -8px; }
 #btnNextDay { position: sticky; bottom: 0; z-index: 1; box-shadow: 0 0 0 6px var(--panel), 0 20px 0 6px var(--panel); } /* на низькому екрані підсумок прокручується, а кнопку видно завжди */
@@ -641,6 +642,7 @@ body:has(:is(#coachCard, #leaderboardModal):not(.hidden)) #toastContainer { top:
   .book-weeks { margin-bottom: 0; }
   .book p { display: none; }
 }
+@media (min-height: 620px) { #eveningDays:not(.hidden) ~ #eveningBook .book-weeks { margin-bottom: 7px; } #eveningDays:not(.hidden) ~ #eveningBook p { display: block; } }
 @media (max-height: 460px) {
   #modeModal .console { padding-top: 12px; }
   .mode-lines { margin: 8px 0 10px; font-size: 13px; line-height: 1.3; }

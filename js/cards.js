@@ -122,8 +122,8 @@ function renderEveningDays(day, week) {
   el.classList.toggle('hidden', Boolean(week));
   if (week) return;
   const lost = state.weekLost, stars = getWeekStars(lost);
-  const hint = lost === null ? 'Тиждень триває.' : !lost ? 'Поки жодної втрати!'
-    : stars > 1 ? `Втрачено ${lost} з дозволених ${WEEK_STARS[1]}` : `Втрачено ${lost}. Тримайся!`;
+  const hint = lost === null ? 'Тиждень триває.' : !lost ? 'За тиждень жодної втрати!'
+    : stars > 1 ? `Втрат за тиждень: ${lost}. Для ★★ - до ${WEEK_STARS[1]}.` : `Втрат за тиждень: ${lost}`;
   el.innerHTML = `
     <div class="evening-week">${WEEK_DAYS_SHORT.map((name, i) => `<span class="${i < index ? 'is-done' : i === index ? 'is-done is-now' : ''}">${name}</span>`).join('')}</div>
     <div class="evening-goal">${renderStars(stars)}<span>${hint}</span></div>`;
@@ -138,12 +138,13 @@ function renderEveningBook(day) {
     <p>${next.goal} ще ${formatDays(next.weeks * WEEK_DAYS.length - day)}</p>`;
 }
 
-// Рядок альбому: нове фото, рідкісний гість завтра або той, до чийого фото найближче
+// Рядок альбому: нове фото, особливий гість завтра (не щодня, лише суперрідкісний чи пізній) або той, до чийого фото найближче
 function renderEveningAlbum() {
   const album = loadAlbum(), { have, total } = getAlbumCount(album);
   const fresh = RESIDENTS.filter(r => getNewResidents(album).includes(r.id)), closest = getClosestResident(album);
   const guest = getCareerGuest(`${state.mode}-${state.seed}`, state.day);
-  const awaited = guest && !album.photos.includes(RESIDENTS.find(r => r.arch === guest.arch).id);
+  const { superRare, fromWeek } = guest ? ARCHETYPES[guest.arch] : {};
+  const awaited = (superRare || fromWeek) && !album.photos.includes(RESIDENTS.find(r => r.arch === guest.arch).id);
   const shown = fresh.at(-1) || closest || RESIDENTS.find(r => album.photos.includes(r.id)) || RESIDENTS[0];
   const text = fresh.length ? `${have} із ${total} фото`
     : awaited ? `${getWeekDayName(state.day) === WEEK_DAYS[0] ? 'У понеділок' : 'Завтра'} - рідкісний гість!`
