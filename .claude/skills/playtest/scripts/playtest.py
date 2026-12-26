@@ -240,6 +240,47 @@ def main():
         t.check('Музика грає лише під час зміни й прискорюється до фіналу', not bad and not page.errors, ', '.join(bad + page.errors))
         page.context.close()
 
+        # --- Лад і міра: монети дзенькають раз на жменю, наспів не фальшивить з акордом, кожна подія й радість мають свій звук
+        page = new_page(); open_game(page); page.click('#btnStartShift')
+        page.wait_for_function("sfx.ctx && sfx.ctx.state === 'running'")
+        bad = page.evaluate("""async () => {
+          const bad = [], heard = []; let notes = [];
+          const note = sfx.note, puff = sfx.puff;
+          sfx.note = function (...a) { notes.push(a); return note.apply(this, a); };
+          sfx.puff = function (...a) { notes.push(a); return puff.apply(this, a); };
+          const listen = f => { notes = []; f(); return JSON.stringify(notes.map(a => a.slice(0, 2))); };
+          const once = JSON.parse(listen(() => sfx.coinClink())).length, pile = JSON.parse(listen(() => { for (let i = 0; i < 12; i++) sfx.coinClink(); })).length;
+          if (!once || pile) bad.push(`монети: ${once} і ще ${pile}`);
+          const tell = (name, f) => { const s = listen(f); if (s === '[]') bad.push(`${name}: тиша`); if (heard.includes(s)) bad.push(`${name}: як інший`); heard.push(s); };
+          for (const e of [...OSBB_EVENTS.map(e => e.id), 'rare']) tell(e, () => sfx.eventChime(e));
+          for (const k of Object.keys(FANFARES)) tell(k, () => sfx.fanfare(k));
+          for (const b of ELEVATOR_BRANDS) {
+            const at = [1, 2, 3, 4, 5, 6, 7, 8].map(f => listen(() => sfx.brandChime(b.id, 1, f)));
+            if (new Set(at).size < 8) bad.push(`${b.id}: поверхи звучать однаково`);
+            tell(b.id, () => sfx.brandChime(b.id, 1, 1));
+          }
+          MUSIC_SONGS.forEach((s, n) => {
+            if (s.chords.length !== 16 || s.tune.length !== 128 || s.chords.some(c => c.length !== 5)) bad.push(`мелодія ${n + 1}: неповна`);
+            s.tune.forEach((hz, i) => { if (hz && s.chords[i >> 3].some(c => Math.round(12 * Math.log2(hz / c)) % 12 === 1)) bad.push(`мелодія ${n + 1}, такт ${(i >> 3) + 1}: фальшива нота`); });
+          });
+          const song = () => Math.floor(music.step / SONG_STEPS) % MUSIC_SONGS.length, seen = [];
+          for (let d = 1; d <= 3; d++) { state.day = d; music.update(); seen.push(song()); }
+          let starts = 0; const go = MOTOR_SOUNDS.sovlift.go, sh = state.shafts[0];
+          MOTOR_SOUNDS.sovlift.go = () => { starts++; };
+          updateMotorSounds(); sh.state = 'moving'; sh.targetFloor = 8; updateMotorSounds();
+          state.paused = true; updateMotorSounds(); state.paused = false; updateMotorSounds();
+          if (starts !== 1 || !sfx.motors[0]) bad.push(`після паузи ліфт рушає вдруге: ${starts}`);
+          MOTOR_SOUNDS.sovlift.go = go;
+          music.off = true; cycleSound(); await new Promise(r => setTimeout(r, 400));
+          if (!sfx.muted || sfx.master.gain.value > 0.01) bad.push('без звуку ще чути відлуння');
+          cycleSound(); await new Promise(r => setTimeout(r, 400));
+          if (sfx.muted || sfx.master.gain.value < SOUND_LEVEL * 0.95) bad.push('звук не повернувся');
+          if (new Set(seen).size < 3) bad.push(`дні кар'єри починаються з мелодій ${seen}`);
+          return bad;
+        }""")
+        t.check('Звук у міру: монети жменею, без фальшивих нот, у кожної події свій', not bad and not page.errors, ', '.join(bad + page.errors))
+        page.context.close()
+
         # --- Фінал: десять ударів, червоний час, один сигнал кінця. У кар'єрі й на паузі тихо
         FINALE = """(mode) => {
           const beats = [], ends = []; sfx.heartbeat = s => beats.push(s); sfx.timeUp = () => ends.push(1);
@@ -1501,6 +1542,8 @@ def main():
         for _ in range(4): press(0); page.wait_for_timeout(200)
         give(5000); press(0)
         t.check('Нетерплячі дотики до того, як вистачить грошей, купівлі не заважають', page.evaluate('state.shafts[0].brandId') == 'otis', page.evaluate(brands))
+        # Далі важать частки секунди: сторінки попередніх перевірок закриваємо, бо вони забирають час у цієї
+        for old_ctx in browser.contexts: old_ctx.close()
         for vp in (SMALL, {'width': 844, 'height': 390}, {'width': 640, 'height': 360}):
             page = new_page(viewport=vp); open_game(page); page.click('#btnStartShift')
             page.evaluate('() => { state.coins = 9000; for (const s of [1, 2]) { shaftUnlockedAt = -Infinity; unlockShaft(s); } for (let i = 0; i < 90; i++) updateGame(1 / 60); }')
