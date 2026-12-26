@@ -549,7 +549,9 @@ def main():
         t.check('Від виклику можна відмовитися й грати зміну дня', page.evaluate('state.dailyDay > 0'))
         page = new_page(); open_game(page); page.click('#btnStartCareer')
         page.evaluate('() => { state.day = 6; state.timeElapsed = 5 * CAREER_DAY_DURATION; commitCareerCheckpoint(); saveCareerProgress(); returnToMenu(); }')
-        page.tap('#btnStartCareer'); page.dblclick('#btnResetCareerSave')
+        page.tap('#btnStartCareer')
+        t.check('Хто продовжує кар’єру, бачить свій день і «Продовжити», а не правила', page.inner_text('#btnModeGo') == 'Продовжити' and not page.is_visible('#modeLines') and 'иждень 2' in page.inner_text('#modeLed'), page.inner_text('#modeModal'))
+        page.dblclick('#btnResetCareerSave')
         t.check('«Почати кар’єру заново» перепитує, подвійний дотик не стирає прогрес', page.evaluate('loadCareerSave().day === 6'))
         box = page.locator('#btnResetCareerSave').bounding_box(); x, y = box['x'] + box['width'] / 2, box['y'] + box['height'] / 2
         for _ in range(8): page.touchscreen.tap(x, y); page.wait_for_timeout(250)
@@ -557,7 +559,7 @@ def main():
         page.wait_for_timeout(600); page.click('#btnResetCareerSave'); page.touchscreen.tap(x, y)
         t.check('Друге натискання стирає кар’єру й повертає в меню', page.evaluate('loadCareerSave() === null && state.isDemo') and not page.is_visible('#modeModal'))
         page.wait_for_timeout(450); page.tap('#btnStartCareer')
-        t.check('Стерта кар’єра починається з дня 1', page.inner_text('#btnModeGo') == 'Їдемо' and 'першого тижня' in page.inner_text('#modeLed') and not page.is_visible('#btnResetCareerSave'))
+        t.check('Стерта кар’єра починається з дня 1, і правила знову видно', page.inner_text('#btnModeGo') == 'Їдемо' and page.is_visible('#modeLines') and 'першого тижня' in page.inner_text('#modeLed') and not page.is_visible('#btnResetCareerSave'))
 
         bad = []
         for hash_, label, gone, kept in (('#shift=WXYZ&beat=Олег:900', "Почати кар'єру заново", 'main', 'challenge'), ('#career=WXYZ&beat=Олег:900', 'Почати виклик заново', 'challenge', 'main')):
@@ -733,6 +735,42 @@ def main():
         t.check('Дотик до кабіни, що застрягла між поверхами, рушає її', page.evaluate('state.shafts[0].queue[0] === 4'), str(page.evaluate('[state.shafts[0].state, state.shafts[0].queue]')))
         page.click('#btnPause'); page.click('#btnRestartFromPause'); page.wait_for_timeout(600); page.click('#btnRestartFromPause')
         t.check('Нова зміна починається без старої підказки', not page.is_visible('#coachCard'))
+        # Порядок і час підказок: __hint ставить потрібну мить і дає грі секунду
+        page = new_page(); open_game(page); page.click('#btnStartCareer')
+        page.evaluate("""() => { window.__tick = sec => { for (let i = 0; i < sec * 30; i++) updateCoach(1 / 30); };
+          window.__hint = ({ coins, lifts, hints = {}, idle = 0, gap = 0, mode = 'career' }) => {
+            state.mode = mode; state.coins = coins; state.waitingByFloor.forEach(q => q.splice(0));
+            state.shafts.forEach((s, i) => { s.locked = !lifts[i]; s.brandId = lifts[i] || 'sovlift'; s.state = 'idle'; s.queue = []; });
+            Object.assign(coach, { lesson: null, note: null, hint: null, gap, idleMoney: idle, hints }); coach.shownNow.clear();
+            __tick(1); updateLiftBar(); return coach.hint && coach.hint.id; };
+          window.__lit = () => [...document.querySelectorAll('#liftBar .is-hinted')].map(b => b.id || b.dataset.buyNext).join(); }""")
+        order = page.evaluate("""() => { const old = 'sovlift', eco = 'huinyan', done = { lift: 2 };
+          return [__hint({ coins: 5000, lifts: [old] }), __hint({ coins: 5000, lifts: [old, old] }), __hint({ coins: 5000, lifts: [old, old], mode: 'shift' }), __hint({ coins: 5000, lifts: [eco, old], hints: done })]; }""")
+        t.check('Підказки радять купувати по черзі: друга шахта, кращий ліфт, третя шахта', order == ['shaft1', 'lift', 'lift', 'shaft2'], str(order))
+        money = page.evaluate("""() => { const eco = ['huinyan', 'huinyan', 'huinyan'], done = { lift: 2 };
+          return [__hint({ coins: 950, lifts: eco, hints: { ...done, upgrade: 2 } }), __hint({ coins: 950, lifts: eco, hints: { ...done, upgrade: 2 }, idle: 12 }), __lit(),
+            __hint({ coins: 200, lifts: eco, hints: done }), __lit(), __hint({ coins: 200, lifts: eco, hints: done, mode: 'shift' }), __lit()]; }""")
+        t.check('Гроші лежать без діла: блимає кнопка ліфта, а в кар’єрі ще й кнопка апгрейдів', money == [None, 'spend', '0', 'upgrade', 'btnShop', None, ''], str(money))
+        again = page.evaluate("""() => { const seen = [__hint({ coins: 100, lifts: ['sovlift'] })]; coach.hint = null; coach.gap = 0; __tick(20); seen.push(coach.hint && coach.hint.id); __tick(12); seen.push(coach.hint && coach.hint.id, coach.hints.shaft1); return seen; }""")
+        t.check('Про шахту гра нагадує вдруге тієї самої зміни, але не одразу', again == ['shaft1', None, 'shaft1', 2], str(again))
+        broken = page.evaluate("""() => { const seen = [__hint({ coins: 100, lifts: ['sovlift'] })]; triggerBreakdown(state.shafts[0]); __tick(0.1); seen.push(coach.hint.id, coach.hints.shaft1);
+          state.shafts[0].state = 'idle'; __tick(3); seen.push(coach.hint.id);
+          coach.hints = {}; coach.shownNow.clear(); coach.hint = null; coach.note = { ...LESSON_TEXTS.done(true), ttl: 5 }; triggerBreakdown(state.shafts[0]); __tick(0.1); seen.push(coach.hint.id); return seen; }""")
+        t.check('Поломка не чекає черги, а перервана підказка повертається', broken == ['shaft1', 'broken', 0, 'shaft1', 'broken'], str(broken))
+        alone = page.evaluate("""() => { const who = (id, fromFloor, toFloor) => ({ id, arch: 'manager', fromFloor, toFloor, patience: 20, maxPatience: 27, bobPhase: 0 });
+          state.shafts[0].state = 'idle'; state.shafts[0].passengers = []; state.shafts[0].queue = []; state.waitingByFloor.forEach(q => q.splice(0));
+          state.waitingByFloor[3].push(who(1, 3, 8), who(2, 3, 1)); state.waitingByFloor[6].push(who(3, 6, 1)); startLesson(); return getLessonStep().target.floor; }""")
+        t.check('Урок починає з пасажира, який чекає сам', alone == 6, str(alone))
+        bad = []
+        for w in (360, 375, 390, 412):
+            page.set_viewport_size({'width': w, 'height': 700})
+            bad += page.evaluate("""() => { const cards = [], bad = [];
+              for (const make of Object.values(LESSON_TEXTS)) for (const arg of [true, false, 8]) { const text = make(arg); if (!/true|false/.test(text.title)) cards.push([text, null, make === LESSON_TEXTS.done ? '✕' : 'Пропустити']); }
+              for (const h of Object.values(HINT_TEXTS)) for (const mode of ['shift', 'hardcore', 'career']) cards.push([{ ...h, ...h[mode] }, h.btn, '✕']);
+              for (const [text, btn, close] of cards) { coach.cardKey = null; renderCoachCard(text, btn, close);
+                if ([coachTitle, coachDesc].some(el => el.getBoundingClientRect().height > parseFloat(getComputedStyle(el).lineHeight) * 1.5)) bad.push(`${innerWidth}: ${text.desc}`); }
+              return [...new Set(bad)]; }""")
+        t.check('Картки уроку й підказок займають два рядки й не накривають восьмий поверх більше, ніж треба', not bad and not page.errors, '; '.join(bad + page.errors))
         page = new_page(); open_game(page); page.click('#btnStartShift')
         page.evaluate('() => { for (let i = 0; i < 1200; i++) window.__frame((window.__ts = (window.__ts || performance.now()) + 1000 / 60)); }')
         t.check('Хто вже вчився раніше, не бачить ні уроку, ні підказок', page.evaluate('state.timeElapsed > 10') and not page.is_visible('#coachCard'))

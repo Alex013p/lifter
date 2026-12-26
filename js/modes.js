@@ -41,8 +41,9 @@ function renderModeInfo() {
   }
   document.getElementById('modeLines').innerHTML = (withKinds ? ['shift', 'hardcore'] : [shownMode]).map(mode =>
     `<ul class="${mode === shownMode ? 'is-on' : ''}">${MODE_INFO[mode].lines.map(line => `<li>${line}</li>`).join('')}</ul>`).join('');
+  document.getElementById('modeLines').classList.toggle('hidden', Boolean(save)); // хто продовжує, той правила вже знає
   document.getElementById('modeLed').textContent = getModeLed(save);
-  document.getElementById('btnModeGo').textContent = 'Їдемо';
+  document.getElementById('btnModeGo').textContent = save ? 'Продовжити' : 'Їдемо';
   renderBook();
   resetCareerAsk(!save);
 }
@@ -55,5 +56,5 @@ function getModeLed(save) {
   }
   if (shownMode === 'career') return save ? `${formatCareerDay(save.day)}, ${save.coins} ₴, ${save.hearts} ♥` : 'Починаєш із першого тижня';
   const best = getOwnBest(shownMode, playerNickname);
-  return best ? `Твій рекорд ${best}` : 'Рекорду ще немає';
+  return best ? `Твій рекорд ${best}` : isNewcomer() ? '' : 'Рекорду ще немає';
 }

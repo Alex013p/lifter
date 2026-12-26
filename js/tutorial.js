@@ -20,7 +20,8 @@ function startCoach() {
   coach = {
     lesson: null, note: null, hint: null, gap: HINT_GAP, cardKey: null, // null: картка з минулої зміни ще може бути на екрані
     hints: loadHints(),
-    shownNow: new Set(),
+    clock: 0, shownNow: new Map(), // коли в цій грі востаннє показано кожну підказку
+    idleMoney: 0, // скільки секунд поспіль вистачає на наступний ліфт
     lockedAtStart: state.shafts.filter(s => s.locked).map(s => s.index)
   };
   if (!lessonPassed && !lsGet(LS_TUT, '')) startLesson();
@@ -71,8 +72,10 @@ function getLessonStep() {
   const waiting = state.waitingByFloor.flat();
   let p = waiting.find(w => w.id === coach.lesson.targetId);
   if (!p) {
-    // Наочніше, коли ліфт справді їде, тому краще не перший поверх. Восьмий трохи закриває картка уроку
-    p = waiting.find(w => w.fromFloor !== 1 && w.fromFloor !== NUM_FLOORS) || waiting.find(w => w.fromFloor !== 1) || waiting[0];
+    // Наочніше, коли ліфт справді їде, тому краще не перший поверх. Восьмий трохи закриває картка уроку.
+    // І хай пасажир чекає сам: тоді на поверсі й у шахті видно лише один номер
+    const clear = waiting.filter(w => w.fromFloor !== 1 && w.fromFloor !== NUM_FLOORS);
+    p = clear.find(w => state.waitingByFloor[w.fromFloor].length === 1) || clear[0] || waiting.find(w => w.fromFloor !== 1) || waiting[0];
     coach.lesson.targetId = p ? p.id : null;
   }
   if (!p) return null;
@@ -113,16 +116,21 @@ function findHints() {
   const red = state.waitingByFloor.flat().find(p => p.patience / p.maxPatience < 0.25);
   if (red) out.push({ id: 'red', kind: 'red', target: { floor: red.fromFloor, lobby: true } });
 
-  const shaft = getNextShaftOffer();
+  // Порядок купівель перевірено ботом-новачком: друга шахта, кращий ліфт, третя шахта, далі знову ліфти (docs/balance.md)
+  const shaft = getNextShaftOffer(), lift = getLiftOffer();
+  const open = state.shafts.filter(s => !s.locked);
+  const canLift = lift && state.coins >= lift.cost && open.length > 1;
+  if (canLift) out.push({ id: 'lift', kind: 'lift', shaftIdx: lift.shaftIdx }); // кнопка під цією шахтою пульсує
   if (shaft && state.coins >= shaft.cost) {
     out.push({ id: `shaft${shaft.shaftIdx}`, kind: 'shaft', action: () => unlockShaft(shaft.shaftIdx) });
   }
-
-  // У спринті, а також із єдиним ліфтом спершу вигідніша нова шахта, тому кращу кабіну радимо після неї
-  const lift = getLiftOffer();
-  const shaftFirst = shaft && (state.mode === 'shift' || state.shafts.filter(s => !s.locked).length === 1);
-  if (lift && state.coins >= lift.cost && !shaftFirst) {
-    out.push({ id: 'lift', kind: 'lift', shaftIdx: lift.shaftIdx }); // кнопка під цією шахтою пульсує
+  // Перший кращий ліфт уже є, а гроші знову назбиралися й лежать. Наприкінці спринту купувати вже пізно
+  const isLate = state.mode === 'shift' && state.timeLeft < 25;
+  if (canLift && !isLate && coach.idleMoney >= HINT_IDLE_MONEY) out.push({ id: 'spend', kind: 'spend', shaftIdx: lift.shaftIdx });
+  // Без апгрейдів кар'єру не пройти, але спершу шахти й кращі ліфти
+  if (state.mode === 'career' && !shaft && open.every(s => BRAND_MAP[s.brandId].tier > 0)
+    && BUILDING_UPGRADES.some(u => state.upgrades[u.id] < u.maxLvl && state.coins >= getUpgradeCost(u, state.upgrades[u.id], state.mode))) {
+    out.push({ id: 'upgrade', kind: 'upgrade' }); // пульсує кнопка з грошима
   }
 
   const floorsWaiting = state.waitingByFloor.filter(q => q.length > 0).length;
@@ -141,6 +149,8 @@ function learnHint(id) {
 function learnFromPlay() {
   if (state.shafts.some(s => s.queue.length > 0)) learnHint('queue');
   if (state.shafts.some(s => !s.locked && BRAND_MAP[s.brandId].tier > 0)) learnHint('lift');
+  if (state.shafts.some(s => !s.locked && BRAND_MAP[s.brandId].tier > 1)) learnHint('spend');
+  if (BUILDING_UPGRADES.some(u => state.upgrades[u.id] > 0)) learnHint('upgrade');
   for (const i of coach.lockedAtStart) if (!state.shafts[i].locked) learnHint(`shaft${i}`);
 }
 
@@ -149,10 +159,28 @@ function closeHint() {
   coach.gap = HINT_GAP;
 }
 
+function canShowHint({ id, kind }) {
+  if ((coach.hints[id] || 0) >= HINT_MAX_SHOWS) return false;
+  return !coach.shownNow.has(id) || (HINT_TEXTS[kind].again && coach.clock - coach.shownNow.get(id) >= HINT_AGAIN);
+}
+
+// Поломка не чекає: із зламаним ліфтом новачок не розуміє, чому нічого не їде. Перервана підказка повернеться згодом
+function interruptCard() {
+  const h = coach.hint;
+  if (!h || h.kind === 'broken') return;
+  coach.shownNow.delete(h.id);
+  coach.hints[h.id]--;
+  closeHint();
+}
+
 function updateHints(dt) {
   if (!coach.hints) return;
+  coach.clock += dt;
+  const lift = getLiftOffer();
+  coach.idleMoney = lift && state.coins >= lift.cost ? coach.idleMoney + dt : 0;
   learnFromPlay();
   const possible = findHints();
+  if (possible.some(p => p.kind === 'broken' && canShowHint(p))) interruptCard();
 
   if (coach.hint) {
     const h = coach.hint;
@@ -168,11 +196,10 @@ function updateHints(dt) {
   }
 
   coach.gap -= dt;
-  if (coach.gap > 0) return;
-  const next = possible.find(p => !coach.shownNow.has(p.id) && (coach.hints[p.id] || 0) < HINT_MAX_SHOWS);
+  const next = possible.find(p => coach.gap <= HINT_GAP - (HINT_TEXTS[p.kind].wait ?? HINT_GAP) && canShowHint(p));
   if (!next) return;
   coach.hint = { ...next, ttl: HINT_TEXTS[next.kind].ttl, age: 0 };
-  coach.shownNow.add(next.id);
+  coach.shownNow.set(next.id, coach.clock);
   coach.hints[next.id] = (coach.hints[next.id] || 0) + 1;
   saveHints();
 }
@@ -206,6 +233,9 @@ function updateCoach(dt) {
     renderCoachCard(step && step.text, null, 'Пропустити');
     return;
   }
+  if (coach.note && coach.hints && getActiveShafts().some(s => s.state === 'broken') && canShowHint({ id: 'broken', kind: 'broken' })) {
+    coach.note = null; // поломка важливіша за похвалу
+  }
   if (coach.note) {
     coach.note.ttl -= dt;
     if (coach.note.ttl <= 0) coach.note = null;
@@ -215,7 +245,8 @@ function updateCoach(dt) {
   updateHints(dt);
   const h = coach.hint;
   coach.target = h && h.target;
-  renderCoachCard(h && HINT_TEXTS[h.kind], h && HINT_TEXTS[h.kind].btn, '✕');
+  const text = h && { ...HINT_TEXTS[h.kind], ...HINT_TEXTS[h.kind][state.mode] };
+  renderCoachCard(text, text && text.btn, '✕');
 }
 
 function drawCoachTarget(c) {
