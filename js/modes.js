@@ -45,6 +45,8 @@ function renderModeInfo() {
   document.getElementById('modeLed').textContent = getModeLed(save);
   document.getElementById('btnModeGo').textContent = save ? 'Продовжити' : 'Їдемо';
   renderBook();
+  document.getElementById('btnStartAlbum').classList.toggle('hidden', shownMode !== 'career');
+  if (shownMode === 'career') refreshAlbumButton();
   resetCareerAsk(!save);
 }
 

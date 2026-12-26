@@ -177,7 +177,7 @@ function readNickname(input = document.getElementById('nicknameInput')) {
   return /[\p{L}\p{N}\p{P}\p{S}]/u.test(visible) && !isReadyNickname(nick) ? nick : '';
 }
 
-// До версії 7.40.0 гра сама називала новачка «Диспетчер 4721». Це не власний нікнейм, тож його просимо вписати
+// До версії 7.42.0 гра сама називала новачка «Диспетчер 4721». Це не власний нікнейм, тож його просимо вписати
 function isReadyNickname(nick) { return /^Диспетчер \d{4}$/.test(nick); }
 
 function hasNickname() { return Boolean(playerNickname) && !isReadyNickname(playerNickname); }
