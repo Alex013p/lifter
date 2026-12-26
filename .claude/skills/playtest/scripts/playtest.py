@@ -485,8 +485,8 @@ def main():
         tap_shaft = """([s, f]) => { const r = canvas.getBoundingClientRect(), c = getCabCenter(s, f); return [r.left + c.x, r.top + c.y]; }"""
         def tap(s, f): page.touchscreen.tap(*page.evaluate(tap_shaft, [s, f]))
         page.evaluate('() => { pickDayCard(state.cardOffer[1]); state.breakdownRngs = state.breakdownRngs.map(() => () => 1); }')
-        gap = page.evaluate('() => { const bar = document.getElementById("liftBar").getBoundingClientRect(); return [bar.top - canvas.getBoundingClientRect().bottom, innerHeight - bar.bottom, layout.baseH]; }')
-        t.check('Між першим поверхом і пультом лишається фундамент, пульт сягає низу екрана', abs(gap[0]) < 1 and abs(gap[1]) < 1 and gap[2] >= 20, str(gap))
+        gap = page.evaluate('() => { const bar = document.getElementById("liftBar").getBoundingClientRect(); return [bar.top - canvas.getBoundingClientRect().bottom, innerHeight - bar.bottom - parseFloat(getComputedStyle(document.body).paddingBottom), layout.baseH]; }')
+        t.check('Між першим поверхом і пультом лишається фундамент, пульт сягає відступу від панелі браузера', abs(gap[0]) < 1 and abs(gap[1]) < 1 and gap[2] >= 20, str(gap))
         page.evaluate("() => { const s = state.shafts[1]; s.y = 1; s.state = 'moving'; s.targetFloor = 8; s.queue = []; }")
         tap(1, 4); tap(1, 6); queued = page.evaluate('state.shafts[1].queue.join()'); tap(1, 4)
         t.check('Повторний дотик до поверху прибирає зупинку з черги', queued == '4,6' and page.evaluate('state.shafts[1].queue.join()') == '6', queued)
@@ -734,6 +734,33 @@ def main():
                     if not page.evaluate("last => [btnModeClose, btnModeGo, document.getElementById(last)].every(el => { const r = el.getBoundingClientRect(); return r.height && r.top >= 0 && r.bottom <= innerHeight && el.contains(document.elementFromPoint(r.left + r.width / 3, r.top + r.height / 2)); })", last): bad.append(f'вікно режиму {mode}')
             t.check(f'Меню вміщується на низькому екрані ({w}×{h})', not bad, ', '.join(bad))
             if shots: page.screenshot(path=str(shots / f'8-menu-{w}x{h}.png'))
+            page.context.close()
+
+        # --- Відступ від панелі браузера: на кожному екрані кнопки вищі за неї, а верх не забирає зайвого
+        # На iPhone панель лежить поверх низу сторінки. Chromium цього не вміє, тому відступ iPhone (28) підставляємо самі
+        for w, h, edge, least in ((393, 650, 28, 28), (360, 640, 28, 27), (360, 640, 16, 16), (375, 547, 28, 19), (412, 780, 16, 16), (844, 340, 28, 10)):
+            page = new_page(viewport={'width': w, 'height': h}); open_game(page)
+            page.add_style_tag(content=f':root {{ --edge: {edge}px !important; }}')
+            low = """([where, least]) => [...document.getElementById(where).querySelectorAll('button, input')].filter(el => {
+              const r = el.getBoundingClientRect(), x = r.left + r.width / 2;
+              return r.width && r.top < innerHeight && r.bottom > innerHeight - least && !el.closest('.scroll-area, .album-grid') && el.contains(document.elementFromPoint(x, r.top + 5));
+            }).map(el => `${where}: ${el.id || el.className} за ${Math.round(innerHeight - el.getBoundingClientRect().bottom)} від низу`)"""
+            bad = page.evaluate(low, ['startModal', least])
+            for js, where in (("openModeInfo('shift')", 'modeModal'), ('closeModeInfo(); openLeaderboard()', 'leaderboardModal'), ('closeLeaderboard(); openAlbum()', 'albumModal')):
+                page.evaluate(js); bad += page.evaluate(low, [where, least])
+            page.evaluate("() => { closeAlbum(); startGame('shift'); }"); page.wait_for_timeout(200)
+            bad += page.evaluate(low, ['liftBar', least + 3])
+            field = page.evaluate('() => ({ top: gameCanvas.getBoundingClientRect().top, below: innerHeight - liftBar.getBoundingClientRect().bottom })')
+            if field['below'] < least: bad.append(f'під кнопками лише {field["below"]}')
+            if field['top'] > 72: bad.append(f'над будинком {field["top"]}')
+            page.click('#btnShop'); bad += page.evaluate(low, ['shopModal', least]); page.click('#btnCloseShop')
+            page.click('#btnPause'); bad += page.evaluate(low, ['pauseOverlay', least])
+            if page.evaluate('() => innerHeight - pauseOverlay.getBoundingClientRect().bottom') > 0.5: bad.append('під паузою видно щілину')
+            page.click('#btnHelp'); bad += page.evaluate(low, ['tutorialOverlay', least]) if h > 400 else []; page.evaluate('btnHelpClose.click()')
+            if h > 400: page.evaluate('endGame()'); page.wait_for_timeout(300); bad += page.evaluate(low, ['gameOverModal', least])
+            page.evaluate("startGame('hardcore')"); page.wait_for_timeout(200)
+            if page.evaluate('() => innerHeight - gameCanvas.getBoundingClientRect().bottom') < least: bad.append('у хардкорі перший поверх біля самого низу')
+            t.check(f'Низ екрана вільний від кнопок ({w}×{h}, відступ {edge})', not bad and not page.errors, ', '.join(bad[:8] + page.errors))
             page.context.close()
 
         # --- Технічні підписи: коди режимів, позначки розробника, зайва англійська
