@@ -56,6 +56,7 @@ function clearUrlHash() {
 
 function applyIncomingHash(isBoot = false) {
   closeModeInfo(); // нове посилання змінює те, що запустить режим
+  closeTrailer(); // виклик друга чекає в меню під вікном
   // Старі посилання на те, чого в грі вже немає, ведуть у звичайне меню. Рахунок бліцу (версії 7.12-7.16)
   // зі спринтом не порівняти, тому спринтом такий виклик не стає
   const gone = /^#blitz=/i.test(window.location.hash) ? 'Бліцу в грі більше немає'
@@ -176,7 +177,7 @@ function readNickname() {
   return /[\p{L}\p{N}\p{P}\p{S}]/u.test(visible) && !isReadyNickname(nick) ? nick : '';
 }
 
-// До версії 7.38.0 гра сама називала новачка «Диспетчер 4721». Це не власний нікнейм, тож його просимо вписати
+// До версії 7.40.0 гра сама називала новачка «Диспетчер 4721». Це не власний нікнейм, тож його просимо вписати
 function isReadyNickname(nick) { return /^Диспетчер \d{4}$/.test(nick); }
 
 function showNicknameError(show) {

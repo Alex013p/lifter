@@ -1,7 +1,7 @@
 // =========================================================================
 // 0. CLOUD LEADERBOARD CONFIG (Optional Firebase Realtime DB REST URL)
 // =========================================================================
-const GAME_VERSION = '7.38.0';
+const GAME_VERSION = '7.40.0';
 // Відбиток усіх картинок з img/look. Поки вони ті самі, телефон не качає їх заново з кожною версією. Рахує bump.mjs
 const LOOK_VERSION = '8af99955';
 const PUBLIC_URL = 'https://alex013p.github.io/lifter/';
@@ -22,6 +22,9 @@ const COMBO_DURATION = 6.0;
 // Зміна дня з усім, що на ній тримається: дні поспіль, лікарняний, рекорд дня, ліга під'їзду. Зараз вимкнено, щоб
 // меню було простіше. true повертає все, як було: збереження гравців лишаються на місці, playtest перевіряє обидва стани
 const DAILY_ON = false;
+// Трейлер у меню (js/trailer.js): відео, кадр для картки, тривалість. Замінив файл - збільш version,
+// інакше телефон покаже старий із пам'яті. Як підготувати файл - docs/style.md
+const TRAILER = { video: 'video/trailer.mp4', poster: 'video/trailer.webp', seconds: 48, version: 1 };
 
 // Ключі на _v7 з'явилися 26.12.2026, коли власник попросив почати з нуля в усіх (див. dropOldSaves). Далі їх не перейменовуй
 const LS_TUT = 'liftrush_tut_v7';
