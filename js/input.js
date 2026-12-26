@@ -56,7 +56,8 @@ canvas.addEventListener('pointerdown', (e) => {
   if (Math.abs(y - cabC.y) <= layout.floorH * 0.58) {
     drags.set(e.pointerId, { dragging: false, shaftIdx, startX: x, startY: y, targetFloor: floor });
     try { canvas.setPointerCapture(e.pointerId); } catch {}
-  } else {
+  } else if (lastRepairShaft !== shaftIdx || performance.now() - lastRepairTapAt > REPAIR_TAP_GUARD_MS) {
+    // Полагоджена кабіна вже поїхала з-під пальця: зайві дотики не мають додавати зупинку
     dispatchShaftToFloor(shaftIdx, floor, false);
   }
 });

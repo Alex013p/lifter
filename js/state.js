@@ -326,7 +326,7 @@ function spawnPassenger(spec) {
   const { rare } = ARCHETYPES[spec.arch];
   if (waiting.length >= 6 && !rare) return; // рідкісний сусід приїздить раз на кілька днів, тому місце йому знайдеться завжди
   const calm = state.mode === 'career' ? getCareerDifficulty(state.day).patience : 1; // у пізній кар'єрі мешканці нетерплячіші
-  const maxPatience = ARCHETYPES[spec.arch].patience * calm * (1 + state.upgrades.coffee * 0.15) * getCardFx('patience');
+  const maxPatience = ARCHETYPES[spec.arch].patience * calm * (1 + state.upgrades.coffee * UPGRADE_FX.coffeePatience) * getCardFx('patience');
 
   const p = {
     id: state.passengerIdSeq++,

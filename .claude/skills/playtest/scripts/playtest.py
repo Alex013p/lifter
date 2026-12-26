@@ -213,8 +213,29 @@ def main():
         t.check('Палець ковзнув по відчиненій кабіні: чистий рейс не згорає', run == ['doors_open', 2], str(run))
         lit = page.evaluate("""() => { const s = state.shafts[0]; s.passengers = []; s.queue = []; s.state = 'idle'; dispatchShaftToFloor(0, 8); updateGame(1 / 60);
           const seen = () => { let n = 0; const text = ctx.fillText; ctx.fillText = function (w, x, ...rest) { if (w === '8' && Math.abs(x - getCabCenter(0, 8).x) < 1) n++; text.call(ctx, w, x, ...rest); }; render(); delete ctx.fillText; return n; };
-          const before = seen(); triggerBreakdown(s); while (s.state === 'broken') repairShaftClick(0); return [before, seen()]; }""")
-        t.check('Після ремонту в шахті не світиться поверх, куди ліфт уже не їде', lit == [1, 0], str(lit))
+          const before = seen(); triggerBreakdown(s); while (s.state === 'broken') repairShaftClick(0); const after = seen(), going = `${s.state} ${s.targetFloor}`;
+          for (let i = 0; i < 60 * 15 && s.targetFloor; i++) updateGame(1 / 60); return [before, after, going, s.y, s.targetFloor]; }""")
+        t.check('Полагоджений ліфт їде далі, куди прямував, і цей поверх у шахті світиться', lit == [1, 1, 'moving 8', 8, None], str(lit))
+        kept = page.evaluate("""() => { const s = state.shafts[0], fix = () => { while (s.state === 'broken') repairShaftClick(0); }; s.passengers = []; s.y = 2; s.state = 'moving'; s.targetFloor = 6; s.queue = [3];
+          triggerBreakdown(s); fix(); const queue = [s.state, s.targetFloor, s.queue.join()];
+          s.brandId = 'sovlift'; triggerBreakdown(s); state.mode = 'shift'; state.coins = 9999; installLift(0, 'otis'); state.mode = 'hardcore';
+          return [...queue, s.state, s.targetFloor]; }""")
+        t.check('Після ремонту черга зупинок ціла, а новий ліфт замість зламаного теж їде далі', kept == ['moving', 6, '3', 'moving', 6], str(kept))
+        extra = page.evaluate("""() => { const s = state.shafts[0], r = canvas.getBoundingClientRect(), tap = f => ['pointerdown', 'pointerup'].forEach(k => canvas.dispatchEvent(new PointerEvent(k, { pointerId: 1, clientX: r.left + getCabCenter(0, f).x, clientY: r.top + floorToY(f), bubbles: true, cancelable: true })));
+          s.y = 2; s.state = 'moving'; s.targetFloor = 8; s.queue = []; triggerBreakdown(s); s.brokenClicks = s.brokenClicksNeeded - 1; tap(2); s.y = 4; tap(2); tap(2); const quick = s.queue.join(); lastRepairTapAt = -Infinity; tap(2); return [quick, s.queue.join()]; }""")
+        t.check('Зайві дотики після ремонту не додають зупинку, навіть коли кабіна вже поїхала', extra == ['', '2'], str(extra))
+        coffee = page.evaluate("""() => { const near = (a, b) => Math.abs(a - b) < 1e-6; state.waitingByFloor.forEach(q => q.splice(0)); state.mode = 'shift'; state.coins = 99999; state.upgrades.coffee = 0;
+          const make = () => { spawnPassenger({ arch: 'manager', fromFloor: 5, toFloor: 1, bobPhase: 0 }); return state.waitingByFloor[5].at(-1); }, waits = make(), rides = make(); state.waitingByFloor[5].pop(); state.shafts[1].passengers = [rides];
+          const full = waits.maxPatience; waits.patience -= 7; rides.patience -= 7; const out = [];
+          for (let i = 0; i < 3; i++) { buyUpgrade('coffee'); const fresh = make(); out.push([waits, rides].every(p => near(p.maxPatience, fresh.maxPatience) && near(p.patience, fresh.maxPatience - 7))); }
+          state.mode = 'hardcore'; state.shafts[1].passengers = []; state.waitingByFloor.forEach(q => q.splice(0)); return [...out, near(waits.maxPatience, full * 1.45)]; }""")
+        t.check('«Кавомат» додає терпіння й тим, хто вже чекає або їде: стільки ж, скільки новим', coffee == [True] * 4, str(coffee))
+        clean = page.evaluate("""() => { const s = state.shafts[2], ride = (n, had) => { state.popups = []; state.waitingByFloor.forEach(q => q.splice(0)); const trips = state.cleanTrips;
+            Object.assign(s, { y: 5, state: 'idle', queue: [], cleanRunDelivered: had, passengers: Array.from({ length: n }, (_, i) => ({ id: 9300 + i, arch: 'manager', fromFloor: 1, toFloor: 5, patience: 5, maxPatience: 30, bobPhase: 0 })) });
+            const before = state.score; state.combo = 1; arriveAtFloor(s, 5); return [state.score - before - n * 15, state.cleanTrips - trips, s.cleanRunDelivered, state.popups.map(p => p.text).filter(w => w.includes('ЧИСТИЙ')).join()]; };
+          const got = [ride(2, 0), ride(3, 0), ride(5, 0), ride(4, 2), ride(8, 0)]; s.passengers = []; return got; }""")
+        t.check('«Чистий рейс» дає бонус за кожних трьох, решта йде в наступну трійку',
+                clean == [[0, 0, 2, ''], [60, 1, 0, 'ЧИСТИЙ РЕЙС +60!'], [60, 1, 2, 'ЧИСТИЙ РЕЙС +60!'], [120, 2, 0, 'ЧИСТИЙ РЕЙС ×2 +120!'], [120, 2, 2, 'ЧИСТИЙ РЕЙС ×2 +120!']], str(clean))
         still = page.evaluate("""() => { const s = state.shafts[0], draw = drawElevatorCab, look = () => { const xs = new Set(); drawElevatorCab = (...a) => { xs.add(`${a[2]} ${ctx.getTransform().e}`); draw(...a); }; for (let i = 0; i < 5; i++) render(); drawElevatorCab = draw; return xs.size; };
           const shake = () => { s.shakeTimer = 0.3; cameraShake = 0.25; };
           shake(); const live = look(); togglePause(); shake(); const paused = look(); togglePause(); shake(); endGame(); return [live > 3, paused, look()]; }""")
