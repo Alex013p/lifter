@@ -264,6 +264,7 @@ function startGame(mode, { seed = null, duel = null, save = null, careerSlot = '
 
   if (mode === 'career') { commitCareerCheckpoint(); saveCareerProgress(); }
   countShiftStart(); // до уроку: з його позначки видно, чи грали тут раніше
+  loadProtocolPic('report-lift'); // щоб звіт відкрився вже з картинкою
   startCoach();
   if (mode === 'career' && state.day > 1) offerDayCards();
 }

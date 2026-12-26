@@ -67,4 +67,5 @@ if os.path.exists(f'{S}newyear/roof-amb.png'):
     Image.merge('RGBA',[*im.convert('RGB').point(lambda v:min(255,int(255*(v/255)**.8*1.1))).split(),im.getchannel('A')]).save(f'{O}ny/roof.webp',quality=82,method=6)
     for l in('gl0','gl1'):
         im=Image.open(f'{S}newyear/roof-{l}.png').resize((120,180),Image.LANCZOS); bg=Image.new('RGB',im.size); bg.paste(im,(0,0),im); halo(bg,3).save(f'{O}ny/roof-{l}.webp',quality=66,method=6)
+if os.path.exists(f'{S}report-lift.png'): Image.open(f'{S}report-lift.png').convert('RGB').crop((0,0,1080,690)).save(f'{O}report-lift.webp',quality=78,method=6)
 fs=glob.glob(O+'**/*.webp',recursive=True); print(len(fs),sum(map(os.path.getsize,fs))//1024,'KB')
