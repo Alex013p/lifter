@@ -354,8 +354,9 @@ def main():
           sfx.muted = true; if (plays()) bad.push('грає без звуку'); sfx.muted = false;
           music.off = true; if (plays()) bad.push('грає вимкнена'); music.off = false;
           if (!plays()) bad.push('мовчить після паузи');
-          let notes, step = music.playStep, final = music.playFinal;
+          let notes, step = music.playStep, final = music.playFinal, nervy = music.playNerves, last = music.playLast, alien = 0;
           music.playStep = (n, at) => notes.push(at); music.playFinal = (k, at) => notes.push([k, at]);
+          music.playNerves = (n, at) => { notes.push(at); if (state.mode !== 'hardcore') alien++; }; music.playLast = (k, at) => notes.push([k, at]);
           const run = (fps, mode = 'shift', total = SHIFT_DURATION) => {
             notes = []; music.nextAt = 0; state.mode = mode;
             for (let now = 0; now < total; now += 1 / fps) { state.timeElapsed = now; state.timeLeft = mode === 'hardcore' ? Infinity : total - now; music.schedule(now); }
@@ -375,7 +376,17 @@ def main():
           if (run(60, 'career', CAREER_DAY_DURATION).some(Array.isArray)) bad.push("фінал у кар'єрі");
           const usual = run(60).filter(Number.isFinite).length, hard = run(60, 'hardcore', 300), quick = hard.filter(at => at < 170).length, pause = i => hard[i + 1] - hard[i];
           if (hard.some(Array.isArray) || quick <= usual || hard.some((_, i) => i > 1 && i < hard.length - 1 && pause(i) > pause(i - 1) + 0.001)) bad.push(`хардкор: ${quick} нот проти ${usual} у спринті`);
-          music.playStep = step; music.playFinal = final;
+          // Остання мить хардкору: рівно вісім нот на секунду, кожна восьма разом з пульсом, хоч скільки вона триває
+          const brands = state.shafts.map(s => s.brandId), own = music.playStep; state.shafts.forEach(s => { s.brandId = 'sovlift'; });
+          music.playStep = () => { alien++; };
+          for (const fps of [30, 60, 120]) {
+            music.finalNote = -1; const all = run(fps, 'hardcore', 40);
+            if (all.length < 315 || all.some((e, i) => !Array.isArray(e) || e[0] !== i || Math.abs(e[1] - i / 8) > 0.03)) bad.push(`${fps}: остання мить не збігається з пульсом, ${all.length} нот`);
+          }
+          music.playStep = own; state.shafts.forEach((s, i) => { s.brandId = brands[i]; });
+          run(60); run(60, 'career', CAREER_DAY_DURATION);
+          if (alien) bad.push('музика хардкору й інших режимів переплутані');
+          music.playStep = step; music.playFinal = final; music.playNerves = nervy; music.playLast = last;
           state.gameOver = true; if (plays()) bad.push('грає у звіті');
           return bad;
         }""")
@@ -424,6 +435,32 @@ def main():
         page.evaluate('cycleSound()'); page.reload(wait_until='load'); page.touchscreen.tap(200, 60); page.wait_for_timeout(150)
         if scene() or page.evaluate('Boolean(sfx.ctx)') or label() != 'Без музики': bad.append('вимкнена музика повернулася після перезавантаження')
         t.check('Мелодія меню: від першого дотику, не поверх трейлера й гри, вимикається кнопкою', not bad and not page.errors, ', '.join(bad + page.errors))
+        page.context.close()
+
+        # --- Музика хардкору: густішає з кожною капостю, нервує разом із чергою, чужі ноти лише там, де все завмирає
+        page = new_page(); open_game(page); start(page, 'Hardcore')
+        page.wait_for_function("sfx.ctx && sfx.ctx.state === 'running'")
+        bad = page.evaluate("""() => {
+          const bad = [], white = hz => [0, 2, 4, 5, 7, 9, 11].includes(((Math.round(12 * Math.log2(hz / 440)) + 9) % 12 + 12) % 12);
+          music.update();
+          if (NERVE_CHORDS.length !== 16 || NERVE_CLIMBS.some(c => c.length !== 16) || NERVE_NAGS.length !== MISCHIEFS.length || LAST_CHORDS.some(c => c.length !== 5)) bad.push('мелодія неповна');
+          let heard = []; const note = music.note, brush = music.brush, knock = music.knock;
+          music.note = (at, hz, dur, vol) => heard.push([hz, vol]); music.brush = music.knock = (at, vol) => heard.push([0, vol]);
+          const amount = [0, 1, 2, 3, 4, 5].map(w => { heard = []; state.timeElapsed = w * HARDCORE.wave; for (let i = 0; i < 48; i++) music.playNerves(i, 1, 0.2, 0.5); return heard.length; });
+          if (amount.some((n, i) => i && n <= amount[i - 1])) bad.push(`не густішає: ${amount}`);
+          for (let i = 0; i < 128; i++) { heard = []; music.playNerves(i, 1, 0.2, 0.5); if (heard.some(([hz, vol]) => !Number.isFinite(hz + vol) || vol <= 0 || vol > 0.2 || hz > 1500)) bad.push(`крок ${i}: негодяща нота`); if (i % 64 < 48 && heard.some(([hz]) => hz && !white(hz))) bad.push(`крок ${i}: фальшива нота`); }
+          Object.assign(music, { note, brush, knock });
+          state.timeElapsed = 1; state.waitingByFloor.forEach(q => q.splice(0)); state.shafts.forEach(s => { s.passengers = []; });
+          const feel = sec => { for (let i = 0; i < sec * 60; i++) music.feelNerves(music.nervesAt + 1 / 60); return music.nerves; };
+          const calm = feel(10), who = patience => [1, 2, 3, 4].map(id => ({ id, patience, maxPatience: 30 }));
+          state.waitingByFloor[3] = who(29); const fresh = feel(3); state.waitingByFloor[3] = who(2); const tense = feel(2); state.waitingByFloor[3] = []; const relief = feel(8);
+          if (calm > 0.01 || fresh > 0.01 || tense < 0.9 || relief > 0.05) bad.push(`нерви: ${[calm, fresh, tense, relief]}`);
+          return bad;
+        }""")
+        page.evaluate("() => { state.waitingByFloor[3] = []; music.update(); }"); page.wait_for_timeout(700); hard_tone = page.evaluate('music.soft.frequency.value')
+        page.evaluate("() => { returnToMenu(); music.update(); }"); page.wait_for_timeout(900); menu_tone = page.evaluate('music.scene === "menu" && music.soft.frequency.value')
+        if not hard_tone < 2700 or not abs(menu_tone - 3400) < 60: bad.append(f'після хардкору меню звучить глухіше: {hard_tone}, {menu_tone}')
+        t.check('Музика хардкору густішає з кожною капостю й нервує разом із чергою', not bad and not page.errors, ', '.join(bad + page.errors))
         page.context.close()
 
         # --- Лад і міра: монети дзенькають раз на жменю, наспів не фальшивить з акордом, кожна подія й радість мають свій звук
@@ -2135,8 +2172,10 @@ def main():
         t.check('У хардкорі магазин зачинено: чайових немає, а шпаргалка каже про скарги', ride == [1, True, 0, 0, False] and not page.is_visible('#liftBar') and not page.is_visible('#shopModal') and not page.evaluate('state.paused')
                 and not re.search(r'(?i)чайов|магазин|платить|грош|апгрейд|серц', help_) and 'скаргу' in help_, str([ride, help_]))
         # Кур'єр у спринті має позначку ₴, бо платить більше. У хардкорі не платить ніхто
-        page.evaluate("""() => { window.texts = () => { const proto = CanvasRenderingContext2D.prototype, write = proto.fillText, seen = []; proto.fillText = function (text, ...at) { seen.push(String(text)); return write.call(this, text, ...at); };
-          render(); proto.fillText = write; return seen; }; }""")
+        page.evaluate("""() => { window.texts = () => { const proto = CanvasRenderingContext2D.prototype, write = proto.fillText, seen = []; proto.fillText = function (text, ...at) { if (!wall) seen.push(String(text)); return write.call(this, text, ...at); };
+          render(); proto.fillText = write; return seen; };
+          // Стіни шахт із номерами поверхів гра малює про запас, по одній за кадр. Ці номери не рахуємо
+          let wall = false; const paint = paintShaft; paintShaft = (...a) => { wall = true; paint(...a); wall = false; }; }""")
         marks = page.evaluate("""() => ['shift', 'hardcore'].map(mode => { startGame(mode, { seed: 'ABCD' }); spawnPassenger({ arch: 'courier', fromFloor: 5, toFloor: 1, bobPhase: 0 }); const seen = texts(); return [seen.length > 0, seen.includes('₴')]; })""")
         t.check('Позначку ₴ на кур’єрі видно лише там, де є чайові', marks == [[True, True], [True, False]], str(marks))
         # Розклад капостей: усі вісім по разу, порядок вирішує лише код зміни, коротких подій немає
@@ -2162,7 +2201,7 @@ def main():
             rust: +both('rust', () => getBreakdownRate(BRAND_MAP.kone)).reduce((a, b) => b - a).toFixed(2),
             boxes: both('boxes', () => ELEVATOR_BRANDS.map(b => getLiftSeats({ brandId: b.id })).join()),
             crowd: +((spread(id => id === 'crowd') / crowds) / (spread(id => id !== 'crowd') / (300 - crowds))).toFixed(1),
-            dark: both('dark', () => { render(); const empty = seen7(); /* перший кадр міг щойно перемалювати стіни з номерами поверхів */ spawnPassenger({ arch: 'manager', fromFloor: 3, toFloor: 7, bobPhase: 0 }); const asks = texts().includes('?'), hall = seen7() - empty; park(1, 1, 1); s.passengers = [state.waitingByFloor[3].pop()]; return [asks, hall, seen7() - empty > 0]; }) }; }""")
+            dark: both('dark', () => { render(); const empty = seen7(); spawnPassenger({ arch: 'manager', fromFloor: 3, toFloor: 7, bobPhase: 0 }); const asks = texts().includes('?'), hall = seen7() - empty; park(1, 1, 1); s.passengers = [state.waitingByFloor[3].pop()]; return [asks, hall, seen7() - empty > 0]; }) }; }""")
         caps = page.evaluate('ELEVATOR_BRANDS.map(b => b.weightCap)')
         t.check('Кожна капость робить саме те, що каже', fx == {'doors': 3.5, 'slow': fx['slow'], 'rush': 0.82, 'rust': 0.09, 'boxes': [','.join(map(str, caps)), ','.join(str(min(c, max(3, c - 2))) for c in caps)], 'crowd': 1.2, 'dark': [[False, 1, True], [True, 0, True]]}
                 and 1.8 <= fx['slow'] <= 2.1, str(fx))
