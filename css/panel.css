@@ -384,6 +384,8 @@
 }
 .album-help { grid-column: 1 / -1; padding: 11px 14px 12px; font-weight: 600; font-size: 14px; line-height: 1.35; }
 .album-help p { margin: 5px 0 0; }
+.album-section { grid-column: 1 / -1; justify-self: start; margin-top: 4px; padding: 3px 12px; border-radius: 10px; font-weight: 800; font-size: 14px; color: #ffe2a0; background: rgba(24, 14, 6, 0.72); }
+.album-section small { margin-left: 4px; font-size: 13px; font-weight: 700; opacity: 0.8; }
 .album-card { transform: rotate(-1.4deg); }
 .album-card:nth-child(3n + 2) { transform: rotate(0.8deg); }
 .album-card:nth-child(4n) { transform: rotate(1.7deg); }

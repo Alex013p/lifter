@@ -228,8 +228,25 @@ const ARCHETYPES = {
   sofa:        { label: 'Сусід із диваном',  weight: 3, patience: 50, boardMult: 1.35, tipMult: 1.0, rare: true },
   dogwalker:   { label: 'Сусідка з таксою',  weight: 1, patience: 45, boardMult: 1.0,  tipMult: 1.0, rare: true },
   plumber:     { label: 'Сантехнік',         weight: 1, patience: 45, boardMult: 1.0,  tipMult: 1.0, rare: true },
-  robe:        { label: 'Сусід у халаті',    weight: 1, patience: 45, boardMult: 1.0,  tipMult: 1.0, rare: true }
+  robe:        { label: 'Сусід у халаті',    weight: 1, patience: 45, boardMult: 1.0,  tipMult: 1.0, rare: true },
+  dad:         { label: 'Тато з донькою',    weight: 1, patience: 45, boardMult: 1.0,  tipMult: 1.0, rare: true },
+  ficus:       { label: 'Сусідка з фікусом', weight: 2, patience: 45, boardMult: 1.35, tipMult: 1.0, rare: true },
+  mushroomer:  { label: 'Грибник',           weight: 1, patience: 45, boardMult: 1.0,  tipMult: 1.0, rare: true },
+  bassist:     { label: 'Контрабасист',      weight: 2, patience: 45, boardMult: 1.35, tipMult: 1.0, rare: true },
+  fisher:      { label: 'Рибалка',           weight: 1, patience: 45, boardMult: 1.0,  tipMult: 1.0, rare: true },
+  bride:       { label: 'Наречена',          weight: 1, patience: 45, boardMult: 1.0,  tipMult: 1.0, rare: true },
+  cook:        { label: 'Кухар',             weight: 1, patience: 45, boardMult: 1.0,  tipMult: 1.0, rare: true }
 };
+// Сусіди, що їздять лише в кар'єрі. like - кого вони заступають на своєму поверсі (floor у RESIDENTS): терпіння, вага,
+// швидкість посадки й чайові ті самі, тому баланс від них не міняється
+const CAREER_NEIGHBOURS = {
+  schoolgirl: { label: 'Школярка', like: 'student' },
+  runner:     { label: 'Бігун',    like: 'manager' },
+  gardener:   { label: 'Дачник',   like: 'grandma' },
+  doctor:     { label: 'Лікарка',  like: 'fashionista' },
+  coder:      { label: 'Айтівець', like: 'student' }
+};
+for (const [arch, who] of Object.entries(CAREER_NEIGHBOURS)) ARCHETYPES[arch] = { ...ARCHETYPES[who.like], ...who };
 const REGULAR_ARCH_KEYS = ['manager', 'grandma', 'student', 'courier', 'fashionista', 'builder'];
 const RARE_ARCH_KEYS = Object.keys(ARCHETYPES).filter(a => ARCHETYPES[a].rare);
 
@@ -238,7 +255,7 @@ const RARE_ARCH_KEYS = Object.keys(ARCHETYPES).filter(a => ARCHETYPES[a].rare);
 const RARE_GUEST = { firstDay: 2, everyDays: 2, from: 10, spread: 25 };
 
 // Альбом мешканців. floor - де сусід живе, need - скільки поїздок туди або звідти треба для фото.
-// Числа підібрано ботом: щозміни приблизно одне нове фото, усі сім звичайних - за 4-6 змін. id назавжди: він у збереженні.
+// Числа підібрано ботом: приблизно одне нове фото на день кар'єри. id назавжди: він у збереженні.
 // Нову картку додавай сюди, решту зробить js/album.js
 const RESIDENTS = [
   { id: 'grandma',     arch: 'grandma',     floor: 6, need: 1, title: 'Бабуся з 6-го', name: 'Баба Галя', joke: "Знає, хто коли прийшов і з ким. Камери в під'їзді їй не потрібні." },
@@ -252,7 +269,19 @@ const RESIDENTS = [
   { id: 'sofa',        arch: 'sofa',        floor: 7, need: 1, title: 'Сусід із диваном', name: 'Максим', joke: 'Виміряв диван. Виміряв двері. Ліфт виміряти забув.' },
   { id: 'dogwalker',   arch: 'dogwalker',   floor: 5, need: 1, title: 'Сусідка з таксою', name: 'Оксана і Пиріжок', joke: 'Пиріжок міг би сходами, але в нього лапки.' },
   { id: 'plumber',     arch: 'plumber',     floor: 6, need: 1, title: 'Сантехнік',     name: 'Дядько Микола', joke: "Обіцяв прийти з дев'ятої до шостої. І справді прийшов!" },
-  { id: 'robe',        arch: 'robe',        floor: 4, need: 1, title: 'Сусід у халаті', name: 'Віктор', joke: 'Вийшов на хвилинку викинути сміття. А двері зачинилися.' }
+  { id: 'robe',        arch: 'robe',        floor: 4, need: 1, title: 'Сусід у халаті', name: 'Віктор', joke: 'Вийшов на хвилинку викинути сміття. А двері зачинилися.' },
+  { id: 'schoolgirl',  arch: 'schoolgirl',  floor: 3, need: 6, title: 'Школярка',      name: 'Соломійка', joke: 'Портфель важчий за неї. Щоденник чомусь забула вдома.' },
+  { id: 'runner',      arch: 'runner',      floor: 6, need: 6, title: 'Бігун',         name: 'Роман', joke: 'Пробіг десять кілометрів. На шостий поверх уже ліфтом.' },
+  { id: 'gardener',    arch: 'gardener',    floor: 2, need: 6, title: 'Дачник',        name: 'Дід Василь', joke: "Кабачки вродили. Тепер вони є в усього під'їзду." },
+  { id: 'doctor',      arch: 'doctor',      floor: 5, need: 6, title: 'Лікарка',       name: 'Ірина', joke: 'Їде з нічної зміни. Кнопку ліфта знаходить не дивлячись.' },
+  { id: 'coder',       arch: 'coder',       floor: 7, need: 6, title: 'Айтівець',      name: 'Остап', joke: 'Працює з дому. Ліфтом їздить, щоб побачити людей.' },
+  { id: 'dad',         arch: 'dad',         floor: 3, need: 1, title: 'Тато з донькою', name: 'Назар і Софійка', joke: 'Донька засинає лише в ліфті. Можна ще одне коло?' },
+  { id: 'ficus',       arch: 'ficus',       floor: 2, need: 1, title: 'Сусідка з фікусом', name: 'Віра', joke: 'Фікус переріс квартиру. Тепер шукають більшу, для нього.' },
+  { id: 'mushroomer',  arch: 'mushroomer',  floor: 6, need: 1, title: 'Грибник',       name: 'Дядько Юрко', joke: 'Повний кошик. Де саме збирав, не скаже навіть ліфтеру.' },
+  { id: 'bassist',     arch: 'bassist',     floor: 8, need: 1, title: 'Контрабасист',  name: 'Лев', joke: 'Грає тихо. Так каже він, а не сусіди.' },
+  { id: 'fisher',      arch: 'fisher',      floor: 4, need: 1, title: 'Рибалка',       name: 'Семен', joke: 'Риба була отакенна. Телефон саме тоді розрядився.' },
+  { id: 'bride',       arch: 'bride',       floor: 5, need: 1, title: 'Наречена',      name: 'Марта', joke: 'Гості чекають, букет є. Наречений досі паркується.' },
+  { id: 'cook',        arch: 'cook',        floor: 7, need: 1, title: 'Кухар',         name: 'Андрій', joke: 'Борщ на плиті. До кипіння лишилося сім поверхів.' }
 ];
 
 // Записка вгорі альбому

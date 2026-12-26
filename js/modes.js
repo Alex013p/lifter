@@ -13,6 +13,7 @@ function canPickSprintKind() { return !getSprintChallenge() && !isNewcomer(); }
 function openModeInfo(mode) {
   if (!takeNickname()) return; // про нікнейм нагадує меню, тому вікно його не закриває
   shownMode = mode === 'career' ? mode : getSprintChallenge() || (canPickSprintKind() ? sprintKind : 'shift');
+  if (mode === 'career') loadCareerLook(); // доки гравець читає, картинки встигнуть завантажитися
   renderModeInfo();
   windowTapAt = performance.now(); // другий дотик подвійного не має одразу почати гру
   document.getElementById('modeModal').classList.remove('hidden');
