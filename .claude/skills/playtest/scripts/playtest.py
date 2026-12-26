@@ -1585,6 +1585,8 @@ def main():
         t.check('Вихід посеред сцени: штамп не б’є по меню', page.evaluate('hits') == 1 and not page.is_visible('#firedScene'))
         page.evaluate("startGame('career')"); page.evaluate(lose); page.evaluate('getBackAction()()')
         t.check('«Назад» зі сцени відкриває звіт', page.is_visible('#gameOverModal') and not page.is_visible('#firedScene'))
+        page.evaluate("startGame('career', { seed: 'ABCD', careerSlot: 'challenge' })"); page.evaluate(lose)
+        t.check('У виклику друга наказ не каже, що закінчено власну кар’єру', 'Виклик закінчено.' in page.inner_text('#firedSheet') and "Кар'єру" not in page.inner_text('#firedSheet'))
         others = []
         for run in ("startGame('shift'); endGame()", "startGame('hardcore'); state.lastLost = { arch: 'courier', fromFloor: 5 }; endGame()", "startGame('career'); state.day = 50; state.won = true; endGame()"):
             page.evaluate(f'() => {{ {run}; }}'); others.append(page.is_visible('#gameOverModal') and not page.is_visible('#firedScene'))

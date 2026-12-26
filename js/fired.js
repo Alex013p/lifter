@@ -32,7 +32,7 @@ function renderStamp() {
 
 // next відкриває звіт, коли гравець піде далі
 function showFired(next) {
-  const { seed, score, day, lastLost, maxHearts } = state, scene = document.getElementById('firedScene');
+  const { seed, score, day, lastLost, maxHearts, careerSlot } = state, scene = document.getElementById('firedScene');
   const post = getPost(getWeeksDone(day)), note = FIRED_NOTES[hashSeedStr(`${seed}-${score}`) % FIRED_NOTES.length];
   document.getElementById('firedSheet').innerHTML = `
     <div class="fired-head"><h2>Наказ</h2><span>${formatCareerDay(day)}</span></div>
@@ -40,7 +40,7 @@ function showFired(next) {
     <div class="fired-mark">${renderStamp()}</div>
     <div class="fired-why">
       <div class="fired-hearts" aria-hidden="true">${SVG_ICONS.heartEmpty.repeat(maxHearts)}</div>
-      <b>Усі серця втрачено. <br>Кар'єру закінчено.</b>
+      <b>Усі серця втрачено. <br>${careerSlot === 'main' ? "Кар'єру" : 'Виклик'} закінчено.</b>
       <span>Останнє серце: ${describePassenger(lastLost)}</span>
     </div>
     <div class="fired-sign">
