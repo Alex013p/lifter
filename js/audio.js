@@ -148,7 +148,8 @@ class SoundEngine {
         this.build();
       }
     }
-    if (this.ctx && this.ctx.state === 'suspended') this.ctx.resume().catch(() => {});
+    // На iPhone після дзвінка чи Siri стан не 'suspended', а 'interrupted', і сам звук не повертається
+    if (this.ctx && this.ctx.state !== 'running') this.ctx.resume().catch(() => {});
   }
   // Пульт: сигнали гри - fx, тло (музика й двигуни) - bed. Коли стається важливе, тло на мить стишується
   build() {

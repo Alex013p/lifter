@@ -185,6 +185,35 @@ def main():
         page.evaluate('() => { for (let i = 0; i < 300; i++) updateGame(1 / 60); }')
         t.check('Дотик до шахти відправляє саме цей ліфт', page.evaluate('state.shafts[0].y === 5 && state.shafts[1].locked && state.shafts[1].y === 1'))
 
+        # --- Дві руки, клавіатура, спокійна картинка на паузі й у звіті
+        page = new_page(); open_game(page); start(page, 'Hardcore')
+        moved = page.evaluate("""() => {
+          state.waitingByFloor.forEach(q => q.splice(0)); state.shafts.forEach(s => { s.y = 4; });
+          const r = canvas.getBoundingClientRect(), touch = (type, id, x, y) => canvas.dispatchEvent(new PointerEvent(type, { pointerId: id, clientX: r.left + x, clientY: r.top + y, bubbles: true, cancelable: true }));
+          const [a, b, c] = [0, 1, 2].map(i => getCabCenter(i, 4)), up = floorToY(7);
+          touch('pointerdown', 1, a.x, a.y); touch('pointerdown', 2, b.x, b.y); touch('pointermove', 2, b.x, up); touch('pointerup', 1, a.x, a.y); touch('pointerup', 2, b.x, up);
+          touch('pointerdown', 3, c.x, c.y); touch('pointercancel', 3, c.x, c.y);
+          return state.shafts.map(s => `${s.state} ${s.targetFloor}`).join(); }""")
+        t.check('Двома пальцями одразу: обидва ліфти чують свою команду', moved == 'doors_open null,moving 7,idle null', moved)
+        run = page.evaluate("""() => { const s = state.shafts[0]; s.cleanRunDelivered = 2; s.cleanRunDir = 1; s.state = 'doors_open'; s.doorTimer = 1; s.y = 4;
+          dispatchShaftToFloor(0, 4, true); updateGame(1 / 60); updateGame(1 / 60); return [s.state, s.cleanRunDelivered]; }""")
+        t.check('Палець ковзнув по відчиненій кабіні: чистий рейс не згорає', run == ['doors_open', 2], str(run))
+        lit = page.evaluate("""() => { const s = state.shafts[0]; s.passengers = []; s.queue = []; s.state = 'idle'; dispatchShaftToFloor(0, 8); updateGame(1 / 60);
+          const seen = () => { let n = 0; const text = ctx.fillText; ctx.fillText = function (w, x, ...rest) { if (w === '8' && Math.abs(x - getCabCenter(0, 8).x) < 1) n++; text.call(ctx, w, x, ...rest); }; render(); delete ctx.fillText; return n; };
+          const before = seen(); triggerBreakdown(s); while (s.state === 'broken') repairShaftClick(0); return [before, seen()]; }""")
+        t.check('Після ремонту в шахті не світиться поверх, куди ліфт уже не їде', lit == [1, 0], str(lit))
+        still = page.evaluate("""() => { const s = state.shafts[0], draw = drawElevatorCab, look = () => { const xs = new Set(); drawElevatorCab = (...a) => { xs.add(`${a[2]} ${ctx.getTransform().e}`); draw(...a); }; for (let i = 0; i < 5; i++) render(); drawElevatorCab = draw; return xs.size; };
+          const shake = () => { s.shakeTimer = 0.3; cameraShake = 0.25; };
+          shake(); const live = look(); togglePause(); shake(); const paused = look(); togglePause(); shake(); endGame(); return [live > 3, paused, look()]; }""")
+        t.check('На паузі й за звітом будинок не тремтить', still == [True, 3, 3], str(still))
+        page = new_page(); open_game(page); page.click('#btnStartShift')
+        keys = page.evaluate("""() => { const press = (key, code, repeat = false) => { window.dispatchEvent(new KeyboardEvent('keydown', { key, code, repeat })); return state.paused; };
+          return [press('з', 'KeyP'), press('з', 'KeyP', true), press('Escape', 'Escape'), press('и', 'KeyB') && !document.getElementById('shopModal').classList.contains('hidden'), press('и', 'KeyB')]; }""")
+        t.check('Клавіші паузи й магазину працюють в українській розкладці', keys == [True, True, False, True, False], str(keys))
+        t.check('Звук повертається після дзвінка на iPhone', page.evaluate("""() => { const { ctx } = sfx; let n = 0; sfx.ctx = { state: 'interrupted', resume: () => { n++; return Promise.resolve(); } }; sfx.init(); sfx.ctx = ctx; return n; }""") == 1)
+        page = new_page(); open_game(page, '#shift=ABCD&beat=' + 'x' * 15 + '%F0%9F%98%80:500'); page.click('#btnStartShift')
+        t.check('Виклик із розрізаним емодзі в нікнеймі починає гру', page.evaluate('!state.isDemo && state.duel.score === 500') and not page.errors, '; '.join(page.errors))
+
         # --- Звук руху: свій для кожного ліфта, лунає лише тоді, коли кабіна їде
         page = new_page(); open_game(page); page.click('#btnStartShift')
         page.wait_for_function("sfx.ctx && sfx.ctx.state === 'running'")

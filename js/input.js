@@ -18,6 +18,8 @@ canvas.addEventListener('pointerdown', (e) => {
   if (!state || state.isDemo || !state.running || state.paused || state.gameOver) return;
   e.preventDefault();
   sfx.init();
+  // Грають двома руками: перший палець ще на своїй кабіні, його команда не має загубитися
+  finishDrag(e.pointerId !== dragState.pointerId);
   const { x, y } = getCanvasCoords(e);
   // Фундамент - не поверх. Кілька пікселів запасу, бо палець часто лягає трохи нижче першого
   if (y <= layout.roofH || y > layout.roofH + NUM_FLOORS * layout.floorH + 8) return;
@@ -53,7 +55,7 @@ canvas.addEventListener('pointerdown', (e) => {
 
   const cabC = getCabCenter(shaftIdx, shaft.y);
   if (Math.abs(y - cabC.y) <= layout.floorH * 0.58) {
-    dragState = { active: true, dragging: false, shaftIdx, startX: x, startY: y, targetFloor: floor };
+    dragState = { active: true, pointerId: e.pointerId, dragging: false, shaftIdx, startX: x, startY: y, targetFloor: floor };
     try { canvas.setPointerCapture(e.pointerId); } catch {}
   } else {
     dispatchShaftToFloor(shaftIdx, floor, false);
@@ -61,7 +63,7 @@ canvas.addEventListener('pointerdown', (e) => {
 });
 
 canvas.addEventListener('pointermove', (e) => {
-  if (!dragState.active) return;
+  if (!dragState.active || e.pointerId !== dragState.pointerId) return;
   const { x, y } = getCanvasCoords(e);
   if (!dragState.dragging && Math.hypot(x - dragState.startX, y - dragState.startY) > 10) {
     dragState.dragging = true;
@@ -76,7 +78,7 @@ function finishDrag(commit) {
   if (!dragState.active) return;
   const { dragging, shaftIdx, targetFloor } = dragState;
   const shaft = state && state.shafts[shaftIdx];
-  dragState = { active: false, dragging: false, shaftIdx: -1, startX: 0, startY: 0, targetFloor: null };
+  dragState = NO_DRAG;
   if (commit && dragging && targetFloor !== null) {
     dispatchShaftToFloor(shaftIdx, targetFloor, true);
   } else if (commit && shaft && shaft.queue.includes(targetFloor)) {
@@ -88,15 +90,17 @@ function finishDrag(commit) {
   }
 }
 
-canvas.addEventListener('pointerup', () => finishDrag(true));
-canvas.addEventListener('pointercancel', () => finishDrag(false));
+canvas.addEventListener('pointerup', e => { if (e.pointerId === dragState.pointerId) finishDrag(true); });
+canvas.addEventListener('pointercancel', e => { if (e.pointerId === dragState.pointerId) finishDrag(false); });
 
 window.addEventListener('keydown', (e) => {
   if (document.activeElement && document.activeElement.tagName === 'INPUT') return;
-  if (!state || state.isDemo || !state.running || state.gameOver || tutActive) return;
-  const k = e.key.toLowerCase();
-  if (k === 'p' || k === 'escape') { togglePause(); return; }
-  if (k === 'b') {
+  if (!state || state.isDemo || !state.running || state.gameOver || tutActive || e.ctrlKey || e.metaKey || e.altKey) return;
+  // Літери беремо за місцем на клавіатурі: в українській розкладці P - це «з», а B - «и»
+  const k = e.key === 'Escape' ? 'pause' : { KeyP: 'pause', KeyB: 'shop' }[e.code] || e.key;
+  if (e.repeat && k !== ' ') return; // клавішу тримають: пауза не має блимати
+  if (k === 'pause') { togglePause(); return; }
+  if (k === 'shop') {
     if (document.getElementById('shopModal').classList.contains('hidden')) openShop('lifts', selectedShaftIdx);
     else closeShop();
     return;

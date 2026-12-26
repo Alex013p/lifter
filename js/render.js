@@ -56,6 +56,8 @@ function getCabLight(shaft, f) {
   const near = Math.max(0, 1 - Math.abs(shaft.y - f) / 1.35);
   return Math.pow(near, 1.5) * cabPower[shaft.index] * (0.62 + 0.38 * shaft.doorProgress);
 }
+// Гра стоїть: пауза, вікно або звіт. Тоді ніщо в будинку не має тремтіти
+function isSceneStill() { return !state.isDemo && (state.paused || state.gameOver); }
 function isShaftLive(shaft) { return !shaft.locked && Boolean(shaft.brandId) && getShaftW(shaft.index) >= 12; }
 
 function render() {
@@ -70,7 +72,7 @@ function render() {
   light.glow = Math.max(light.glow, blackoutLevel * 1.1);
 
   ctx.save();
-  if (cameraShake > 0 && !state.paused && !reducedMotion.matches) ctx.translate((Math.random() - 0.5) * 24 * cameraShake, (Math.random() - 0.5) * 24 * cameraShake);
+  if (cameraShake > 0 && !isSceneStill() && !reducedMotion.matches) ctx.translate((Math.random() - 0.5) * 24 * cameraShake, (Math.random() - 0.5) * 24 * cameraShake);
 
   ctx.drawImage(getBackdrop(blend.from, now * 1000), 0, 0, w, h);
   if (blend.t > 0.01) { ctx.globalAlpha = blend.t; ctx.drawImage(getBackdrop(blend.to, now * 1000), 0, 0, w, h); ctx.globalAlpha = 1; }
@@ -180,12 +182,13 @@ function drawShaftLight(shaft, light, now) {
 // (крапки під номером показують, яка за порядком), зі світлим обідком - туди хоче хтось із кабіни
 function drawShaftStops(shaft, x, w) {
   const goals = new Set([...shaft.passengers.map(p => p.toFloor), ...shaft.queue]);
-  if (shaft.targetFloor) goals.add(shaft.targetFloor);
+  const target = shaft.state === 'idle' ? null : shaft.targetFloor; // після ремонту ліфт стоїть і чекає на нову команду
+  if (target) goals.add(target);
   const { roofH, floorH } = layout, big = Math.min(15, floorH * 0.36, w * 0.3), gx = x + w / 2;
   ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
   for (const f of goals) {
     if (Math.abs(f - shaft.y) < 0.55) continue;
-    const gy = roofH + (NUM_FLOORS - f) * floorH + (floorH - SLAB_H) / 2, isTarget = f === shaft.targetFloor, order = isTarget ? 0 : shaft.queue.indexOf(f) + 1;
+    const gy = roofH + (NUM_FLOORS - f) * floorH + (floorH - SLAB_H) / 2, isTarget = f === target, order = isTarget ? 0 : shaft.queue.indexOf(f) + 1;
     const r = isTarget ? big : big * 0.84;
     if (isTarget) {
       ctx.globalCompositeOperation = 'lighter'; ctx.globalAlpha = 0.45;
@@ -242,7 +245,7 @@ function drawWalkers(light, live) {
 
 function drawShaftCab(shaft, now) {
   const s = shaft.index, w = getShaftW(s), center = getCabCenter(s, shaft.y), brand = BRAND_MAP[shaft.brandId];
-  const cabW = Math.max(20, Math.min(w - 11, layout.cabMax)), cabH = layout.floorH - (layout.floorH < 40 ? 9 : 11), still = reducedMotion.matches, y = center.y - 2 + (still ? 0 : shaft.springOffset * 10);
+  const cabW = Math.max(20, Math.min(w - 11, layout.cabMax)), cabH = layout.floorH - (layout.floorH < 40 ? 9 : 11), still = reducedMotion.matches || isSceneStill(), y = center.y - 2 + (reducedMotion.matches ? 0 : shaft.springOffset * 10);
   let x = center.x;
   if (shaft.brandId === 'sovlift' && shaft.state === 'moving' && !still) x += Math.sin(now * 48) * 0.8;
   if (shaft.shakeTimer > 0 && !still) x += (Math.random() - 0.5) * 6;
