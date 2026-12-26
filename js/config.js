@@ -1,7 +1,7 @@
 // =========================================================================
 // 0. CLOUD LEADERBOARD CONFIG (Optional Firebase Realtime DB REST URL)
 // =========================================================================
-const GAME_VERSION = '7.34.1';
+const GAME_VERSION = '7.35.2';
 // Відбиток усіх картинок з img/look. Поки вони ті самі, телефон не качає їх заново з кожною версією. Рахує bump.mjs
 const LOOK_VERSION = '8af99955';
 const PUBLIC_URL = 'https://alex013p.github.io/lifter/';
@@ -124,8 +124,7 @@ const ELEVATOR_BRANDS = [
     speed: 1.18, speedPct: 35, weightCap: 4, capPct: 50,
     doorTime: 0.92, breakdownRate: 0.046, relPct: 25,
     repairClicks: 4, repairFee: 15, tipMult: 1.0, tipPct: 30,
-    accent: '#a3a375', lightRgb: '253, 224, 71', lightAlpha: 0.16,
-    desc: 'Потерта ДВП, решітка, оливкові двері й тьмяна лампа. Часто іскрить, запчастини 15 ₴.'
+    accent: '#a3a375', lightRgb: '253, 224, 71', lightAlpha: 0.16
   },
   {
     id: 'huinyan', tier: 1, name: 'Хуйнянь-3000', short: 'Хуйнянь', origin: 'Економ',
@@ -133,8 +132,7 @@ const ELEVATOR_BRANDS = [
     speed: 1.58, speedPct: 52, weightCap: 5, capPct: 62,
     doorTime: 0.78, breakdownRate: 0.028, relPct: 48,
     repairClicks: 4, repairFee: 20, tipMult: 1.15, tipPct: 45,
-    accent: '#94a3b8', lightRgb: '224, 242, 254', lightAlpha: 0.20,
-    desc: 'Матова оцинкована кабіна, холодна лампа й червоні цифри на табло.'
+    accent: '#94a3b8', lightRgb: '224, 242, 254', lightAlpha: 0.20
   },
   {
     id: 'otis', tier: 2, name: 'Вжух Про', short: 'Вжух Про', origin: 'Сучасний',
@@ -142,8 +140,7 @@ const ELEVATOR_BRANDS = [
     speed: 2.08, speedPct: 68, weightCap: 6, capPct: 75,
     doorTime: 0.60, breakdownRate: 0.010, relPct: 74,
     repairClicks: 4, repairFee: 10, tipMult: 1.35, tipPct: 65,
-    accent: '#38bdf8', lightRgb: '56, 189, 248', lightAlpha: 0.26,
-    desc: 'Шліфована нержавійка, світла стеля та синє табло.'
+    accent: '#38bdf8', lightRgb: '56, 189, 248', lightAlpha: 0.26
   },
   {
     id: 'schindler', tier: 3, name: 'Шеф-700', short: 'Шеф-700', origin: 'Бізнес',
@@ -151,8 +148,7 @@ const ELEVATOR_BRANDS = [
     speed: 2.68, speedPct: 84, weightCap: 7, capPct: 88,
     doorTime: 0.46, breakdownRate: 0.003, relPct: 90,
     repairClicks: 5, repairFee: 0, tipMult: 1.70, tipPct: 82,
-    accent: '#f43f5e', lightRgb: '244, 63, 94', lightAlpha: 0.30,
-    desc: 'Титан, димчасте скло, червоно-бурштинове світло. Безкоштовний ремонт.'
+    accent: '#f43f5e', lightRgb: '244, 63, 94', lightAlpha: 0.30
   },
   {
     id: 'kone', tier: 4, name: 'Сяйво Люкс', short: 'Сяйво Люкс', origin: 'Преміум',
@@ -160,8 +156,7 @@ const ELEVATOR_BRANDS = [
     speed: 3.35, speedPct: 100, weightCap: 8, capPct: 100,
     doorTime: 0.34, breakdownRate: 0.0005, relPct: 100,
     repairClicks: 5, repairFee: 0, tipMult: 2.20, tipPct: 100,
-    accent: '#22d3ee', lightRgb: '34, 211, 238', lightAlpha: 0.36,
-    desc: 'Панорамне сапфірове скло, північне сяйво та неоновий шлейф.'
+    accent: '#22d3ee', lightRgb: '34, 211, 238', lightAlpha: 0.36
   }
 ];
 const BRAND_MAP = Object.fromEntries(ELEVATOR_BRANDS.map(b => [b.id, b]));
@@ -228,6 +223,7 @@ const BUILDING_UPGRADES = [
 // Що дає один рівень апгрейду, крім швидших дверей і ремонту. Дешевшими ці апгрейди не робити:
 // новачок бере їх раніше за кращий ліфт і програє швидше (docs/balance.md)
 const UPGRADE_FX = {
+  coffeePatience: 0.15,  // на таку частку терплячіші всі пасажири
   doorsCalm: 3,          // на стільки секунд більше терпіння отримує пасажир, коли сідає
   toolkitBreakdown: 0.2  // на таку частку рідше ламаються ліфти
 };
@@ -359,7 +355,7 @@ const CAREER_DAYS = [
   { day: 11, interval: 1.80, patience: 1.00, wear: 0 },     // тижні 3-4: мешканці щодня нетерплячіші, ліфти зношуються
   { day: 21, interval: 1.15, patience: 0.58, wear: 0.02 },  // тижні 5-7: майже рівна дорога, далі важчає лише від терпіння
   { day: 36, interval: 1.15, patience: 0.49, wear: 0.02 },  // тижні 8-10: найважче
-  { day: 50, interval: 1.15, patience: 0.25, wear: 0.02 }
+  { day: 50, interval: 1.15, patience: 0.24, wear: 0.02 }
 ];
 
 const SHIFT_PHASES = [
@@ -515,7 +511,7 @@ const HINT_GAP = 6;        // секунд тиші між підказками,
 const HINT_AGAIN = 30;     // за скільки секунд нагадати про гроші ще раз
 const HINT_IDLE_MONEY = 12; // скільки секунд гроші мають лежати, щоб про них нагадати
 const HINT_TEXTS = {
-  broken: { title: 'Ліфт зламався', desc: 'Тисни на кабіну, а потім знову обери поверх.', ttl: 10, wait: 0 },
+  broken: { title: 'Ліфт зламався', desc: 'Тисни на кабіну кілька разів, і він поїде далі.', ttl: 10, wait: 0 },
   red:    { title: 'Комусь уривається терпець', desc: 'Вези його першим. Піде - мінус серце.', ttl: 7, wait: 2,
     shift: { desc: 'Вези його першим. Піде - мінус 50 очок.' } },
   shaft:  { title: 'Вистачає на нову шахту', desc: 'Ще один ліфт, і черги коротші.', ttl: 14, wait: 2, again: true, btn: 'Відкрити' },
@@ -532,7 +528,7 @@ const HELP_ROWS = [
   { iconKey: 'tutUsers',  text: 'Номер під обличчям - куди везти, смужка - скільки людина ще чекатиме. Швидкі доставки поспіль - це комбо, до ×2 очок.' },
   { iconKey: 'crown',     text: "VIP і червоні сідають першими. Кур'єр поспішає, але платить більше. Будівельник займає два місця.",
     hardcore: { text: "VIP і червоні сідають першими. Кур'єр поспішає найдужче. Будівельник займає два місця." } },
-  { iconKey: 'tutWrench', text: 'Ліфт іскрить - тисни на кабіну, доки не полагодиш, і знову обери поверх.' },
+  { iconKey: 'tutWrench', text: 'Ліфт іскрить - тисни на кабіну, доки не полагодиш. Далі він поїде сам.' },
   { iconKey: 'tutShop',   text: 'Кнопка під шахтою ставить кращий ліфт за чайові. Апгрейди будинку - за кнопкою з грошима.',
     hardcore: { iconKey: 'heartFull', text: 'Хто не дочекався, на поверсі чи в кабіні, забирає серце. Утратиш усі три, і зміну закінчено.' } }
 ];

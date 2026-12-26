@@ -211,10 +211,31 @@ def main():
         run = page.evaluate("""() => { const s = state.shafts[0]; s.cleanRunDelivered = 2; s.cleanRunDir = 1; s.state = 'doors_open'; s.doorTimer = 1; s.y = 4;
           dispatchShaftToFloor(0, 4, true); updateGame(1 / 60); updateGame(1 / 60); return [s.state, s.cleanRunDelivered]; }""")
         t.check('Палець ковзнув по відчиненій кабіні: чистий рейс не згорає', run == ['doors_open', 2], str(run))
-        lit = page.evaluate("""() => { const s = state.shafts[0]; s.passengers = []; s.queue = []; s.state = 'idle'; dispatchShaftToFloor(0, 8); updateGame(1 / 60);
+        lit = page.evaluate("""() => { const s = state.shafts[0]; state.breakdownRngs[0] = () => 1; s.passengers = []; s.queue = []; s.state = 'idle'; dispatchShaftToFloor(0, 8); updateGame(1 / 60);
           const seen = () => { let n = 0; const text = ctx.fillText; ctx.fillText = function (w, x, ...rest) { if (w === '8' && Math.abs(x - getCabCenter(0, 8).x) < 1) n++; text.call(ctx, w, x, ...rest); }; render(); delete ctx.fillText; return n; };
-          const before = seen(); triggerBreakdown(s); while (s.state === 'broken') repairShaftClick(0); return [before, seen()]; }""")
-        t.check('Після ремонту в шахті не світиться поверх, куди ліфт уже не їде', lit == [1, 0], str(lit))
+          const before = seen(); triggerBreakdown(s); while (s.state === 'broken') repairShaftClick(0); const after = seen(), going = `${s.state} ${s.targetFloor}`;
+          for (let i = 0; i < 60 * 15 && s.targetFloor; i++) updateGame(1 / 60); return [before, after, going, s.y, s.targetFloor]; }""")
+        t.check('Полагоджений ліфт їде далі, куди прямував, і цей поверх у шахті світиться', lit == [1, 1, 'moving 8', 8, None], str(lit))
+        kept = page.evaluate("""() => { const s = state.shafts[0], fix = () => { while (s.state === 'broken') repairShaftClick(0); }; s.passengers = []; s.y = 2; s.state = 'moving'; s.targetFloor = 6; s.queue = [3];
+          triggerBreakdown(s); fix(); const queue = [s.state, s.targetFloor, s.queue.join()];
+          s.brandId = 'sovlift'; triggerBreakdown(s); state.mode = 'shift'; state.coins = 9999; installLift(0, 'otis'); state.mode = 'hardcore';
+          return [...queue, s.state, s.targetFloor]; }""")
+        t.check('Після ремонту черга зупинок ціла, а новий ліфт замість зламаного теж їде далі', kept == ['moving', 6, '3', 'moving', 6], str(kept))
+        extra = page.evaluate("""() => { const s = state.shafts[0], r = canvas.getBoundingClientRect(), tap = f => ['pointerdown', 'pointerup'].forEach(k => canvas.dispatchEvent(new PointerEvent(k, { pointerId: 1, clientX: r.left + getCabCenter(0, f).x, clientY: r.top + floorToY(f), bubbles: true, cancelable: true })));
+          s.y = 2; s.state = 'moving'; s.targetFloor = 8; s.queue = []; triggerBreakdown(s); s.brokenClicks = s.brokenClicksNeeded - 1; tap(2); s.y = 4; tap(2); tap(2); const quick = s.queue.join(); tap(7); const far = s.queue.join(); s.queue = [2]; s.y = 2; tap(2); const stop = s.queue.join(); lastRepairTapAt = -Infinity; tap(2); return [quick, far, stop, s.queue.join()]; }""")
+        t.check('Зайві дотики після ремонту не додають і не знімають зупинок, а далекий поверх приймається одразу', extra == ['', '7', '2', ''], str(extra))
+        coffee = page.evaluate("""() => { const near = (a, b) => Math.abs(a - b) < 1e-6; state.waitingByFloor.forEach(q => q.splice(0)); state.mode = 'shift'; state.coins = 99999; state.upgrades.coffee = 0;
+          const make = () => { spawnPassenger({ arch: 'manager', fromFloor: 5, toFloor: 1, bobPhase: 0 }); return state.waitingByFloor[5].at(-1); }, waits = make(), rides = make(); state.waitingByFloor[5].pop(); state.shafts[1].passengers = [rides];
+          const full = waits.maxPatience; waits.patience -= 7; rides.patience -= 7; const out = [];
+          for (let i = 0; i < 3; i++) { buyUpgrade('coffee'); const fresh = make(); out.push([waits, rides].every(p => near(p.maxPatience, fresh.maxPatience) && near(p.patience, fresh.maxPatience - 7))); }
+          state.mode = 'hardcore'; state.shafts[1].passengers = []; state.waitingByFloor.forEach(q => q.splice(0)); return [...out, near(waits.maxPatience, full * 1.45)]; }""")
+        t.check('«Кавомат» додає терпіння й тим, хто вже чекає або їде: стільки ж, скільки новим', coffee == [True] * 4, str(coffee))
+        clean = page.evaluate("""() => { const s = state.shafts[2], ride = (n, had) => { state.popups = []; state.waitingByFloor.forEach(q => q.splice(0)); const trips = state.cleanTrips;
+            Object.assign(s, { y: 5, state: 'idle', queue: [], cleanRunDelivered: had, passengers: Array.from({ length: n }, (_, i) => ({ id: 9300 + i, arch: 'manager', fromFloor: 1, toFloor: 5, patience: 5, maxPatience: 30, bobPhase: 0 })) });
+            const before = state.score; state.combo = 1; arriveAtFloor(s, 5); return [state.score - before - n * 15, state.cleanTrips - trips, s.cleanRunDelivered, state.popups.map(p => p.text).filter(w => w.includes('ЧИСТИЙ')).join()]; };
+          const got = [ride(2, 0), ride(3, 0), ride(5, 0), ride(4, 2), ride(8, 0)]; s.passengers = []; return got; }""")
+        t.check('«Чистий рейс» дає бонус за кожних трьох, решта йде в наступну трійку',
+                clean == [[0, 0, 2, ''], [60, 1, 0, 'ЧИСТИЙ РЕЙС +60!'], [60, 1, 2, 'ЧИСТИЙ РЕЙС +60!'], [120, 2, 0, 'ЧИСТИЙ РЕЙС ×2 +120!'], [120, 2, 2, 'ЧИСТИЙ РЕЙС ×2 +120!']], str(clean))
         still = page.evaluate("""() => { const s = state.shafts[0], draw = drawElevatorCab, look = () => { const xs = new Set(); drawElevatorCab = (...a) => { xs.add(`${a[2]} ${ctx.getTransform().e}`); draw(...a); }; for (let i = 0; i < 5; i++) render(); drawElevatorCab = draw; return xs.size; };
           const shake = () => { s.shakeTimer = 0.3; cameraShake = 0.25; };
           shake(); const live = look(); togglePause(); shake(); const paused = look(); togglePause(); shake(); endGame(); return [live > 3, paused, look()]; }""")
@@ -1540,6 +1561,14 @@ def main():
         t.check('Магазин: дві шахти, ліфт і апгрейд списують правильну суму',
                 page.evaluate('state.coins === 1000 - 80 - 200 - 420 - 90 && state.shafts[0].brandId === "otis" && !state.shafts[2].locked && state.upgrades.doors === 1'),
                 str(page.evaluate('state.coins')))
+        # Швидкий подвійний дотик в одне місце: список перемалювався, і під пальцем уже інша ціна
+        twice = """selector => { const b = document.querySelector(selector).getBoundingClientRect(), x = b.left + b.width / 2, y = b.top + b.height / 2;
+          for (let i = 0; i < 2; i++) document.elementFromPoint(x, y).closest('button')?.click(); }"""
+        page.evaluate("() => { state.coins = 99999; shopBoughtAt = -Infinity; state.shafts[0].brandId = 'sovlift'; showShopTab('upgrades'); }")
+        page.evaluate(twice, '[data-buy-upg="coffee"]'); page.evaluate("() => { shopBoughtAt = -Infinity; showShopTab('lifts'); }")
+        page.evaluate(twice, '[data-buy-lift="huinyan"]'); got = page.evaluate('[state.upgrades.coffee, state.shafts[0].brandId]')
+        page.wait_for_timeout(1000)
+        t.check('Подвійний дотик у магазині купує один ліфт і один рівень', got == [1, 'huinyan'] and page.is_enabled('[data-buy-lift="otis"]'), str(got))
         page.click('#btnCloseShop')
         t.check('Після магазину гра йде далі', page.evaluate('!state.paused'))
 
@@ -1983,7 +2012,12 @@ def main():
         t.check('Напис угорі каже, скільки бракує на шахту, і не закриває нижніх поверхів', toast == ['На 2-гу шахту бракує 40 ₴', True], str(toast))
         page.evaluate("() => { state.coins = 900; unlockShaft(1); openShop('lifts'); }"); top = "id => Math.round(document.getElementById(id).getBoundingClientRect().top)"
         tabs = [page.evaluate(top, 'shopTabLifts')]; page.click('#shopTabUpgrades'); tabs.append(page.evaluate(top, 'shopTabLifts')); page.click('#shopTabLifts')
+        plates = page.evaluate("[...document.querySelectorAll('#shopBody .plate')].map(e => [e.offsetHeight, e.querySelectorAll('p').length, e.querySelectorAll('.stat').length, e.querySelectorAll('.plate-pic').length])")
+        t.check('Усі картки ліфтів у магазині однакові й без описів', len(plates) > 3 and all(x == [plates[0][0], 0, 3, 1] for x in plates), str(plates))
         t.check('Вкладки магазину не стрибають, а закрита шахта серед них не показується', tabs[0] == tabs[1] and page.locator('[data-shop-shaft]').count() == 2, str(tabs))
+        page.evaluate("() => { closeShop(); state.shafts[1].locked = true; openShop('lifts'); }"); one = page.is_visible('#shopShaftTabs')
+        page.evaluate("() => { closeShop(); state.shafts[1].locked = false; openShop('lifts'); }")
+        t.check('Шахту вибирають, лише коли їх кілька', not one and page.is_visible('#shopShaftTabs'))
         page.evaluate('closeShop()'); fits = []
         for vp in (SMALL, {'width': 390, 'height': 664}):
             page.set_viewport_size(vp)

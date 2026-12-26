@@ -58,8 +58,8 @@ document.getElementById('btnShop').addEventListener('click', () => {
   openShop('upgrades', selectedShaftIdx);
 });
 document.getElementById('btnCloseShop').addEventListener('click', () => { sfx.click(); closeShop(); });
-document.getElementById('shopTabLifts').addEventListener('click', () => { sfx.click(); shopTab = 'lifts'; renderShop(); });
-document.getElementById('shopTabUpgrades').addEventListener('click', () => { sfx.click(); shopTab = 'upgrades'; renderShop(); });
+document.getElementById('shopTabLifts').addEventListener('click', () => { sfx.click(); showShopTab('lifts'); });
+document.getElementById('shopTabUpgrades').addEventListener('click', () => { sfx.click(); showShopTab('upgrades'); });
 
 document.getElementById('btnMute').addEventListener('click', () => {
   sfx.init();

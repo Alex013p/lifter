@@ -65,6 +65,7 @@ html, body {
 @media (pointer: coarse) { :root { --below: max(env(safe-area-inset-bottom, 0px), clamp(10px, 8dvh - 24px, var(--edge))); } }
 body { padding-top: env(safe-area-inset-top); padding-bottom: var(--below); }
 body::after { content: ''; position: fixed; inset: auto 0 0; height: var(--below); background: var(--night); pointer-events: none; }
+@media (min-width: 640px) { body::after { background: none; } } /* там пульт має заокруглені кути й лежить на небі */
 
 /* Підказка лежить на даху і не перехоплює дотики: під нею працює восьмий поверх */
 #coachCard { pointer-events: none; }
