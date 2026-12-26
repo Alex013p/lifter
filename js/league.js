@@ -281,7 +281,7 @@ async function renderEndLeague() {
 // ---------- Вікно ----------
 function openLeague() {
   const typed = readNickname();
-  if (typed) { playerNickname = typed; lsSet(LS_NICK, typed); }
+  if (typed) setNickname(typed);
   document.getElementById('leagueNameInput').value = LEAGUE_NAME;
   document.getElementById('leagueModal').classList.remove('hidden');
   windowTapAt = performance.now();

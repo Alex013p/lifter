@@ -142,7 +142,7 @@ def main():
                     page.evaluate('() => { windowTapAt = -Infinity; }'); tap_button('#btnModeGo')
                     page.wait_for_timeout(50)  # нова адреса сторінки доходить до гри трохи згодом
             page.click = click
-            known = ('hasPlayed = true; ' if not newcomer else '') + (f"if (!hasNickname()) nicknameInput.value = playerNickname = '{nick}'; " if nick else '')
+            known = ('hasPlayed = true; ' if not newcomer else '') + (f"if (!hasNickname()) {{ nicknameInput.value = playerNickname = '{nick}'; Object.assign(NickService.load(), {{ back: playerNickname, mine: {{ [getNickKey(playerNickname)]: 1 }} }}); }} " if nick else '')
             if known: page.add_init_script("addEventListener('DOMContentLoaded', () => { if (window.refreshMenu) { " + known + "refreshMenu(); } })")
             return page
 
@@ -2063,6 +2063,7 @@ def main():
             if req.method == 'PUT':
                 cloud[mode][rec_id[0]] = json.loads(req.post_data)
                 return route.fulfill(json={}, headers=cors)
+            if rec_id: return route.fulfill(content_type='application/json', body=json.dumps(cloud[mode].get(rec_id[0])), headers=cors)
             asked.append(req.url)
             route.fulfill(content_type='application/json', body=json.dumps(cloud[mode] or None), headers=cors)
         config = re.sub(r"const FIREBASE_DB_URL = .*", "const FIREBASE_DB_URL = 'https://lifter.test';", (ROOT / 'js/config.js').read_text())
@@ -2319,6 +2320,7 @@ def main():
                     refused.append([branch, rec_id, rec]); return route.fulfill(status=401, json={'error': 'Permission denied'}, headers=head)
                 if rec_id[0] == 'X': hard_puts.append(rec_id)
                 hard_db[rec_id] = {**rec, 'ts': 1}; return route.fulfill(json=rec, headers=head)
+            if not u.query: return route.fulfill(content_type='application/json', body=json.dumps(hard_db.get(rec_id)), headers=head)
             q = {k: json.loads(v[0]) for k, v in parse_qs(u.query).items()}; key = (lambda i, r: i) if q['orderBy'] == '$key' else (lambda i, r: r[q['orderBy']])
             rows = sorted(((key(i, r), i) for i, r in hard_db.items() if r['mode'] == branch and all(op(key(i, r), q[name]) for name, op in (('equalTo', str.__eq__), ('startAt', str.__ge__), ('endAt', str.__le__)) if name in q)))[-q['limitToLast']:]
             route.fulfill(content_type='application/json', body=json.dumps({i: hard_db[i] for _, i in rows} or None), headers=head)
@@ -2387,6 +2389,81 @@ def main():
             t.check(f'Пауза зі списком капостей і звіт хардкору вміщуються ({vp["width"]}×{vp["height"]})', not bad and not page.errors, ', '.join(bad + page.errors))
             if shots: page.wait_for_timeout(1500); page.screenshot(path=str(shots / f'7-report-hardcore-{vp["width"]}-{vp["height"]}.png'))
             page.context.close()
+
+        # --- Нікнейм без повторів. База з нинішніми правилами: наявний запис змінити не можна
+        nick_db, nick_puts = {}, []
+        def nick_cloud(route):
+            req = route.request; u = urlparse(req.url); head = {**cors, 'Access-Control-Allow-Methods': '*', 'Access-Control-Allow-Headers': '*'}
+            if req.method == 'OPTIONS': return route.fulfill(status=200, headers=head)
+            branch, rec_id = (u.path.replace('.json', '').split('/')[2:] + [''])[:2]
+            if req.method == 'PUT':
+                nick_puts.append(rec_id)
+                if rec_id in nick_db: return route.fulfill(status=401, json={'error': 'Permission denied'}, headers=head)
+                nick_db[rec_id] = {**json.loads(req.post_data), 'ts': 1}; return route.fulfill(json={}, headers=head)
+            found = nick_db.get(rec_id) if rec_id else {i: r for i, r in nick_db.items() if r['mode'] == branch}
+            route.fulfill(content_type='application/json', body=json.dumps(found or None), headers=head)
+        dead = lambda r: r.abort()
+        def nick_page(handler=nick_cloud, ctx=None, viewport=PHONE):
+            page = new_page(viewport=viewport, ctx=ctx, newcomer=True, nick=None)
+            page.route('**/js/config.js*', lambda r: r.fulfill(content_type='text/javascript', body=config)); page.route('https://lifter.test/**', handler)
+            page.goto(url, wait_until='load'); return page
+        def switch(page, handler): page.unroute('https://lifter.test/**'); page.route('https://lifter.test/**', handler)
+        def ask_nick(page, nick):
+            """Вписати нікнейм на першому екрані. Повертає нікнейм, який узяла гра, або текст помилки."""
+            page.fill('#nickAskInput', nick); page.click('#btnNickGo'); page.wait_for_function('!btnNickGo.disabled', polling=30); page.wait_for_timeout(50)
+            return page.inner_text('#nicknameError') if page.evaluate("startModal.classList.contains('no-nick')") else page.evaluate('playerNickname')
+        def change_nick(page, nick):
+            page.fill('#nicknameInput', nick); page.locator('#nicknameInput').blur(); page.evaluate('async () => { await NickService.confirm(); }'); return page.evaluate('[playerNickname, nicknameInput.value, toastContainer.textContent]')
+        anna, bohdan = nick_page(), nick_page()
+        got = [ask_nick(anna, 'Оля'), *[ask_nick(bohdan, n) for n in ('Оля', ' оЛЯ ', 'О\u200bля')]]
+        t.check('Зайнятий нікнейм гра не приймає й каже про це, без різниці між літерами', got == ['Оля', 'Нікнейм «Оля» уже зайнято, впиши інший', 'Нікнейм «оЛЯ» уже зайнято, впиши інший', 'Нікнейм «О\u200bля» уже зайнято, впиши інший'] and bohdan.evaluate("lsGet(LS_NICK, '') === '' && document.activeElement === nickAskInput"), str(got))
+        if shots: bohdan.screenshot(path=str(shots / '9-nick-taken.png'))
+        got = [ask_nick(bohdan, 'Ігор')]; anna.reload(wait_until='load'); anna.wait_for_timeout(200)
+        got += [anna.evaluate("[playerNickname, startModal.classList.contains('no-nick')]")]; anna.evaluate('() => { hasPlayed = true; refreshMenu(); }')
+        got += [change_nick(anna, n) for n in ('Оленка', 'Оля', 'оля', 'Оля')]
+        t.check('Власний нікнейм лишається своїм після оновлення сторінки, зміни й повернення назад', got == ['Ігор', ['Оля', False], *[[n, n, ''] for n in ('Оленка', 'Оля', 'оля', 'Оля')]], str(got))
+        got = change_nick(anna, 'ІГОР'); red = anna.evaluate("nicknameInput.parentElement.classList.contains('nick-missing')"); anna.focus('#nicknameInput')
+        t.check('Зайнятий нікнейм у меню не береться: лишається попередній, а гра попереджає', got == ['Оля', 'Оля', 'Нікнейм «ІГОР» уже зайнято. Лишаємо «Оля»'] and red and not anna.evaluate("nicknameInput.parentElement.classList.contains('nick-missing')") and anna.evaluate("lsGet(LS_NICK, '')") == 'Оля', str(got))
+        # Хто грав до 7.52.0: нікнейма ще не зайнято, але в таблиці він уже є. Перевіряємо всі три
+        rec = {'nickname': 'Давня', 'mode': 'shift', 'seed': 'AB23', 'score': 900, 'bestLift': 'СовЛіфт-79', 'delivered': 40, 'cleanTrips': 1, 'day': 1, 'ts': 1}
+        nick_db.update({'_-aaaaaaaaaaaaaaaaaa': rec, 'X000900_-aaaaaaaaaaa': {**rec, 'nickname': 'Хардкорна', 'seed': 'XAB23', 'score': 0, 'bestLift': '1:47'}, '_-bbbbbbbbbbbbbbbbbb': {**rec, 'nickname': "Кар'єрна", 'mode': 'career'}})
+        fresh = nick_page(); got = [ask_nick(fresh, n) for n in ('давня', 'хардкорна', "кар'єрна")]
+        t.check('Нікнейм, який уже є в будь-якій із трьох таблиць, теж зайнято', all('уже зайнято' in x for x in got), str(got))
+        owner = nick_page(dead); owner.evaluate("() => { localStorage.clear(); lsSet(LS_NICK, 'Давня'); lsSet(LS_LB, JSON.stringify([{ nickname: 'Давня', mode: 'shift', seed: 'AB23', score: 900, bestLift: '', delivered: 40, cleanTrips: 1, day: 1, ts: 1, sent: true }])); }")
+        switch(owner, nick_cloud); owner.reload(wait_until='load'); owner.evaluate('async () => { await NickService.confirm(); }')
+        got = [owner.evaluate("[playerNickname, startModal.classList.contains('no-nick')]"), sum(r['nickname'] == 'Давня' and i[0] == 'T' for i, r in nick_db.items())]
+        t.check('Хто грав до 7.52.0, лишається зі своїм нікнеймом і займає його', got == [['Давня', False], 1], str(got))
+        # Двоє водночас: нікнейм дістається одному
+        pair = [nick_page(), nick_page()]
+        for page in pair: page.fill('#nickAskInput', 'Разом')
+        for page in pair: page.evaluate('() => { answerNickname(); }')
+        for page in pair: page.wait_for_function('!btnNickGo.disabled', polling=30); page.wait_for_timeout(50)
+        got = sorted(page.evaluate('playerNickname') for page in pair)
+        t.check('Двоє водночас однаковий нікнейм не візьмуть', got == ['', 'Разом'], str(got))
+        # Без зв'язку гра приймає нікнейм, а коли він виявився чужим, результат чекає на новий
+        alone = nick_page(dead); got = [ask_nick(alone, 'Ігор')]
+        alone.evaluate("() => { startGame('shift', { seed: 'ABCD' }); Object.assign(state, { score: 1500, delivered: 40 }); endGame(); }"); alone.evaluate('async () => { await LeaderboardService.pendingSubmit; }')
+        switch(alone, nick_cloud); alone.evaluate('async () => { await LeaderboardService.flushPending(); }'); got.append(sum(r['score'] == 1500 for r in nick_db.values()))
+        alone.evaluate('returnToMenu()'); got += [alone.inner_text('#nicknameError'), alone.evaluate("startModal.classList.contains('no-nick')")]
+        alone.reload(wait_until='load'); got += [ask_nick(alone, 'Ігор другий')]; alone.evaluate('async () => { await LeaderboardService.flushPending(); }')
+        got += [[r['nickname'] for r in nick_db.values() if r['score'] == 1500], alone.evaluate("getOwnBest('shift', 'Ігор другий')")]
+        t.check("Без зв'язку нікнейм приймається, а чужий потім просять змінити, і результат не губиться", got == ['Ігор', 0, 'Нікнейм «Ігор» уже зайнято, впиши інший', True, 'Ігор другий', ['Ігор другий'], 1500], str(got))
+        # База мовчить: двері відчиняються за 4 секунди, другий дотик нічого не псує
+        held = []; mute = nick_page(lambda r: held.append(r)); mute.fill('#nickAskInput', 'Тиша'); mute.click('#btnNickGo'); busy = mute.evaluate("[btnNickGo.disabled, btnNickGo.textContent.trim()]"); mute.evaluate('() => { answerNickname(); }')
+        mute.wait_for_function("!startModal.classList.contains('no-nick')", timeout=7000, polling=50)
+        t.check('База мовчить, а перший екран не зависає', busy == [True, 'Перевіряю нікнейм...'] and mute.evaluate('playerNickname') == 'Тиша', str(busy))
+        for r in held: r.abort()
+        rows = anna.evaluate("async () => (await LeaderboardService.fetchRecords('shift')).map(r => r.nickname)"); hard = anna.evaluate("async () => (await LeaderboardService.fetchRecords('hardcore')).map(r => r.nickname).join()")
+        t.check('Записи про нікнейми в таблиці не потрапляють і мають id за правилами бази', sorted(rows) == sorted(['Давня', 'Ігор другий']) and hard == 'Хардкорна' and all(re.fullmatch(r'[-\w]{20}', i, re.A) for i in nick_db), str([rows, hard, list(nick_db)]))
+        bad = []
+        for w, h in ((320, 568), (360, 640), (390, 664), (844, 390)):
+            page = nick_page(viewport={'width': w, 'height': h}); page.evaluate('document.fonts.ready'); wide = 'Щ' * 16
+            page.evaluate('nick => { document.getElementById("nickAskInput").value = nick; nicknameError.textContent = `${getTakenText(nick)}, впиши інший`; showNicknameError(true); showNickCheck(true); }', wide)
+            bad += page.evaluate("""() => [nicknameError, btnNickGo, nickGoText].filter(el => { const r = el.getBoundingClientRect(), box = nickAsk.getBoundingClientRect(); return !r.width || r.left < box.left || r.right > box.right || el.scrollWidth > el.clientWidth + 1 && el !== nickGoText || r.bottom > innerHeight; }).map(el => `${innerWidth}: ${el.id}`)""")
+            page.context.close()
+        errors = [e for page in (anna, bohdan, fresh, owner, *pair, alone, mute) for e in page.errors]
+        t.check('Попередження про зайнятий нікнейм уміщується на всіх екранах', not bad and not errors, ', '.join(bad + errors))
+        for page in (anna, bohdan, fresh, owner, *pair, alone, mute): page.context.close()
 
         # --- Хто грав під готовим нікнеймом, вписав свій: рекорд і місце в рейтингу переходять на нове ім'я
         fresh = cloud_page(fake_firebase)

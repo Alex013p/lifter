@@ -107,14 +107,16 @@ const LeaderboardService = {
   },
   // До версії 7.45.0 новачок грав під готовим нікнеймом «Диспетчер 4721». Щойно впише власний, його рекорди переходять на нього.
   // Видалити рядок із бази не можна, тому результат надсилаємо ще раз, а старий двійник ховає hideReadyTwins
-  claimReadyRecords(nickname) {
+  // Так само переходять і результати під нікнеймом lost, який виявився чужим: у базу вони ще не йшли
+  claimReadyRecords(nickname, lost = '') {
     const nick = nickname.trim().slice(0, 16);
     if (!nick || isReadyNickname(nick)) return;
+    const isOld = r => isReadyNickname(r.nickname) || (lost && getNickKey(r.nickname) === getNickKey(lost));
     const records = this.getLocal();
-    if (!records.some(r => isReadyNickname(r.nickname))) return;
+    if (!records.some(isOld)) return;
     const kept = new Map(); // для кожної зміни один запис на нікнейм, як і в submit
     for (const r of records) {
-      const isReady = isReadyNickname(r.nickname);
+      const isReady = isOld(r);
       const rec = isReady ? { ...r, nickname: nick } : r;
       if (isReady && rec.sent) { delete rec.sent; rec.pending = true; }
       const key = [rec.mode, rec.seed, rec.nickname.toLowerCase()].join('|'), prev = kept.get(key);
@@ -160,8 +162,10 @@ const LeaderboardService = {
     return this.pendingSubmit;
   },
   async sendPending() {
+    if (this.getLocal().some(r => r.pending) && await NickService.confirm() === 'offline') return; // чужий нікнейм у таблицю не потрапляє
+    const lost = getNickKey(NickService.load().lost);
     // Найкращі першими: за найкращим таблиця впізнає гравця, який змінив готовий нікнейм
-    for (const rec of this.getLocal().filter(r => r.pending).sort((a, b) => b.score - a.score).slice(0, LB_SEND_LIMIT)) {
+    for (const rec of this.getLocal().filter(r => r.pending && (!lost || getNickKey(r.nickname) !== lost)).sort((a, b) => b.score - a.score).slice(0, LB_SEND_LIMIT)) {
       const { nickname, mode, seed, score, bestLift, day } = rec, isHardcore = mode === 'hardcore', branch = isHardcore ? 'shift' : mode;
       // За довгий хардкор довозять і понад 200 людей: зайвих у базу не пишемо, а рейсів має бути не більше, ніж людей на них
       const delivered = isHardcore ? Math.min(SHIFT_MAX_DELIVERED, rec.delivered) : rec.delivered, cleanTrips = Math.min(rec.cleanTrips, Math.floor(delivered / 3));
