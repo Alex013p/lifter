@@ -144,7 +144,7 @@ function loop(ts) {
 }
 
 document.getElementById('nickAsk').addEventListener('submit', e => { e.preventDefault(); sfx.init(); answerNickname(); });
-document.getElementById('nickAskInput').addEventListener('input', e => { sfx.init(); if (readNickname(e.target)) showNicknameError(false); lightNickFloors(); });
+document.getElementById('nickAskInput').addEventListener('input', e => { sfx.init(); if (readNickname(e.target)) showNicknameError(false); });
 // Поле на пульті міняє нікнейм. Записуємо його, щойно гравець вийшов із поля, а стерте повертаємо.
 // Меню не перемальовуємо: подія приходить посеред дотику до кнопки, і він загубився б
 document.getElementById('nicknameInput').addEventListener('change', () => { if (takeNickname()) showMenuLed(); });

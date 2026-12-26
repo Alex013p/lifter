@@ -628,10 +628,7 @@ def main():
         t.check('Без нікнейма гра не починається, навіть за посиланням друга', not let_in, ', '.join(let_in))
         t.check('Готове ім’я гра відхиляє з поясненням', page.inner_text('#nicknameError') == "Це ім'я роздавала гра, впиши своє", page.inner_text('#nicknameError'))
         t.check('Невдала спроба не губить виклик друга', page.is_visible('#seedChallengeBanner'))
-        lights = []
-        for text in ('О', 'Ол', 'Оля', 'Соломія Довга', 'Оля'):
-            page.fill('#nickAskInput', text); lights.append(page.evaluate("[...document.querySelectorAll('#nickFloors .is-on')].map(el => el.textContent).sort().join('')"))
-        t.check('Літери нікнейма запалюють поверхи знизу вгору, а підказка зникає', lights == ['1', '12', '123', '12345678', '123'] and not page.is_visible('#nicknameError'), str(lights))
+        page.fill('#nickAskInput', 'Оля'); t.check('Щойно нікнейм вписано, підказка зникає', not page.is_visible('#nicknameError'))
         page.evaluate("() => { btnNickGo.click(); }"); opening = page.evaluate("[startModal.className, btnStartCareer.offsetParent !== null, getComputedStyle(startModal).pointerEvents]")
         page.wait_for_timeout(800); shut = page.evaluate("startModal.classList.contains('is-opening') || getComputedStyle(startModal, '::before').content !== 'none'")
         t.check('Двері відчиняються в меню, а другий дотик подвійного нічого там не чіпає', 'is-opening' in opening[0] and 'no-nick' not in opening[0] and opening[1] and opening[2] == 'none' and not shut, str([opening, shut]))
@@ -639,9 +636,9 @@ def main():
         t.check('З нікнеймом гра починається за кодом друга', page.evaluate('!state.isDemo && state.seed === "ABCD" && playerNickname === "Оля"'))
         page.goto('about:blank'); page.goto(url, wait_until='load'); page.click('#btnStartShift')
         t.check('Збережений нікнейм удруге не питають', page.evaluate('!state.isDemo && playerNickname === "Оля"'))
-        page = new_page(newcomer=True, nick=None); page.goto(url, wait_until='load'); page.tap('#nickFloors'); focused = page.evaluate('document.activeElement === nickAskInput')
+        page = new_page(newcomer=True, nick=None); page.goto(url, wait_until='load'); page.tap('#nickAsk .paper-title'); focused = page.evaluate('document.activeElement === nickAskInput')
         page.keyboard.type('Оля'); page.keyboard.press('Enter')
-        t.check('Дотик до поверхів ставить курсор на табло, а «Готово» на клавіатурі теж відчиняє двері', focused and page.evaluate("playerNickname === 'Оля' && document.activeElement !== nickAskInput") and page.evaluate(controls) == ['btnTrailer', 'btnStartShift', 'btnStartCareer'], str(page.evaluate(controls)))
+        t.check('Дотик до запитання ставить курсор на табло, а «Готово» на клавіатурі теж відчиняє двері', focused and page.evaluate("playerNickname === 'Оля' && document.activeElement !== nickAskInput") and page.evaluate(controls) == ['btnTrailer', 'btnStartShift', 'btnStartCareer'], str(page.evaluate(controls)))
         # Поле на пульті лише міняє нікнейм: стерте повертає попередній
         page = new_page(nick='Оля'); page.goto(url, wait_until='load'); page.fill('#nicknameInput', ''); page.locator('#nicknameInput').blur(); back = page.input_value('#nicknameInput')
         page.fill('#nicknameInput', 'Оленка'); page.keyboard.press('Enter')

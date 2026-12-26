@@ -174,14 +174,13 @@
           <button id="btnLeagueDecline" class="link">Відмовитися</button>
         </div>
       </section>
-      <!-- Нікнейм питаємо один раз, до першої гри. Гравець стоїть у кабіні перед зачиненими дверима: літери світяться на табло
-           й запалюють поверхи, а кнопка відчиняє двері до меню. Змінити нікнейм можна потім у полі на пульті -->
+      <!-- Нікнейм питаємо один раз, до першої гри. Гравець стоїть у кабіні перед зачиненими дверима: ім'я світиться на табло,
+           а кнопка відчиняє двері до меню. Змінити нікнейм можна потім у полі на пульті -->
       <form id="nickAsk" class="metal nick-ask" novalidate>
         <label for="nickAskInput">
           <span class="paper-title">Хто сьогодні ліфтер?</span>
           <span class="led led-line"><i class="led-arrow" aria-hidden="true"></i><input id="nickAskInput" type="text" maxlength="16" autocomplete="nickname" enterkeyhint="go" aria-describedby="nicknameError" placeholder="Твій нікнейм" /></span>
           <span id="nicknameError" role="alert" class="hidden">Щоб почати гру, впиши свій нікнейм</span>
-          <span id="nickFloors" class="nick-floors" aria-hidden="true"><i>5</i><i>6</i><i>7</i><i>8</i><i>1</i><i>2</i><i>3</i><i>4</i></span>
         </label>
         <button id="btnNickGo" type="submit" class="key key-main key-big w-full"><i class="doors-icon" aria-hidden="true"></i>Відчинити двері</button>
       </form>

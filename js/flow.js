@@ -199,14 +199,6 @@ function takeNickname() {
   return false;
 }
 
-// Кожна літера нікнейма запалює ще один поверх на панелі, знизу вгору
-function lightNickFloors() {
-  const floors = [...document.querySelectorAll('#nickFloors i')], wasLit = floors.filter(el => el.classList.contains('is-on')).length;
-  const letters = Array.from(readNickname(document.getElementById('nickAskInput'))).length;
-  for (const el of floors) el.classList.toggle('is-on', Number(el.textContent) <= letters);
-  if (Math.min(letters, floors.length) > wasLit) sfx.tick();
-}
-
 // «Відчинити двері» під запитанням про нікнейм
 function answerNickname() {
   const input = document.getElementById('nickAskInput'), nick = readNickname(input);
