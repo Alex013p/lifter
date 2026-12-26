@@ -224,6 +224,7 @@ function setNickname(nick) {
 
 function startGame(mode, { seed = null, duel = null, save = null, careerSlot = 'main' } = {}) {
   if (!takeNickname()) return;
+  hideToast(); // напис із меню не має висіти над першими пасажирами
   if (scoreAnimRaf) { cancelAnimationFrame(scoreAnimRaf); scoreAnimRaf = null; }
   flyingCoins = [];
   cameraShake = 0;
@@ -538,10 +539,15 @@ function showToast(msg) {
 // Вікно, відкрите поверх гри, починається з чистого екрана: напис про гру закривав би його заголовок
 function hideToast() { document.getElementById('toastContainer').innerHTML = ''; }
 
+function getSoundLabel() { return sfx.muted ? 'Без звуку' : music.off ? 'Без музики' : 'Звук є'; }
+
 function updateMuteUI() {
   document.getElementById('iconSoundOn').classList.toggle('hidden', sfx.muted);
   document.getElementById('iconSoundOff').classList.toggle('hidden', !sfx.muted);
-  document.getElementById('muteLabel').textContent = sfx.muted ? 'Без звуку' : music.off ? 'Без музики' : 'Звук є';
+  const label = getSoundLabel(), btn = document.getElementById('btnMenuSound');
+  document.getElementById('muteLabel').textContent = label;
+  btn.dataset.sound = sfx.muted ? 'none' : music.off ? 'effects' : 'all';
+  btn.setAttribute('aria-label', label);
 }
 
 function openLeaderboard(tab = null, scope = 'global') {

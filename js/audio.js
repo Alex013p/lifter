@@ -499,6 +499,11 @@ function isGameLive() {
   return Boolean(state && !state.isDemo && state.running && !state.paused && !state.gameOver && !document.hidden);
 }
 
+// Меню або екран з нікнеймом, за якими грає показова зміна
+function isMenuLive() {
+  return Boolean(state && state.isDemo && !document.hidden && !isTrailerOpen());
+}
+
 const MOTOR_PREPARE_PAUSE_MS = 300;
 let motorPreparedAt = 0;
 

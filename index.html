@@ -30,9 +30,9 @@
   </style>
   <link rel="preload" href="fonts/golos-cyrillic.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="preload" href="fonts/golos-latin.woff2" as="font" type="font/woff2" crossorigin>
-  <link rel="stylesheet" href="css/style.css?v=7.47.0">
-  <link rel="stylesheet" href="css/tailwind.css?v=7.47.0">
-  <link rel="stylesheet" href="css/panel.css?v=7.47.0">
+  <link rel="stylesheet" href="css/style.css?v=7.49.0">
+  <link rel="stylesheet" href="css/tailwind.css?v=7.49.0">
+  <link rel="stylesheet" href="css/panel.css?v=7.49.0">
 </head>
 <body class="in-menu is-loading flex flex-col h-[100dvh] w-screen overflow-hidden select-none">
 
@@ -171,6 +171,12 @@
   <div id="startModal" class="is-first no-daily">
     <header class="menu-title">
       <h1>Година пік<span>Ліфтер</span></h1>
+      <!-- Та сама кнопка звуку, що й на паузі: є все, без музики, без звуку -->
+      <button id="btnMenuSound" class="key key-close menu-sound" data-sound="all">
+        <svg class="sound-all w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><path d="M15.54 8.46a5 5 0 0 1 0 7.07"/><path d="M19.07 4.93a10 10 0 0 1 0 14.14"/></svg>
+        <svg class="sound-effects w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 18V5l12-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="18" cy="16" r="3"/><path d="M3 3l18 18"/></svg>
+        <svg class="sound-none w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><line x1="23" y1="9" x2="17" y2="15"/><line x1="17" y1="9" x2="23" y2="15"/></svg>
+      </button>
     </header>
     <div class="menu-wall">
       <section id="menuNotice" class="paper menu-notice hidden">
@@ -432,36 +438,36 @@
     <button onclick="location.reload()">Спробувати ще раз</button>
   </div>
 
-  <script src="js/config.js?v=7.47.0"></script>
-  <script src="js/timeline.js?v=7.47.0"></script>
-  <script src="js/audio.js?v=7.47.0"></script>
-  <script src="js/music.js?v=7.47.0"></script>
-  <script src="js/leaderboard.js?v=7.47.0"></script>
-  <script src="js/save.js?v=7.47.0"></script>
-  <script src="js/daily.js?v=7.47.0"></script>
-  <script src="js/league.js?v=7.47.0"></script>
-  <script src="js/album.js?v=7.47.0"></script>
-  <script src="js/career.js?v=7.47.0"></script>
-  <script src="js/stats.js?v=7.47.0"></script>
-  <script src="js/state.js?v=7.47.0"></script>
-  <script src="js/cards.js?v=7.47.0"></script>
-  <script src="js/hardcore.js?v=7.47.0"></script>
-  <script src="js/engine.js?v=7.47.0"></script>
-  <script src="js/newyear.js?v=7.47.0"></script>
-  <script src="js/scene.js?v=7.47.0"></script>
-  <script src="js/actors.js?v=7.47.0"></script>
-  <script src="js/render.js?v=7.47.0"></script>
-  <script src="js/input.js?v=7.47.0"></script>
-  <script src="js/hud.js?v=7.47.0"></script>
-  <script src="js/liftbar.js?v=7.47.0"></script>
-  <script src="js/shop.js?v=7.47.0"></script>
-  <script src="js/tutorial.js?v=7.47.0"></script>
-  <script src="js/protocol.js?v=7.47.0"></script>
-  <script src="js/fired.js?v=7.47.0"></script>
-  <script src="js/flow.js?v=7.47.0"></script>
-  <script src="js/modes.js?v=7.47.0"></script>
-  <script src="js/trailer.js?v=7.47.0"></script>
-  <script src="js/back.js?v=7.47.0"></script>
-  <script src="js/main.js?v=7.47.0"></script>
+  <script src="js/config.js?v=7.49.0"></script>
+  <script src="js/timeline.js?v=7.49.0"></script>
+  <script src="js/audio.js?v=7.49.0"></script>
+  <script src="js/music.js?v=7.49.0"></script>
+  <script src="js/leaderboard.js?v=7.49.0"></script>
+  <script src="js/save.js?v=7.49.0"></script>
+  <script src="js/daily.js?v=7.49.0"></script>
+  <script src="js/league.js?v=7.49.0"></script>
+  <script src="js/album.js?v=7.49.0"></script>
+  <script src="js/career.js?v=7.49.0"></script>
+  <script src="js/stats.js?v=7.49.0"></script>
+  <script src="js/state.js?v=7.49.0"></script>
+  <script src="js/cards.js?v=7.49.0"></script>
+  <script src="js/hardcore.js?v=7.49.0"></script>
+  <script src="js/engine.js?v=7.49.0"></script>
+  <script src="js/newyear.js?v=7.49.0"></script>
+  <script src="js/scene.js?v=7.49.0"></script>
+  <script src="js/actors.js?v=7.49.0"></script>
+  <script src="js/render.js?v=7.49.0"></script>
+  <script src="js/input.js?v=7.49.0"></script>
+  <script src="js/hud.js?v=7.49.0"></script>
+  <script src="js/liftbar.js?v=7.49.0"></script>
+  <script src="js/shop.js?v=7.49.0"></script>
+  <script src="js/tutorial.js?v=7.49.0"></script>
+  <script src="js/protocol.js?v=7.49.0"></script>
+  <script src="js/fired.js?v=7.49.0"></script>
+  <script src="js/flow.js?v=7.49.0"></script>
+  <script src="js/modes.js?v=7.49.0"></script>
+  <script src="js/trailer.js?v=7.49.0"></script>
+  <script src="js/back.js?v=7.49.0"></script>
+  <script src="js/main.js?v=7.49.0"></script>
 </body>
 </html>
