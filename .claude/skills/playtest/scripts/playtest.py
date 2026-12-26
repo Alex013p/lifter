@@ -1556,10 +1556,11 @@ def main():
         cloud, asked, cors = {'shift': {}, 'career': {}}, [], {'Access-Control-Allow-Origin': '*'}
         def fake_firebase(route):
             req = route.request
-            mode = req.url.split('/scores/')[1].split('.json')[0]
-            if req.method == 'POST':
-                cloud[mode][f'id{len(cloud[mode])}'] = json.loads(req.post_data)
-                return route.fulfill(json={'name': 'id'}, headers=cors)
+            if req.method == 'OPTIONS': return route.fulfill(status=200, headers={**cors, 'Access-Control-Allow-Methods': '*', 'Access-Control-Allow-Headers': '*'})
+            mode, *rec_id = req.url.split('/scores/')[1].split('.json')[0].split('/')
+            if req.method == 'PUT':
+                cloud[mode][rec_id[0]] = json.loads(req.post_data)
+                return route.fulfill(json={}, headers=cors)
             asked.append(req.url)
             route.fulfill(content_type='application/json', body=json.dumps(cloud[mode] or None), headers=cors)
         config = re.sub(r"const FIREBASE_DB_URL = .*", "const FIREBASE_DB_URL = 'https://lifter.test';", (ROOT / 'js/config.js').read_text())
@@ -1603,6 +1604,36 @@ def main():
           for (const score of [700, 800]) await LeaderboardService.submit({ ...rec, score }); await LeaderboardService.pendingSubmit; }''')
         t.check('Спільний рейтинг: найкращий результат, зіграний до запуску, теж потрапляє в хмару',
                 [r['score'] for r in cloud['shift'].values() if r['nickname'] == 'Богдан'] == [2000], str(cloud['shift']))
+
+        # --- Скидання 26.12.2026: усі починають з нуля, рівно один раз
+        t.check('Спільний рейтинг: нові записи мають позначку й проходять правила бази', all(re.fullmatch(r'_[0-9A-Za-z]{19}', i) for i in cloud['shift']), str(list(cloud['shift'])))
+        old_rec = {'nickname': 'Давній', 'mode': 'shift', 'seed': 'AB23', 'score': 5000, 'bestLift': 'KONE DX', 'delivered': 90, 'cleanTrips': 10, 'day': 1, 'ts': 1}
+        aside, cloud['shift'] = cloud['shift'], {'-P9hWtcoJKONN_E-En3x': old_rec, 'H0050000123456789abc': {**old_rec, 'seed': 'HAB23', 'score': 0}, '_0123456789abcdefghi': {**old_rec, 'nickname': 'Новенька', 'score': 700}}
+        tables = [board(cloud_page(fake_firebase))]; hard = cloud_page(fake_firebase)
+        tables.append(hard.evaluate("async () => (await LeaderboardService.fetchRecords('hardcore')).map(r => r.nickname).join()")); cloud['shift'] = aside
+        t.check('Спільний рейтинг: записи до скидання й зі старої версії гри в таблиці не потрапляють', 'Новенька' in tables[0] and 'Давній' not in tables[0] and tables[1] == '', str(tables))
+        old_saves = {'liftrush_tut_v6': '1', 'liftrush_hints_v6': '{}', 'liftrush_nick_v6': 'Давній', 'liftrush_lb_v6_s2': json.dumps([{**old_rec, 'pending': True}]), 'liftrush_career_save_v6': json.dumps({'seed': 'WXYZ', 'day': 6, 'hearts': 3, 'coins': 1, 'score': 1, 'shafts': []}),
+                     'liftrush_career_challenge_v6': json.dumps({'seed': 'QWER', 'day': 6, 'hearts': 3, 'coins': 1, 'score': 1, 'shafts': []}), 'liftrush_own_hash_v6': '#shift=AB23', 'liftrush_daily_v6': '{"day":20000,"best":5,"streak":1}', 'liftrush_album_v1': '{"rides":{},"photos":["sofa"],"seen":[]}',
+                     'liftrush_book_v1': '{"day":34,"stars":[3],"wins":1}', 'liftrush_league_v1': '{"code":"ABCDEF"}', 'liftrush_league_days_v1': '{}', 'liftrush_played_v1': '1', 'liftrush_stats_v6': '{"day":20447,"done":["people"],"wait":{"2026-12-25":["people"]}}', 'liftrush_safe_v6': '1'}
+        kept = {'liftrush_mute_v6': '1', 'liftrush_music_v6': '0', 'foreign_key': 'x'}
+        put_old = 'saves => { for (const [k, v] of Object.entries(saves)) localStorage.setItem(k, v); }'
+        clean = '''() => [isNewcomer(), playerNickname, lsGet(LS_TUT, ''), loadCareerSave('main'), loadCareerSave('challenge'), loadBook().day, loadBook().wins, loadAlbum().photos.length, LeaderboardService.getLocal().length, loadDaily(), location.hash, Boolean(incomingChallenge)]'''
+        zero, bad = [True, '', '', None, None, 0, 0, 0, 0, None, '', False], []
+        for hash_ in ('', '#shift=AB23', '#career=WXYZ'):
+            page = new_page(newcomer=True); page.goto(url); page.evaluate('localStorage.clear()'); page.evaluate(put_old, {**old_saves, **kept})
+            page.goto('about:blank'); page.goto(url + hash_, wait_until='load'); got = page.evaluate(clean)
+            left = page.evaluate('Object.keys(localStorage).sort()'); music = page.evaluate('[sfx.muted, music.off]')
+            if got != zero or [k for k in left if k in old_saves] or not all(k in left for k in kept) or music != [True, True] or page.errors: bad.append([hash_, got, left, music, page.errors])
+        t.check('Скидання: старий гравець починає з нуля, а звук лишається таким, як був', not bad, str(bad))
+        # Нове не зникає, навіть якщо стара версія в іншій вкладці знову записала своє
+        page.evaluate("""() => { nicknameInput.value = 'Нова'; startGame('career'); coach.lesson = null; state.day = 4; commitCareerCheckpoint(); saveCareerProgress(); recordCareerDay(4); lsSet(LS_TUT, '1'); lsSet(LS_ALBUM, JSON.stringify({ rides: {}, photos: ['sofa'], seen: [] }));
+          LeaderboardService.saveLocal([{ nickname: 'Нова', mode: 'shift', seed: 'CD45', score: 900, delivered: 40, cleanTrips: 1, day: 1, bestLift: '', ts: 5 }]); }""")
+        fresh_keys = "() => JSON.stringify(Object.keys(localStorage).filter(k => k.endsWith('_v7') && k !== LS_PLAYED).sort().map(k => [k, localStorage[k]]))"; before = page.evaluate(fresh_keys); again = []
+        for _ in range(2): page.evaluate(put_old, old_saves); page.goto('about:blank'); page.goto(url, wait_until='load'); again.append(page.evaluate("[playerNickname, loadCareerSave('main').day, getOwnBest('shift', 'Нова'), loadAlbum().photos.length]"))
+        t.check('Скидання спрацьовує раз: нові результати лишаються, а записане старою версією зникає', again == [['Нова', 4, 900, 1]] * 2 and page.evaluate(fresh_keys) == before and page.evaluate("Object.values(OLD_LS).every(k => localStorage.getItem(k) === null)"), str([again, before, page.evaluate(fresh_keys)]))
+        page = new_page(newcomer=True); page.goto(url); page.evaluate(put_old, old_saves); page.goto('about:blank'); page.goto(url + '#career=WXYZ&beat=%D0%9E%D0%BB%D1%8F:300', wait_until='load')
+        t.check('Скидання: посилання друга з рахунком лишається викликом', page.evaluate("incomingChallenge && incomingChallenge.duel && incomingChallenge.duel.score") == 300)
+        page.context.close()
 
         # --- Хардкор: живе у вікні спринту, має свої правила, рекорд, посилання й таблицю
         page = new_page(); open_game(page); page.tap('#btnStartShift')
@@ -1692,7 +1723,7 @@ def main():
                 rec = json.loads(req.post_data)
                 if branch not in ('shift', 'career') or rec['mode'] != branch or not re.fullmatch(r'[-\w]{20}', rec_id, re.A) or not re.fullmatch(r'[A-Z0-9]{1,6}', rec['seed']) or rec_id in hard_db:
                     refused.append([branch, rec_id, rec]); return route.fulfill(status=401, json={'error': 'Permission denied'}, headers=head)
-                if req.method == 'PUT': hard_puts.append(rec_id)
+                if rec_id[0] == 'H': hard_puts.append(rec_id)
                 hard_db[rec_id] = {**rec, 'ts': 1}; return route.fulfill(json=rec, headers=head)
             q = {k: json.loads(v[0]) for k, v in parse_qs(u.query).items()}; key = (lambda i, r: i) if q['orderBy'] == '$key' else (lambda i, r: r[q['orderBy']])
             rows = sorted(((key(i, r), i) for i, r in hard_db.items() if r['mode'] == branch and all(op(key(i, r), q[name]) for name, op in (('equalTo', str.__eq__), ('startAt', str.__ge__), ('endAt', str.__le__)) if name in q)))[-q['limitToLast']:]
@@ -1711,11 +1742,11 @@ def main():
         ihor.evaluate(finish_, ['hardcore', 7100]); ihor.evaluate('async () => { await LeaderboardService.flushPending(); }')
         tables = [table(ihor, 'shift'), table(ihor, 'hardcore'), table(ihor, 'shift', 'seed'), table(ihor, 'hardcore', 'seed')]
         t.check('Спільний рейтинг: хардкор має свою таблицю, у спринті його записів немає', tables[0] == tables[2] == '1 Оля СовЛіфт-79, пасажирів: 90 5000' and tables[1] == tables[3] == '1 Ігор (ти) Пасажирів: 90 7100 2 Оля Пасажирів: 90 3000', str(tables))
-        t.check('Спільний рейтинг: записи хардкору проходять нинішні правила бази', len(hard_puts) == 2 and all(re.fullmatch(r'H00(?:3000|7100)[0-9A-Za-z]{13}', i) and (hard_db[i]['seed'], hard_db[i]['score']) == ('HABCD', 0) for i in hard_puts) and not refused and not olia.errors + ihor.errors, str([hard_puts, refused, olia.errors, ihor.errors]))
+        t.check('Спільний рейтинг: записи хардкору проходять нинішні правила бази', len(hard_puts) == 2 and all(re.fullmatch(r'H00(?:3000|7100)_[0-9A-Za-z]{12}', i) and (hard_db[i]['seed'], hard_db[i]['score']) == ('HABCD', 0) for i in hard_puts) and not refused and not olia.errors + ihor.errors, str([hard_puts, refused, olia.errors, ihor.errors]))
         ihor.unroute('https://lifter.test/**'); ihor.route('https://lifter.test/**', lambda r: r.abort()); ihor.evaluate(finish_, ['hardcore', 7600]); alone = table(ihor, 'hardcore')
         ihor.unroute('https://lifter.test/**'); ihor.route('https://lifter.test/**', hard_cloud); back = [table(ihor, 'hardcore') for _ in range(2)][-1]
         t.check("Спільний рейтинг: хардкор, зіграний без зв'язку, надсилається потім і лише раз", 'недоступний' in alone and '7600' in alone and back.startswith('1 Ігор (ти) Пасажирів: 90 7600') and len(hard_puts) == 3 and not refused, str([alone, back, hard_puts]))
-        hard_db.update({f'H{7601 + i:06d}{i:013d}': {**hard_db[hard_puts[0]], 'nickname': f'Гравець {i}'} for i in range(250)}); crowd = [table(ihor, 'shift'), table(ihor, 'hardcore')]
+        hard_db.update({f'H{7601 + i:06d}_{i:012d}': {**hard_db[hard_puts[0]], 'nickname': f'Гравець {i}'} for i in range(250)}); crowd = [table(ihor, 'shift'), table(ihor, 'hardcore')]
         t.check('Спільний рейтинг: 250 сильних хардкорів не витісняють спринт із таблиці', crowd[0] == tables[0] and crowd[1].startswith('1 Гравець 249 Пасажирів: 90 7850 2 Гравець 248'), str(crowd)[:300])
         # Поруч із серцями рядок новин коротший: подія, ціль друга й останнє серце мають вміститися й на малому телефоні, зокрема боком
         page = new_page(); open_game(page); page.evaluate("startGame('hardcore', { seed: 'ABCD' })"); page.evaluate('document.fonts.ready'); bad = []
@@ -1883,7 +1914,7 @@ def main():
             if req.method in ('PUT', 'POST'):
                 rec = {**json.loads(req.post_data), 'ts': 1000 + len(league_db)}
                 rec_id = u.path.split('/')[-1].replace('.json', '') if req.method == 'PUT' else f'-id{len(league_db)}'
-                if req.method == 'PUT': puts.append(rec_id)
+                if rec_id[0] == 'L': puts.append(rec_id)
                 league_db[rec_id] = rec
                 return route.fulfill(json=rec, headers=head)
             q = {k: json.loads(v[0]) for k, v in parse_qs(u.query).items() if k in ('startAt', 'endAt', 'equalTo')}
@@ -2044,6 +2075,8 @@ def main():
                 if page.errors or not page.is_visible('#gameOverModal'): broken.append(wait + done)
                 page.evaluate('returnToMenu()')
         t.check('Лічильник гравців: пошкоджена пам\'ять телефона не зупиняє гру', not broken, str(broken + page.errors[:1]))
+        stats.clear(); page = stats_page('2026-12-25T10:00:00Z'); page.evaluate(put_old, old_saves); page.reload(wait_until='load'); page.fill('#nicknameInput', 'Гравець'); page.click('#btnStartShift')
+        t.check('Лічильник гравців: після скидання теж починає з нуля', counted(page) == {'2026-12-25': {'people': 1, 'fresh': 1}}, str(stats))
         # Сторінка для власника
         stats.update({'2026-12-25': {'people': 12, 'fresh': 9, 'finished': 6, 'again': 3}, '2026-12-24': {'people': 1204, 'fresh': 1100, 'finished': 640, 'again': 210}})
         page = new_page(viewport=SMALL); page.route('**/js/config.js*', lambda r: r.fulfill(content_type='text/javascript', body=stats_config))

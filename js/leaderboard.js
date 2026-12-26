@@ -16,11 +16,16 @@ const LB_TIMEOUT_MS = 8000;
 // з неї починаються і id запису, і код зміни. Далі в id стоїть рахунок, тому найкращі записи - останні за абеткою.
 // У полі score в них нуль, щоб хардкор не витісняв спринт із його найкращих записів (docs/firebase.md)
 const HARDCORE_MARK = 'H';
+// Після скидання 26.12.2026 гра сама складає id і ставить у ньому позначку: на початку, а в хардкорі після рахунку.
+// Записи без неї - це результати до скидання або зі старої версії, яку хтось ще не закрив. Таблиця їх пропускає
+const SEASON_MARK = '_';
 const ID_CHARS = '0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz';
-function makeHardcoreId(score) {
-  const tail = Array.from({ length: 13 }, () => ID_CHARS[Math.floor(Math.random() * ID_CHARS.length)]).join('');
-  return `${HARDCORE_MARK}${String(Math.min(999999, score)).padStart(6, '0')}${tail}`;
+function makeRecordId(mode, score) {
+  const head = (mode === 'hardcore' ? HARDCORE_MARK + String(Math.min(999999, score)).padStart(6, '0') : '') + SEASON_MARK;
+  return head + Array.from({ length: 20 - head.length }, () => ID_CHARS[Math.floor(Math.random() * ID_CHARS.length)]).join('');
 }
+// Чи належить запис цій таблиці. Заразом відсіює записи ліги (id з літери L): це копії результатів зміни дня
+function isBoardId(id, isHardcore) { return isHardcore ? id[0] === HARDCORE_MARK && id[7] === SEASON_MARK : id[0] === SEASON_MARK; }
 function readHardcoreScore(id) { return Number(id.slice(1, 7)); }
 
 function fetchWithTimeout(url, options = {}) {
@@ -86,8 +91,7 @@ const LeaderboardService = {
       const data = await res.json();
       if (!data) return [];
       if (typeof data !== 'object') return null;
-      // Записи ліги (id з літери L) - копії результатів зміни дня, у спільній таблиці вони зайві
-      return Object.entries(data).filter(([id]) => id[0] !== 'L' && (id[0] === HARDCORE_MARK) === isHardcore)
+      return Object.entries(data).filter(([id]) => isBoardId(id, isHardcore))
         .map(([id, r]) => this.cleanCloudRecord(isHardcore ? { ...r, score: readHardcoreScore(id) } : r, mode)).filter(Boolean);
     } catch {
       return null;
@@ -154,8 +158,8 @@ const LeaderboardService = {
       const isHardcore = mode === 'hardcore', branch = isHardcore ? 'shift' : mode;
       let status;
       try {
-        const res = await fetchWithTimeout(`${this.baseUrl()}/scores/${branch}${isHardcore ? `/${makeHardcoreId(score)}` : ''}.json`, {
-          method: isHardcore ? 'PUT' : 'POST',
+        const res = await fetchWithTimeout(`${this.baseUrl()}/scores/${branch}/${makeRecordId(mode, score)}.json`, {
+          method: 'PUT',
           headers: { 'Content-Type': 'application/json' },
           // Час ставить сервер Firebase: годиннику телефона правила не довіряють.
           body: JSON.stringify({ nickname, mode: branch, seed: isHardcore ? HARDCORE_MARK + seed : seed, score: isHardcore ? 0 : score, bestLift, delivered, cleanTrips, day, ts: { '.sv': 'timestamp' } })
