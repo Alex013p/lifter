@@ -72,23 +72,45 @@ function getHardcoreEvents(rng) {
   return plan;
 }
 
-// Рідкісний сусід залежить лише від коду кар'єри й номера дня, тому повтор дня привезе того самого.
-// Усі рідкісні приїздять по разу, перш ніж хтось повториться, а порядок у кожному колі новий.
-// Повертає { at, arch, fromFloor, toFloor, bobPhase } або null: цього дня нікого.
+// Хто приїздить у кар'єрі понад звичайний розклад. Залежить лише від коду кар'єри й номера дня, тому повтор дня
+// привезе того самого. Дні йдуть парами (RARE_GUEST.everyDays): в один із них приїздить рідкісний сусід, інший вільний,
+// і на нього може припасти суперрідкісний чи пізній. Повертає { at, arch, fromFloor, toFloor, bobPhase } або null.
 // Випадкові числа беремо з окремих потоків, щоб не зсунути решти пасажирів
 function getCareerGuest(seedKey, day) {
   const { firstDay, everyDays, from, spread } = RARE_GUEST;
   const turn = Math.floor((day - firstDay) / everyDays);
   if (turn < 0) return null;
   const r = createMulberry32(`${seedKey}-rare-${turn}`);
-  if (day !== firstDay + turn * everyDays + Math.floor(r() * everyDays)) return null;
-  const lap = Math.floor(turn / RARE_ARCH_KEYS.length), order = createMulberry32(`${seedKey}-rare-lap-${lap}`);
-  const { arch } = RARE_ARCH_KEYS.map(a => ({ arch: a, r: order() })).sort((a, b) => a.r - b.r)[turn % RARE_ARCH_KEYS.length];
-  const home = RESIDENTS.find(q => q.arch === arch).floor, goesHome = r() < 0.5;
+  const isRareDay = day === firstDay + turn * everyDays + Math.floor(r() * everyDays);
+  const arch = isRareDay ? pickFromLap(`${seedKey}-rare-lap`, RARE_ARCH_KEYS, turn) : getSpecialGuest(seedKey, turn);
+  if (!arch) return null;
+  const q = isRareDay ? r : createMulberry32(`${seedKey}-special-${turn}`);
+  const home = RESIDENTS.find(w => w.arch === arch).floor, goesHome = q() < 0.5;
   return {
-    at: (day - 1) * CAREER_DAY_DURATION + from + r() * spread,
-    fromFloor: goesHome ? 1 : home, toFloor: goesHome ? home : 1, arch, bobPhase: r() * Math.PI * 2
+    at: (day - 1) * CAREER_DAY_DURATION + from + q() * spread,
+    fromFloor: goesHome ? 1 : home, toFloor: goesHome ? home : 1, arch, bobPhase: q() * Math.PI * 2
   };
+}
+
+// Усі з keys по разу, перш ніж хтось повториться, а порядок у кожному колі новий
+function pickFromLap(key, keys, i) {
+  const order = createMulberry32(`${key}-${Math.floor(i / keys.length)}`);
+  return keys.map(a => ({ a, r: order() })).sort((x, y) => x.r - y.r)[i % keys.length].a;
+}
+
+// Хто приїздить у вільний день пари turn, або null
+function getSpecialGuest(seedKey, turn) {
+  const { superEvery, weekDays, lateChance } = SPECIAL_GUEST, { firstDay, everyDays } = RARE_GUEST;
+  // Перша пара, що цілком лежить у тижні мешканця: тоді він приїде саме того тижня, хоч котрий день вільний
+  const debut = a => Math.ceil(((ARCHETYPES[a].fromWeek - 1) * weekDays + 1 - firstDay) / everyDays);
+  const newcomer = LATE_ARCH_KEYS.find(a => debut(a) === turn);
+  if (newcomer) return newcomer;
+  // Остання пара кола заходить на день у наступне десятидення, а на 51-й день, після 10 тижнів, чекати пізно
+  const lap = Math.floor(turn / superEvery), free = [];
+  for (let i = lap * superEvery; i < (lap + 1) * superEvery - 1; i++) if (!LATE_ARCH_KEYS.some(a => debut(a) === i)) free.push(i);
+  if (free[Math.floor(createMulberry32(`${seedKey}-super-${lap}`)() * free.length)] === turn) return pickFromLap(`${seedKey}-super-lap`, SUPER_ARCH_KEYS, lap);
+  const known = LATE_ARCH_KEYS.filter(a => debut(a) < turn), r = createMulberry32(`${seedKey}-late-${turn}`);
+  return known.length && r() < lateChance ? known[Math.floor(r() * known.length)] : null;
 }
 
 // У кар'єрі на своєму поверсі звичайного пасажира заступає його сусід: студента з 3-го - школярка.

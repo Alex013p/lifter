@@ -1,7 +1,7 @@
 // =========================================================================
 // 0. CLOUD LEADERBOARD CONFIG (Optional Firebase Realtime DB REST URL)
 // =========================================================================
-const GAME_VERSION = '7.27.0';
+const GAME_VERSION = '7.29.0';
 const PUBLIC_URL = 'https://alex013p.github.io/lifter/';
 // Адреса не секретна: базу захищають правила docs/firebase.rules.json.
 // На своєму комп'ютері рейтинг вимкнено, щоб перевірки не засмічували таблицю гравців.
@@ -234,7 +234,20 @@ const ARCHETYPES = {
   bassist:     { label: 'Контрабасист',      weight: 2, patience: 45, boardMult: 1.35, tipMult: 1.0, rare: true },
   fisher:      { label: 'Рибалка',           weight: 1, patience: 45, boardMult: 1.0,  tipMult: 1.0, rare: true },
   bride:       { label: 'Наречена',          weight: 1, patience: 45, boardMult: 1.0,  tipMult: 1.0, rare: true },
-  cook:        { label: 'Кухар',             weight: 1, patience: 45, boardMult: 1.0,  tipMult: 1.0, rare: true }
+  cook:        { label: 'Кухар',             weight: 1, patience: 45, boardMult: 1.0,  tipMult: 1.0, rare: true },
+  // Суперрідкісні й ті, хто вперше приїздить лише з певного тижня кар'єри (SPECIAL_GUEST нижче)
+  cat:         { label: 'Кіт Батон', weight: 1, patience: 45, boardMult: 1.0, tipMult: 1.0, rare: true, superRare: true },
+  astronaut:   { label: 'Космонавт', weight: 1, patience: 45, boardMult: 1.0, tipMult: 1.0, rare: true, superRare: true },
+  santa:       { label: 'Сусід-Миколай', weight: 1, patience: 45, boardMult: 1.0, tipMult: 1.0, rare: true, superRare: true },
+  flamingo:    { label: 'Сусідка з фламінго', weight: 1, patience: 45, boardMult: 1.0, tipMult: 1.0, rare: true, superRare: true },
+  knight:      { label: 'Лицар', weight: 1, patience: 45, boardMult: 1.0, tipMult: 1.0, rare: true, superRare: true },
+  newcomer:    { label: 'Новосел', weight: 2, patience: 45, boardMult: 1.35, tipMult: 1.0, rare: true, fromWeek: 2 },
+  inspector:   { label: 'Інспекторка', weight: 1, patience: 45, boardMult: 1.0, tipMult: 1.0, rare: true, fromWeek: 3 },
+  dispatcher:  { label: 'Диспетчерка', weight: 1, patience: 45, boardMult: 1.0, tipMult: 1.0, rare: true, fromWeek: 4 },
+  blogger:     { label: 'Блогерка', weight: 1, patience: 45, boardMult: 1.0, tipMult: 1.0, rare: true, fromWeek: 5 },
+  architect:   { label: 'Архітектор', weight: 1, patience: 45, boardMult: 1.0, tipMult: 1.0, rare: true, fromWeek: 6 },
+  opera:       { label: 'Оперна співачка', weight: 1, patience: 45, boardMult: 1.0, tipMult: 1.0, rare: true, fromWeek: 8 },
+  liftman:     { label: 'Легендарний ліфтер', weight: 1, patience: 45, boardMult: 1.0, tipMult: 1.0, rare: true, fromWeek: 10 }
 };
 // Сусіди, що їздять лише в кар'єрі. like - кого вони заступають на своєму поверсі (floor у RESIDENTS): терпіння, вага,
 // швидкість посадки й чайові ті самі, тому баланс від них не міняється
@@ -247,11 +260,16 @@ const CAREER_NEIGHBOURS = {
 };
 for (const [arch, who] of Object.entries(CAREER_NEIGHBOURS)) ARCHETYPES[arch] = { ...ARCHETYPES[who.like], ...who };
 const REGULAR_ARCH_KEYS = ['manager', 'grandma', 'student', 'courier', 'fashionista', 'builder'];
-const RARE_ARCH_KEYS = Object.keys(ARCHETYPES).filter(a => ARCHETYPES[a].rare);
+const RARE_ARCH_KEYS = Object.keys(ARCHETYPES).filter(a => ARCHETYPES[a].rare && !ARCHETYPES[a].superRare && !ARCHETYPES[a].fromWeek);
+const SUPER_ARCH_KEYS = Object.keys(ARCHETYPES).filter(a => ARCHETYPES[a].superRare);
+const LATE_ARCH_KEYS = Object.keys(ARCHETYPES).filter(a => ARCHETYPES[a].fromWeek);
 
 // Рідкісний сусід у кар'єрі. Від дня firstDay кожні everyDays днів приїздить рівно один, усі по черзі.
 // from і spread - на якій секунді дня з'являється: так, щоб його встигли довезти до вечора
 const RARE_GUEST = { firstDay: 2, everyDays: 2, from: 10, spread: 25 };
+// На вільні дні між рідкісними приїздять особливі: один суперрідкісний на superEvery таких днів,
+// а пізні вперше у свій тиждень (fromWeek, у тижні weekDays днів), далі з шансом lateChance повертається хтось із них
+const SPECIAL_GUEST = { superEvery: 5, weekDays: 5, lateChance: 0.4 };
 
 // Альбом мешканців. floor - де сусід живе, need - скільки поїздок туди або звідти треба для фото.
 // Числа підібрано ботом: приблизно одне нове фото на день кар'єри. id назавжди: він у збереженні.
@@ -280,13 +298,26 @@ const RESIDENTS = [
   { id: 'bassist',     arch: 'bassist',     floor: 8, need: 1, title: 'Контрабасист',  name: 'Лев', joke: 'Грає тихо. Так каже він, а не сусіди.' },
   { id: 'fisher',      arch: 'fisher',      floor: 4, need: 1, title: 'Рибалка',       name: 'Семен', joke: 'Риба була отакенна. Телефон саме тоді розрядився.' },
   { id: 'bride',       arch: 'bride',       floor: 5, need: 1, title: 'Наречена',      name: 'Марта', joke: 'Гості чекають, букет є. Наречений досі паркується.' },
-  { id: 'cook',        arch: 'cook',        floor: 7, need: 1, title: 'Кухар',         name: 'Андрій', joke: 'Борщ на плиті. До кипіння лишилося сім поверхів.' }
+  { id: 'cook',        arch: 'cook',        floor: 7, need: 1, title: 'Кухар',         name: 'Андрій', joke: 'Борщ на плиті. До кипіння лишилося сім поверхів.' },
+  { id: 'cat', arch: 'cat', floor: 5, need: 1, title: 'Кіт', name: 'Батон', joke: 'Кнопку натискає сам. Як саме, ніхто ще не бачив.' },
+  { id: 'astronaut', arch: 'astronaut', floor: 8, need: 1, title: 'Космонавт', name: 'Сашко', joke: 'Готується до польоту. Вище восьмого поки не літав.' },
+  { id: 'santa', arch: 'santa', floor: 2, need: 1, title: 'Сусід-Миколай', name: 'Пан Геннадій', joke: 'Свято давно минуло. Костюм здавати завтра. Знову завтра.' },
+  { id: 'flamingo', arch: 'flamingo', floor: 3, need: 1, title: 'Сусідка з фламінго', name: 'Жанна', joke: 'Відпустка за два місяці. Фламінго надула вже сьогодні.' },
+  { id: 'knight', arch: 'knight', floor: 4, need: 1, title: 'Лицар', name: 'Ярема', joke: 'Їде на фестиваль. Кінь чекає на парковці.' },
+  { id: 'newcomer', arch: 'newcomer', floor: 7, need: 1, title: 'Новосел', name: 'Богдан', joke: 'Переїжджає вже тиждень. На всіх коробках написано «Різне».' },
+  { id: 'inspector', arch: 'inspector', floor: 6, need: 1, title: 'Інспекторка', name: 'Тамара Ігорівна', joke: 'Шукала, до чого причепитися. Потім просто каталася.' },
+  { id: 'dispatcher', arch: 'dispatcher', floor: 2, need: 1, title: 'Диспетчерка', name: 'Пані Зоя', joke: 'Її голос знають усі з кнопки виклику. Ліфтом їде вперше.' },
+  { id: 'blogger', arch: 'blogger', floor: 8, need: 1, title: 'Блогерка', name: 'Кіра', joke: "Знімає «Топ-10 ліфтів міста». Твій поки що дев'ятий." },
+  { id: 'architect', arch: 'architect', floor: 5, need: 1, title: 'Архітектор', name: 'Пан Аркадій', joke: 'Проєктував цей будинок. Вихід на дах шукає досі.' },
+  { id: 'opera', arch: 'opera', floor: 3, need: 1, title: 'Оперна співачка', name: 'Пані Квітка', joke: 'Розспівується в ліфті. Каже, кращої акустики немає.' },
+  { id: 'liftman', arch: 'liftman', floor: 4, need: 1, title: 'Легендарний ліфтер', name: 'Дід Панас', joke: 'Возив людей, коли кнопок ще не було. Тисне тобі руку.' }
 ];
 
 // Записка вгорі альбому
 const ALBUM_HELP = [
   "Вози сусідів у режимі «Кар'єра» додому або з дому. Кілька поїздок, і фото твоє назавжди.",
   'Рідкісні сусіди ★ приїздять раз на кілька днів, їхній поверх світиться золотом. Для фото досить однієї поїздки.',
+  "Суперрідкісні ★★ трапляються раз на 10 днів. А дехто з'являється, лише коли далеко пройдеш.",
   'У спринті поїздки не рахуються.'
 ];
 

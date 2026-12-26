@@ -1,5 +1,5 @@
 """Портрети для черги: голова й плечі, три настрої. Ті самі люди, що й у figures.py."""
-import sys, os
+import sys, os, people
 from people import *
 from paths import WORK
 # настрій: вираз, брови. Спокійний у кожного свій (WHO у poses.py), а нервують і сердяться всі однаково зрозуміло
@@ -14,7 +14,7 @@ out=WORK+'out/faces/'; os.makedirs(out,exist_ok=True)
 for a in sys.argv[1].split(','):
     for m in (sys.argv[2].split(',') if len(sys.argv)>2 else MOODS):
         head=WHO[a]['tilt'] if m=='calm' else [(Y,0),(X,-3),(Z,5)] if m=='worry' and A[a].get('shades') else POSE[m]
-        reset(); r=build(a,'idle',*(MOODS[m] or WHO[a]['calm']),moves={'head':head}); r.rotation_euler[2]=math.radians(20)
+        reset(); people.PORTRAIT=True; r=build(a,'idle',*(MOODS[m] or WHO[a]['calm']),moves={'head':head}); r.rotation_euler[2]=math.radians(20)
         bpy.context.view_layer.update()
         eyes=[o for o in bpy.data.objects if o.name.startswith('eye')]; c=sum((o.matrix_world@Vector(q) for o in eyes for q in o.bound_box),Vector())/(8*len(eyes))
         s,co=setup(int(FW*400),int(FH*400),max(FW,FH),32); co.location=(c.x+.012,-10,c.z-.05); co.rotation_euler=(math.radians(90),0,0)

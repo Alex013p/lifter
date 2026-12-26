@@ -983,27 +983,36 @@ def main():
         # --- Рідкісний сусід: лише в кар'єрі, залежить від її коду й номера дня
         page = new_page(); open_game(page)
         plan = page.evaluate('''() => {
-          const bad = [], D = CAREER_DAY_DURATION, lap = RARE_ARCH_KEYS.length * RARE_GUEST.everyDays, orders = new Set();
+          const bad = [], D = CAREER_DAY_DURATION, lap = RARE_ARCH_KEYS.length * RARE_GUEST.everyDays, orders = new Set(), isTurnGuest = g => g && RARE_ARCH_KEYS.includes(g.arch);
           for (let c = 0; c < 200; c++) {
             const key = `career-${generateSeedCode()}`, days = Array.from({ length: 1 + lap * 3 }, (_, i) => getCareerGuest(key, i + 1));
             if (days[0]) bad.push(`${key}: гість першого дня`);
             for (let l = 0; l < 3; l++) {
-              const seen = days.slice(1 + l * lap, 1 + (l + 1) * lap).filter(Boolean).map(g => g.arch);
+              const seen = days.slice(1 + l * lap, 1 + (l + 1) * lap).filter(isTurnGuest).map(g => g.arch);
               if ([...seen].sort().join() !== [...RARE_ARCH_KEYS].sort().join()) bad.push(`${key}, коло ${l}: ${seen}`);
               orders.add(seen.join());
             }
-            for (let d = 2; d <= 1 + lap * 3; d += RARE_GUEST.everyDays) if (days.slice(d - 1, d - 1 + RARE_GUEST.everyDays).filter(Boolean).length !== 1) bad.push(`${key}, день ${d}: не один гість`);
+            for (let d = 2; d <= 1 + lap * 3; d += RARE_GUEST.everyDays) if (days.slice(d - 1, d - 1 + RARE_GUEST.everyDays).filter(isTurnGuest).length !== 1) bad.push(`${key}, день ${d}: не один гість`);
             if (days.some((g, i) => g && (g.at < i * D + 5 || g.at > i * D + 40 || g.fromFloor === g.toFloor))) bad.push(`${key}: час або поверх`);
           }
           if (orders.size < 50) bad.push(`порядок майже не міняється: ${orders.size}`);
           return bad; }''')
         t.check('Рідкісний сусід: раз на два дні кар’єри, усі по черзі, порядок у кожної кар’єри свій', not plan, ', '.join(plan[:4]))
+        special = page.evaluate('''() => {
+          const bad = [], week = SPECIAL_GUEST.weekDays;
+          for (let c = 0; c < 200; c++) {
+            const key = `career-${generateSeedCode()}`, days = Array.from({ length: week * 10 }, (_, i) => (getCareerGuest(key, i + 1) || {}).arch);
+            for (const a of LATE_ARCH_KEYS) { const w = Math.floor(days.indexOf(a) / week) + 1; if (w !== ARCHETYPES[a].fromWeek) bad.push(`${key}: ${a} уперше в тижні ${w}`); }
+            for (const a of SUPER_ARCH_KEYS) { const n = days.filter(d => d === a).length; if (n !== 1) bad.push(`${key}: ${a} разів за 10 тижнів: ${n}`); }
+          }
+          return bad; }''')
+        t.check('Пізні гості вперше приїздять у свій тиждень, а всі суперрідкісні - по разу за 10 тижнів', not special, ', '.join(special[:4]))
         same = page.evaluate('''() => {
           const D = CAREER_DAY_DURATION, bad = [], isRare = p => ARCHETYPES[p.arch].rare;
           const make = (mode, code) => createPassengerTimeline(mode, `${mode}-${code}`, createEventTimeline(mode, `${mode}-${code}`).at);
           const all = make('career', 'RARE').takeUntil(D * 11), found = getCareerGuest;
           getCareerGuest = () => null; const plain = make('career', 'RARE').takeUntil(D * 11); getCareerGuest = found;
-          if (all.filter(isRare).length !== 5 || JSON.stringify(all.filter(p => !isRare(p))) !== JSON.stringify(plain)) bad.push('решта пасажирів інша');
+          if (all.filter(isRare).length !== Array.from({ length: 11 }, (_, i) => getCareerGuest('career-RARE', i + 1)).filter(Boolean).length || JSON.stringify(all.filter(p => !isRare(p))) !== JSON.stringify(plain)) bad.push('решта пасажирів інша');
           if (!all.every((p, i) => !i || p.at >= all[i - 1].at)) bad.push('порядок у часі');
           const steps = [], slow = make('career', 'RARE'); for (let x = 0; x <= D * 11; x += 0.5) steps.push(...slow.takeUntil(x));
           if (JSON.stringify(steps) !== JSON.stringify(all)) bad.push('залежить від частоти кадрів');
@@ -1026,12 +1035,13 @@ def main():
           for (const code of ['ABCD', 'SIM1', 'SIM2']) if (make('shift', code).takeUntil(180).some(p => kin.includes(p.arch))) bad.push(`спринт ${code}`);
           return bad; }''')
         t.check('Сусіди з кар’єри живуть на своїх поверхах, а решта пасажирів, числа й спринт ті самі', not near, ', '.join(near))
-        logs, rares = [], page.evaluate('RARE_ARCH_KEYS')
+        logs, rares = [], page.evaluate('RESIDENTS.map(r => r.arch).filter(a => ARCHETYPES[a].rare)')
+        due = page.evaluate("[1, 2, 3, 4, 5].map(d => (getCareerGuest('career-RARE', d) || {}).arch).filter(Boolean)")
         for active, fps in ((True, 60), (False, 24)):
             page.evaluate("startGame('career', { seed: 'RARE' })")
             page.evaluate('state.hearts = state.maxHearts = 400')
             logs.append([q for q in page.evaluate(RUN, {'seconds': 75 * 5, 'fps': fps, 'active': active})['log'] if q.split(':')[0] in rares])
-        t.check('Рідкісний сусід приїздить у кар’єрі, хоч як грай', logs[0] == logs[1] and len(logs[0]) == 2, str(logs))
+        t.check('Рідкісний сусід приїздить у кар’єрі, хоч як грай', logs[0] == logs[1] and [q.split(':')[0] for q in logs[0]] == due, f'{logs} {due}')
         page.context.close()
         page = new_page(); open_game(page)
         first = page.evaluate('''() => { let code; do code = generateSeedCode(); while (!(getCareerGuest(`career-${code}`, 2) || {}).arch); startGame('career', { seed: code });
@@ -1043,7 +1053,7 @@ def main():
           spawnPassenger({ arch: 'sofa', fromFloor: 1, toFloor: 7, bobPhase: 0 }); render();
           const s = state.shafts[0]; s.y = 1; s.state = 'idle'; s.passengers = []; arriveAtFloor(s, 1);
           return s.passengers.some(p => p.arch === 'sofa') && getShaftWeight(s) === 4; }'''))
-        missing = [f'{a}-{k}' for a in page.evaluate('[...RARE_ARCH_KEYS, ...Object.keys(CAREER_NEIGHBOURS)]') for k in ('body', 'rim', 'face', 'cab') if not (ROOT / f'img/look/{a}-{k}.webp').exists()]
+        missing = [f'{a}-{k}' for a in page.evaluate('[...RARE_ARCH_KEYS, ...SUPER_ARCH_KEYS, ...LATE_ARCH_KEYS, ...Object.keys(CAREER_NEIGHBOURS)]') for k in ('body', 'rim', 'face', 'cab') if not (ROOT / f'img/look/{a}-{k}.webp').exists()]
         missing += [f'{a}-photo' for a in page.evaluate('RESIDENTS.map(r => r.arch)') if not (ROOT / f'img/look/{a}-photo.webp').exists()]
         t.check('У кожного сусіда є картинки', not missing, ', '.join(missing))
         page.context.close()
@@ -2011,8 +2021,8 @@ def main():
             page.context.close()
         # Повна черга в аврал: портрети не налазять одне на одного й на шахту, номер великий, обличчя трьох настроїв різні
         for vp in (SMALL, PHONE, {'width': 412, 'height': 915}, {'width': 844, 'height': 390}):
-            page = new_page(viewport=vp); open_game(page); page.click('#btnStartShift'); page.evaluate('RARE_ARCH_KEYS.forEach(loadRareLook); loadCareerLook()')
-            page.wait_for_function('lookWaiting === 0 && [...RARE_ARCH_KEYS, ...Object.keys(CAREER_NEIGHBOURS)].every(a => lookPics.has(`${a}-face`))', polling=100)
+            page = new_page(viewport=vp); open_game(page); page.click('#btnStartShift'); page.evaluate('[...RARE_ARCH_KEYS, ...SUPER_ARCH_KEYS, ...LATE_ARCH_KEYS].forEach(loadRareLook); loadCareerLook()')
+            page.wait_for_function('lookWaiting === 0 && [...RARE_ARCH_KEYS, ...SUPER_ARCH_KEYS, ...LATE_ARCH_KEYS, ...Object.keys(CAREER_NEIGHBOURS)].every(a => lookPics.has(`${a}-face`))', polling=100)
             bad = page.evaluate("""() => {
               if (typeof getQueueTiles === 'undefined') return ['портретів немає'];
               const bad = [], archs = Object.keys(ARCHETYPES), left = [1, 0.4, 0.1];
@@ -2044,7 +2054,7 @@ def main():
             if shots: page.screenshot(path=str(shots / f'8-queue-{vp["width"]}.png'))
             page.context.close()
         # Люди в кабіні: обличчя не ховаються за табло, стулками й одне за одним, а жести відповідають тому, що відбувається
-        page = new_page(); open_game(page); page.click('#btnStartShift'); page.evaluate('RARE_ARCH_KEYS.forEach(loadRareLook); loadCareerLook()')
+        page = new_page(); open_game(page); page.click('#btnStartShift'); page.evaluate('[...RARE_ARCH_KEYS, ...SUPER_ARCH_KEYS, ...LATE_ARCH_KEYS].forEach(loadRareLook); loadCareerLook()')
         try: page.wait_for_function('Object.keys(ARCHETYPES).every(a => lookPics.has(`${a}-cab`))', polling=100)
         except Exception: pass  # яких саме картинок немає, скаже перевірка нижче
         bad = page.evaluate('''() => {

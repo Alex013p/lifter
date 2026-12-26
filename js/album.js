@@ -67,7 +67,8 @@ function meetResident(p) {
 function announceRareGuest(p) {
   sfx.eventChime('rare');
   sfx.vibrate([20, 40, 20]);
-  showToast(`Рідкісний сусід, ${p.fromFloor}-й поверх: ${ARCHETYPES[p.arch].label}`, true);
+  const { superRare, fromWeek } = ARCHETYPES[p.arch];
+  showToast(`${superRare ? 'Суперрідкість' : fromWeek ? 'Гість' : 'Рідкісний сусід'}, ${p.fromFloor}-й поверх: ${ARCHETYPES[p.arch].label}`, true);
 }
 
 // ---------- Вікно альбому ----------
@@ -114,8 +115,12 @@ function closeAlbum() { document.getElementById('albumModal').classList.add('hid
 // Дошка розкладена за тим, як важко когось зустріти
 const ALBUM_SECTIONS = [
   { title: 'Сусіди', has: a => !a.rare },
-  { title: 'Рідкісні ★', has: a => a.rare }
+  { title: 'Рідкісні ★', has: a => a.rare && !a.superRare && !a.fromWeek },
+  { title: 'Суперрідкісні ★★', has: a => a.superRare },
+  { title: 'Для тих, хто далеко пройшов', has: a => a.fromWeek }
 ];
+// Перший день тижня, з якого мешканець уперше приїздить
+function getDebutDay({ fromWeek }) { return (fromWeek - 1) * SPECIAL_GUEST.weekDays + 1; }
 
 function renderAlbum(album) {
   const { have, total } = getAlbumCount(album);
@@ -129,11 +134,12 @@ function renderAlbum(album) {
       ${ALBUM_HELP.map(line => `<p>${line}</p>`).join('')}
     </div>`;
   const card = (r, i) => {
-    const locked = !album.photos.includes(r.id), { rare } = ARCHETYPES[r.arch];
+    const locked = !album.photos.includes(r.id), { rare, superRare, fromWeek } = ARCHETYPES[r.arch];
+    const badge = superRare ? '★★' : fromWeek ? `з ${getDebutDay({ fromWeek })}-го дня` : rare ? '★' : `${Math.min(r.need - 1, album.rides[r.id] || 0)} із ${r.need}`;
     return `
     <button class="photo-card album-card${rare ? ' is-rare' : ''}" data-resident="${i}">
       ${residentPhoto(r, i, locked)}
-      ${locked ? `<span class="album-left">${rare ? '★' : `${Math.min(r.need - 1, album.rides[r.id] || 0)} із ${r.need}`}</span>` : ''}
+      ${locked ? `<span class="album-left">${badge}</span>` : ''}
       <span class="album-name">${r.title}</span>
       ${albumFresh.includes(r.id) ? '<span class="album-new">Нове!</span>' : ''}
     </button>`;
@@ -181,8 +187,10 @@ function getAlbumHint(album) {
 
 function openResident(i) {
   const r = RESIDENTS[i], album = loadAlbum(), rides = album.rides[r.id] || 0, known = album.photos.includes(r.id);
-  const how = ARCHETYPES[r.arch].rare
-    ? "Рідкісний сусід. Приїздить лише в кар'єрі, раз на кілька днів. Довези його, і фото твоє!"
+  const { rare, superRare, fromWeek } = ARCHETYPES[r.arch];
+  const how = superRare ? "Суперрідкісний сусід. Приїздить лише в кар'єрі, приблизно раз на 10 днів. Довези його, і фото твоє!"
+    : fromWeek ? `Уперше приїздить десь після ${getDebutDay({ fromWeek }) - 1}-го дня кар'єри. Протримайся й довези додому чи з дому, і фото твоє!`
+    : rare ? "Рідкісний сусід. Приїздить лише в кар'єрі, раз на кілька днів. Довези його, і фото твоє!"
     : `Живе на ${r.floor}-му поверсі. Вози в кар'єрі додому або з дому: до фото ще ${formatRides(getRidesLeft(r, album))}.`;
   document.getElementById('residentCard').innerHTML = `
     ${residentPhoto(r, i, !known)}
