@@ -32,7 +32,7 @@ const labels = at('({ skills: BOT_SKILLS, plans: BOT_PLANS, cards: BOT_CARDS })'
 const tiers = at('ELEVATOR_BRANDS').map(b => b.id);
 const ranks = at('RANKS')[mode].map(r => r.id);
 
-const skills = arg('skill') ? [arg('skill')] : ['novice', 'average', mode === 'career' ? 'skilled' : 'master'];
+const skills = arg('skill') ? [arg('skill')] : mode === 'hardcore' ? ['novice', 'average', 'skilled', 'master'] : ['novice', 'average', mode === 'career' ? 'skilled' : 'master'];
 const plans = arg('plan') ? [arg('plan')] : mode === 'hardcore' ? ['none'] : ['none', 'cheap', 'panel', 'steady', 'rush', 'otis'];
 const report = [];
 for (const skill of skills) for (const plan of plans) {
@@ -40,8 +40,8 @@ for (const skill of skills) for (const plan of plans) {
   const row = {
     'гравець': labels.skills[skill].label, ...(mode === 'hardcore' ? {} : { 'купівлі': labels.plans[plan].label }),
     'рахунок (медіана)': pct(s, 0.5), 'від-до (10-90%)': `${pct(s, 0.1)}-${pct(s, 0.9)}`,
-    'перевезено': pct(sorted(rows, r => r.delivered), 0.5), 'втрачено': pct(sorted(rows, r => r.lost), 0.5),
-    ...(mode === 'hardcore' ? {} : { 'зароблено ₴': pct(sorted(rows, r => r.earned), 0.5) })
+    'перевезено': pct(sorted(rows, r => r.delivered), 0.5),
+    ...(mode === 'hardcore' ? {} : { 'втрачено': pct(sorted(rows, r => r.lost), 0.5), 'зароблено ₴': pct(sorted(rows, r => r.earned), 0.5) })
   };
   const when = id => { const l = sorted(rows, r => r.bought[id]); return `${share(rows, r => id in r.bought)}%${l.length ? ` (${mode === 'career' ? `день ${pct(l, 0.5)}` : `${Math.round(pct(l, 0.5))} с`})` : ''}`; };
   if (mode === 'career') {
@@ -54,9 +54,11 @@ for (const skill of skills) for (const plan of plans) {
     row['фото до кінця дня 1/3/5/10'] = [1, 3, 5, 10].map(d => pct(sorted(rows, r => r.photoDays.filter(at => at <= d).length), 0.5)).join('/');
   }
   if (mode === 'hardcore') {
-    const held = sorted(rows, r => r.time);
-    row['протримався, с (10% / медіана)'] = `${pct(held, 0.1)} / ${pct(held, 0.5)}`;
-    row['усі 3 хвилини, %'] = share(rows, r => r.hearts > 0);
+    const held = sorted(rows, r => r.time), time = s => `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
+    row['протримався (медіана)'] = time(pct(held, 0.5));
+    row['від-до'] = `${time(pct(held, 0.1))}-${time(pct(held, 0.9))}`;
+    row['найдовше'] = time(held.at(-1));
+    row['перша скарга (медіана)'] = time(pct(sorted(rows, r => r.lostAt[0]), 0.5));
   } else {
     row['шахта 2'] = when('shaft2');
     row['ліфт у ній'] = when('lift2');

@@ -21,7 +21,9 @@ function resizeCanvas() {
   const short = rect.height < 340; // телефон боком: висоту віддаємо поверхам
   layout.roofH = rect.width < 520 ? 46 : rect.height < 215 ? 34 : short ? 42 : 54;
   // Поверхи цілі в пікселях, щоб не було щілин. Залишок іде у фундамент: він відділяє перший поверх від кнопок під шахтами
-  const minBase = short ? 10 : clampNum(rect.height * 0.034, 20, 40);
+  // У хардкорі у фундаменті ще й таблички з класом ліфтів (drawLiftClasses)
+  const isHardcore = state && state.mode === 'hardcore';
+  const minBase = short ? (isHardcore ? 18 : 10) : clampNum(rect.height * 0.034, isHardcore ? 34 : 20, 40);
   layout.floorH = Math.max(20, Math.floor((rect.height - layout.roofH - minBase) / NUM_FLOORS));
   layout.baseH = rect.height - layout.roofH - NUM_FLOORS * layout.floorH;
   refitShafts();
@@ -40,15 +42,17 @@ let lastRenderAt = 0;
 function updateLights(now) {
   const dt = clampNum(now - lastRenderAt, 0, 0.1);
   lastRenderAt = now;
-  const blackout = Boolean(state.activeEvent && state.activeEvent.id === 'blackout');
-  blackoutLevel += clampNum((blackout ? 1 : 0) - blackoutLevel, -dt * 2.2, dt * 2.2);
+  const darkness = state.activeEvent && state.activeEvent.id === 'blackout' ? 1 : getMischief('dark') ? 0.75 : 0;
+  blackoutLevel += clampNum(darkness - blackoutLevel, -dt * 2.2, dt * 2.2);
   for (let f = 1; f <= NUM_FLOORS; f++) {
     // Лампа з датчиком руху: горить лише там, де хтось є
     const busy = state.waitingByFloor[f].length > 0 || state.walkers.some(wk => wk.floor === f);
     lampLevel[f] += clampNum((busy ? 1 : 0) - lampLevel[f], -dt * 1.6, dt * 5);
   }
+  // Напруга впала: світло в кабінах тьмяне й ледь тремтить
+  const weak = !getMischief('slow') ? 1 : 0.7 + (reducedMotion.matches || isSceneStill() ? 0 : 0.1 * Math.sin(now * 9) * Math.sin(now * 2.3));
   for (const shaft of state.shafts) {
-    const target = shaft.blackoutPaused ? 0 : shaft.state === 'broken' ? 0.25 : 1;
+    const target = shaft.blackoutPaused ? 0 : shaft.state === 'broken' ? 0.25 : weak;
     cabPower[shaft.index] += clampNum(target - cabPower[shaft.index], -dt * 3, dt * 3);
   }
   advanceSky(clampNum(getCurrentPhase().sky, 0, 1) * 3, dt);
@@ -120,6 +124,7 @@ function render() {
     if (hasLift(shaft) || getShaftW(shaft.index) < 12) continue;
     if (shaft.locked) drawShaftPeek(ctx, shaft.index, now); else drawEmptyShaft(shaft, now);
   }
+  if (state.mode === 'hardcore') drawLiftClasses();
   drawWalkers(light, live);
   drawCatEyes(now);
   drawDragPreview();
@@ -288,9 +293,37 @@ function drawShaftCab(shaft, now) {
     passengers: shaft.passengers.filter(p => !state.walkingIds.has(p.id)),
     isBroken: shaft.state === 'broken', brokenProg: shaft.brokenClicks / shaft.brokenClicksNeeded,
     arrivalPulse: shaft.arrivalPulse, isSelected: s === selectedShaftIdx && !state.isDemo,
-    blackoutPaused: shaft.blackoutPaused, power: cabPower[s], load: getShaftWeight(shaft), capacity: brand.weightCap, now,
+    blackoutPaused: shaft.blackoutPaused, power: cabPower[s], load: getShaftWeight(shaft), capacity: brand.weightCap, boxes: brand.weightCap - getLiftSeats(shaft), now,
     playTime: state.timeElapsed, targetFloor: shaft.targetFloor, arrivesIn: gap ? Math.abs(gap) / (brand.speed * getCardFx('speed')) : Infinity
   });
+  if (shaft.catTimer > 0) drawCabCat(shaft, x + cabW / 2, y - cabH / 2, Math.min(18, cabH * 0.45));
+}
+// Кіт, який щойно відправив ліфт не туди, визирає з кута кабіни
+function drawCabCat(shaft, cx, cy, size) {
+  const face = lookPics.get('cat-face'), r = size * (reducedMotion.matches ? 1 : Math.min(1, (CAT_SHOW_TIME - shaft.catTimer) / 0.15, shaft.catTimer / 0.15));
+  const x = Math.min(cx, layout.w - size - 2), y = Math.max(cy, size + 2);
+  if (!face || r <= 0) return;
+  ctx.save();
+  fillDot(ctx, x, y, r + 2, AMBER_INK); fillDot(ctx, x, y, r, AMBER);
+  ctx.beginPath(); ctx.arc(x, y, r, 0, Math.PI * 2); ctx.clip();
+  const k = r * 2 / (FACE_CELL_H * 0.86);
+  ctx.drawImage(face, 0, 0, FACE_CELL_W, FACE_CELL_H, x - FACE_CELL_W * k * FACE_CENTER, y - r, FACE_CELL_W * k, FACE_CELL_H * k);
+  ctx.restore();
+}
+
+// Хардкор: під шахтою видно, який там ліфт і скільки разів йому ще є куди гіршати. Самі порожні риски - наступна скарга вже не до нього
+function drawLiftClasses() {
+  const top = layout.roofH + NUM_FLOORS * layout.floorH + 2, h = layout.baseH - 4, inRow = h < 26, steps = ELEVATOR_BRANDS.length - 1;
+  ctx.textBaseline = 'middle'; ctx.font = gameFont(12);
+  for (const shaft of state.shafts) {
+    const x = getShaftX(shaft.index) + 5, w = getShaftW(shaft.index) - 10, tier = getLiftTier(shaft), { short } = BRAND_MAP[shaft.brandId];
+    const barW = inRow ? Math.min(64, w * 0.3) : Math.min(72, w - 14), step = barW / steps, barX = inRow ? x + w - barW - 7 : x + (w - barW) / 2, barY = top + (inRow ? h / 2 - 2 : h * 0.74 - 1);
+    const name = ctx.measureText(short).width > (inRow ? w - barW - 20 : w - 8) ? short.split(' ')[0] : short; // «Сяйво Люкс» на вузькому екрані - просто «Сяйво»
+    fillRound(ctx, x, top, w, h, 6, 'rgba(14,16,32,0.9)');
+    ctx.fillStyle = tier ? CREAM : BAD; ctx.textAlign = inRow ? 'left' : 'center';
+    ctx.fillText(name, inRow ? x + 8 : x + w / 2, top + (inRow ? h / 2 + 0.8 : h * 0.38));
+    for (let i = 0; i < steps; i++) fillRound(ctx, barX + i * step + 1.2, barY, step - 2.4, 4, 2, i < tier ? GOOD : 'rgba(255,233,207,0.22)');
+  }
 }
 
 // Порожня шахта: троси з гаком і пунктирне місце для ліфта над кнопкою, яка його ставить. Вистачає грошей - місце світиться

@@ -36,40 +36,47 @@ function getPhaseAt(mode, t) {
     const name = isPause ? 'Перерва' : bias === 'morning' ? 'Ранковий виїзд' : 'Вечірній наплив';
     return { name, interval: isPause ? 5.5 : getCareerDifficulty(day).interval, bias, vip: Math.min(0.35, 0.12 + (day - 1) * 0.045), sky: prog };
   }
-  const phases = mode === 'hardcore' ? HARDCORE.phases : SHIFT_PHASES;
-  const ph = phases.find(p => t < p.end) || phases[phases.length - 1];
+  if (mode === 'hardcore') {
+    const { wave, intervals, intervalStep, vip, vipStep } = HARDCORE, i = getWaveAt(t), over = Math.max(0, i - intervals.length + 1);
+    return {
+      name: '', interval: Math.max(0.3, intervals[i - over] * Math.pow(intervalStep, over)), bias: 'mixed',
+      vip: Math.min(0.35, vip + vipStep * i), sky: Math.min(1, t / (wave * MISCHIEFS.length)) // остання капость приходить уночі
+    };
+  }
+  const ph = SHIFT_PHASES.find(p => t < p.end) || SHIFT_PHASES[SHIFT_PHASES.length - 1];
   return { ...ph, sky: Math.min(1, t / SHIFT_DURATION) };
 }
 
+// Хардкор ділиться на відрізки по HARDCORE.wave секунд, на початку кожного з'являється капость. Порядок залежить лише від коду зміни
+function getWaveAt(t) { return Math.floor(t / HARDCORE.wave); }
+function getMischiefPlan(seedKey) {
+  const rng = createMulberry32(`${seedKey}-mischief`);
+  return MISCHIEFS.map(m => ({ m, r: rng() })).sort((a, b) => a.r - b.r).map(x => x.m);
+}
+function getMischiefsAt(plan, t) { return plan.slice(0, getWaveAt(t) + 1); }
+// Кого й куди пожене кіт n-го разу: два числа від 0 до 1, однакові для всіх гравців із цим кодом
+function getCatJump(seedKey, n) {
+  const rng = createMulberry32(`${seedKey}-cat-${n}`);
+  return [rng(), rng()];
+}
+
 function createEventTimeline(mode, seedKey) {
+  if (mode === 'hardcore') return { at: () => null }; // замість коротких подій там капості
   const rng = createMulberry32(`${seedKey}-events`);
   const list = [];
-  const plan = mode === 'hardcore' ? getHardcoreEvents(rng) : null;
-  let nextAt = plan ? HARDCORE.firstEventAt : FIRST_EVENT_AT;
-  const getGap = () => {
-    if (plan) return HARDCORE.eventGapMin + rng() * HARDCORE.eventGapSpread;
-    const late = mode === 'career' && getLateDays(getCareerDayAt(nextAt)) > 0;
-    return late ? CAREER_LATE.eventGapMin + rng() * CAREER_LATE.eventGapSpread : EVENT_GAP_MIN + rng() * EVENT_GAP_SPREAD;
-  };
+  let nextAt = FIRST_EVENT_AT;
   return {
     // Подія, яка триває в момент t, або null
     at(t) {
       while (nextAt <= t) {
-        const ev = plan ? plan[list.length % plan.length] : OSBB_EVENTS[Math.floor(rng() * OSBB_EVENTS.length)];
+        const ev = OSBB_EVENTS[Math.floor(rng() * OSBB_EVENTS.length)];
         list.push({ ...ev, startsAt: nextAt, endsAt: nextAt + ev.dur });
-        nextAt += ev.dur + getGap();
+        const late = mode === 'career' && getLateDays(getCareerDayAt(nextAt)) > 0;
+        nextAt += ev.dur + (late ? CAREER_LATE.eventGapMin + rng() * CAREER_LATE.eventGapSpread : EVENT_GAP_MIN + rng() * EVENT_GAP_SPREAD);
       }
       return list.find(ev => t >= ev.startsAt && t < ev.endsAt) || null;
     }
   };
-}
-
-// У хардкорі кожна подія трапляється по разу, тому жоден код зміни не легший за інші. Порядок вирішує код,
-// але блекаут останнім не буває: у фіналі мають працювати всі три ліфти
-function getHardcoreEvents(rng) {
-  const plan = OSBB_EVENTS.map(ev => ({ ev, r: rng() })).sort((a, b) => a.r - b.r).map(x => x.ev), last = plan.length - 1;
-  if (plan[last].id === 'blackout') plan.splice(Math.floor(rng() * last), 0, plan.pop());
-  return plan;
 }
 
 // Хто приїздить у кар'єрі понад звичайний розклад. Залежить лише від коду кар'єри й номера дня, тому повтор дня
@@ -121,7 +128,7 @@ function getCareerNeighbour(arch, fromFloor, toFloor) {
 }
 
 function createPassengerTimeline(mode, seedKey, eventAt) {
-  const rng = createMulberry32(`${seedKey}-passengers`);
+  const rng = createMulberry32(`${seedKey}-passengers`), mischiefs = mode === 'hardcore' ? getMischiefPlan(seedKey) : [];
   let nextAt = FIRST_PASSENGER_AT;
   let guestDay = 1; // перший день, рідкісного сусіда якого ще не випустили
 
@@ -176,7 +183,8 @@ function createPassengerTimeline(mode, seedKey, eventAt) {
         if (rng() < 0.22 && nextAt > 60) out.push(roll(nextAt, rng));
         const ev = eventAt(nextAt);
         const evMult = (ev && (ev.id === 'vip_wave' || ev.id === 'delivery')) ? 0.78 : 1.0;
-        nextAt += getPhaseAt(mode, nextAt).interval * evMult * (0.78 + rng() * 0.44);
+        const crowd = getMischiefsAt(mischiefs, nextAt).reduce((k, m) => k * (m.fx.crowd || 1), 1);
+        nextAt += getPhaseAt(mode, nextAt).interval * evMult * crowd * (0.78 + rng() * 0.44);
       }
       takeRare(t);
       return out;

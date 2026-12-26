@@ -423,6 +423,27 @@ class SoundEngine {
     this.note(349, 0.28, 0.05, { wave: 'warm', to: 220, delay: 0.32, pan });
     this.puff(1400, 0.4, 0.05, { to: 600, delay: 0.1, attack: 0.03, pan });
   }
+  // Нова капость у хардкорі: хтось крадеться навшпиньки, а в кінці - бум
+  mischief() {
+    this.duck(0.4, 0.9);
+    [[2, 0], [1, 0.13], [2, 0.26], [-1, 0.39]].forEach(([n, delay]) => this.note(scaleHz(n), 0.11, 0.075, { wave: 'wood', delay }));
+    this.note(scaleHz(-5), 0.5, 0.12, { wave: 'warm', to: scaleHz(-8), delay: 0.56, attack: 0.01, echo: 0.4 });
+  }
+  // Кіт на пульті
+  meow(shaftIdx = 1) {
+    const pan = this.shaftPan(shaftIdx);
+    this.note(587.3, 0.09, 0.05, { wave: 'flute', to: 880, attack: 0.03, pan });
+    this.note(880, 0.3, 0.06, { wave: 'flute', to: 494, attack: 0.02, delay: 0.1, pan, echo: 0.35 });
+  }
+  // Ліфт поміняли на гірший: щось від нього відпало, і вже дзвенить новий, простіший
+  downgrade(shaftIdx, brandId) {
+    const pan = this.shaftPan(shaftIdx);
+    this.vibrate([30, 50, 60]);
+    this.note(330, 0.3, 0.1, { wave: 'warm', to: 98, delay: 0.3, pan });
+    this.puff(900, 0.16, 0.12, { to: 380, delay: 0.32, pan });
+    [523.3, 392, 294].forEach((hz, k) => this.note(hz, 0.06, 0.045, { wave: 'wood', delay: 0.42 + k * 0.08, pan }));
+    this.brandChime(brandId, shaftIdx, 1, 0.75);
+  }
   // Хтось не дочекався: розчароване «о-ох»
   angry() {
     this.duck(0.5, 0.35);
@@ -479,6 +500,10 @@ function updateMotorSounds() {
   if (!isGameLive()) {
     const now = performance.now();
     if (now - motorPreparedAt > MOTOR_PREPARE_PAUSE_MS && sfx.prepareMotors(Object.keys(MOTOR_SOUNDS))) motorPreparedAt = now;
-  } else sfx.prepareMotors([...state.shafts.map(s => s.brandId), ...state.shafts.map((s, i) => getNextLiftOffer(i)?.brand.id)]); // і наступні: купівля не має пригальмувати гру
+  } else {
+    // І наступні: ні купівля, ні скарга в хардкорі, що міняє ліфт на гірший, не мають пригальмувати гру
+    const next = state.shafts.map((s, i) => (hasShop() ? getNextLiftOffer(i)?.brand.id : ELEVATOR_BRANDS[getLiftTier(s) - 1]?.id));
+    sfx.prepareMotors([...state.shafts.map(s => s.brandId), ...next]);
+  }
   sfx.setMotors(isGameLive() ? state.shafts.map(s => (s.state === 'moving' && !s.locked && !s.blackoutPaused ? s.brandId : null)) : []);
 }

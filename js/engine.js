@@ -80,10 +80,13 @@ function buyUpgrade(id) {
   return true;
 }
 
+// Усі, хто чекає на поверхах або їде в кабінах
+function getEveryone() { return [...state.waitingByFloor.flat(), ...state.shafts.flatMap(s => s.passengers)]; }
+
 // Кава дістається і тим, хто вже чекає або їде: терпіння в них стає стільки, ніби автомат стояв тут завжди
 function treatEveryone() {
   const { coffeePatience } = UPGRADE_FX, before = 1 + (state.upgrades.coffee - 1) * coffeePatience;
-  for (const p of [...state.waitingByFloor.flat(), ...state.shafts.flatMap(s => s.passengers)]) {
+  for (const p of getEveryone()) {
     const extra = p.maxPatience / before * coffeePatience;
     p.maxPatience += extra;
     p.patience += extra;
@@ -259,6 +262,7 @@ function arriveAtFloor(shaft, floor) {
     spawnSparks(pos.x, pos.y, hadVip ? 18 : 8, AMBER);
     // Множники спливають тут, біля ліфта, а вгорі лише рахунок
     const news = [{ text: `+${floorScore}${floorTips ? `  +${floorTips} ₴` : ''}`, color: hadVip ? AMBER : GOOD }];
+    if (isLastChance()) news.push({ text: `+${winTime(unloaded)} с`, color: '#ffffff', bonus: true });
     if (hadFast && state.combo > 1) news.push({ text: `Комбо ×${formatNum(getScoreMult(state.combo))}`, color: AMBER, bonus: true });
     if (hadVip) news.push({ text: 'VIP ×2', color: AMBER, bonus: true });
 
@@ -284,12 +288,12 @@ function arriveAtFloor(shaft, floor) {
   });
 
   let boardedAny = false, overloaded = false;
-  const toBoard = [];
+  const toBoard = [], seats = getLiftSeats(shaft);
 
   for (let i = 0; i < waiting.length; ) {
     const p = waiting[i];
     const w = ARCHETYPES[p.arch].weight;
-    if (getShaftWeight(shaft) + w <= brand.weightCap) {
+    if (getShaftWeight(shaft) + w <= seats) {
       waiting.splice(i, 1);
       p.patience = Math.min(p.maxPatience, p.patience + 4.5 + state.upgrades.doors * UPGRADE_FX.doorsCalm);
       shaft.passengers.push(p);
@@ -318,7 +322,7 @@ function arriveAtFloor(shaft, floor) {
     });
   }
 
-  const justFull = boardedAny && getShaftWeight(shaft) >= brand.weightCap;
+  const justFull = boardedAny && getShaftWeight(shaft) >= seats;
   if (justFull && !state.isDemo) shaft.fullTimer = finalDoorTimer * 0.78; // саме стільки люди заходять
 
   if (overloaded && !state.isDemo) {
@@ -332,11 +336,12 @@ function arriveAtFloor(shaft, floor) {
 
 }
 
-function handleLostPassenger(x, y, passenger) {
+// cab - кабіна, у якій людина їхала, або null, якщо чекала на поверсі
+function handleLostPassenger(x, y, passenger, cab = null) {
   if (state.isDemo) return;
   if (state.lost !== null) state.lost++;
   if (state.weekLost !== null) state.weekLost++;
-  state.lastLost = passenger; // хто забрав останнє серце, каже звіт
+  state.lastLost = passenger; // чия скарга була останньою і хто забрав останнє серце, каже звіт
   noteTrouble(TRACK_LOST);
   state.combo = 1;
   state.comboTimer = 0;
@@ -345,6 +350,10 @@ function handleLostPassenger(x, y, passenger) {
   if (state.mode === 'shift') {
     state.score = Math.max(0, state.score - 50);
     addPopup(x, y, '-50', BAD);
+  } else if (state.mode === 'hardcore') {
+    addPopup(x, y, 'Скарга!', BAD);
+    flashLoss();
+    if (!fileComplaint(passenger, cab)) endGame();
   } else if (state.shield > 0) {
     state.shield--;
     saveCareerLoss();
@@ -409,8 +418,8 @@ function updateGame(dt) {
   }
 
   if (!state.isDemo) {
-    const endsAt = state.mode === 'career' ? state.day * CAREER_DAY_DURATION : SHIFT_DURATION;
-    state.timeLeft = endsAt - state.timeElapsed;
+    if (state.mode === 'hardcore') updateMischiefs();
+    else state.timeLeft = (state.mode === 'career' ? state.day * CAREER_DAY_DURATION : SHIFT_DURATION) - state.timeElapsed;
     if (state.combo > 1) {
       state.comboTimer -= dt;
       if (state.comboTimer <= 0) state.combo = 1;
@@ -458,13 +467,13 @@ function updateGame(dt) {
     const list = state.waitingByFloor[f];
     for (let i = list.length - 1; i >= 0; i--) {
       const p = list[i];
-      p.patience -= dt * blackoutPatienceMult;
+      p.patience = Math.max(0, p.patience - dt * blackoutPatienceMult);
       if (!state.isDemo && !p.warnedRed && (p.patience / p.maxPatience) < 0.25) {
         p.warnedRed = true;
         noteTrouble(TRACK_NERVOUS);
         sfx.urgentTick();
       }
-      if (p.patience <= 0) {
+      if (p.patience <= 0 && state.timeElapsed >= state.complaintAt) {
         list.splice(i, 1);
         state.walkingIds.delete(p.id);
         handleLostPassenger(layout.lobbyW * 0.55, floorToY(f), p);
@@ -495,6 +504,7 @@ function updateGame(dt) {
     }
 
     if (shaft.shakeTimer > 0) shaft.shakeTimer = Math.max(0, shaft.shakeTimer - dt);
+    if (shaft.catTimer > 0) shaft.catTimer = Math.max(0, shaft.catTimer - dt);
     if (shaft.fullTimer > 0) {
       shaft.fullTimer -= dt;
       if (shaft.state === 'moving') shaft.fullTimer = 0; // кабіну відправили, не дочекавшись: на ходу не дзенькає
@@ -506,8 +516,8 @@ function updateGame(dt) {
     }
     if (shaft.arrivalPulse > 0) shaft.arrivalPulse = Math.max(0, shaft.arrivalPulse - dt * 2.0);
 
-    const targetDoor = shaft.state === 'doors_open' ? 1 : 0;
-    shaft.doorProgress += (targetDoor - shaft.doorProgress) * Math.min(1, dt * 12);
+    const targetDoor = shaft.state === 'doors_open' ? 1 : 0, doorSpeed = targetDoor && getMischief('doors') ? 3.5 : 12; // заїдають і на вигляд
+    shaft.doorProgress += (targetDoor - shaft.doorProgress) * Math.min(1, dt * doorSpeed);
 
     for (let i = shaft.trail.length - 1; i >= 0; i--) {
       shaft.trail[i].alpha -= dt * 2.6;
@@ -519,12 +529,12 @@ function updateGame(dt) {
       const p = shaft.passengers[i];
       const rate = shaft.blackoutPaused ? 0 : shaft.state === 'broken' ? 1.0 : 0.34;
       if (rate > 0) {
-        p.patience -= dt * rate * blackoutPatienceMult;
-        if (p.patience <= 0) {
+        p.patience = Math.max(0, p.patience - dt * rate * blackoutPatienceMult);
+        if (p.patience <= 0 && state.timeElapsed >= state.complaintAt) {
           shaft.passengers.splice(i, 1);
           state.walkingIds.delete(p.id);
           const pos = getCabCenter(shaft.index, shaft.y);
-          handleLostPassenger(pos.x, pos.y, p);
+          handleLostPassenger(pos.x, pos.y, p, shaft);
           if (state.gameOver) return;
         }
       }
