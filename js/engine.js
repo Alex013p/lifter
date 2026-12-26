@@ -94,6 +94,8 @@ function dispatchShaftToFloor(shaftIdx, floor, immediate = false) {
   sfx.vibrate(10);
   if (immediate) {
     shaft.queue = [];
+    // Палець ковзнув по кабіні, яка вже стоїть тут із відчиненими дверима: їхати нікуди
+    if (shaft.state === 'doors_open' && Math.abs(shaft.y - floor) < 0.06) return;
     if (Math.abs(shaft.y - floor) < 0.08 && shaft.state !== 'doors_open') {
       arriveAtFloor(shaft, floor);
     } else {

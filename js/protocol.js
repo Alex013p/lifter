@@ -77,7 +77,7 @@ function loadProtocolPic(name) {
   if (!protocolPics.has(name)) {
     const img = new Image();
     protocolPics.set(name, { img, ready: new Promise(done => { img.onload = () => done(true); img.onerror = () => { protocolPics.delete(name); done(false); }; }) });
-    img.src = `img/look/${name}.webp?v=${GAME_VERSION}`;
+    img.src = `img/look/${name}.webp?v=${LOOK_VERSION}`;
   }
   return protocolPics.get(name).ready;
 }
