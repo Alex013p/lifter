@@ -127,10 +127,102 @@ def apron(k):
     c=(k.y>k.kneey+1.6)&(k.y<k.shy-1.1)&~(k.arm)&(k.v0[:,2]>k.h['spine03'][2]+.05)&((np.abs(k.x0)<.95)|(k.y<k.waist+.8)); Q.mesh('apron',k.B(.36),k.sel(k.T,c),Q.mat('apron',k.a['apron'],.85,bump=.5,scale=8),2,solid=.006,disp=.008,dscale=.12)
     for s in(-1,1): Q.tube([chest(k,s*.85,k.shy-1.25,.40),k.bone('spine01',(s*.62,k.nky-.1,.75)),k.bone('spine01',(0,k.nky+.12,-.75))],.008,Q.mat('apron',k.a['apron'],.85,bump=.5,scale=8))
 def gown(k): # пишна спідниця до підлоги
-    m=Q.mat('gown',(.97,.96,.95),.75,bump=.5,scale=5,stretch=(1,1,.3),sheen=.3); t=np.array(k.bone('root',(0,k.waist+.35,.05))); r0=(k.c.side(k.waist+.3)+.12)/10; d0=(k.c.front(k.waist+.3)-k.c.back(k.waist+.3))/20+.012
+    g_=k.a.get('gown',(.97,.96,.95)); m=Q.mat('gown',g_,.75,bump=.5,scale=5,stretch=(1,1,.3),sheen=.3); yt=k.waist+(.75 if 'gown' in k.a else .35); t=np.array(k.bone('root',(0,yt,(k.c.front(yt)+k.c.back(yt))/2))); r0=(k.c.side(yt)+.22)/10; d0=(k.c.front(yt)-k.c.back(yt))/20+.024
     n=48; vs=[]; H=t[2]-k.floor-.01
     for j in range(12):
         u=j/11; w=u**.62; rx=r0+(.34-r0)*w; ry=d0+(.32-d0)*w
         for i in range(n): a=2*math.pi*i/n; f=1+.055*u*math.sin(a*9+1.5*u); vs.append((t[0]*(1-u)+math.cos(a)*rx*f,t[1]*(1-u)+math.sin(a)*ry*f,t[2]-H*u))
     Q.mesh('gown',np.array(vs),[(j*n+i,j*n+(i+1)%n,(j+1)*n+(i+1)%n,(j+1)*n+i) for j in range(11) for i in range(n)],m,1,solid=.006)
-    Q.prim('torus',Q.mat('sash',(.90,.82,.80),.4,sheen=.4),t+(0,0,-.004),(r0*10.2,d0*10.4,1.6),major_radius=.1,minor_radius=.010)
+    Q.prim('torus',Q.mat('sash',(.90,.82,.80) if 'gown' not in k.a else (.95,.70,.22),.4,sheen=.4),t+(0,0,-.004),(r0*10.2,d0*10.4,1.6),major_radius=.1,minor_radius=.010)
+
+# ---------- Суперрідкісні й пізні ----------
+def ball(k,m,p,s,rot=(0,0,0)): return Q.prim('uv_sphere',m,p,s if hasattr(s,'__len__') else (s,)*3,rot)
+def space_helmet(k): # відкритий шолом: видно обличчя
+    w=Q.mat('sp',(.95,.95,.96),.3,coat=.4); c=head(k,0,.15,k.cz-.05); o=Q.prim('uv_sphere',w,c,(.155,.168,.165),k.hrot,segments=160,ring_count=100)
+    bm=bmesh.new(); bm.from_mesh(o.data); bmesh.ops.delete(bm,geom=[q for q in bm.verts if (q.co.y<-.45 and q.co.x**2/.62+(q.co.z+.02)**2/.60<1) or q.co.z<-.86],context='VERTS'); bm.to_mesh(o.data); bm.free(); o.modifiers.new('s','SOLIDIFY').thickness=.06
+    g=Q.mat('gold',(.95,.70,.22),.18,1); Q.tube([head(k,math.cos(t)*1.24,.15+math.sin(t)*1.28,k.cz+.72-.18*abs(math.sin(t))) for t in np.linspace(0,2*math.pi,25)],.012,g)
+    Q.prim('torus',Q.mat('ring',(.55,.58,.62),.3,.8),k.bone('neck01',(0,k.nky+.10,.05)),(1,1,1),major_radius=.115,minor_radius=.020)
+def life_pack(k):
+    c=np.array(k.bone('spine02',(0,k.shy-1.2,-2.2))); w=Q.mat('sp',(.95,.95,.96),.3,coat=.4); Q.prim('cube',w,c,(.20,.10,.30),bevel=.05); Q.prim('cube',Q.mat('pan',(.30,.34,.40),.4),chest(k,0,k.shy-2.0,.42),(.075,.022,.050),bevel=.01)
+    for i,col in enumerate(((.90,.20,.15),(.95,.75,.2),(.25,.65,.9))): ball(k,Q.mat(f'b{i}',col,.3),chest(k,-.45+i*.45,k.shy-1.85,.66),(.012,.008,.012))
+    for s in(-1,1): Q.tube([chest(k,s*.6,k.shy-2.1,.40),chest(k,s*1.0,k.shy-3.0,.62),k.bone('spine02',(s*1.6,k.shy-3.2,-.4)),k.bone('spine02',(s*1.3,k.shy-2.2,-1.5))],.014,Q.mat('hose',(.85,.45,.15),.5))
+def patch(k): Q.prim('cube',Q.mat('fb',(.20,.45,.85),.6),chest(k,.95,k.shy-.75,.30),(.028,.006,.010)); Q.prim('cube',Q.mat('fy',(.98,.82,.18),.6),chest(k,.95,k.shy-.95,.30),(.028,.006,.010))
+def santa_hat(k):
+    r=Q.mat('sred',(.78,.09,.10),.85,bump=.3,scale=20,sheen=.4); w=Q.mat('fluff',(.97,.96,.94),.95,bump=1,scale=40,sheen=.5); c=np.array(head(k,0,.86,k.cz)); dome(k,r,c,(.098,.120,.115))
+    Q.prim('torus',w,c+(0,0,-.004),(1,1.22,1.1),k.hrot,major_radius=.094,minor_radius=.024); q=[c+(0,.02,.08),c+(.05,.03,.17),c+(.13,.03,.15),c+(.17,.02,.04)]
+    for i in range(12): t=i/11; j=min(2,int(t*3)); u=t*3-j; ball(k,r,q[j]*(1-u)+q[j+1]*u,.062*(1-.68*t))
+    ball(k,w,q[3]+(0.005,0,-.03),.034)
+def fur_trim(k):
+    w=Q.mat('fluff',(.97,.96,.94),.95,bump=1,scale=40,sheen=.5); b=(k.y>k.crotch+.35)&(k.y<k.crotch+1.55)&~k.arm; Q.mesh('trim',k.B(.42),k.sel(k.T,b),w,2,solid=.012)
+    d=k.wt('lowerarm'); wr=k.wt('wrist'); f=(np.abs(k.x0)<.34)&(k.v0[:,2]>.3)&(k.y>k.crotch+.6)&(k.y<k.nky+.1)&~k.arm; Q.mesh('trimF',k.B(.36),k.sel(k.T,f),w,2,solid=.010)
+    Q.mesh('belt',k.B(.44),k.sel(k.T,(np.abs(k.y-(k.waist+.25))<.34)&~k.arm),Q.mat('sbelt',(.07,.06,.06),.4,coat=.3),1,solid=.010); Q.prim('cube',Q.mat('gold',(.95,.70,.22),.18,1),chest(k,0,k.waist+.25,.62),(.040,.012,.034),bevel=.006)
+    for s in('L','R'): h=k.h['wrist.'+s]; ball(k,w,k.bone('lowerarm02.'+s,h),(.060,.060,.045))
+def sack(k): # мішок за спиною
+    m=Q.mat('sack',(.62,.44,.26),.9,bump=.7,scale=16,vary=.12); c=np.array(k.bone('spine02',(-1.7,k.shy-1.3,-2.9))); ball(k,m,c,(.24,.20,.31)); ball(k,m,c+(.03,0,.24),(.13,.12,.14)); p=hand(k,'R'); Q.tube([c+(.03,0,.34),(c+(.03,0,.42)+p)/2,p],.030,m); Q.prim('torus',Q.mat('rope',(.85,.72,.45),.8),c+(.03,-.01,.355),(1,1,1),major_radius=.050,minor_radius=.012)
+def flamingo(k):
+    m=Q.mat('fl',(1,.42,.60),.25,coat=.6); w=np.array(k.bone('root',(0,k.waist-.55,.15))); r=(k.c.side(k.waist-.4)+.9)/10+.05
+    Q.prim('torus',m,w,(1,1,1),major_radius=r,minor_radius=.095); n=w+np.array((.10,-r-.02,.04))
+    Q.tube([n,n+(.02,-.07,.12),n+(.02,-.02,.24),n+(.00,.0,.33),n+(-.02,-.07,.385),n+(-.03,-.12,.37)],.036,m); hh=n+np.array((-.03,-.105,.365)); ball(k,m,hh,(.050,.060,.050)); Q.prim('cone',Q.mat('beak',(.98,.90,.82),.3),hh+(-.005,-.068,-.012),(1,1,1),aim((0,-1,-.35)),radius1=.026,radius2=.014,depth=.05); Q.prim('cone',Q.mat('bk2',(.06,.05,.06),.3),hh+(-.008,-.105,-.034),(1,1,1),aim((0,-.7,-1)),radius1=.017,radius2=.004,depth=.045)
+    for s in(-1,1): ball(k,Q.mat('ew',(1,1,1),.3),hh+(s*.036,-.028,.012),.016); ball(k,Q.mat('eb',(.03,.03,.03),.2),hh+(s*.045,-.038,.012),.009); ball(k,m,w+np.array((s*(r+.05),.02,.08)),(.035,.13,.075),(.35,0,0))
+def armour(k):
+    a=Q.mat('steel2',(.70,.73,.78),.22,1); d=Q.mat('steel3',(.45,.48,.54),.28,1); T=k.T; c=(k.y>k.waist-.1)&(k.y<k.nky-.05)&~(k.wt('upperarm','lowerarm','wrist','metacarpal','finger')>.25); Q.mesh('plate',k.B(.40),k.sel(T,c),a,2,solid=.014)
+    c=(k.y>k.crotch+.5)&(k.y<k.waist+.1)&~k.arm; Q.mesh('fauld',k.B(.34),k.sel(T,c),d,2,solid=.012)
+    for i in range(3): Q.mesh(f'ring{i}',k.B(.46-.02*i),k.sel(T,(np.abs(k.y-(k.waist-.25-.62*i))<.22)&~k.arm),a,1,solid=.010)
+    for s in('L','R'):
+        g=1 if s=='L' else -1; q=k.h['upperarm01.'+s]; o=ball(k,a,k.bone('upperarm01.'+s,q+np.array((g*.32,.10,.05))),(.110,.110,.100)); ball(k,d,k.bone('lowerarm01.'+s,k.h['lowerarm01.'+s]),.064); ball(k,d,k.bone('lowerleg01.'+s,k.h['lowerleg01.'+s]+np.array((0,0,.35))),(.080,.072,.085))
+    Q.prim('torus',a,k.bone('neck01',(0,k.nky+.12,.05)),(1,1,1.4),major_radius=.088,minor_radius=.020)
+    Q.prim('cube',Q.mat('cr1',(.80,.12,.12),.5),chest(k,0,k.shy-1.3,.56),(.018,.008,.085)); Q.prim('cube',Q.mat('cr1',(.80,.12,.12),.5),chest(k,0,k.shy-1.05,.56),(.062,.008,.018))
+def visor(k): # шолом, забрало насунулося на чоло
+    a=Q.mat('steel2',(.70,.73,.78),.22,1); d=Q.mat('steel3',(.45,.48,.54),.28,1); c=head(k,0,.35,k.cz-.05); o=Q.prim('uv_sphere',a,c,(.112,.134,.140),k.hrot,segments=64,ring_count=40)
+    bm=bmesh.new(); bm.from_mesh(o.data); bmesh.ops.delete(bm,geom=[q for q in bm.verts if (q.co.y<-.28 and q.co.z<.34) or q.co.z<-.86],context='VERTS'); bm.to_mesh(o.data); bm.free(); o.modifiers.new('s','SOLIDIFY').thickness=.05
+    v=Q.prim('uv_sphere',d,head(k,0,1.02,k.cz+.30),(.108,.110,.060),(k.hrot[0]-.45,k.hrot[1],k.hrot[2]),segments=48,ring_count=24)
+    for i in range(5): Q.prim('cube',Q.mat('slit',(.05,.05,.06),.5),head(k,(i-2)*.32,1.10,k.cz+1.36-.10*abs(i-2)),(.006,.010,.020),(k.hrot[0]-.45,0,k.hrot[2]))
+    r=Q.mat('plume',(.86,.10,.14),.8,bump=1,scale=30,sheen=.4)
+    for i in range(12): t=i/11; ball(k,r,head(k,0,1.75+.95*math.sin(t*2.2),k.cz-.1-2.4*t),(.024,.045,.045*(1-.45*t)+.01))
+def boxes(k): # стос вищий за голову. Там, де стежать за настроєм, він нижчий
+    p=np.array(k.bone('root',(0,k.waist+.4,k.c.front(k.waist+.4)+.3)))+np.array((.07,-.17,0)); tp=Q.mat('tape',(.88,.80,.62),.4); z=-.22 if Q.PORTRAIT else -.10; B_=[(.22,.16,.15),(.19,.15,.13),(.16,.13,.12)][:2 if Q.PORTRAIT else 3]; ink=Q.mat('ink',(.16,.11,.08),.8)
+    for i,s in enumerate(B_):
+        z+=s[2]; o=p+np.array(((-.03,.02,-.01)[i],0,z)); t=(.06,-.10,.14)[i]; Q.prim('cube',Q.mat(f'crt{i}',((.74,.55,.35),(.80,.62,.42),(.70,.50,.31))[i],.85,bump=.2,scale=14,vary=.06),o,s,(0,0,t),bevel=.006); Q.prim('cube',tp,o,(s[0]*.14,s[1]*1.012,s[2]*1.012),(0,0,t)); z+=s[2]
+        for j in range(3): Q.prim('cube',ink,o+np.array((s[0]*(-.62+.10*j),-s[1]*1.02,-s[2]*.3)),(.007,.002,.020),(0,0,t))
+def clipboard(k):
+    p=hand(k,'L')+np.array((-.02,-.045,.075)); e=(-.45,.10,-.15); Q.prim('cube',Q.mat('cb',(.45,.28,.16),.6),p,(.085,.006,.115),e,bevel=.004); Q.prim('cube',Q.mat('paper',(.96,.96,.93),.8),p+np.array((0,.006,.003)),(.076,.003,.100),e); Q.prim('cube',Q.mat('clip',(.75,.76,.78),.25,1),p+np.array((0,-.052,.10)),(.030,.010,.012),e,bevel=.003)
+def pen(k): p=hand(k,'R')+np.array((0,-.03,.03)); rod(k,Q.mat('pen',(.75,.10,.12),.3),p-np.array((.01,0,.03)),p+np.array((-.03,-.02,.11)),.008)
+def curls(k): # пишні кучері
+    m=Q.mat('curl',k.a['curl'],.6,bump=1,scale=45,sheen=.3,vary=.2); r=rnd(8)
+    for i in range(95):
+        t=r.uniform(0,2*math.pi); u=r.uniform(-.55,1); q=math.sqrt(1-u*u)*1.12; x,z=math.cos(t)*q,math.sin(t)*q
+        if z>.15 and u<.62-.25*abs(x): continue
+        ball(k,m,head(k,x*1.02,.45+u*1.22,k.cz+z*1.12),r.uniform(.027,.042))
+def headset(k):
+    m=Q.mat('hs',(.10,.10,.12),.3,coat=.4); Q.tube([head(k,math.cos(t)*1.18,.05+1.75*math.sin(t),k.midz+.25) for t in np.linspace(0,math.pi,14)],.013,m)
+    for s in(-1,1): Q.prim('cylinder',m,head(k,s*1.16,-.12,k.midz+.25),(.046,.050,.020),(0,math.pi/2,k.hrot[2]),bevel=.006,vertices=32)
+    Q.tube([head(k,1.16,-.25,k.midz+.4),head(k,1.10,-.80,k.midz+1.0),head(k,.55,-.95,k.midz+1.45)],.006,m); ball(k,m,head(k,.50,-.95,k.midz+1.48),(.016,.014,.014))
+def selfie(k):
+    p=hand(k,'L'); u=np.array((.30,-.62,.72)); u/=np.linalg.norm(u); rod(k,Q.mat('stk',(.14,.14,.16),.35),p-u*.07,p+u*.32,.009); q=p+u*.36; f=np.array(head(k,0,-.2,k.midz+1)); d=(f-q)/np.linalg.norm(f-q); e=aim(d); Q.prim('cube',Q.mat('phc',(.95,.35,.60),.3,coat=.4),q,(.085,.044,.007),e,bevel=.005); Q.prim('cube',Q.mat('screen',(.55,.80,1),.4,emit=2),q+d*.008,(.078,.038,.001),e)
+def long_scarf(k):
+    m=Q.mat('lsc',k.a['wrap'],.9,bump=.8,scale=22,stretch=(1,1,3),sheen=.4)
+    for i in range(2): Q.prim('torus',m,k.bone('neck01',(0,k.nky-.30+.22*i,.16)),(1,1.06,1.25),(.12-.2*i,.10*(1-2*i),0),major_radius=.082,minor_radius=.030)
+    y=np.linspace(k.nky-1.0,k.waist-.6,7); pts=[np.array(k.bone('spine01' if yy>k.shy-2 else 'spine04',(.85,yy,k.c.front(yy,.85)+.34))) for yy in y]
+    for a_,b_ in zip(pts,pts[1:]):
+        for u in(0,.25,.5,.75): o=a_*(1-u)+b_*u; Q.prim('cube',m,o,(.050,.012,.034),bevel=.011)
+def blueprint(k): # креслення догори дриґом
+    a_,b_=hand(k,'R'),hand(k,'L'); c=(a_+b_)/2+np.array((0,-.035,.10)); w=abs(b_[0]-a_[0])/2+.05; m=Q.mat('bp',(.16,.34,.66),.7); l=Q.mat('bpl',(.90,.95,1),.7); e=(-.18,0,0)
+    Q.prim('cube',m,c,(w,.004,.155),e); f=c+np.array((0,-.007,0)) # спершу дах, униз ногами
+    for x0,z0,x1,z1 in((-.10,.08,.10,.08),(-.10,.08,-.10,-.05),(.10,.08,.10,-.05),(-.12,-.05,.12,-.05),(-.12,-.05,0,-.12),(.12,-.05,0,-.12),(-.03,.08,-.03,.03),(.03,.08,.03,.03),(-.03,.03,.03,.03),(-.07,.0,-.04,.0),(.04,.0,.07,.0),(-.07,-.03,-.04,-.03),(.04,-.03,.07,-.03)): rod(k,l,f+np.array((x0,z0*.18,z0)),f+np.array((x1,z1*.18,z1)),.0035,n=6)
+def pearls(k):
+    m=Q.mat('pearl',(.96,.94,.90),.2,coat=.6)
+    for i in range(17): t=math.pi*(i/16); x=math.cos(t)*.72; y=k.nky+.10-math.sin(t)*.95; ball(k,m,k.bone('spine01',(x,y,k.c.front(y,x)+.26)),.0125)
+def earrings(k):
+    for s in(-1,1): ball(k,Q.mat('gold',(.95,.70,.22),.18,1),head(k,s*.92,-.62,k.midz+.15),(.012,.012,.022))
+def liftman_cap(k):
+    m=Q.mat('kepi',k.a['top'],.7,bump=.3,scale=20,sheen=.3); g=Q.mat('gold',(.95,.70,.22),.18,1); c=np.array(head(k,0,.92,k.cz)); up=np.array(head(k,0,1.92,k.cz))-c; up/=np.linalg.norm(up)
+    Q.prim('cylinder',m,c+up*.035,(1,1.2,1),k.hrot,radius=.100,depth=.095,vertices=48,bevel=.006); Q.prim('torus',g,c+up*.004,(1,1.2,1),k.hrot,major_radius=.101,minor_radius=.008); Q.prim('torus',g,c+up*.080,(1,1.2,1),k.hrot,major_radius=.098,minor_radius=.005)
+    Q.prim('cylinder',Q.mat('visor2',(.05,.05,.06),.2,coat=.6),head(k,0,.84,k.cz+1.05),(.080,.070,.005),(k.hrot[0]+.18,0,k.hrot[2]),vertices=40,bevel=.002); ball(k,g,c+up*.040+np.array((0,-.122,0)),(.020,.006,.020))
+def uniform(k): # два ряди ґудзиків, погони, лампаси
+    g=Q.mat('gold',(.95,.70,.22),.18,1)
+    for i in range(5):
+        for s in(-1,1): y=k.shy-.7-i*.85; ball(k,g,chest(k,s*(.62-.05*i),y,.34),(.015,.008,.015))
+    for s in('L','R'):
+        w=1 if s=='L' else -1; q=k.h['upperarm01.'+s]; o=np.array(k.bone('spine01',(w*(k.c.shx+.15),k.shy+.62,-.05))); Q.prim('cube',g,o,(.058,.036,.008),(0,w*.28,0),bevel=.004)
+        for i in range(6): t=i/5*math.pi-math.pi/2; rod(k,g,o+np.array((w*.05,math.sin(t)*.036,-.012)),o+np.array((w*.062,math.sin(t)*.042,-.050)),.005,n=8)
+    Q.prim('torus',g,k.bone('neck01',(0,k.nky-.02,.05)),(1,1.05,1.2),(.15,0,0),major_radius=.078,minor_radius=.008)

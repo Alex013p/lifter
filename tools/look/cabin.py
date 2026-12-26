@@ -1,5 +1,5 @@
 """Пасажири в кабіні: по пояс, з великими жестами й виразом обличчя. Ті самі люди, що й у figures.py."""
-import sys, os
+import sys, os, people
 from people import *
 from paths import WORK
 SMILE={U+'mouth-corner-puller':1,U+'mouth-part-later':.3}
@@ -32,11 +32,13 @@ if __name__=='__main__':
     for a in sys.argv[1].split(','):
         for k in (sys.argv[2].split(',') if len(sys.argv)>2 else ACTS):
             body,moves,face,brow,phone=ACTS[k]
-            if k=='joy2' and not A[a].get('item') and not A[a].get('dog') and not {'bucket','mushrooms','baby','plant','double_bass'}&set(A[a].get('props',())): moves={**moves,**mirror(LARM['up'])}
-            reset(); r=build(a,body,face,brow,phone,moves); r.rotation_euler[2]=math.radians(20)
+            if k in('joy1','yawn1','yawn2') and {'blueprint','clipboard','boxes'}&set(A[a].get('props',())): moves={'head':moves['head']} # речі не закривають обличчя
+            if k=='joy2' and {'blueprint','boxes'}&set(A[a].get('props',())): moves={'head':moves['head']} # руки зайняті
+            elif k=='joy2' and not A[a].get('item') and not A[a].get('dog') and not {'bucket','mushrooms','baby','plant','double_bass'}&set(A[a].get('props',())): moves={**moves,**mirror(LARM['up'])}
+            reset(); people.PORTRAIT=True; r=build(a,body,face,brow,phone,moves); r.rotation_euler[2]=math.radians(20)
             bpy.context.view_layer.update()
             eyes=[o for o in bpy.data.objects if o.name.startswith('eye')]; c=sum((o.matrix_world@Vector(q) for o in eyes for q in o.bound_box),Vector())/(8*len(eyes))
-            eye=1.60+(c.z-1.60)*.35 # низькі й високі різняться, але менше, ніж у житті: обличчя має потрапити у віконце
+            eye=1.52 if A[a].get('cat') else 1.60+(c.z-1.60)*.35 # низькі й високі різняться, але менше, ніж у житті: обличчя має потрапити у віконце
             s,co=setup(int(SIZE*200),int(SIZE*200),SIZE,24); co.location=(0,-10,c.z+(1.60-eye)+.30-SIZE/2); co.rotation_euler=(math.radians(90),0,0)
             world(.70,(.92,.95,1)); area('key',(-.8,-2.0,2.9),(0,0,1.4),80,1.2,(1,.95,.87)); area('r',(1.6,1.6,2.8),(0,0,1.4),55,1.0,(1,.97,.92))
             s.render.filepath=f'{out}{a}-{k}.png'; bpy.ops.render.render(write_still=True)

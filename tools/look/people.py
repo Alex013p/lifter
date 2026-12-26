@@ -59,6 +59,7 @@ def tube(pts,r,m,parent=True):
     return o
 
 SK={'light':(.86,.66,.55),'tan':(.78,.57,.44),'old':(.84,.67,.58)}
+PORTRAIT=False # крупно обличчя: черга (faces.py) і кабіна (cabin.py)
 A={
  'manager': dict(t={**macro('male','mid'),**belly(.55)},skin='light',hair=(.20,.13,.09),top=(.23,.30,.42),pants=(.20,.26,.36),shoes=(.16,.09,.06),suit=1,tie=(.62,.12,.15),item='case'),
  'grandma': dict(t={**macro('female','old',weight='max'),**chubby(.7),**belly(.35)},skin='old',coat=(.40,.32,.42),pants=(.42,.33,.28),shoes=(.15,.11,.10),scarf=(.62,.20,.20),item='shopping',h=.88),
@@ -85,6 +86,20 @@ A={
  'fisher': dict(t={**macro('male','mid',weight='max'),**belly(1.15),**chubby(.4)},skin='tan',hair=(.36,.28,.22),beard=(.40,.31,.24),beardlo=.6,top=(.70,.32,.22),vest=(.52,.49,.33),pants=(.33,.36,.28),shoes=(.16,.20,.15),boots=1,hatcol=(.58,.54,.36),props=('beard','bucket_hat','rod_back'),h=.96),
  'bride': dict(t={**macro('female','young',weight='min')},skin='light',long=(.34,.18,.09),updo=1,fit=.10,top=(.97,.96,.95),pants=(.95,.94,.93),shoes=(.95,.95,.95),props=('bun','veil','gown','bouquet'),h=.97),
  'cook': dict(t={**macro('male','mid',weight='max'),**belly(1.35),**chubby(1.3)},skin='light',hair=(.18,.12,.09),stache=(.18,.12,.09),top=(.95,.95,.94),apron=(.16,.24,.42),pants=(.18,.19,.22),shoes=(.10,.10,.11),props=('toque','apron','ladle'),h=.95),
+ # суперрідкісні
+ 'cat': dict(cat=1,t={}),
+ 'astronaut': dict(t={**macro('male','young')},skin='light',hair=(.32,.20,.11),top=(.94,.94,.95),pants=(.94,.94,.95),shoes=(.80,.82,.85),boots=1,gloves=(.86,.87,.90),props=('space_helmet','life_pack','patch'),h=.96),
+ 'santa': dict(t={**macro('male','old',weight='max'),**belly(1.2),**tall(.3)},skin='old',hair=(.93,.92,.90),beard=(.95,.94,.92),beardlo=2.4,top=(.78,.09,.10),pants=(.72,.08,.09),shoes=(.08,.07,.07),boots=1,props=('beard','santa_hat','fur_trim','sack'),h=.95),
+ 'flamingo': dict(t={**macro('female','mid',weight='max'),**bust(.5,'mid'),**belly(.35)},skin='tan',long=(.52,.22,.10),coat=(.10,.62,.66),short=2,tee=1,pants=(.78,.57,.44),shoes=(.95,.75,.20),shades=1,props=('straw_hat','flamingo'),h=.93),
+ 'knight': dict(t={**macro('male','young',muscle='max'),**strong(.9)},skin='light',hair=(.60,.42,.22),top=(.58,.61,.66),pants=(.58,.61,.66),shoes=(.62,.65,.70),boots=1,metal=1,gloves=(.45,.48,.54),props=('armour','visor'),h=.96),
+ # лише далеко в кар'єрі
+ 'newcomer': dict(t={**macro('male','young',weight='min'),**skinny(.7)},skin='light',hair=(.55,.36,.18),top=(.25,.47,.72),tee=1,pants=(.33,.36,.42),shoes=(.92,.92,.90),props=('boxes',)),
+ 'inspector': dict(t={**macro('female','old',weight='min'),**skinny(.6),**tall(.9)},skin='light',long=(.45,.43,.42),updo=1,top=(.38,.40,.36),suit=1,pants=(.38,.40,.36),shoes=(.12,.10,.10),glasses=1,props=('bun','clipboard','pen'),h=.96),
+ 'dispatcher': dict(t={**macro('female','mid',weight='max'),**chubby(.8),**belly(.4)},skin='light',hair=(.80,.38,.16),curl=(.82,.38,.15),top=(.30,.36,.66),pants=(.18,.20,.27),shoes=(.72,.20,.24),props=('curls','headset'),h=.88),
+ 'blogger': dict(t=macro('female','young',weight='min'),skin='light',long=(.93,.36,.62),top=(.98,.84,.22),pants=(.42,.56,.78),shoes=(.96,.96,.96),props=('selfie',),h=.96),
+ 'architect': dict(t={**macro('male','old',weight='min'),**skinny(.9),**tall(1.0)},skin='old',hair=(.90,.89,.87),coat=(.17,.18,.21),pants=(.12,.12,.14),shoes=(.10,.09,.09),glasses=1,wrap=(.80,.22,.14),props=('long_scarf','blueprint'),h=.95),
+ 'opera': dict(t={**macro('female','mid',weight='max'),**bust(1,'mid'),**chubby(.7),**belly(.3)},skin='light',long=(.13,.08,.07),updo=1,fit=.12,gown=(.50,.06,.16),top=(.50,.06,.16),pants=(.4,.05,.12),shoes=(.2,.04,.08),props=('bun','gown','pearls','earrings'),h=.95),
+ 'liftman': dict(t={**macro('male','old')},skin='old',hair=(.92,.91,.89),stache=(.93,.92,.90),top=(.48,.08,.12),pants=(.10,.11,.16),shoes=(.05,.05,.06),gloves=(.96,.96,.95),props=('liftman_cap','uniform'),h=.96),
  'robe': dict(t={**macro('male','mid'),**belly(1.1),**{k:v for k,v in chubby(.5).items() if k[:4]=='head' or k[:5]=='cheek'}},skin='light',hair=(.30,.24,.20),coat=(.34,.52,.60),robe=1,pants=(.86,.66,.55),shoes=(.62,.24,.20),item='trash'),
 }
 # face: вираз обличчя для портретів, {ціль моделі: сила}; brow - наскільки зведені брови
@@ -93,6 +108,10 @@ def build(arch,kind,face=None,brow=0,phone=False,moves=None):
     global ROOT
     a=A[arch]; W=WHO[arch]; _mats.clear()
     ROOT=link(bpy.data.objects.new('root',None))
+    if a.get('cat'):
+        import cat
+        if face is None and (kind[:3]=='mad' or kind=='watch'): brow=1.5 if kind[:3]=='mad' else -1
+        cat.cat(kind,face,brow,moves,phone); w=kind[:4]=='walk'; ROOT.scale=(1.08 if w else 1.3,)*3; ROOT.location.x=-.03 if w else 0; return ROOT # на чотирьох він довший і мусить влізти в кадр
     if face is None: face,brow=(W['calm'] if kind[:3]!='mad' and kind!='watch' else ({},0))
     body={**a['t']}
     for t,k in face.items(): body[t]=body.get(t,0)+k
@@ -121,6 +140,7 @@ def build(arch,kind,face=None,brow=0,phone=False,moves=None):
     hide=hand&bool(W.get('nohands') and (kind[:4]=='walk' or kind=='sig') and not moves)
     showneck=(y>nky-(3.2 if a.get('robe') else .9))&~arm
     mesh('head',B(0),sel(FACES['body'],showneck|(hand&~hide)|((fore>.05)&bool(a.get('tee')))),skin,2)
+    if a.get('gloves'): mesh('gloves',B(.07),sel(FACES['body'],hand),mat('gloves',a['gloves'],.3 if a.get('metal') else .7,metal=1 if a.get('metal') else 0,bump=.2),2,solid=.004)
     for s in 'lr':
         ex=FACES[f'helper-{s}-eye']; ey=B(0)
         mesh('eye'+s,ey,ex,mat('eye',(.90,.88,.85),.15),1)
@@ -130,13 +150,13 @@ def build(arch,kind,face=None,brow=0,phone=False,moves=None):
         tube(q,.0062 if moves is not None or phone else .0048,mat('brow',a.get('hair',a.get('long',(.45,.42,.40))),.9))
     if any('mouth' in t and k>.15 for t,k in face.items()): mesh('teeth',B(0),FACES['helper-upper-teeth'],mat('teeth',(.93,.91,.86),.3),1)
     # взуття
-    shoe=mat('shoe',a['shoes'],.35 if sum(a['shoes'])<1 else .6)
+    shoe=mat('shoe',a['shoes'],.25,metal=1) if a.get('metal') else mat('shoe',a['shoes'],.35 if sum(a['shoes'])<1 else .6)
     ft=(y<anky+.35); mesh('shoes',B(.10),sel(T,ft),shoe,2,solid=.006)
     if a.get('boots'): mesh('boots',B(np.where(y<anky+.25,.12,.36)),sel(T,y<kneey-.9),shoe,2,solid=.010)
     # штани
     loose=np.where(y<kneey+1.5,.20+.10*np.clip((kneey+1.5-y)/4,0,1),.13)
     pc=(y<waist)&(y>(kneey-1.7 if a.get('boots') else anky+.10))&~arm
-    pants=mat('pants',a['pants'],.85,bump=1,scale=7,stretch=(1,1,.6),sheen=.1,vary=.12)
+    pants=mat('pants',a['pants'],.28,metal=1) if a.get('metal') else mat('pants',a['pants'],.85,bump=1,scale=7,stretch=(1,1,.6),sheen=.1,vary=.12)
     if a.get('shorts'): mesh('pants',B(np.where(y>hipy+.2,loose-.06,loose+.10)),sel(T,pc&(y>kneey+.9)),pants,2,solid=.008,disp=.012,dscale=.10); mesh('legs',B(.0),sel(T,pc&(y<kneey+2)),skin,2)
     elif a.get('robe'): mesh('legs',B(.0),sel(T,pc),skin,2)
     elif a.get('short'): mesh('tights',B(.02),sel(T,pc),mat('tight',a['pants'],.55),2)
@@ -185,7 +205,7 @@ def build(arch,kind,face=None,brow=0,phone=False,moves=None):
             yy=waist+2.2-i*1.0; zz=max([z0[k] for f in T for k in f if abs(x0[k])<.4 and abs(y[k]-yy)<.4 and not arm[k]] or [1])
             prim('uv_sphere',mat('btn',(.10,.08,.09),.3),bone('spine02' if i<2 else 'root',(.12,yy,zz+.33)),(.011,.006,.011))
     else:
-        tm=mat('top',a['top'],.85,bump=1,scale=6,stretch=(1,1,.8),sheen=.2,vary=.10)
+        tm=mat('top',a['top'],.28,metal=1) if a.get('metal') else mat('top',a['top'],.85,bump=1,scale=6,stretch=(1,1,.8),sheen=.2,vary=.10)
         top('top',a.get('fit',.22),tm,waist-.2 if a.get('fit') else crotch+.55,True,solid=.012,disp=.02)
         if a.get('hood'):
             p=bone('spine01',(0,nky-.05,-.45)); prim('torus',tm,p,(1,1.05,1.25),(math.radians(18),0,0),major_radius=.085,minor_radius=.033)
