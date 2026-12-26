@@ -137,8 +137,9 @@ function refreshMenu() {
 // Табло на пульті по черзі показує, чого гравець уже досяг
 let menuLedStep = 0;
 function getMenuLedLines() {
-  if (document.getElementById('startModal').classList.contains('is-first')) return ['Ліфти чекають на тебе'];
-  const lines = isReadyNickname(readNickname()) ? ['Впиши свій нікнейм'] : [], streak = getDailyStreak(), save = loadCareerSave('main');
+  const lines = readNickname() ? [] : ['Впиши свій нікнейм'];
+  if (document.getElementById('startModal').classList.contains('is-first')) return lines.length ? lines : ['Ліфти чекають на тебе'];
+  const streak = getDailyStreak(), save = loadCareerSave('main');
   const best = getOwnBest('shift', playerNickname), hardBest = getOwnBest('hardcore', playerNickname);
   if (streak > 1) {
     lines.push(`${formatDays(streak)} поспіль`);
@@ -158,15 +159,15 @@ function showMenuLed() {
 let scoreAnimRaf = null;
 let toastTimer = null;
 
-// Нікнейм обов'язковий: без нього не починається жодна гра, зокрема й за посиланням друга
+// Нікнейм обов'язковий, і гравець вписує його сам: без нього не починається жодна гра, зокрема й за посиланням друга.
+// Порожній рядок - нікнейма ще немає
 function readNickname() {
   const nick = document.getElementById('nicknameInput').value.trim();
   const visible = nick.replace(/[\u115F\u1160\u2800\u3164\uFFA0]/g, ''); // «порожні» літери з сайтів невидимих ніків
-  return /[\p{L}\p{N}\p{P}\p{S}]/u.test(visible) ? nick : '';
+  return /[\p{L}\p{N}\p{P}\p{S}]/u.test(visible) && !isReadyNickname(nick) ? nick : '';
 }
 
-// Готовий нікнейм для новачка, щоб можна було грати одразу. Число відрізняє його від інших у рейтингу
-function suggestNickname() { return `Диспетчер ${1000 + Math.floor(Math.random() * 9000)}`; }
+// До версії 7.38.0 гра сама називала новачка «Диспетчер 4721». Це не власний нікнейм, тож його просимо вписати
 function isReadyNickname(nick) { return /^Диспетчер \d{4}$/.test(nick); }
 
 function showNicknameError(show) {
@@ -176,8 +177,11 @@ function showNicknameError(show) {
   input.setAttribute('aria-invalid', String(show));
 }
 
-function takeNickname() {
+// next - що відкрити, щойно гравець впише нікнейм і натисне «Готово» на клавіатурі
+let afterNickname = null;
+function takeNickname(next = null) {
   const nick = readNickname();
+  afterNickname = nick ? null : next;
   showNicknameError(!nick);
   if (!nick) {
     document.getElementById('nicknameInput').focus();

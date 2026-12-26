@@ -141,16 +141,22 @@ function loop(ts) {
   requestAnimationFrame(loop);
 }
 
-document.getElementById('nicknameInput').addEventListener('input', () => { if (readNickname()) showNicknameError(false); });
-// Нікнейм записуємо, щойно гравець його вписав: рекорд новачка одразу переходить на нове ім'я.
+document.getElementById('nicknameInput').addEventListener('input', () => { if (readNickname()) showNicknameError(false); showMenuLed(); });
+// Нікнейм записуємо, щойно гравець його вписав: рекорди «Диспетчера» одразу переходять на нове ім'я.
 // Меню не перемальовуємо: подія приходить посеред дотику до кнопки, і він загубився б
 document.getElementById('nicknameInput').addEventListener('change', () => { if (readNickname()) { setNickname(readNickname()); showMenuLed(); } });
-// Готовий нікнейм новачка виділяємо цілком: перша ж літера замінить його
-document.getElementById('nicknameInput').addEventListener('focus', e => { if (isReadyNickname(e.target.value)) e.target.select(); });
+// «Готово» на клавіатурі ховає її. Якщо гравець уже торкався «Спринту» чи «Кар'єри», одразу відкриваємо той режим
+document.getElementById('nicknameInput').addEventListener('keydown', e => {
+  if (e.key !== 'Enter' || e.isComposing) return;
+  const next = afterNickname;
+  e.target.blur();
+  if (next) next();
+});
+document.getElementById('nicknameInput').addEventListener('blur', () => { afterNickname = null; });
 
 // Boot
 LeaderboardService.claimReadyRecords(playerNickname); // хто змінив нікнейм ще у старій версії
-document.getElementById('nicknameInput').value = playerNickname || suggestNickname();
+document.getElementById('nicknameInput').value = isReadyNickname(playerNickname) ? '' : playerNickname;
 updateMuteUI();
 loadLook();
 resizeCanvas();
