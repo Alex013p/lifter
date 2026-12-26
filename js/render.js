@@ -67,11 +67,11 @@ function isSceneStill() { return !state.isDemo && (state.paused || state.gameOve
 const STILL_SETTLE_MS = 1500, STILL_FRAME_MS = 250;
 let stillSince = 0, stillFrameAt = 0;
 // Екрани на 120 Гц просять удвічі більше кадрів, ніж помічає око в цій грі. Малюємо кожен другий, щоб не гріти телефон.
-// Екрани на 60 і 90 Гц малюють усі
-const MIN_FRAME_MS = 10;
+// Екрани на 60, 90 і 100 Гц малюють усі
+const MIN_FRAME_MS = 9;
 let drawnAt = 0;
 function isFrameNeeded(ts) {
-  if (!document.getElementById('albumModal').classList.contains('hidden')) return false; // альбом закриває будинок
+  if (window.innerWidth < 700 && !document.getElementById('albumModal').classList.contains('hidden')) return false; // на телефоні альбом закриває весь будинок
   if (!state || !isSceneStill()) {
     stillSince = 0;
     if (Math.abs(ts - drawnAt) < MIN_FRAME_MS) return false;

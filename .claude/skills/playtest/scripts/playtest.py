@@ -193,10 +193,12 @@ def main():
         for _ in range(50):
             if held: break
             page.wait_for_timeout(100)
+        page.set_viewport_size({'width': 375, 'height': 553}); small = page.is_visible('#menuLed')
         held[0].continue_(); page.wait_for_function("!document.body.classList.contains('is-loading')", polling=100)
         ready = page.evaluate("getComputedStyle(document.getElementById('btnStartShift')).pointerEvents")
-        t.check('Доки гра вантажиться, меню каже про це й не показує кнопок, які не діють', early == ['Завантаження...', True, 'none', 'none'] and ready == 'auto', f'{early} {ready}')
-        t.check("Коли все дійшло, напису про зв'язок немає", not page.is_visible('#loadError') and not page.errors, '; '.join(page.errors))
+        t.check('Доки гра вантажиться, меню каже про це й не показує кнопок, які не діють', early == ['Завантаження...', True, 'none', 'none'] and small and ready == 'auto', f'{early} {ready}')
+        page.evaluate("() => new Promise(done => { const s = document.createElement('script'); s.src = '/extension.js'; s.onerror = () => setTimeout(done, 50); document.head.append(s); })")
+        t.check("Коли все дійшло, напису про зв'язок немає, навіть якщо розширення браузера загубило свій файл", not page.is_visible('#loadError') and not page.errors, '; '.join(page.errors))
         page.context.close()
         for lost in ('js/protocol.js', 'js/config.js', 'css/panel.css'):
             page = new_page(newcomer=True); page.route(f'**/{lost}*', lambda r: r.abort()); page.goto(url, wait_until='load')
@@ -288,8 +290,8 @@ def main():
         t.check('На паузі будинок перемальовується лише зрідка, у грі - щокадру', calm == [60, True, 60], str(calm))
         rates = page.evaluate("""() => { const draw = render, album = document.getElementById('albumModal'); let n = 0, ts = performance.now() + 1e6; render = () => { n++; };
           const run = hz => { n = 0; for (let i = 0; i < hz; i++) loop(ts += 1000 / hz); return n; };
-          const out = [60, 90, 120].map(run); album.classList.remove('hidden'); out.push(run(60)); album.classList.add('hidden'); render = draw; return out; }""")
-        t.check('Екран на 120 Гц не гріє телефон зайвими кадрами, а під альбомом будинок не малюється', rates == [60, 90, 60, 0], str(rates))
+          const out = [60, 90, 100.05, 120].map(run); album.classList.remove('hidden'); out.push(run(60)); album.classList.add('hidden'); render = draw; return out; }""")
+        t.check('Екран на 120 Гц не гріє телефон зайвими кадрами, а під альбомом будинок не малюється', rates == [60, 90, 101, 60, 0], str(rates))
         sprites = page.evaluate("""() => { let hot = 0; for (let i = 0; i < 900; i++) { getSprite('hot', 1, 1, 1, () => { hot++; }); getSprite(`cold${i}`, 1, 1, 1, () => {}); } return [hot, spriteCache.size <= 401]; }""")
         t.check('Заготовлені картинки, які потрібні щокадру, не малюються вдруге', sprites == [1, True], str(sprites))
         strip = page.evaluate("""() => { const see = new MutationObserver(() => {}); see.observe(document.getElementById('infoStripNews').parentElement, { subtree: true, childList: true, characterData: true, attributes: true });

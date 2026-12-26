@@ -19,7 +19,8 @@
        Стилі теж тут, бо не дійти могли й вони -->
   <script>
     addEventListener('error', e => {
-      if (e.target.tagName === 'SCRIPT' || e.target.rel === 'stylesheet') document.documentElement.classList.add('load-failed');
+      const el = e.target, file = el.getAttribute && (el.getAttribute('src') || el.getAttribute('href')) || '';
+      if (/^(js|css)\//.test(file)) document.documentElement.classList.add('load-failed'); // чужий файл, доданий розширенням браузера, гру не спиняє
     }, true);
   </script>
   <style>

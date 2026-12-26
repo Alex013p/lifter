@@ -54,7 +54,7 @@ const LeaderboardService = {
   saveLocal(records) {
     lsSet(LS_LB, JSON.stringify(records));
   },
-  // Чи могла гра дати такий результат. Межі з запасом: за зміну приходить до 141 людини, за день кар'єри в середньому до 68,
+  // Чи могла гра дати такий результат. Межі з запасом: за зміну приходить до 141 людини, за день кар'єри в середньому до 71,
   // а чистий рейс - це троє. Ті самі межі - у правилах бази (docs/firebase.rules.json)
   isRealistic(rec) {
     const day = rec.day || 1, isCareer = rec.mode === 'career';

@@ -215,6 +215,7 @@
 .ride:active img { transform: translateY(-6px); animation: none; }
 @keyframes ridePeek { 0%, 55%, 100% { transform: translateY(6px); } 68%, 86% { transform: translateY(0) rotate(-1.5deg); } }
 @keyframes rideGlow { 0%, 100% { outline-color: #fff3e2; } 50% { outline-color: #ffb75e; } }
+.is-loading .menu-console > .led { display: flex !important; } /* на малому екрані табло сховане, але «Завантаження...» має бути видно */
 .is-loading .ride { opacity: 0.45; pointer-events: none; } /* файли гри ще в дорозі, кнопка нічого не зробила б */
 .ride.is-lit { outline: 4px solid var(--glow); outline-offset: 2px; animation: rideGlow 1.4s ease-in-out infinite; }
 @media (prefers-reduced-motion: reduce) { .ride.is-lit, .ride-person img { animation: none; } }
