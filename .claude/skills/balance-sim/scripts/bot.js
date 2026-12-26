@@ -5,6 +5,7 @@ const BOT_SKILLS = {
   // think - пауза між командами, с; miss - частка невдалих рішень; notice - за скільки помічає поломку, с
   novice: { label: 'новачок', think: 2.2, miss: 0.4, notice: 3, repairTap: 0.35 },
   average: { label: 'середній', think: 1.2, miss: 0.2, notice: 1.5, repairTap: 0.22 },
+  skilled: { label: 'вправний', think: 0.8, miss: 0.08, notice: 1, repairTap: 0.18 }, // на ньому тримається фінал кар'єри, див. curve.mjs
   master: { label: 'майстер', think: 0.5, miss: 0.03, notice: 0.6, repairTap: 0.15 }
 };
 
@@ -66,10 +67,10 @@ function botPickCard(strategy, goal) {
 function rankFloors(shaft) {
   const brand = BRAND_MAP[shaft.brandId];
   const room = brand.weightCap - getShaftWeight(shaft);
-  const here = Math.round(shaft.y);
   const options = [];
   for (let f = 1; f <= NUM_FLOORS; f++) {
-    if (f === here) continue;
+    // На своєму поверсі двері варто відчиняти, лише коли хтось вийде чи увійде. Після ремонту ліфт стоїть між поверхами, тоді найближчий теж годиться
+    if (Math.abs(f - shaft.y) < 0.06 && !shaft.passengers.some(p => p.toFloor === f) && !state.waitingByFloor[f].some(p => ARCHETYPES[p.arch].weight <= room)) continue;
     let value = 0;
     for (const p of shaft.passengers) if (p.toFloor === f) value += 1.2 + (p.patience / p.maxPatience < 0.45 ? 1 : 0);
     const claimed = state.shafts.some(s => s !== shaft && !s.locked && s.targetFloor === f);
@@ -95,7 +96,7 @@ function playGame({ mode, seed, skill, plan, maxDays, cards = 'mixed', live = 0 
   botHooks.guest = () => { res.rareSeen++; };
   botHooks.met = p => { if (ARCHETYPES[p.arch].rare) res.rareMet++; const who = RESIDENTS.find(r => r.arch === p.arch && (r.floor === p.fromFloor || r.floor === p.toFloor)); if (who && (rides[who.id] = (rides[who.id] || 0) + 1) === who.need) res.photoDays.push(state.day); };
   const luck = createMulberry32(`${seed}-bot`); // помилки бота теж відтворювані
-  let think = 0, tap = 0;
+  let think = 0, tap = 0, goal = strategy.next(); // goal міняється лише після купівлі
   const dt = 1 / 30;
   while (!state.gameOver && !(mode === 'career' && state.day > maxDays)) {
     const before = state.totalEarned;
@@ -104,16 +105,17 @@ function playGame({ mode, seed, skill, plan, maxDays, cards = 'mixed', live = 0 
     if (state.gameOver) break;
     if (state.cardOffer) {
       if (state.day > maxDays) break;
-      const had = state.coins, id = botPickCard(BOT_CARDS[cards], strategy.next());
+      const had = state.coins, id = botPickCard(BOT_CARDS[cards], goal);
       if (id) res.cards[id] = (res.cards[id] || 0) + 1;
       res.cardSpend += had - state.coins;
     }
 
     // think - dt: купівля має чергу перед наступною командою, інакше повільний бот ніколи до неї не дійде
-    for (let goal = strategy.next(); goal && state.coins >= goal.cost && (!live || think - dt <= 0); goal = strategy.next()) {
+    while (goal && state.coins >= goal.cost && (!live || think - dt <= 0)) {
       goal.buy();
       if (live) think = live * cfg.think * (0.7 + luck() * 0.6);
       if (!(goal.id in res.bought)) res.bought[goal.id] = mode === 'career' ? state.day : state.timeElapsed;
+      goal = strategy.next();
     }
 
     const broken = state.shafts.find(s => s.state === 'broken');

@@ -2,60 +2,36 @@
 // Бот грає сотні змін на справжньому коді гри й показує, як працює баланс.
 //   node .claude/skills/balance-sim/scripts/sim.mjs                      спринт, усі стратегії
 //   node .claude/skills/balance-sim/scripts/sim.mjs --mode career        кар'єра
-//   параметри: --games 200  --skill novice|average|master  --plan none|cheap|panel|steady|rush|otis  --days 30  --json
+//   параметри: --games 200  --skill novice|average|skilled|master  --plan none|cheap|panel|steady|rush|otis  --days 50  --json
 //   купівля кнопкою під шахтою, коли гра не стоїть: --live 0.5 (яку частку паузи між командами забирає дотик)
 //   темп гравця: --think 2.4 (секунд між командами замість звичайних для рівня)
 //   ті самі дні кар'єри без рідкісних сусідів: --guests off
 //   картки дня в кар'єрі: --cards mixed|none|risk|calm|paid
-import fs from 'node:fs';
-import path from 'node:path';
-import vm from 'node:vm';
-import { fileURLToPath } from 'node:url';
+import { loadGame } from './game.mjs';
 
-const here = path.dirname(fileURLToPath(import.meta.url));
-const root = path.resolve(here, '../../../..');
 const arg = (name, def) => { const i = process.argv.indexOf(`--${name}`); return i < 0 ? def : process.argv[i + 1]; };
 const mode = arg('mode', 'shift');
 const games = Number(arg('games', mode === 'career' ? 60 : 200));
-const maxDays = Number(arg('days', 30));
+const maxDays = Number(arg('days', 50));
+const weeks = [1, 2, 3, 5, 7, 10].filter(w => w * 5 <= maxDays); // тиждень кар'єри - п'ять днів
 const cards = arg('cards', 'mixed');
 
-// Заглушка для елементів сторінки: приймає будь-які звернення й нічого не робить
-const noop = new Proxy(function () {}, { get: (t, k) => (k === Symbol.toPrimitive ? () => 0 : noop), apply: () => noop, construct: () => noop, set: () => true });
-const context = vm.createContext({
-  console, Math, performance, setTimeout: () => 0, clearTimeout: () => 0, requestAnimationFrame: () => 0,
-  document: noop, window: noop, navigator: noop, history: noop,
-  localStorage: { getItem: () => null, setItem() {}, removeItem() {} },
-  sfx: noop, botHooks: { lost() {}, met() {}, guest() {} }
-});
-const load = file => vm.runInContext(fs.readFileSync(file, 'utf8'), context, { filename: file });
-for (const f of ['config', 'timeline', 'save', 'album', 'state', 'cards', 'engine']) load(path.join(root, 'js', `${f}.js`));
-// Малювання та інтерфейс боту не потрібні
-vm.runInContext(`
-  getCabCenter = () => ({ x: 0, y: 0 }); floorToY = () => 0;
-  updateHUD = showToast = updateInfoStrip = launchFlyingCoins = spawnSparks = spawnSmoke = addPopup = saveCareerProgress = countShiftEnd = showCardPicker = hideCardPicker = () => {};
-  endGame = () => { state.gameOver = true; };
-  meetResident = p => botHooks.met(p);
-  announceRareGuest = () => botHooks.guest();
-  { const lost = handleLostPassenger; handleLostPassenger = (x, y) => { botHooks.lost(); lost(x, y); }; }
-`, context);
-load(path.join(here, 'bot.js'));
-if (arg('guests') === 'off') vm.runInContext('getCareerGuest = () => null', context);
+const at = loadGame();
+if (arg('guests') === 'off') at('getCareerGuest = () => null');
 const think = Number(arg('think', 0));
-if (think) vm.runInContext(`for (const s of Object.values(BOT_SKILLS)) { s.think = ${think}; s.label += ', команда раз на ${think} с'; }`, context);
+if (think) for (const s of Object.values(at('BOT_SKILLS'))) { s.think = think; s.label += `, команда раз на ${think} с`; }
 
-const run = (skill, plan) => Array.from({ length: games }, (_, i) => {
-  context.job = { mode, seed: `SIM${i}`, skill, plan, maxDays, cards, live: Number(arg('live', 0)) };
-  return vm.runInContext('playGame(job)', context);
-});
+const playGame = at('playGame'), getRank = at('getRank');
+const run = (skill, plan) => Array.from({ length: games }, (_, i) =>
+  playGame({ mode, seed: `SIM${i}`, skill, plan, maxDays, cards, live: Number(arg('live', 0)) }));
 const sorted = (rows, f) => rows.map(f).filter(v => v !== undefined).sort((a, b) => a - b);
 const pct = (list, q) => list.length ? list[Math.min(list.length - 1, Math.floor(q * list.length))] : null;
 const share = (rows, f) => Math.round(100 * rows.filter(f).length / rows.length);
-const labels = vm.runInContext('({ skills: BOT_SKILLS, plans: BOT_PLANS, cards: BOT_CARDS })', context);
-const tiers = vm.runInContext('ELEVATOR_BRANDS.map(b => b.id)', context);
-const ranks = vm.runInContext('RANKS', context)[mode].map(r => r.id);
+const labels = at('({ skills: BOT_SKILLS, plans: BOT_PLANS, cards: BOT_CARDS })');
+const tiers = at('ELEVATOR_BRANDS').map(b => b.id);
+const ranks = at('RANKS')[mode].map(r => r.id);
 
-const skills = arg('skill') ? [arg('skill')] : ['novice', 'average', 'master'];
+const skills = arg('skill') ? [arg('skill')] : ['novice', 'average', mode === 'career' ? 'skilled' : 'master'];
 const plans = arg('plan') ? [arg('plan')] : ['none', 'cheap', 'panel', 'steady', 'rush', 'otis'];
 const report = [];
 for (const skill of skills) for (const plan of plans) {
@@ -67,8 +43,8 @@ for (const skill of skills) for (const plan of plans) {
   };
   const when = id => { const l = sorted(rows, r => r.bought[id]); return `${share(rows, r => id in r.bought)}%${l.length ? ` (${mode === 'career' ? `день ${pct(l, 0.5)}` : `${Math.round(pct(l, 0.5))} с`})` : ''}`; };
   if (mode === 'career') {
-    row['днів (медіана)'] = pct(sorted(rows, r => r.day), 0.5);
-    row['пройшли день 2/4/6, %'] = [2, 4, 6].map(d => share(rows, r => r.day > d)).join('/');
+    row['останній день (медіана)'] = Math.min(maxDays, pct(sorted(rows, r => r.day), 0.5));
+    row[`пройшли тиждень ${weeks.join('/')}, %`] = weeks.map(w => share(rows, r => r.day > w * 5)).join('/');
     row['на картки ₴'] = pct(sorted(rows, r => r.cardSpend), 0.5);
     row['лишилося ₴'] = pct(sorted(rows, r => r.coins), 0.5);
     const total = f => rows.reduce((sum, r) => sum + r[f], 0);
@@ -78,7 +54,7 @@ for (const skill of skills) for (const plan of plans) {
   row['шахта 2'] = when('shaft2');
   row['шахта 3'] = when('shaft3');
   row['Сяйво Люкс'] = when('kone');
-  if (mode !== 'career') row[`ранги ${ranks.join('/')}, %`] = ranks.map(id => share(rows, r => vm.runInContext('getRank', context)(mode, r.score).id === id)).join('/');
+  row[`ранги ${ranks.join('/')}, %`] = ranks.map(id => share(rows, r => getRank(mode, r.score).id === id)).join('/');
   report.push(row);
 }
 if (process.argv.includes('--json')) console.log(JSON.stringify(report, null, 1));
