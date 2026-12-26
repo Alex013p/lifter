@@ -212,6 +212,10 @@ function startGame(mode, { seed = null, duel = null, save = null, careerSlot = '
   state.dailyDay = dailyDay;
   state.isFromLink = isFromLink;
 
+  if (mode === 'career') {
+    state.bestDay = save && Number.isFinite(save.bestDay) ? save.bestDay : loadBook().day;
+    recordCareerDay(state.day);
+  }
   if (save) {
     state.hearts = save.hearts;
     state.coins = save.coins;
@@ -221,6 +225,8 @@ function startGame(mode, { seed = null, duel = null, save = null, careerSlot = '
     state.delivered = save.delivered;
     state.cleanTrips = save.cleanTrips;
     state.lost = save.lost ?? null;
+    state.weekLost = save.weekLost ?? null;
+    state.stars = save.stars ? [...save.stars] : createWeekStars(state.day).filter(Boolean);
     if (save.track) state.track = { fromDay: save.track.fromDay, marks: { ...save.track.marks } }; // у старих збереженнях сітка починається з нинішнього дня
     state.upgrades = { ...state.upgrades, ...save.upgrades }; // новий апгрейд у старому збереженні має рівень 0
     save.shafts.forEach((sv, idx) => {

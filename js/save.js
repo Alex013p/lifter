@@ -27,6 +27,9 @@ function commitCareerCheckpoint() {
     delivered: state.delivered,
     cleanTrips: state.cleanTrips,
     lost: state.lost,
+    weekLost: state.weekLost,
+    stars: [...state.stars],
+    bestDay: state.bestDay,
     track: { fromDay: state.track.fromDay, marks: { ...state.track.marks } },
     upgrades: { ...state.upgrades },
     shafts: state.shafts.map(s => ({ brandId: s.brandId, locked: s.locked, totalCarried: s.totalCarried }))
@@ -43,6 +46,7 @@ function saveCareerLoss() {
   if (!state.checkpoint) return;
   state.checkpoint.hearts = state.hearts;
   state.checkpoint.lost = state.lost;
+  state.checkpoint.weekLost = state.weekLost;
   state.checkpoint.track.marks = { ...state.track.marks };
   saveCareerProgress();
 }

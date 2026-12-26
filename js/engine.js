@@ -314,9 +314,11 @@ function arriveAtFloor(shaft, floor) {
 
 }
 
-function handleLostPassenger(x, y) {
+function handleLostPassenger(x, y, p) {
   if (state.isDemo) return;
   if (state.lost !== null) state.lost++;
+  if (state.weekLost !== null) state.weekLost++;
+  state.lastLost = { arch: p.arch, floor: p.fromFloor };
   noteTrouble(TRACK_LOST);
   state.combo = 1;
   state.comboTimer = 0;
@@ -404,18 +406,25 @@ function updateGame(dt) {
         endGame();
         return;
       } else {
+        const week = closeCareerDay();
+        state.score += 250;
+        checkDuelBeaten();
+        if (state.won) { // остання п'ятниця: далі днів немає
+          state.timeLeft = 0;
+          endGame();
+          return;
+        }
         state.day++;
         state.timeLeft = state.day * CAREER_DAY_DURATION - state.timeElapsed;
         const healed = state.hearts < state.maxHearts;
         if (healed) state.hearts++;
-        state.score += 250;
-        checkDuelBeaten();
+        recordCareerDay(state.day);
         commitCareerCheckpoint();
         saveCareerProgress();
         countShiftEnd();
         hasPlayed = true; // повне меню відкрито, див. isNewcomer
         sfx.fanfare('day');
-        offerDayCards({ day: state.day - 1, healed });
+        offerDayCards({ healed, week });
         return;
       }
     }
@@ -440,7 +449,7 @@ function updateGame(dt) {
       if (p.patience <= 0) {
         list.splice(i, 1);
         state.walkingIds.delete(p.id);
-        handleLostPassenger(layout.lobbyW * 0.55, floorToY(f));
+        handleLostPassenger(layout.lobbyW * 0.55, floorToY(f), p);
         if (state.gameOver) return;
       }
     }
@@ -497,7 +506,7 @@ function updateGame(dt) {
           shaft.passengers.splice(i, 1);
           state.walkingIds.delete(p.id);
           const pos = getCabCenter(shaft.index, shaft.y);
-          handleLostPassenger(pos.x, pos.y);
+          handleLostPassenger(pos.x, pos.y, p);
           if (state.gameOver) return;
         }
       }

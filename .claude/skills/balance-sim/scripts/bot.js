@@ -135,6 +135,7 @@ function playGame({ mode, seed, skill, plan, maxDays, cards = 'mixed', live = 0 
   }
   return {
     ...res, coins: state.coins, score: state.score, delivered: state.delivered, earned: state.totalEarned, cleanTrips: state.cleanTrips,
-    maxCombo: state.maxCombo, day: state.day, topTier: Math.max(...state.shafts.map(s => s.brandId ? BRAND_MAP[s.brandId].tier : 0))
+    maxCombo: state.maxCombo, stars: state.stars, day: state.day + (state.won ? 1 : 0), // після фіналу - 51: останній день теж пройдено
+    topTier: Math.max(...state.shafts.map(s => s.brandId ? BRAND_MAP[s.brandId].tier : 0))
   };
 }
