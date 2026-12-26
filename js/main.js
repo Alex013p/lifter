@@ -113,6 +113,7 @@ document.getElementById('btnInviteFriend').addEventListener('click', () => {
   shareText(`Година пік: ліфтер. Спробуй обігнати мене в таблиці лідерів!\n${getShareUrl('')}`, 'Запрошення скопійовано! Надішли його другу.');
 });
 
+document.getElementById('btnFiredNext').addEventListener('click', () => { sfx.click(); closeFired(); });
 document.getElementById('btnShareChallenge').addEventListener('click', () => { sfx.click(); shareChallenge(); });
 document.getElementById('btnReplaySameSeed').addEventListener('click', () => {
   sfx.click();

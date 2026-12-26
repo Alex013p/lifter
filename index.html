@@ -30,9 +30,9 @@
   </style>
   <link rel="preload" href="fonts/golos-cyrillic.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="preload" href="fonts/golos-latin.woff2" as="font" type="font/woff2" crossorigin>
-  <link rel="stylesheet" href="css/style.css?v=7.45.0">
-  <link rel="stylesheet" href="css/tailwind.css?v=7.45.0">
-  <link rel="stylesheet" href="css/panel.css?v=7.45.0">
+  <link rel="stylesheet" href="css/style.css?v=7.47.0">
+  <link rel="stylesheet" href="css/tailwind.css?v=7.47.0">
+  <link rel="stylesheet" href="css/panel.css?v=7.47.0">
 </head>
 <body class="in-menu is-loading flex flex-col h-[100dvh] w-screen overflow-hidden select-none">
 
@@ -344,6 +344,14 @@
     </div>
   </div>
 
+  <!-- Кар'єру програно: наказ і штамп «Звільнено» на весь екран. Заповнює js/fired.js. Стоїть перед звітом: доки сцена триває, звіт під нею сховано -->
+  <div id="firedScene" class="hidden" role="dialog" aria-label="Кар'єру закінчено">
+    <div class="fired-paper">
+      <div id="firedSheet"></div>
+      <button id="btnFiredNext" class="key key-main key-big">До звіту</button>
+    </div>
+  </div>
+
   <!-- Звіт: картинка «Протокол зміни», під нею рядки й кнопки -->
   <div id="gameOverModal" class="hidden window window-center">
     <div class="metal sheet">
@@ -416,35 +424,36 @@
     <button onclick="location.reload()">Спробувати ще раз</button>
   </div>
 
-  <script src="js/config.js?v=7.45.0"></script>
-  <script src="js/timeline.js?v=7.45.0"></script>
-  <script src="js/audio.js?v=7.45.0"></script>
-  <script src="js/music.js?v=7.45.0"></script>
-  <script src="js/leaderboard.js?v=7.45.0"></script>
-  <script src="js/save.js?v=7.45.0"></script>
-  <script src="js/daily.js?v=7.45.0"></script>
-  <script src="js/league.js?v=7.45.0"></script>
-  <script src="js/album.js?v=7.45.0"></script>
-  <script src="js/career.js?v=7.45.0"></script>
-  <script src="js/stats.js?v=7.45.0"></script>
-  <script src="js/state.js?v=7.45.0"></script>
-  <script src="js/cards.js?v=7.45.0"></script>
-  <script src="js/hardcore.js?v=7.45.0"></script>
-  <script src="js/engine.js?v=7.45.0"></script>
-  <script src="js/newyear.js?v=7.45.0"></script>
-  <script src="js/scene.js?v=7.45.0"></script>
-  <script src="js/actors.js?v=7.45.0"></script>
-  <script src="js/render.js?v=7.45.0"></script>
-  <script src="js/input.js?v=7.45.0"></script>
-  <script src="js/hud.js?v=7.45.0"></script>
-  <script src="js/liftbar.js?v=7.45.0"></script>
-  <script src="js/shop.js?v=7.45.0"></script>
-  <script src="js/tutorial.js?v=7.45.0"></script>
-  <script src="js/protocol.js?v=7.45.0"></script>
-  <script src="js/flow.js?v=7.45.0"></script>
-  <script src="js/modes.js?v=7.45.0"></script>
-  <script src="js/trailer.js?v=7.45.0"></script>
-  <script src="js/back.js?v=7.45.0"></script>
-  <script src="js/main.js?v=7.45.0"></script>
+  <script src="js/config.js?v=7.47.0"></script>
+  <script src="js/timeline.js?v=7.47.0"></script>
+  <script src="js/audio.js?v=7.47.0"></script>
+  <script src="js/music.js?v=7.47.0"></script>
+  <script src="js/leaderboard.js?v=7.47.0"></script>
+  <script src="js/save.js?v=7.47.0"></script>
+  <script src="js/daily.js?v=7.47.0"></script>
+  <script src="js/league.js?v=7.47.0"></script>
+  <script src="js/album.js?v=7.47.0"></script>
+  <script src="js/career.js?v=7.47.0"></script>
+  <script src="js/stats.js?v=7.47.0"></script>
+  <script src="js/state.js?v=7.47.0"></script>
+  <script src="js/cards.js?v=7.47.0"></script>
+  <script src="js/hardcore.js?v=7.47.0"></script>
+  <script src="js/engine.js?v=7.47.0"></script>
+  <script src="js/newyear.js?v=7.47.0"></script>
+  <script src="js/scene.js?v=7.47.0"></script>
+  <script src="js/actors.js?v=7.47.0"></script>
+  <script src="js/render.js?v=7.47.0"></script>
+  <script src="js/input.js?v=7.47.0"></script>
+  <script src="js/hud.js?v=7.47.0"></script>
+  <script src="js/liftbar.js?v=7.47.0"></script>
+  <script src="js/shop.js?v=7.47.0"></script>
+  <script src="js/tutorial.js?v=7.47.0"></script>
+  <script src="js/protocol.js?v=7.47.0"></script>
+  <script src="js/fired.js?v=7.47.0"></script>
+  <script src="js/flow.js?v=7.47.0"></script>
+  <script src="js/modes.js?v=7.47.0"></script>
+  <script src="js/trailer.js?v=7.47.0"></script>
+  <script src="js/back.js?v=7.47.0"></script>
+  <script src="js/main.js?v=7.47.0"></script>
 </body>
 </html>

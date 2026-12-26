@@ -264,6 +264,7 @@ function startGame(mode, { seed = null, duel = null, save = null, careerSlot = '
   placeShafts();
 
   showMenu(false);
+  hideFired();
   document.getElementById('gameOverModal').classList.add('hidden');
   document.getElementById('pauseOverlay').classList.add('hidden');
   document.getElementById('shopModal').classList.add('hidden');
@@ -274,7 +275,7 @@ function startGame(mode, { seed = null, duel = null, save = null, careerSlot = '
   updateInfoStrip();
 
   // Продовжена кар'єра починається з вибору картки: перші пасажири приходять після нього, щоб картка діяла й на них
-  if (mode === 'career') loadCareerLook();
+  if (mode === 'career') { loadCareerLook(); loadProtocolPic('osbbhead-photo'); } // наказ про звільнення підписує голова ОСББ
   if (mode === 'hardcore' && !lookPics.has('cat-face')) loadPic('cat-face'); // кіт прийде на пульт, а звідти міг не довантажитися
   if (mode === 'career' && state.day > 1) state.openingCount = 3;
   else spawnOpeningPassengers(3);
@@ -451,7 +452,11 @@ function endGame() {
   const extra = ['endSubtitle', 'endDaily', 'endLeague', 'btnEndAlbum'].map(id => document.getElementById(id).getBoundingClientRect().height)
     .reduce((sum, h, i) => sum + (h ? h + [10, 1, 1, 12][i] : 0), 0);
   document.getElementById('endPicture').style.setProperty('--end-extra', `${Math.ceil(extra)}px`);
-  showProtocol(lastEndSummary);
+  if (isFired()) {
+    // Звіт уже готовий, але лежить під сценою. Картинка й смужка оживають, коли гравець до них дійде
+    const summary = lastEndSummary;
+    showFired(() => { ignoreTaps('gameOverModal'); renderEndGoals(summary.mode, summary.score, ownBest); showProtocol(summary); });
+  } else showProtocol(lastEndSummary);
   refreshMenu();
 }
 
@@ -609,6 +614,7 @@ function returnToMenu() {
     const isChallenge = state.mode === 'career' ? state.careerSlot === 'challenge' && state.hearts > 0 : state.isFromLink;
     if (isChallenge) unfinishedChallenge = { mode: state.mode, seed: state.seed, duel: state.duel };
   }
+  hideFired();
   document.getElementById('pauseOverlay').classList.add('hidden');
   document.getElementById('gameOverModal').classList.add('hidden');
   document.getElementById('shopModal').classList.add('hidden');

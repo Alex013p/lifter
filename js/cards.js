@@ -123,7 +123,7 @@ function renderEveningDays(day, week) {
   if (week) return;
   const lost = state.weekLost, stars = getWeekStars(lost);
   const hint = lost === null ? 'Тиждень триває.' : !lost ? 'За тиждень жодної втрати!'
-    : stars > 1 ? `Втрат за тиждень: ${lost}. Для ★★ - до ${WEEK_STARS[1]}.` : `Втрат за тиждень: ${lost}`;
+    : stars > 1 ? `Втрат за тиждень: ${lost}. <span class="whitespace-nowrap">Для ★★ - до ${WEEK_STARS[1]}.</span>` : `Втрат за тиждень: ${lost}`;
   el.innerHTML = `
     <div class="evening-week">${WEEK_DAYS_SHORT.map((name, i) => `<span class="${i < index ? 'is-done' : i === index ? 'is-done is-now' : ''}">${name}</span>`).join('')}</div>
     <div class="evening-goal">${renderStars(stars)}<span>${hint}</span></div>`;
@@ -148,7 +148,7 @@ function renderEveningAlbum() {
   const shown = fresh.at(-1) || closest || RESIDENTS.find(r => album.photos.includes(r.id)) || RESIDENTS[0];
   const text = fresh.length ? `${have} із ${total} фото`
     : awaited ? `${getWeekDayName(state.day) === WEEK_DAYS[0] ? 'У понеділок' : 'Завтра'} - рідкісний гість!`
-    : closest ? `${closest.title}: до фото ще ${formatRides(getRidesLeft(closest, album))}`
+    : closest ? `${closest.title}: ще ${formatRides(getRidesLeft(closest, album))}`
     : have ? `${have} із ${total} фото` : 'Збирай фото сусідів';
   document.getElementById('btnEveningAlbum').innerHTML = `
     ${residentPhoto(shown, RESIDENTS.indexOf(shown), !album.photos.includes(shown.id))}
