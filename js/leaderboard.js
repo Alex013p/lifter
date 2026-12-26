@@ -232,7 +232,6 @@ async function renderLeaderboardModal() {
   if (renderId !== lbRenderId) return;
   const isOffline = LeaderboardService.lastSource === 'offline';
   const myNick = (playerNickname || '').trim().toLowerCase();
-  document.getElementById('lbPlayerSummary').textContent = playerNickname ? `Твій нік: ${playerNickname}` : 'Нікнейм ще не вказано';
 
   if (filtered.length === 0) {
     const emptyText = isOffline ? 'Спільний рейтинг зараз недоступний.'
@@ -246,13 +245,15 @@ async function renderLeaderboardModal() {
   const offlineNote = isOffline ? '<div class="lb-note">Спільний рейтинг зараз недоступний. Це результати з цього пристрою.</div>' : '';
   listEl.innerHTML = offlineNote + filtered.map((r, i) => {
     const isMe = myNick && r.nickname.toLowerCase() === myNick;
-    const dayPart = r.mode === 'career' ? `, ${r.day === LAST_CAREER_DAY + 1 ? "кар'єру пройдено" : formatCareerDay(r.day).toLowerCase()}` : '';
+    // Одного рядка досить: у кар'єрі важить, як далеко дійшли, у спринті - люди й ліфт
+    const people = formatCount(r.delivered, 'пасажир', 'пасажири', 'пасажирів');
+    const info = r.mode === 'career' ? (r.day === LAST_CAREER_DAY + 1 ? "Кар'єру пройдено" : formatCareerDay(r.day)) : r.mode === 'hardcore' ? people : `${people} • ${escapeHtml(getCurrentLiftName(r.bestLift))}`;
     return `
       <div class="lb-row ${isMe ? 'is-me' : ''}">
         <span class="lb-place">${i + 1}</span>
         <div class="min-w-0 flex-1">
           <div class="lb-nick truncate">${escapeHtml(r.nickname)}${isMe ? ' (ти)' : ''}</div>
-          <div class="lb-info">${r.mode === 'hardcore' ? 'Пасажирів' : `${escapeHtml(getCurrentLiftName(r.bestLift))}, пасажирів`}: ${r.delivered}${dayPart}</div>
+          <div class="lb-info">${info}</div>
         </div>
         <span class="lb-score">${r.score}</span>
       </div>

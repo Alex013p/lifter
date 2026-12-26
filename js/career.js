@@ -86,7 +86,7 @@ function renderStars(count) {
 function getStarsHint({ lost, stars }) {
   const goal = WEEK_STARS[stars];
   if (goal === undefined) return 'Жодного втраченого!';
-  return lost === null ? '' : `Втрачено ${lost}. ${stars === 1 ? 'Друга' : 'Третя'} зірка - ${goal ? `якщо втрат не більше ${goal}` : 'за тиждень без втрат'}.`;
+  return lost === null ? '' : `Втрачено ${lost}. Для ${stars === 1 ? '★★' : '★★★'} - ${goal ? `не більше ${goal}` : 'жодного'}.`;
 }
 
 // Трудова книжка у вікні кар'єри. Новачкові показувати ще нічого

@@ -615,10 +615,6 @@ video {
   border-width: 0;
 }
 
-.pointer-events-none {
-  pointer-events: none;
-}
-
 .visible {
   visibility: visible;
 }
@@ -648,14 +644,6 @@ video {
   right: 0.25rem;
 }
 
-.bottom-24 {
-  bottom: 6rem;
-}
-
-.left-1\/2 {
-  left: 50%;
-}
-
 .top-0\.5 {
   top: 0.125rem;
 }
@@ -676,10 +664,6 @@ video {
   z-index: 20;
 }
 
-.z-\[70\] {
-  z-index: 70;
-}
-
 .mx-auto {
   margin-left: auto;
   margin-right: auto;
@@ -691,10 +675,6 @@ video {
 
 .mb-2\.5 {
   margin-bottom: 0.625rem;
-}
-
-.mb-3 {
-  margin-bottom: 0.75rem;
 }
 
 .mb-4 {
@@ -817,11 +797,6 @@ video {
   flex-grow: 1;
 }
 
-.-translate-x-1\/2 {
-  --tw-translate-x: -50%;
-  transform: translate(var(--tw-translate-x), var(--tw-translate-y)) rotate(var(--tw-rotate)) skewX(var(--tw-skew-x)) skewY(var(--tw-skew-y)) scaleX(var(--tw-scale-x)) scaleY(var(--tw-scale-y));
-}
-
 .transform {
   transform: translate(var(--tw-translate-x), var(--tw-translate-y)) rotate(var(--tw-rotate)) skewX(var(--tw-skew-x)) skewY(var(--tw-skew-y)) scaleX(var(--tw-scale-x)) scaleY(var(--tw-scale-y));
 }
@@ -904,10 +879,6 @@ video {
   white-space: nowrap;
 }
 
-.break-words {
-  overflow-wrap: break-word;
-}
-
 .p-4 {
   padding: 1rem;
 }
@@ -918,15 +889,6 @@ video {
 
 .text-center {
   text-align: center;
-}
-
-.text-sm {
-  font-size: 0.875rem;
-  line-height: 1.25rem;
-}
-
-.font-bold {
-  font-weight: 700;
 }
 
 .text-amber-300 {

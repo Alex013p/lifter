@@ -417,7 +417,7 @@ def main():
           out.push([ys.length, ys.every((y, i) => !i || y - ys[i - 1] >= 20), state.popups.every(p => p.y - POPUP_RISE * p.maxLife >= 10)]);
           return out; }""")
         t.check('Угорі лише час і рахунок, а множники спливають біля ліфта й зникають',
-                got == [['Комбо ×1.25', False], ['Комбо ×2', False], ['', False], ['ЧАЙОВІ ×1.5', False], 0, [4, True, True]] and not page.errors, str(got + page.errors))
+                got == [['Комбо ×1.25', False], ['Комбо ×2', False], ['', False], ['Чайові ×1.5', False], 0, [4, True, True]] and not page.errors, str(got + page.errors))
 
         # --- Кнопка звуку: три стани, вибір переживає перезавантаження, старе «без звуку» діє
         page.click('#btnPause'); label = lambda: page.inner_text('#muteLabel').strip(); seen = [label()]
@@ -1207,7 +1207,7 @@ def main():
         page = new_page(); open_game(page); page.click('#btnStartAlbum'); page.wait_for_timeout(450); help_ = page.inner_text('.album-help'); name = page.inner_text('#btnAlbumCareer')
         where = page.evaluate("() => { const a = document.querySelector('.album-help').getBoundingClientRect(), b = albumGrid.getBoundingClientRect(); return a.top >= b.top && a.bottom <= b.bottom; }")
         page.evaluate("openResident(RESIDENTS.findIndex(r => r.id === 'sofa'))"); how = page.inner_text('#residentCard'); page.evaluate('closeResident()')
-        t.check('Альбом: одразу каже, що збирають у кар’єрі і як', where and "Кар'єра" in help_ and 'додому або з дому' in help_ and 'Рідкісні' in help_ and 'У спринті' in help_ and "в кар'єрі" in how and name == "Кар'єра", f'{where} {help_} {how} {name}')
+        t.check('Альбом: одразу каже, що збирають у кар’єрі і як', where and "у кар'єрі" in help_ and 'додому або з дому' in help_ and 'Торкнися картки' in help_ and 'світиться золотом' in how and "в кар'єрі" in how and name == "Кар'єра", f'{where} {help_} {how} {name}')
         t.check('Альбом: порожній обнуляти не пропонує', page.locator('#btnResetAlbum').count() == 0)
         page.evaluate("() => { lsSet(LS_ALBUM, JSON.stringify({ rides: { student: 3 }, photos: ['sofa'], seen: ['sofa'] })); startGame('career'); state.day = 4; commitCareerCheckpoint(); saveCareerProgress(); returnToMenu(); openAlbum(); }")
         keep = "() => JSON.stringify(Object.keys(localStorage).filter(k => k !== LS_ALBUM).sort().map(k => [k, localStorage[k]]))"; before = page.evaluate(keep)
@@ -1354,7 +1354,7 @@ def main():
         t.check('Остання п’ятниця завершує кар’єру перемогою', won == [True, 50, True, 'Головний диспетчер', "Нова кар'єра", 51, True, True, 1, ''], str(won))
         if shots: page.wait_for_timeout(1600); page.screenshot(path=str(shots / '4-win-390.png'))
         page.evaluate('openLeaderboard("career")'); page.wait_for_selector('#leaderboardList .lb-row')
-        t.check('Таблиця лідерів показує, хто пройшов кар’єру', "кар'єру пройдено" in page.inner_text('#leaderboardList'), page.inner_text('#leaderboardList'))
+        t.check('Таблиця лідерів показує, хто пройшов кар’єру', "Кар'єру пройдено" in page.inner_text('#leaderboardList'), page.inner_text('#leaderboardList'))
         page.evaluate('() => { closeLeaderboard(); returnToMenu(); }')
         t.check('Посада головного диспетчера лишається в меню', 'Головний диспетчер' in page.evaluate('getMenuLedLines()'))
         page.evaluate('openAlbum()'); page.wait_for_timeout(450); page.click('#btnAlbumHouse')
@@ -1548,11 +1548,11 @@ def main():
         # «Ілля» - ще й вигаданий гравець старих версій: чужий результат не має стати рекордом тезки
         for name, args, want in (
             ('перша гра', ['shift', 'AAAA', 3000, 2], 'До рангу A забракло 3000 очок |  | рекорд | 2'),
-            ('гірше за рекорд', ['shift', 'BBBB', 1799, 0], 'До рангу B забракло 1201 очка | До власного рекорду 3000 забракло 1201 очка |  | 0'),
-            ('краще лише в цій зміні', ['shift', 'BBBB', 2000, 0], 'До рангу B забракло 1000 очок | До власного рекорду 3000 забракло 1000 очок |  | 0'),
+            ('гірше за рекорд', ['shift', 'BBBB', 1799, 0], 'До рангу B забракло 1201 очка | До рекорду 3000 забракло 1201 очка |  | 0'),
+            ('краще лише в цій зміні', ['shift', 'BBBB', 2000, 0], 'До рангу B забракло 1000 очок | До рекорду 3000 забракло 1000 очок |  | 0'),
             ('рекорд повторено', ['shift', 'CCCC', 3000, 0], 'До рангу A забракло 3000 очок | Власний рекорд 3000 повторено |  | 0'),
             ('новий рекорд', ['shift', 'CCCC', 8500, 0], 'Найвищий ранг! | Попередній рекорд: 3000 | рекорд | 0'),
-            ('за крок до рангу', ['shift', 'DDDD', 8499, 0], 'До рангу S забракло 1 очка | До власного рекорду 8500 забракло 1 очка |  | 0'),
+            ('за крок до рангу', ['shift', 'DDDD', 8499, 0], 'До рангу S забракло 1 очка | До рекорду 8500 забракло 1 очка |  | 0'),
             ('кар’єра рахує дні до посади', ['career', 'AAAA', 0, 5], 'До диспетчера забракло 15 днів |  |  | 5')):
             page.evaluate('() => { LeaderboardService.isRealistic = () => true; }')
             got = page.evaluate(report, args)
@@ -1845,18 +1845,18 @@ def main():
         olia, ihor = cloud_page(hard_cloud), cloud_page(hard_cloud); olia.fill('#nicknameInput', 'Оля'); ihor.fill('#nicknameInput', 'Ігор')
         reports = [olia.evaluate(finish_, args) for args in (['shift', 5000], ['hardcore', 3000], ['hardcore', 2500], ['shift', 4000])]; olia.evaluate('async () => { await LeaderboardService.flushPending(); }')
         t.check('Рекорди спринту й хардкору не змішуються у звіті', reports == [['До рангу A забракло 1000 очок', '', True], ['До рангу A забракло 1500 очок', '', True],
-                ['До рангу A забракло 2000 очок', 'До власного рекорду 3000 забракло 500 очок', False], ['До рангу A забракло 2000 очок', 'До власного рекорду 5000 забракло 1000 очок', False]], str(reports))
+                ['До рангу A забракло 2000 очок', 'До рекорду 3000 забракло 500 очок', False], ['До рангу A забракло 2000 очок', 'До рекорду 5000 забракло 1000 очок', False]], str(reports))
         olia.evaluate('returnToMenu()'); led = olia.evaluate('getMenuLedLines().join()'); olia.tap('#btnStartShift'); leds = [olia.inner_text('#modeLed')]; olia.wait_for_timeout(450); olia.tap('#modeKinds [data-kind=hardcore]'); leds.append(olia.inner_text('#modeLed')); olia.evaluate('closeModeInfo()')
         t.check('Меню й вікно спринту показують обидва рекорди окремо', 'Рекорд спринту 5000' in led and 'Рекорд хардкору 3000' in led and '5000' in leds[0] and '3000' in leds[1], str([led, leds]))
         ihor.evaluate(finish_, ['hardcore', 7100]); ihor.evaluate('async () => { await LeaderboardService.flushPending(); }')
         tables = [table(ihor, 'shift'), table(ihor, 'hardcore'), table(ihor, 'shift', 'seed'), table(ihor, 'hardcore', 'seed')]
-        t.check('Спільний рейтинг: хардкор має свою таблицю, у спринті його записів немає', tables[0] == tables[2] == '1 Оля СовЛіфт-79, пасажирів: 90 5000' and tables[1] == tables[3] == '1 Ігор (ти) Пасажирів: 90 7100 2 Оля Пасажирів: 90 3000', str(tables))
+        t.check('Спільний рейтинг: хардкор має свою таблицю, у спринті його записів немає', tables[0] == tables[2] == '1 Оля 90 пасажирів • СовЛіфт-79 5000' and tables[1] == tables[3] == '1 Ігор (ти) 90 пасажирів 7100 2 Оля 90 пасажирів 3000', str(tables))
         t.check('Спільний рейтинг: записи хардкору проходять нинішні правила бази', len(hard_puts) == 2 and all(re.fullmatch(r'H00(?:3000|7100)_[0-9A-Za-z]{12}', i) and (hard_db[i]['seed'], hard_db[i]['score']) == ('HABCD', 0) for i in hard_puts) and not refused and not olia.errors + ihor.errors, str([hard_puts, refused, olia.errors, ihor.errors]))
         ihor.unroute('https://lifter.test/**'); ihor.route('https://lifter.test/**', lambda r: r.abort()); ihor.evaluate(finish_, ['hardcore', 7600]); alone = table(ihor, 'hardcore')
         ihor.unroute('https://lifter.test/**'); ihor.route('https://lifter.test/**', hard_cloud); back = [table(ihor, 'hardcore') for _ in range(2)][-1]
-        t.check("Спільний рейтинг: хардкор, зіграний без зв'язку, надсилається потім і лише раз", 'недоступний' in alone and '7600' in alone and back.startswith('1 Ігор (ти) Пасажирів: 90 7600') and len(hard_puts) == 3 and not refused, str([alone, back, hard_puts]))
+        t.check("Спільний рейтинг: хардкор, зіграний без зв'язку, надсилається потім і лише раз", 'недоступний' in alone and '7600' in alone and back.startswith('1 Ігор (ти) 90 пасажирів 7600') and len(hard_puts) == 3 and not refused, str([alone, back, hard_puts]))
         hard_db.update({f'H{7601 + i:06d}_{i:012d}': {**hard_db[hard_puts[0]], 'nickname': f'Гравець {i}'} for i in range(250)}); crowd = [table(ihor, 'shift'), table(ihor, 'hardcore')]
-        t.check('Спільний рейтинг: 250 сильних хардкорів не витісняють спринт із таблиці', crowd[0] == tables[0] and crowd[1].startswith('1 Гравець 249 Пасажирів: 90 7850 2 Гравець 248'), str(crowd)[:300])
+        t.check('Спільний рейтинг: 250 сильних хардкорів не витісняють спринт із таблиці', crowd[0] == tables[0] and crowd[1].startswith('1 Гравець 249 90 пасажирів 7850 2 Гравець 248'), str(crowd)[:300])
         # Поруч із серцями рядок новин коротший: подія, ціль друга й останнє серце мають вміститися й на малому телефоні, зокрема боком
         page = new_page(); open_game(page); page.evaluate("startGame('hardcore', { seed: 'ABCD' })"); page.evaluate('document.fonts.ready'); bad = []
         for w, h in ((320, 568), (360, 640), (390, 844), (640, 360), (667, 375), (740, 360), (844, 390)):
@@ -1874,7 +1874,7 @@ def main():
         ready.evaluate(finish_, ['hardcore', 5200]); ready.evaluate('async () => { await LeaderboardService.flushPending(); returnToMenu(); }'); ready.wait_for_timeout(450)
         ready.fill('#nicknameInput', 'Соломія'); ready.locator('#nicknameInput').blur(); ready.evaluate('async () => { await LeaderboardService.flushPending(); }')
         moved = [table(ready, 'hardcore'), table(cloud_page(hard_cloud), 'hardcore'), table(ready, 'shift')]
-        t.check('Рекорд хардкору теж переходить на вписаний нікнейм', moved[0] == '1 Соломія (ти) Пасажирів: 90 5200' and moved[1] == '1 Соломія Пасажирів: 90 5200' and 'Записів ще немає' in moved[2] and len(hard_puts) == 2 and not refused and not ready.errors, str([moved, hard_puts, refused, ready.errors]))
+        t.check('Рекорд хардкору теж переходить на вписаний нікнейм', moved[0] == '1 Соломія (ти) 90 пасажирів 5200' and moved[1] == '1 Соломія 90 пасажирів 5200' and 'Записів ще немає' in moved[2] and len(hard_puts) == 2 and not refused and not ready.errors, str([moved, hard_puts, refused, ready.errors]))
         for vp in (SMALL, {'width': 390, 'height': 664}, {'width': 360, 'height': 740}, PHONE, {'width': 412, 'height': 915}):
             page = new_page(viewport=vp); open_game(page); page.evaluate('document.fonts.ready')
             bad = page.evaluate("""() => { startGame('hardcore', { seed: 'ABCD', duel: { nick: 'Олександр', score: 9000 } });
@@ -1924,7 +1924,40 @@ def main():
         page.click('#btnPlayNewSeed'); again = page.evaluate("state.mode === 'career' && state.day === 1 && state.careerSlot === 'main'")
         page.evaluate("() => { startGame('career', { seed: 'ABCD', duel: { nick: 'Олег', score: 900 }, careerSlot: 'challenge' }); state.hearts = 0; state.lastLost = { arch: 'courier', fromFloor: 5 }; endGame(); }"); other = page.evaluate(keys)
         page.evaluate("() => { startGame('shift'); endGame(); }"); sprint = page.evaluate(keys)
-        t.check('Звіт власної кар’єри має одну кнопку, щоб почати знову', own == ['Поділитися з друзями', "Почати кар'єру знову", 'Лідери', 'Меню'] and again and other[1:3] == ['↺ Переграти', "Моя кар'єра"] and sprint[1:3] == ['↺ Переграти', 'Нова зміна'], str([own, again, other, sprint]))
+        t.check('Звіт власної кар’єри має одну кнопку, щоб почати знову', own == ['Поділитися з друзями', "Почати кар'єру заново", 'Лідери', 'До меню'] and again and other[1:3] == ['↺ Переграти', "Моя кар'єра"] and sprint[1:3] == ['↺ Переграти', 'Нова зміна'], str([own, again, other, sprint]))
+
+        # --- Зручність: написи не закривають вікон, вкладки не стрибають, підсумок тижня видно разом із картками
+        page = new_page(SMALL); open_game(page); page.click('#btnStartCareer'); bad = []
+        for name, call in (('пауза', 'togglePause()'), ('магазин', "openShop('lifts')"), ('картки дня', 'state.day = 2; offerDayCards()')):
+            page.evaluate(f"() => {{ showToast('Рідкісний сусід'); {call}; }}")
+            if page.inner_text('#toastContainer'): bad.append(name)
+            page.evaluate("() => { if (!pauseOverlay.classList.contains('hidden')) togglePause(); closeShop(); state.cardOffer = null; hideCardPicker(); state.paused = false; }")
+        page.evaluate("() => { startGame('shift'); showToast('Рекорд побито!'); endGame(); }")
+        if page.inner_text('#toastContainer'): bad.append('звіт')
+        page.evaluate("startGame('career')")
+        t.check('Напис про гру зникає, коли відкривається вікно', not bad, ', '.join(bad))
+        page.evaluate("() => { stopCoach(); state.coins = 60; unlockShaft(1); }"); toast = page.evaluate("() => { const r = toastContainer.getBoundingClientRect(), c = canvas.getBoundingClientRect(); return [toastContainer.textContent, r.bottom <= c.top + floorToY(7)]; }")
+        t.check('Напис угорі каже, скільки бракує на шахту, і не закриває нижніх поверхів', toast == ['На 2-гу шахту бракує 40 ₴', True], str(toast))
+        page.evaluate("() => { state.coins = 900; unlockShaft(1); openShop('lifts'); }"); top = "id => Math.round(document.getElementById(id).getBoundingClientRect().top)"
+        tabs = [page.evaluate(top, 'shopTabLifts')]; page.click('#shopTabUpgrades'); tabs.append(page.evaluate(top, 'shopTabLifts')); page.click('#shopTabLifts')
+        t.check('Вкладки магазину не стрибають, а закрита шахта серед них не показується', tabs[0] == tabs[1] and page.locator('[data-shop-shaft]').count() == 2, str(tabs))
+        page.evaluate('closeShop()'); fits = []
+        for vp in (SMALL, {'width': 390, 'height': 664}):
+            page.set_viewport_size(vp)
+            # Найдовші тексти: та сама трійка карток щоразу, тому від випадкового коду нічого не залежить
+            page.evaluate("() => { getCardOffer = () => ['inspection', 'polite', 'insurance']; }")
+            for day, lost in [(week * 5, 2) for week in range(1, 10)]:
+                page.evaluate("([day, lost]) => { state.cardOffer = null; hideCardPicker(); state.gameOver = false; state.paused = false; state.day = day; state.weekLost = lost; state.coins = 900; state.hearts = 4; state.timeElapsed = day * CAREER_DAY_DURATION - 0.01; updateGame(0.02); }", [day, lost])
+                over = page.evaluate("cardsModal.scrollHeight - cardsModal.clientHeight")
+                if over > 0: fits.append(f"{vp['width']}: тиждень {day // 5} +{over}")
+        t.check('Підсумок тижня разом із картками вміщується без прокручування', not fits, ', '.join(fits))
+        page.evaluate("() => { state.cardOffer = null; hideCardPicker(); returnToMenu(); }"); page.wait_for_timeout(450); page.click('#btnStartLb'); page.wait_for_timeout(100)
+        tabs = [page.evaluate(top, 'lbTabShift')]; page.click('#lbTabCareer'); page.wait_for_timeout(100); tabs.append(page.evaluate(top, 'lbTabShift')); invite = page.is_visible('#btnInviteFriend')
+        page.evaluate("() => { navigator.share = undefined; window.__copied = ''; copyTextToClipboard = text => { window.__copied = text; }; }"); page.click('#btnInviteFriend'); page.wait_for_timeout(50); text = page.evaluate('window.__copied')
+        t.check('Таблиця лідерів: вкладки не стрибають, а «Покликати друга» дає посилання на гру без випадкового коду', tabs[0] == tabs[1] and invite and 'index.html' in text and '#' not in text, f'{tabs} {text}')
+        page.click('#btnCloseLeaderboard'); page.click('#btnStartAlbum'); page.wait_for_timeout(450); page.evaluate('openResident(0)'); page.click('#residentCard .key-close')
+        t.check('Картку мешканця закриває хрестик, а альбом лишається', not page.is_visible('#residentView') and page.is_visible('#albumModal') and not page.errors, str(page.errors))
+        page.context.close()
 
         # --- Кнопки під шахтами: один дотик міняє ліфт, гра йде далі, випадкових купівель немає
         for old in list(browser.contexts): old.close()  # три десятки відкритих меню з анімацією гальмують браузер, а далі важать паузи між дотиками
