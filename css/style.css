@@ -53,12 +53,19 @@ html, body {
   overflow: hidden;
   overscroll-behavior: none;
   touch-action: none;
-  padding-top: env(safe-area-inset-top);
-  padding-bottom: env(safe-area-inset-bottom);
   background: var(--sky-top, #0c1330);
   color: #f8fafc;
   font-family: 'Golos Text', 'Manrope', system-ui, -apple-system, sans-serif;
 }
+
+/* Гра не доходить до самого низу: там панель браузера, і промах повз кнопку відкривав би її.
+   --below - відступ, спільний для гри, меню й вікон. На комп'ютері його немає, на низькому екрані він менший */
+:root { --edge: 16px; --below: env(safe-area-inset-bottom, 0px); }
+@supports (-webkit-touch-callout: none) { :root { --edge: 28px; } } /* на iPhone панель ще й лежить поверх сторінки */
+@media (pointer: coarse) { :root { --below: max(env(safe-area-inset-bottom, 0px), clamp(10px, 8dvh - 24px, var(--edge))); } }
+body { padding-top: env(safe-area-inset-top); padding-bottom: var(--below); }
+body::after { content: ''; position: fixed; inset: auto 0 0; height: var(--below); background: var(--night); pointer-events: none; }
+@media (min-width: 640px) { body::after { background: none; } } /* там пульт має заокруглені кути й лежить на небі */
 
 /* Підказка лежить на даху і не перехоплює дотики: під нею працює восьмий поверх */
 #coachCard { pointer-events: none; }
