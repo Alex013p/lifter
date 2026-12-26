@@ -1488,6 +1488,18 @@ def main():
         t.check("Спільний рейтинг: хардкор, зіграний без зв'язку, надсилається потім і лише раз", 'недоступний' in alone and '7600' in alone and back.startswith('1 Ігор (ти) Пасажирів: 90 7600') and len(hard_puts) == 3 and not refused, str([alone, back, hard_puts]))
         hard_db.update({f'H{7601 + i:06d}{i:013d}': {**hard_db[hard_puts[0]], 'nickname': f'Гравець {i}'} for i in range(250)}); crowd = [table(ihor, 'shift'), table(ihor, 'hardcore')]
         t.check('Спільний рейтинг: 250 сильних хардкорів не витісняють спринт із таблиці', crowd[0] == tables[0] and crowd[1].startswith('1 Гравець 249 Пасажирів: 90 7850 2 Гравець 248'), str(crowd)[:300])
+        # Поруч із серцями рядок новин коротший: подія, ціль друга й останнє серце мають вміститися й на малому телефоні, зокрема боком
+        page = new_page(); open_game(page); page.evaluate("startGame('hardcore', { seed: 'ABCD' })"); page.evaluate('document.fonts.ready'); bad = []
+        for w, h in ((320, 568), (360, 640), (390, 844), (640, 360), (667, 375), (740, 360), (844, 390)):
+            page.set_viewport_size({'width': w, 'height': h}); page.wait_for_timeout(60)
+            bad += [f'{w}×{h} {x}' for x in page.evaluate("""() => { const bad = [], cut = name => { for (const el of [infoStripTitle, infoStripSub]) if (el.getClientRects().length && el.scrollWidth > el.clientWidth) bad.push(`${name}: обрізано «${el.textContent}»`);
+                if (infoStripNews.getBoundingClientRect().right > hudHeartsPill.getBoundingClientRect().left) bad.push(`${name}: на серцях`); };
+              state.duel = null; state.hearts = 3; for (const ev of OSBB_EVENTS) { state.activeEvent = { ...ev, timeLeft: 15 }; updateInfoStrip(); cut(ev.id); }
+              state.activeEvent = null; state.hearts = 1; updateInfoStrip(); cut('останнє серце'); if (infoStripTitle.textContent !== 'Останнє серце!') bad.push(infoStripTitle.textContent);
+              state.duel = { nick: 'Олександр', score: 9000 }; updateInfoStrip(); cut('дуель'); if (infoStripTitle.textContent !== 'Останнє серце! Ціль 9000') bad.push(infoStripTitle.textContent);
+              return bad; }""")]
+        t.check('Рядок новин у хардкорі вміщується поруч із серцями й попереджає про останнє серце, також у дуелі', not bad and not page.errors, '; '.join(bad + page.errors))
+        page.context.close()
         # Новачок за викликом друга зіграв хардкор під готовим нікнеймом, а потім вписав свій
         hard_db.clear(); hard_puts.clear(); ready = cloud_page(hard_cloud); ready.fill('#nicknameInput', 'Диспетчер 4721'); ready.locator('#nicknameInput').blur()
         ready.evaluate(finish_, ['hardcore', 5200]); ready.evaluate('async () => { await LeaderboardService.flushPending(); returnToMenu(); }'); ready.wait_for_timeout(450)

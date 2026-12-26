@@ -252,14 +252,14 @@ function updateInfoStrip() {
     if (fresh) { news.style.animation = 'none'; void news.offsetWidth; news.style.animation = ''; } // показати ще раз
   };
   if (!state || state.isDemo) { show('phase', ''); return; }
-  const ev = state.activeEvent, d = state.duel;
+  const ev = state.activeEvent, d = state.duel, isLastHeart = state.mode === 'hardcore' && state.hearts === 1;
   if (ev) {
     show('event', ev.title, { sub: state.mode === 'career' ? '' : ev.sub, // у кар'єрі праворуч серця, місця на підпис немає
       icon: SVG_ICONS[ev.iconKey] || '', color: ev.color, right: `${Math.ceil(ev.timeLeft)}с` });
   } else if (d && !d.beaten) {
     const pct = Math.min(100, Math.round((state.score / Math.max(1, d.score)) * 100));
-    show('duel', `Ціль ${d.score}: ${d.nick}`, { right: `<span class="duel-bar"><span style="width:${pct}%"></span></span>` });
-  } else show('phase', state.mode === 'hardcore' && state.hearts === 1 ? 'Останнє серце!' : getCurrentPhase().name);
+    show('duel', isLastHeart ? `Останнє серце! Ціль ${d.score}` : `Ціль ${d.score}: ${d.nick}`, { right: `<span class="duel-bar"><span style="width:${pct}%"></span></span>` });
+  } else show('phase', isLastHeart ? 'Останнє серце!' : getCurrentPhase().name);
 }
 
 function checkDuelBeaten() {
