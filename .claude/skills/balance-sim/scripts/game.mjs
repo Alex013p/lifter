@@ -20,7 +20,7 @@ const STUBS = `
   endGame = () => { state.gameOver = true; };
   meetResident = p => botHooks.met(p);
   announceRareGuest = () => botHooks.guest();
-  { const lost = handleLostPassenger; handleLostPassenger = (x, y) => { botHooks.lost(); lost(x, y); }; }
+  { const lost = handleLostPassenger; handleLostPassenger = (...args) => { botHooks.lost(); lost(...args); }; }
   { const spawn = spawnPassenger; spawnPassenger = spec => { if (state.waitingByFloor[spec.fromFloor].length >= 6) botHooks.turnedAway(); spawn(spec); }; }
 `;
 
