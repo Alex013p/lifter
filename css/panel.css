@@ -272,7 +272,7 @@
 .doors-icon { width: 22px; height: 12px; background: currentColor; clip-path: polygon(0 50%, 38% 0, 38% 100%, 0 50%, 100% 50%, 62% 0, 62% 100%, 100% 50%); }
 @keyframes nickShake { 0%, 100% { transform: translateX(0); } 25% { transform: translateX(-5px); } 75% { transform: translateX(5px); } }
 .nick-ask .led.nick-missing { box-shadow: inset 0 0 0 2px var(--bad); animation: nickShake 0.16s ease-in-out 2; }
-@media (max-height: 600px) { .no-nick .menu-trailer { display: none; } }
+@media (max-height: 540px) { .no-nick .menu-trailer { display: none; } }
 @media (prefers-reduced-motion: reduce) { #startModal.is-opening::before, #startModal.is-opening::after { display: none; } .is-opening .menu-console, .nick-ask .led-arrow { animation: none; } }
 /* Перша гра: лише те, з чого вона починається */
 .is-first:not(.no-daily) .dial-side, .is-first :is(.league-plate, #btnStartLb, .badge) { display: none; }
@@ -526,15 +526,14 @@
   .album-foot { padding-top: 6px; padding-bottom: max(6px, var(--below)); }
     .resident-card { flex-flow: row wrap; column-gap: 12px; width: min(460px, 100%); }
 }
-/* Трейлер - єдина картка на стіні, тому висить посередині */
-.menu-trailer { justify-self: center; width: clamp(150px, 54vw, 230px); box-shadow: 0 6px 18px rgba(4, 7, 18, 0.45); }
+/* Трейлер - картка під панеллю нікнейма. У меню його немає, а оголошенню про виклик друга він поступається місцем */
+#startModal:not(.no-nick) .menu-trailer, .has-notice .menu-trailer { display: none; }
+.menu-trailer { width: clamp(150px, 54vw, 230px); box-shadow: 0 6px 18px rgba(4, 7, 18, 0.45); }
 .trailer-name { display: flex; align-items: baseline; justify-content: space-between; padding: 6px 6px 2px; font-weight: 700; font-size: 14px; line-height: 1.25; }
 #trailerTime { color: var(--soft); }
-@media (max-height: 460px) and (min-width: 560px) { .menu-trailer { width: clamp(150px, 27vw, 230px); } }
 .trailer-poster { position: relative; display: flex; align-items: center; justify-content: center; width: 100%; aspect-ratio: 16 / 9; border-radius: var(--r-key); background: var(--night) 50% / cover; }
 .trailer-play { display: flex; align-items: center; justify-content: center; width: 44px; height: 44px; border-radius: 50%; background: var(--cream); box-shadow: 0 3px 12px rgba(4, 7, 18, 0.5); }
 .trailer-play::after { content: ''; margin-left: 4px; border: 9px solid transparent; border-right: 0; border-left: 15px solid var(--ink); }
-.has-notice .menu-trailer { display: none; } /* місце оголошенню: друг уже покликав */
 /* Відео займає стільки місця, скільки є, але заголовок із хрестиком завжди на екрані */
 .trailer-box { width: min(100%, 860px, calc((100dvh - 130px) * 16 / 9 + 24px)); padding: 12px; border-radius: var(--r-window); }
 .trailer-box .window-head { margin: 0 0 10px 6px; }

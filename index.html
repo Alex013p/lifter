@@ -184,7 +184,7 @@
         </label>
         <button id="btnNickGo" type="submit" class="key key-main key-big w-full"><i class="doors-icon" aria-hidden="true"></i>Відчинити двері</button>
       </form>
-      <!-- Трейлер бачить і новачок: відео для нього найпотрібніше. Кадр і тривалість підставляє js/trailer.js -->
+      <!-- Трейлер видно лише під панеллю нікнейма, у меню його вже немає. Кадр і тривалість підставляє js/trailer.js -->
       <button id="btnTrailer" class="photo-card menu-trailer" aria-label="Дивитися трейлер">
         <span id="trailerPoster" class="trailer-poster"><i class="trailer-play" aria-hidden="true"></i></span>
         <span class="trailer-name">Трейлер <span id="trailerTime"></span></span>
@@ -251,7 +251,7 @@
     </div>
   </div>
 
-  <!-- Трейлер: сам файл завантажується лише після дотику до картки в меню (js/trailer.js) -->
+  <!-- Трейлер: сам файл завантажується лише після дотику до картки на першому екрані (js/trailer.js) -->
   <div id="trailerModal" class="hidden window window-center !z-[60]">
     <div class="metal trailer-box">
       <div class="window-head">
