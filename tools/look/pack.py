@@ -8,7 +8,7 @@ def halo(im,r):
     """М'яке сяйво навколо лампочок гірлянди"""
     bright=im.point(lambda v:max(0,v-110)*2); return ImageChops.screen(im,bright.filter(ImageFilter.GaussianBlur(r)))
 K=['sig','watch','mad1']+[f'walk{i}' for i in range(6)]
-PEOPLE='manager grandma student courier fashionista builder vip osbbhead sofa dogwalker plumber robe'.split()
+PEOPLE='manager grandma student courier fashionista builder vip osbbhead sofa dogwalker plumber robe schoolgirl runner gardener doctor coder dad ficus mushroomer bassist fisher bride cook'.split()
 # Чого не прораховано, те лишається у грі таким, як було
 for a in PEOPLE:
     if not os.path.exists(f'{S}people/{a}-sig-m.png'): continue

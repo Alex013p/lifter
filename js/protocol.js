@@ -32,7 +32,7 @@ function pickProtocolQuote({ seed, score, delivered, lost }) {
 }
 
 function getProtocolMode(s) {
-  return s.dailyDay ? 'Зміна дня' : s.mode === 'career' ? `Кар'єра, день ${s.day}` : 'Спринт';
+  return s.dailyDay ? 'Зміна дня' : s.mode === 'career' ? `Кар'єра, день ${s.day}` : s.mode === 'hardcore' ? `Хардкор ${s.heldTime}` : 'Спринт';
 }
 
 // Якщо задано maxWidth, задовгий текст зменшується, доки не вміститься

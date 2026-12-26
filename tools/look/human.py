@@ -37,7 +37,7 @@ def shape(targets):
         i,d=target(p); v[i]+=d*k
     return v
 def macro(g,age,muscle='average',weight='average',race='caucasian',k=1.0):
-    ages={'young':{'young':1},'old':{'old':1},'mid':{'young':.55,'old':.45}}[age]; t={}
+    ages={'child':{'child':.80,'young':.20},'young':{'young':1},'old':{'old':1},'mid':{'young':.55,'old':.45}}[age]; t={}
     for a,x in ages.items():
         t[f'macrodetails/{race}-{g}-{a}']=x
         t[f'macrodetails/universal-{g}-{a}-{muscle}muscle-{weight}weight']=x
@@ -80,7 +80,7 @@ def reach(side,to,elbow,fingers=None,palm=None):
 def pose(v,p,extra=None):
     """p: {кістка: [(вісь, градуси), ...]} у світових осях або функція з reach. Повертає вершини й матриці кісток"""
     h=heads(v); M={}
-    for b in ORDER:
+    for b in sorted(ORDER,key=lambda q:q.startswith(('clavicle','shoulder','upperarm','lowerarm','wrist','finger','metacarpal'))): # руки останні: вони тягнуться й до ніг
         P=M.get(RIG[b]['parent'],np.eye(4)); R=np.eye(4)
         if b in p:
             r=p[b](P,h,M) if callable(p[b]) else np.eye(3)

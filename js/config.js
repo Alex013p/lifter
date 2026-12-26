@@ -1,7 +1,7 @@
 // =========================================================================
 // 0. CLOUD LEADERBOARD CONFIG (Optional Firebase Realtime DB REST URL)
 // =========================================================================
-const GAME_VERSION = '7.25.0';
+const GAME_VERSION = '7.28.0';
 const PUBLIC_URL = 'https://alex013p.github.io/lifter/';
 // Адреса не секретна: базу захищають правила docs/firebase.rules.json.
 // На своєму комп'ютері рейтинг вимкнено, щоб перевірки не засмічували таблицю гравців.
@@ -43,7 +43,7 @@ const FRAME_DARK = '#0e1020', FRAME_EDGE = 'rgba(255,205,150,0.2)', AMBER = '#ff
 const SVG_ICONS = {
   heartFull: '<svg class="w-3.5 h-3.5 text-rose-500 drop-shadow-[0_0_5px_rgba(244,63,94,0.8)]" viewBox="0 0 24 24" fill="currentColor"><path d="M12 21.35l-1.45-1.32C5.4 15.36 2 12.28 2 8.5 2 5.42 4.42 3 7.5 3c1.74 0 3.41.81 4.5 2.09C13.09 3.81 14.76 3 16.5 3 19.58 3 22 5.42 22 8.5c0 3.78-3.4 6.86-8.55 11.54L12 21.35z"/></svg>',
   heartShield: '<svg class="w-3.5 h-3.5 text-amber-300" viewBox="0 0 24 24" fill="currentColor"><path d="M12 21.35l-1.45-1.32C5.4 15.36 2 12.28 2 8.5 2 5.42 4.42 3 7.5 3c1.74 0 3.41.81 4.5 2.09C13.09 3.81 14.76 3 16.5 3 19.58 3 22 5.42 22 8.5c0 3.78-3.4 6.86-8.55 11.54L12 21.35z"/></svg>',
-  heartEmpty: '<svg class="w-3.5 h-3.5 text-slate-600 opacity-50" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 21.35l-1.45-1.32C5.4 15.36 2 12.28 2 8.5 2 5.42 4.42 3 7.5 3c1.74 0 3.41.81 4.5 2.09C13.09 3.81 14.76 3 16.5 3 19.58 3 22 5.42 22 8.5c0 3.78-3.4 6.86-8.55 11.54L12 21.35z"/></svg>',
+  heartEmpty: '<svg class="w-3.5 h-3.5 text-slate-200 opacity-60" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 21.35l-1.45-1.32C5.4 15.36 2 12.28 2 8.5 2 5.42 4.42 3 7.5 3c1.74 0 3.41.81 4.5 2.09C13.09 3.81 14.76 3 16.5 3 19.58 3 22 5.42 22 8.5c0 3.78-3.4 6.86-8.55 11.54L12 21.35z"/></svg>',
   bolt: '<svg class="w-3.5 h-3.5 shrink-0" viewBox="0 0 24 24" fill="currentColor"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></svg>',
   crown: '<svg class="w-3.5 h-3.5 shrink-0" viewBox="0 0 24 24" fill="currentColor"><path d="M3 18h18l-2-11-4.5 4.5L12 6l-2.5 5.5L5 7l-2 11z"/></svg>',
   box: '<svg class="w-3.5 h-3.5 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z"/><polyline points="3.27 6.96 12 12.01 20.73 6.96"/><line x1="12" y1="22.08" x2="12" y2="12"/></svg>',
@@ -141,12 +141,24 @@ const OLD_LIFT_NAMES = new Map([
 ]);
 function getCurrentLiftName(name) { return OLD_LIFT_NAMES.has(name) ? BRAND_MAP[OLD_LIFT_NAMES.get(name)].name : name; }
 
-// Пояснення режиму перед грою, показує js/modes.js
+// Як виклик друга називає режим: «побий рекорд у ...» і «... пасажирами»
+const MODE_NAMES = {
+  shift:    { where: 'спринті', same: 'спринт із тими самими' },
+  hardcore: { where: 'хардкорі', same: 'хардкор із тими самими' },
+  career:   { where: "кар'єрі", same: "кар'єра з тими самими" }
+};
+
+// Пояснення режиму перед грою, показує js/modes.js. Хардкор живе у вікні спринту
 const MODE_INFO = {
   shift: { title: 'Спринт', lines: [
     `Маєш <b>${SHIFT_DURATION / 60} хвилини</b>, щоб набрати якнайбільше очок. Гроші й ліфти діють лише одну зміну.`,
     'Поділися результатом: друг отримає <b>тих самих пасажирів</b> і спробує набрати більше.',
     'Хто не дочекався ліфта, забирає <b>50 очок</b>.'
+  ] },
+  hardcore: { title: 'Хардкор', lines: [
+    '<b>Три старі ліфти, три серця, три хвилини.</b> Магазину немає, тож очки залежать лише від вправності.',
+    'Хто не дочекався, на поверсі чи в кабіні, забирає <b>серце</b>. Утратиш усі три, і зміну закінчено.',
+    'Людей дедалі більше. Рекорди й виклики друзям тут <b>свої</b>.'
   ] },
   career: { title: "Кар'єра", lines: [
     '<b>День за днем</b> в одному будинку, і щодня важче. Гроші, ліфти й апгрейди лишаються з тобою.',
@@ -195,8 +207,9 @@ function getUpgradeCost(upg, lvl, mode) {
 
 // Ранги у звіті: від найвищого до найнижчого, from - найменший рахунок для рангу
 const RANKS = {
-  shift:  [{ id: 'S', from: 8500 },  { id: 'A', from: 6000 },  { id: 'B', from: 3000 }, { id: 'C', from: 0 }],
-  career: [{ id: 'S', from: 50000 }, { id: 'A', from: 20000 }, { id: 'B', from: 5000 }, { id: 'C', from: 0 }]
+  shift:    [{ id: 'S', from: 8500 },  { id: 'A', from: 6000 },  { id: 'B', from: 3000 }, { id: 'C', from: 0 }],
+  hardcore: [{ id: 'S', from: 7000 },  { id: 'A', from: 4500 },  { id: 'B', from: 2000 }, { id: 'C', from: 0 }], // S майже завжди означає, що витримано всі три хвилини
+  career:   [{ id: 'S', from: 250000 }, { id: 'A', from: 60000 }, { id: 'B', from: 15000 }, { id: 'C', from: 0 }] // пройдено приблизно вісім тижнів, три й один
 };
 function getRank(mode, score) { return RANKS[mode].find(r => score >= r.from); }
 function getNextRank(mode, score) { return RANKS[mode].filter(r => r.from > score).pop() || null; }
@@ -214,8 +227,25 @@ const ARCHETYPES = {
   sofa:        { label: 'Сусід із диваном',  weight: 3, patience: 50, boardMult: 1.35, tipMult: 1.0, rare: true },
   dogwalker:   { label: 'Сусідка з таксою',  weight: 1, patience: 45, boardMult: 1.0,  tipMult: 1.0, rare: true },
   plumber:     { label: 'Сантехнік',         weight: 1, patience: 45, boardMult: 1.0,  tipMult: 1.0, rare: true },
-  robe:        { label: 'Сусід у халаті',    weight: 1, patience: 45, boardMult: 1.0,  tipMult: 1.0, rare: true }
+  robe:        { label: 'Сусід у халаті',    weight: 1, patience: 45, boardMult: 1.0,  tipMult: 1.0, rare: true },
+  dad:         { label: 'Тато з донькою',    weight: 1, patience: 45, boardMult: 1.0,  tipMult: 1.0, rare: true },
+  ficus:       { label: 'Сусідка з фікусом', weight: 2, patience: 45, boardMult: 1.35, tipMult: 1.0, rare: true },
+  mushroomer:  { label: 'Грибник',           weight: 1, patience: 45, boardMult: 1.0,  tipMult: 1.0, rare: true },
+  bassist:     { label: 'Контрабасист',      weight: 2, patience: 45, boardMult: 1.35, tipMult: 1.0, rare: true },
+  fisher:      { label: 'Рибалка',           weight: 1, patience: 45, boardMult: 1.0,  tipMult: 1.0, rare: true },
+  bride:       { label: 'Наречена',          weight: 1, patience: 45, boardMult: 1.0,  tipMult: 1.0, rare: true },
+  cook:        { label: 'Кухар',             weight: 1, patience: 45, boardMult: 1.0,  tipMult: 1.0, rare: true }
 };
+// Сусіди, що їздять лише в кар'єрі. like - кого вони заступають на своєму поверсі (floor у RESIDENTS): терпіння, вага,
+// швидкість посадки й чайові ті самі, тому баланс від них не міняється
+const CAREER_NEIGHBOURS = {
+  schoolgirl: { label: 'Школярка', like: 'student' },
+  runner:     { label: 'Бігун',    like: 'manager' },
+  gardener:   { label: 'Дачник',   like: 'grandma' },
+  doctor:     { label: 'Лікарка',  like: 'fashionista' },
+  coder:      { label: 'Айтівець', like: 'student' }
+};
+for (const [arch, who] of Object.entries(CAREER_NEIGHBOURS)) ARCHETYPES[arch] = { ...ARCHETYPES[who.like], ...who };
 const REGULAR_ARCH_KEYS = ['manager', 'grandma', 'student', 'courier', 'fashionista', 'builder'];
 const RARE_ARCH_KEYS = Object.keys(ARCHETYPES).filter(a => ARCHETYPES[a].rare);
 
@@ -224,7 +254,7 @@ const RARE_ARCH_KEYS = Object.keys(ARCHETYPES).filter(a => ARCHETYPES[a].rare);
 const RARE_GUEST = { firstDay: 2, everyDays: 2, from: 10, spread: 25 };
 
 // Альбом мешканців. floor - де сусід живе, need - скільки поїздок туди або звідти треба для фото.
-// Числа підібрано ботом: щозміни приблизно одне нове фото, усі сім звичайних - за 4-6 змін. id назавжди: він у збереженні.
+// Числа підібрано ботом: приблизно одне нове фото на день кар'єри. id назавжди: він у збереженні.
 // Нову картку додавай сюди, решту зробить js/album.js
 const RESIDENTS = [
   { id: 'grandma',     arch: 'grandma',     floor: 6, need: 1, title: 'Бабуся з 6-го', name: 'Баба Галя', joke: "Знає, хто коли прийшов і з ким. Камери в під'їзді їй не потрібні." },
@@ -238,7 +268,19 @@ const RESIDENTS = [
   { id: 'sofa',        arch: 'sofa',        floor: 7, need: 1, title: 'Сусід із диваном', name: 'Максим', joke: 'Виміряв диван. Виміряв двері. Ліфт виміряти забув.' },
   { id: 'dogwalker',   arch: 'dogwalker',   floor: 5, need: 1, title: 'Сусідка з таксою', name: 'Оксана і Пиріжок', joke: 'Пиріжок міг би сходами, але в нього лапки.' },
   { id: 'plumber',     arch: 'plumber',     floor: 6, need: 1, title: 'Сантехнік',     name: 'Дядько Микола', joke: "Обіцяв прийти з дев'ятої до шостої. І справді прийшов!" },
-  { id: 'robe',        arch: 'robe',        floor: 4, need: 1, title: 'Сусід у халаті', name: 'Віктор', joke: 'Вийшов на хвилинку викинути сміття. А двері зачинилися.' }
+  { id: 'robe',        arch: 'robe',        floor: 4, need: 1, title: 'Сусід у халаті', name: 'Віктор', joke: 'Вийшов на хвилинку викинути сміття. А двері зачинилися.' },
+  { id: 'schoolgirl',  arch: 'schoolgirl',  floor: 3, need: 6, title: 'Школярка',      name: 'Соломійка', joke: 'Портфель важчий за неї. Щоденник чомусь забула вдома.' },
+  { id: 'runner',      arch: 'runner',      floor: 6, need: 6, title: 'Бігун',         name: 'Роман', joke: 'Пробіг десять кілометрів. На шостий поверх уже ліфтом.' },
+  { id: 'gardener',    arch: 'gardener',    floor: 2, need: 6, title: 'Дачник',        name: 'Дід Василь', joke: "Кабачки вродили. Тепер вони є в усього під'їзду." },
+  { id: 'doctor',      arch: 'doctor',      floor: 5, need: 6, title: 'Лікарка',       name: 'Ірина', joke: 'Їде з нічної зміни. Кнопку ліфта знаходить не дивлячись.' },
+  { id: 'coder',       arch: 'coder',       floor: 7, need: 6, title: 'Айтівець',      name: 'Остап', joke: 'Працює з дому. Ліфтом їздить, щоб побачити людей.' },
+  { id: 'dad',         arch: 'dad',         floor: 3, need: 1, title: 'Тато з донькою', name: 'Назар і Софійка', joke: 'Донька засинає лише в ліфті. Можна ще одне коло?' },
+  { id: 'ficus',       arch: 'ficus',       floor: 2, need: 1, title: 'Сусідка з фікусом', name: 'Віра', joke: 'Фікус переріс квартиру. Тепер шукають більшу, для нього.' },
+  { id: 'mushroomer',  arch: 'mushroomer',  floor: 6, need: 1, title: 'Грибник',       name: 'Дядько Юрко', joke: 'Повний кошик. Де саме збирав, не скаже навіть ліфтеру.' },
+  { id: 'bassist',     arch: 'bassist',     floor: 8, need: 1, title: 'Контрабасист',  name: 'Лев', joke: 'Грає тихо. Так каже він, а не сусіди.' },
+  { id: 'fisher',      arch: 'fisher',      floor: 4, need: 1, title: 'Рибалка',       name: 'Семен', joke: 'Риба була отакенна. Телефон саме тоді розрядився.' },
+  { id: 'bride',       arch: 'bride',       floor: 5, need: 1, title: 'Наречена',      name: 'Марта', joke: 'Гості чекають, букет є. Наречений досі паркується.' },
+  { id: 'cook',        arch: 'cook',        floor: 7, need: 1, title: 'Кухар',         name: 'Андрій', joke: 'Борщ на плиті. До кипіння лишилося сім поверхів.' }
 ];
 
 // Записка вгорі альбому
@@ -248,10 +290,19 @@ const ALBUM_HELP = [
   'У спринті поїздки не рахуються.'
 ];
 
-// Перші дні кар'єри: як часто з'являються пасажири, раз на стільки секунд. Від першого дня
-// до fullDay інтервал щодня меншає на однаковий крок, щоб повільний гравець устиг відкрити шахти.
-// Залежить лише від дня, а не від покупок, тому однаковий для всіх гравців
-const CAREER_RAMP = { firstDay: 3.80, fullDay: 8, full: 1.15 };
+// Складність кар'єри за днями. Між рядками числа щодня міняються на однаковий крок, після останнього - вже не міняються.
+// interval - раз на скільки секунд з'являється пасажир. Частіше ніж раз на 1.15 с не роби: на поверсі лише шість місць,
+// і встигнути забрати всіх не зміг би ніхто. patience - яка частка звичайного терпіння лишилася в мешканців,
+// wear - додаток до шансу поломки на поверх, однаковий для всіх ліфтів.
+// Усе залежить лише від дня, а не від покупок, тому однакове для всіх гравців. Числа підібрано ботом:
+// після будь-якої зміни в кар'єрі запусти curve.mjs зі скіла balance-sim
+const CAREER_DAYS = [
+  { day: 1,  interval: 3.80, patience: 1.00, wear: -0.02 }, // тижні 1-2: спокійний початок, ліфти ламаються рідше
+  { day: 11, interval: 1.80, patience: 1.00, wear: 0 },     // тижні 3-4: мешканці щодня нетерплячіші, ліфти зношуються
+  { day: 21, interval: 1.15, patience: 0.58, wear: 0.02 },  // тижні 5-7: майже рівна дорога, далі важчає лише від терпіння
+  { day: 36, interval: 1.15, patience: 0.49, wear: 0.02 },  // тижні 8-10: найважче
+  { day: 50, interval: 1.15, patience: 0.25, wear: 0.02 }
+];
 
 const SHIFT_PHASES = [
   { end: 25,  name: 'Перші сусіди',   interval: 3.40, bias: 'morning', vip: 0.12 },
@@ -261,22 +312,31 @@ const SHIFT_PHASES = [
   { end: 185, name: 'ФІНАЛЬНИЙ АВРАЛ',interval: 1.35, bias: 'mixed',   vip: 0.32 }
 ];
 
+// Хардкор: той самий спринт на три хвилини, але вирішують не покупки, а витримка. Три старі ліфти одразу, магазину
+// немає, кожен утрачений пасажир забирає серце, а людей більшає до самого кінця. Числа підібрано ботом (docs/balance.md)
+const HARDCORE = {
+  hearts: 3,
+  lifts: ['sovlift', 'sovlift', 'sovlift'],
+  firstEventAt: 40, eventGapMin: 33, eventGapSpread: 6, // усі три події по разу за зміну, у різному порядку
+  phases: [
+    { end: 30,  name: 'Поки тихо',       interval: 3.40, bias: 'morning', vip: 0.12 },
+    { end: 60,  name: 'Почалося',        interval: 2.90, bias: 'mixed',   vip: 0.16 },
+    { end: 90,  name: 'Черга росте',     interval: 2.40, bias: 'mixed',   vip: 0.20 },
+    { end: 120, name: 'Вечірній наплив', interval: 1.90, bias: 'evening', vip: 0.24 },
+    { end: 150, name: 'Їдуть усі',       interval: 1.40, bias: 'evening', vip: 0.28 },
+    { end: 185, name: 'ФІНАЛЬНИЙ АВРАЛ', interval: 1.00, bias: 'mixed',   vip: 0.32 }
+  ]
+};
+
 const OSBB_EVENTS = [
   { id: 'blackout', iconKey: 'bolt',  title: 'МІНІБЛЕКАУТ',    sub: 'Працює 1 ліфт', bonus: 'ЧАЙОВІ ×1.5', color: '#f59e0b', dur: 15 },
   { id: 'vip_wave', iconKey: 'crown', title: 'VIP-ДЕЛЕГАЦІЯ',   sub: 'Їдуть нагору!', color: '#facc15', dur: 15 },
   { id: 'delivery', iconKey: 'box',   title: 'ГОДИНА ДОСТАВОК', sub: '', bonus: 'ЧАЙОВІ ×1.5', color: '#fb923c', dur: 15 }
 ];
 
-// Пізня кар'єра: після дня afterDay будинок щодня трохи важчий, і так без межі.
-// Дні до afterDay включно ці числа не змінюють.
-const CAREER_LATE = {
-  afterDay: 8,
-  intervalStep: 0.03,   // на стільки секунд щодня частіше з'являються пасажири
-  intervalMin: 1.00,    // частіше вже не буде: інакше на поверхах не лишається місця й людей неможливо встигнути забрати
-  wearPerDay: 0.004,    // на стільки щодня росте шанс поломки на поверх, однаково для всіх ліфтів
-  eventGapMin: 18,      // пауза між подіями: разом із тривалістю виходить дві події за день
-  eventGapSpread: 9
-};
+// Після дня afterDay кар'єра стає важкою: екран картки дня про це попереджає, а подій ОСББ дві за день замість однієї.
+// Пауза між ними - від eventGapMin, у секундах. Решта складності - у CAREER_DAYS
+const CAREER_LATE = { afterDay: 10, eventGapMin: 18, eventGapSpread: 9 };
 
 // Картка дня: перед кожним днем кар'єри, починаючи з другого, гравець бере одну з трьох.
 // Щоразу пропонуємо по одній з кожної групи: ризик, спокій і послуга за гроші. Картка діє один день.
@@ -357,9 +417,10 @@ const LESSON_TEXTS = {
   openHere: () => ({ title: 'Пасажир уже поруч', desc: 'Тисни на кабіну, і двері відчиняться.' }),
   coming:   () => ({ title: 'Ліфт уже їде', desc: 'Двері відчиняться самі, і пасажир зайде.' }),
   deliver:  f => ({ title: `Пасажиру на ${f}-й поверх`, desc: 'Тисни на поверх, який світиться в шахті.' }),
-  riding:   () => ({ title: 'Їдемо', desc: 'Що швидше, то більші чайові.' }),
+  riding:   shop => ({ title: 'Їдемо', desc: shop ? 'Що швидше, то більші чайові.' : 'Що швидше, то більше очок.' }),
   broken:   () => ({ title: 'Ліфт зламався', desc: 'Натисни на кабіну кілька разів.' }),
-  done:     () => ({ title: 'Перші чайові!', desc: 'Купуй за них нові шахти й кращі ліфти.' })
+  done:     shop => shop ? { title: 'Перші чайові!', desc: 'Купуй за них нові шахти й кращі ліфти.' }
+    : { title: 'Перший доїхав!', desc: 'Тепер керуй усіма трьома ліфтами й бережи серця.' }
 };
 
 // Підказки перших змін. Кожна з'являється вчасно, найбільше двічі, і зникає назавжди, щойно гравець зробив це сам
@@ -374,10 +435,13 @@ const HINT_TEXTS = {
 };
 
 // Шпаргалка за кнопкою «Як грати» на паузі
+// hardcore - що каже рядок у хардкорі, де немає ні грошей, ні магазину
 const HELP_ROWS = [
   { iconKey: 'tutTouch',  text: 'Тисни на поверх у шахті, і ліфт поїде туди. Можна додати до трьох зупинок, а повторний дотик зупинку прибирає. Кабіну можна й тягнути пальцем.' },
   { iconKey: 'tutUsers',  text: 'Великий номер біля обличчя пасажира - його поверх. Смужка показує, скільки він іще чекатиме.' },
-  { iconKey: 'crown',     text: "VIP і червоні сідають першими. Кур'єр поспішає, але платить більше. Будівельник займає два місця." },
+  { iconKey: 'crown',     text: "VIP і червоні сідають першими. Кур'єр поспішає, але платить більше. Будівельник займає два місця.",
+    hardcore: { text: "VIP і червоні сідають першими. Кур'єр поспішає найдужче. Будівельник займає два місця." } },
   { iconKey: 'tutWrench', text: 'Ліфт іскрить - натисни на кабіну кілька разів, щоб полагодити його. Після ремонту знову обери поверх.' },
-  { iconKey: 'tutShop',   text: 'Кнопка під шахтою за чайові ставить кращий ліфт, і гра не зупиняється. Апгрейди будинку - за кнопкою з грошима.' }
+  { iconKey: 'tutShop',   text: 'Кнопка під шахтою за чайові ставить кращий ліфт, і гра не зупиняється. Апгрейди будинку - за кнопкою з грошима.',
+    hardcore: { iconKey: 'heartFull', text: 'Хто не дочекався, на поверсі чи в кабіні, забирає серце. Утратиш усі три, і зміну закінчено.' } }
 ];

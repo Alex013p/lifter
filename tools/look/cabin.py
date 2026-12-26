@@ -32,7 +32,7 @@ if __name__=='__main__':
     for a in sys.argv[1].split(','):
         for k in (sys.argv[2].split(',') if len(sys.argv)>2 else ACTS):
             body,moves,face,brow,phone=ACTS[k]
-            if k=='joy2' and not A[a].get('item') and not A[a].get('dog'): moves={**moves,**mirror(LARM['up'])}
+            if k=='joy2' and not A[a].get('item') and not A[a].get('dog') and not {'bucket','mushrooms','baby','plant','double_bass'}&set(A[a].get('props',())): moves={**moves,**mirror(LARM['up'])}
             reset(); r=build(a,body,face,brow,phone,moves); r.rotation_euler[2]=math.radians(20)
             bpy.context.view_layer.update()
             eyes=[o for o in bpy.data.objects if o.name.startswith('eye')]; c=sum((o.matrix_world@Vector(q) for o in eyes for q in o.bound_box),Vector())/(8*len(eyes))

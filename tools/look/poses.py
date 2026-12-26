@@ -69,6 +69,16 @@ def fist_mid(c,s): return {**reach(s,('spine01',c.shx+.6,c.head-.45,2.1),(1,-.9,
 def shrug(c,s): return {**reach(s,('spine01',c.shx+1.15,c.shy-.85,1.75),(.35,-1,-.5),(.45,.1,.9),(0,1,.15)),**fingers(s,'open')}
 def face_palm(c,s): return {**reach(s,('head',.85,c.eye-1.0,2.15),(.8,-1,.3),(-.35,1,-.25),(-.1,-.15,-1)),**fingers(s,'flat')}
 def on_heart(c,s): y=c.shy-1.05; return {**reach(s,('spine01',.75,y,c.front(y,.5)+.30),(1,-.6,.1),(-1,.35,.1),(0,0,-1)),**fingers(s,'flat')}
+def hold(c,s): y=c.shy-1.75; return {**reach(s,('spine01',c.shx-.45,y,max(c.front(y),c.front(y,1.))+1.25),(.8,-1,-.4),(-.35,.25,1),(-1,0,-.2)),**fingers(s,'grip')}
+def shade_eyes(c,s): return {**reach(s,('head',c.hw+.55,c.eye+.42,1.35),(1,-.5,.2),(-1,.1,.35),(0,-1,.1)),**fingers(s,'flat')}
+def on_knee(c,s): h=c.h['lowerleg01.L']; return {**reach(s,('lowerleg01.'+s,h[0]+.30,h[1]+1.15,1.05),(1,.3,-.5),(-.35,-.8,.5),(-.3,-.5,-.8)),**fingers(s)}
+def hush(c,s): return {**reach(s,('head',.62,c.eye-2.15,2.05),(.8,-1,.2),(-.28,1,-.12),(-1,-.2,-.4)),**fingers(s,'point')}
+def hug_low(c,s): y=c.waist+(.55 if s=='L' else .25); return {**reach(s,('spine05',.35,y,c.front(y)+1.45),(1,-.2,-.2),(-1,.1,.1),(0,.1,-1)),**fingers(s,'flat')}
+def hug_pot(c,s): y=c.waist+.75; return {**reach(s,('spine05',1.10,y,c.front(y)+1.55),(1,-.3,-.3),(-.75,0,.65),(-.7,0,-.7)),**fingers(s,'flat')}
+def this_big(c,s): return {**reach(s,('spine01',c.shx+1.35,c.shy-1.25,1.9),(.5,-1,-.5),(-.05,.25,1),(-1,0,0)),**fingers(s,'open')}
+def posy(c,s): y=c.waist+.75; return {**reach(s,('spine05',.35 if s=='R' else .15,y+(0 if s=='R' else -.12),c.front(y)+(.85 if s=='R' else 1.0)),(1,-.35,-.2),(-.9,.1,.4),(-.2,.1,-1)),**fingers(s,'grip')}
+def raise_tool(c,s): return {**reach(s,('spine01',c.shx+.9,c.shy+.35,1.7),(.7,-1,-.1),(-.3,.8,.5),(-1,0,.2)),**fingers(s,'grip')}
+def hug_side(c,s): return {**reach(s,('spine01',c.shx+2.2,c.shy-.55,.75),(.4,-1,.3),(-.9,.45,-.1),(-.1,0,-1)),**fingers(s,'flat')}
 def crossed(c):
     y=c.waist+1.0; f=max(c.front(q,x) for q in(y,y+.5) for x in(0,.6)); up=lambda s,d,o: reach(s,('spine03',-.75,y+d,f+o),(1,-.55,.15),(-1,.25,-.35),(0,-.1,-1))
     return {**up('L',.45,.62),**up('R',.05,.38),**fingers('L','flat'),**fingers('R','flat')}
@@ -121,6 +131,42 @@ WHO={
  'plumber':dict(pose=lambda c:{**WIDE,**bent(-2,-6,3),**shoulder_tool(c,'R'),**on_hip(c,'L'),'head':[(X,-2),(Z,7),(Y,6)]},lay='shoulder',
    mad=lambda c,up:{**WIDE,**bent(0,5),**hang(c,'R'),**(fist_up if up else fist_mid)(c,'L')},
    calm=({U+'eye-right-closure':1,U+'eyebrows-right-down':.5,U+'eyebrows-left-up':.9,U+'mouth-corner-puller':1.0,U+'mouth-part-later':.4},-.1),tilt=[(X,-2),(Z,8)],gait=dict(step=.85,lean=-4,arm=.7,width=8,sway=6)),
+ 'schoolgirl':dict(pose=lambda c:{**legs([(Z,2),(Y,-16)],[(Z,-2),(Y,16)]),**bent(0,13,-8),**strap(c,'L'),**strap(c,'R'),'head':[(X,-8),(Z,7),(Y,-5)]},
+   mad=lambda c,up:{**SHUT,**bent(0,9),**strap(c,'R'),**(shrug if up else on_hip)(c,'L')},
+   calm=({**SMILE,**both('eye-*-opened-up',.5),**both('eyebrows-*-up',.6)},-.2),tilt=[(X,-4),(Z,7)],gait=dict(step=.8,lean=12,arm=0,width=2,straps=1)),
+ 'runner':dict(pose=lambda c:{'root':[(X,4)],**legs([(Z,6),(X,-34)],[(Z,-6),(X,-34)],40,40,0,0),'spine05':[(X,22)],'spine03':[(X,18)],'spine01':[(X,12)],'neck01':[(X,-18)],'head':[(X,-20),(Z,4)],**on_knee(c,'L'),**on_knee(c,'R')},
+   mad=lambda c,up:{**WIDE,**bent(0,4),**on_hip(c,'R'),**(shrug if up else on_hip)(c,'L')},
+   calm=({U+'mouth-open':.7,U+'mouth-corner-puller':.8,U+'mouth-part-later':.5,**both('eye-*-slit',.5),**both('eyebrows-*-inner-up',.4)},-.2),tilt=[(X,-7),(Z,5)],gait=dict(step=1.25,lean=9,arm=1.3,width=0)),
+ 'gardener':dict(pose=lambda c:{**legs([(Z,2),(X,-10)],[(Z,-1),(X,-6)],18,12),**bent(-5,17,0),**hang(c,'R'),**on_hip(c,'L'),'head':[(X,-6),(Z,-6),(Y,-8)]},
+   mad=lambda c,up:{**WIDE,**bent(0,14,-4),**hang(c,'R'),**(fist_up if up else fist_mid)(c,'L')},
+   calm=({**GRIN,U+'mouth-part-later':.5,**both('eye-*-slit',.8)},0),tilt=[(X,-2),(Z,-6)],gait=dict(step=.65,lean=15,arm=.6,width=5)),
+ 'doctor':dict(pose=lambda c:{**legs([(Z,-8)],[(Z,7)]),**bent(4,-2,0),**hold(c,'R'),**pocket(c,'L'),'head':[(X,-7),(Z,-13)]},
+   mad=lambda c,up:{**EASY,**bent(0,3),**hold(c,'R'),**(face_palm if up else on_hip)(c,'L')},
+   calm=({**both('eye-*-closure',1),U+'mouth-corner-puller':.55,**both('eyebrows-*-up',.7)},0),tilt=[(X,-3),(Z,-11)],gait=dict(step=.75,lean=4,arm=.5,width=0,hold=1)),
+ 'coder':dict(pose=lambda c:{**legs([(Z,-2),(Y,8)],[(Z,1),(Y,-10)]),**bent(0,6,-2),**hold(c,'R'),**shade_eyes(c,'L'),'head':[(X,-4),(Y,10)]},
+   mad=lambda c,up:{**WIDE,**bent(0,8),**hold(c,'R'),**(shrug if up else hang)(c,'L')},
+   calm=({**both('eye-*-slit',1.1),U+'mouth-corner-puller':.7,U+'mouth-upward-retraction':.4,U+'mouth-part-later':.3},.2),tilt=[(X,2),(Z,5)],gait=dict(step=.6,lean=8,arm=.4,width=6,sway=4,hold=1)),
+ 'dad':dict(pose=lambda c:{**EASY,**bent(3,-6,4),**hug_low(c,'R'),**hush(c,'L'),'head':[(X,9),(Z,-5)]},
+   mad=lambda c,up:{**EASY,**bent(0,-2),**hug_low(c,'R'),**(shrug(c,'L') if up else hush(c,'L'))},
+   calm=({U+'mouth-pursing':.7,U+'mouth-corner-puller':.35,**both('eyebrows-*-up',.9)},-.2),tilt=[(X,5),(Z,-5)],gait=dict(step=.65,lean=-4,arm=.4,width=2,hug=1)),
+ 'ficus':dict(pose=lambda c:{**WIDE,**bent(0,-9,4),**hug_pot(c,'L'),**hug_pot(c,'R'),'head':[(X,2),(Z,9),(Y,-14)]},
+   mad=lambda c,up:{**WIDE,**bent(0,-6),**hug_pot(c,'R'),**(shrug if up else hug_pot)(c,'L')},
+   calm=({U+'mouth-corner-puller':.9,U+'mouth-part-later':.4,**both('eye-*-opened-up',.5),**both('eyebrows-*-up',.8)},-.2),tilt=[(X,-3),(Z,8)],gait=dict(step=.6,lean=-7,arm=0,width=6,pot=1)),
+ 'mushroomer':dict(pose=lambda c:{**legs([(Z,-6),(X,-12)],[(Z,3),(X,-6)],22,16),**bent(3,17,-4),**hang(c,'R'),**hush(c,'L'),'head':[(X,-3),(Y,-34),(Z,4)]},
+   mad=lambda c,up:{**WIDE,**bent(0,10,-4),**hang(c,'R'),**(finger_up if up else on_hip)(c,'L')},
+   calm=({U+'mouth-corner-puller':.8,U+'mouth-compression':.4,**both('eye-*-slit',.7),U+'eyebrows-left-up':1,U+'eyebrows-right-down':.4},.2),tilt=[(X,2),(Y,-16),(Z,4)],gait=dict(step=.8,lean=16,arm=.5,width=0)),
+ 'bassist':dict(pose=lambda c:{**legs([(Z,-6)],[(Z,-2),(X,-8)],0,14),**bent(-6,0,0),**hug_side(c,'L'),**on_heart(c,'R'),'head':[(X,-8),(Z,-14)]},
+   mad=lambda c,up:{**EASY,**bent(0,2),**hug_side(c,'L'),**(fist_up if up else on_hip)(c,'R')},
+   calm=({**both('eye-*-closure',.9),U+'mouth-corner-puller':.8,**both('eyebrows-*-inner-up',.5),**both('eyebrows-*-up',.5)},-.2),tilt=[(X,-5),(Z,-11)],gait=dict(step=.9,lean=3,arm=.4,width=0,hugside=1)),
+ 'fisher':dict(pose=lambda c:{**WIDE,**bent(0,-8,4),**this_big(c,'L'),**this_big(c,'R'),'head':[(X,-3),(Z,5)]},
+   mad=lambda c,up:{**WIDE,**bent(0,2),**crossed(c)},
+   calm=({**GRIN,U+'mouth-open':.45,**both('eyebrows-*-up',1),**both('eye-*-opened-up',.7),**both('eye-*-slit',-.25)},-.3),tilt=[(X,-4),(Z,5)],gait=dict(step=.8,lean=-5,arm=.8,width=9,sway=6)),
+ 'bride':dict(pose=lambda c:{**EASY,**bent(-3,-4,0),**posy(c,'R'),**shade_eyes(c,'L'),'head':[(X,-8),(Y,-22),(Z,4)]},
+   mad=lambda c,up:{**EASY,**bent(0,3),**posy(c,'R'),**(shrug if up else on_hip)(c,'L')},
+   calm=({**SMILE,**both('eyebrows-*-up',.9),**both('eye-*-opened-up',.3)},-.1),tilt=[(X,-4),(Y,-12),(Z,5)],gait=dict(step=.7,lean=-2,arm=.6,width=0,posy=1)),
+ 'cook':dict(pose=lambda c:{**WIDE,**bent(4,-8,4),**raise_tool(c,'R'),**on_hip(c,'L'),'head':[(X,-4),(Z,-6)]},
+   mad=lambda c,up:{**WIDE,**bent(0,4),**raise_tool(c,'R'),**(fist_up if up else on_hip)(c,'L')},
+   calm=({**GRIN,U+'mouth-open':.5,U+'mouth-corner-puller':1.4,**both('eyebrows-*-up',.8)},-.1),tilt=[(X,-4),(Z,-5)],gait=dict(step=.75,lean=-5,arm=.7,width=11,sway=8)),
  'robe':dict(pose=lambda c:{**legs([(Z,-13),(X,-4),(Y,-16)],[(Z,11),(Y,14)],12,4),**bent(-3,11,2),**scratch(c,'L'),**hang(c,'R'),'head':[(X,5),(Z,-9),(Y,-12)]},
    mad=lambda c,up:{**SHUT,**bent(0,8),**hang(c,'R'),**(shrug if up else hang)(c,'L')},
    calm=({U+'mouth-corner-puller':.7,U+'mouth-retraction':.5,U+'mouth-part-later':.6,**both('eyebrows-*-inner-up',.75),U+'eyebrows-left-up':.5},-.5),tilt=[(X,4),(Z,-8)],gait=dict(step=.6,lean=9,arm=.5,width=3)),
@@ -134,7 +180,12 @@ def walk(c,who,i,item):
     P={**legs([(Z,-w),(X,l)],[(Z,w),(X,r)],kl,kr),'spine05':[(Z,sw*.6)],'spine03':[(X,g['lean']*.5),(Y,5*s),(Z,-sw)],'spine01':[(X,g['lean']*.5)],'head':[(X,-2-g['lean']*.55)],**fingers('L'),**fingers('R')}
     if g.get('pocket'): return {**P,**pocket(c,'L'),**pocket(c,'R')}
     if g.get('straps'): return {**P,**strap(c,'L'),**strap(c,'R')}
+    if g.get('pot'): return {**P,**hug_pot(c,'L'),**hug_pot(c,'R')}
     P.update({'upperarm01.L':[(Z,-39),(X,ar)],'lowerarm01.L':[(X,-4-10*g['arm'])],'upperarm01.R':[(Z,40),(X,-6)] if item else [(Z,39),(X,-ar)],'lowerarm01.R':[(X,16)] if item else [(X,-4-10*g['arm'])]})
+    if g.get('hug'): P.update(hug_low(c,'R'))
+    if g.get('posy'): P.update(posy(c,'R'))
+    if g.get('hugside'): P.update(hug_side(c,'L'))
+    if g.get('hold'): P.update(hold(c,'R'))
     return P
 
 # kind: sig - власна поза, idle - руки вниз (портрет), mad0 і mad1 - злий, watch - дивиться на годинник, walk0..5 - хода

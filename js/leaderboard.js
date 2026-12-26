@@ -12,6 +12,17 @@ const LB_SHOW_LIMIT = 30;     // скільки рядків показуємо
 const LB_SEND_LIMIT = 5;      // скільки ненадісланих результатів відправляємо за раз
 const LB_TIMEOUT_MS = 8000;
 
+// Правила бази знають лише спринт і кар'єру, тому хардкор лежить у гілці спринту, а впізнає його гра за літерою H:
+// з неї починаються і id запису, і код зміни. Далі в id стоїть рахунок, тому найкращі записи - останні за абеткою.
+// У полі score в них нуль, щоб хардкор не витісняв спринт із його найкращих записів (docs/firebase.md)
+const HARDCORE_MARK = 'H';
+const ID_CHARS = '0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz';
+function makeHardcoreId(score) {
+  const tail = Array.from({ length: 13 }, () => ID_CHARS[Math.floor(Math.random() * ID_CHARS.length)]).join('');
+  return `${HARDCORE_MARK}${String(Math.min(999999, score)).padStart(6, '0')}${tail}`;
+}
+function readHardcoreScore(id) { return Number(id.slice(1, 7)); }
+
 function fetchWithTimeout(url, options = {}) {
   const ctrl = typeof AbortController === 'function' ? new AbortController() : null;
   const timer = setTimeout(() => { if (ctrl) ctrl.abort(); }, LB_TIMEOUT_MS);
@@ -52,7 +63,7 @@ const LeaderboardService = {
     const rec = {
       nickname: raw.nickname.trim().slice(0, 16),
       mode,
-      seed: typeof raw.seed === 'string' ? raw.seed.slice(0, 6) : '',
+      seed: typeof raw.seed === 'string' ? raw.seed.slice(mode === 'hardcore' ? 1 : 0, 6) : '', // у хардкорі перша літера - позначка режиму
       score,
       delivered,
       cleanTrips: num(raw.cleanTrips) || 0,
@@ -63,17 +74,21 @@ const LeaderboardService = {
   },
   // Повертає список записів або null, якщо хмара не відповіла.
   async fetchCloud(mode, seedFilter) {
+    const isHardcore = mode === 'hardcore', text = s => encodeURIComponent(JSON.stringify(s));
     try {
       const q = seedFilter
-        ? `orderBy=${encodeURIComponent('"seed"')}&equalTo=${encodeURIComponent(JSON.stringify(seedFilter))}&limitToLast=${LB_SEED_LIMIT}`
-        : `orderBy=${encodeURIComponent('"score"')}&limitToLast=${LB_FETCH_LIMIT}`;
-      const res = await fetchWithTimeout(`${this.baseUrl()}/scores/${mode}.json?${q}`);
+        ? `orderBy=${text('seed')}&equalTo=${text(isHardcore ? HARDCORE_MARK + seedFilter : seedFilter)}&limitToLast=${LB_SEED_LIMIT}`
+        : isHardcore
+          ? `orderBy=${text('$key')}&startAt=${text(HARDCORE_MARK)}&endAt=${text(`${HARDCORE_MARK}~`)}&limitToLast=${LB_FETCH_LIMIT}`
+          : `orderBy=${text('score')}&limitToLast=${LB_FETCH_LIMIT}`;
+      const res = await fetchWithTimeout(`${this.baseUrl()}/scores/${isHardcore ? 'shift' : mode}.json?${q}`);
       if (!res.ok) return null;
       const data = await res.json();
       if (!data) return [];
       if (typeof data !== 'object') return null;
       // Записи ліги (id з літери L) - копії результатів зміни дня, у спільній таблиці вони зайві
-      return Object.entries(data).filter(([id]) => id[0] !== 'L').map(([, r]) => this.cleanCloudRecord(r, mode)).filter(Boolean);
+      return Object.entries(data).filter(([id]) => id[0] !== 'L' && (id[0] === HARDCORE_MARK) === isHardcore)
+        .map(([id, r]) => this.cleanCloudRecord(isHardcore ? { ...r, score: readHardcoreScore(id) } : r, mode)).filter(Boolean);
     } catch {
       return null;
     }
@@ -136,13 +151,14 @@ const LeaderboardService = {
     // Найкращі першими: за найкращим таблиця впізнає гравця, який змінив готовий нікнейм
     for (const rec of this.getLocal().filter(r => r.pending).sort((a, b) => b.score - a.score).slice(0, LB_SEND_LIMIT)) {
       const { nickname, mode, seed, score, bestLift, delivered, cleanTrips, day } = rec;
+      const isHardcore = mode === 'hardcore', branch = isHardcore ? 'shift' : mode;
       let status;
       try {
-        const res = await fetchWithTimeout(`${this.baseUrl()}/scores/${mode}.json`, {
-          method: 'POST',
+        const res = await fetchWithTimeout(`${this.baseUrl()}/scores/${branch}${isHardcore ? `/${makeHardcoreId(score)}` : ''}.json`, {
+          method: isHardcore ? 'PUT' : 'POST',
           headers: { 'Content-Type': 'application/json' },
           // Час ставить сервер Firebase: годиннику телефона правила не довіряють.
-          body: JSON.stringify({ nickname, mode, seed, score, bestLift, delivered, cleanTrips, day, ts: { '.sv': 'timestamp' } })
+          body: JSON.stringify({ nickname, mode: branch, seed: isHardcore ? HARDCORE_MARK + seed : seed, score: isHardcore ? 0 : score, bestLift, delivered, cleanTrips, day, ts: { '.sv': 'timestamp' } })
         });
         status = res.status;
       } catch { return; } // немає зв'язку: спробуємо наступного разу
@@ -232,7 +248,7 @@ async function renderLeaderboardModal() {
         <span class="lb-place">${i + 1}</span>
         <div class="min-w-0 flex-1">
           <div class="lb-nick truncate">${escapeHtml(r.nickname)}${isMe ? ' (ти)' : ''}</div>
-          <div class="lb-info">${escapeHtml(getCurrentLiftName(r.bestLift))}, пасажирів: ${r.delivered}${dayPart}</div>
+          <div class="lb-info">${r.mode === 'hardcore' ? 'Пасажирів' : `${escapeHtml(getCurrentLiftName(r.bestLift))}, пасажирів`}: ${r.delivered}${dayPart}</div>
         </div>
         <span class="lb-score">${r.score}</span>
       </div>
