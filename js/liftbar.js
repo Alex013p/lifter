@@ -64,7 +64,10 @@ let shaftFilledAt = -Infinity, lastFilledShaft = -1;
 function tapEmptyShaft(idx, floor) {
   const at = performance.now(), { brand, cost } = getNextLiftOffer(idx);
   if (at - shaftUnlockedAt < SHAFT_UNLOCK_PAUSE_MS || at - lastRepairTapAt < REPAIR_TAP_GUARD_MS) return;
-  if (state.coins >= cost && floor > state.shafts[idx].y + 1) { showToast('Тисни «+ Ліфт» унизу шахти'); return; }
+  if (state.coins >= cost && floor > state.shafts[idx].y + 1) {
+    if (!coach?.hint) showToast('Тисни «+ Ліфт» унизу шахти'); // з відкритою підказкою напис ліг би просто на це місце
+    return;
+  }
   if (buyNextLift(idx)) { shaftFilledAt = at; lastFilledShaft = idx; return; }
   showToast(`На ${brand.short} бракує ${cost - state.coins} ₴`);
 }
