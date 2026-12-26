@@ -5,14 +5,15 @@
 // Гра складає її сама, нота за нотою, тому може плавно прискорювати, не міняючи висоти.
 // Ноти ставимо трохи наперед за годинником звуку, щоб ритм не залежав від частоти кадрів.
 const MUSIC_LEVEL = 0.85;       // загальна гучність музики
+const MUSIC_TONE = 3400;        // вище за стільки герців музика глухішає
 const MUSIC_AHEAD = 0.15;       // на скільки секунд наперед ставимо ноти
 const FINAL_SECONDS = 10;       // останні секунди спринту: пульс і біг угору
 const FINAL_RATE = 8;           // нот на секунду у фіналі, перша з кожних восьми збігається з ударом пульсу
-const MUSIC_BPM = { shift: [96, 148], hardcore: [108, 164], career: [96, 124] }; // темп на початку й наприкінці зміни або дня
-const HARDCORE_HEAT_TIME = 150; // у хардкорі кінця не видно: музика розганяється стільки секунд і далі не сповільнюється
+const MUSIC_BPM = { shift: [96, 148], hardcore: [120, 172], career: [96, 124] }; // темп на початку й наприкінці зміни або дня
+const HARDCORE_HEAT_TIME = 180; // у хардкорі кінця не видно: музика розганяється стільки секунд і далі не сповільнюється
 
 const MUSIC_NOTES = { C: 0, D: 2, E: 4, F: 5, G: 7, A: 9, B: 11 };
-function noteHz(name) { return 440 * Math.pow(2, (MUSIC_NOTES[name[0]] - 9) / 12 + Number(name[1]) - 4); }
+function noteHz(name) { return 440 * Math.pow(2, (MUSIC_NOTES[name[0]] + (name[1] === '#' ? 1 : 0) - 9) / 12 + Number(name.at(-1)) - 4); }
 const parseNotes = text => text.split(' ').map(n => (n === '.' ? 0 : noteHz(n)));
 
 // Усе в до мажорі без дієзів, щоб музика не сперечалася з дзвінками й шурхотом ліфтів.
@@ -80,6 +81,28 @@ const FINAL_CHORDS = [
 ].map(parseNotes);
 const FINAL_RUN = [0, 1, 2, 3, 2, 1, 2, 3];
 
+// Хардкор: музика, що дошкуляє й наганяє. Цокає годинник, бас біжить на місці, а дві сусідні ноти товчуться одна об одну
+// й ніяк не розійдуться. Кожні вісім тактів - шість бігу, а тоді два такти все завмирає й дряпається вгору. Розв'язки немає.
+// Лад ля мінор: ті самі білі клавіші, що й у решти музики, тому дзвінки ліфтів не фальшивлять.
+// Чужі ноти (соль-дієз, сі-бемоль) - лише там, де музика завмирає. chords - бас і акорд на кожен із 16 тактів
+const NERVE_CHORDS = [
+  'A2 A3 C4 E4', 'A2 A3 C4 E4', 'F2 A3 C4 F4', 'A2 A3 C4 E4', 'D3 A3 D4 F4', 'A2 C4 E4 A4', 'A#2 A#3 D4 F4', 'E2 G#3 B3 E4',
+  'A2 C4 E4 A4', 'C3 C4 E4 G4', 'F2 C4 F4 A4', 'D3 D4 F4 A4', 'F2 C4 F4 A4', 'D3 D4 F4 A4', 'E2 G#3 B3 D4', 'E2 B3 E4 G#4'
+].map(parseNotes);
+// Що звучить, коли все завмирає: два такти вгору, перший раз і другий
+const NERVE_CLIMBS = [
+  'D4 F4 E4 G4 F4 A4 G4 A#4 G#4 B4 A4 C5 B4 D5 C5 D5', 'G#4 B4 D5 B4 D5 F5 D5 F5 E5 F5 E5 F5 E5 F5 E5 G#5'
+].map(parseNotes);
+// Дві ноти, що дошкуляють: з кожною капостю вищі
+const NERVE_NAGS = ['E4 F4', 'B4 C5', 'E4 F4', 'B4 C5', 'E5 F5', 'B4 C5', 'E5 F5', 'B5 C6'].map(parseNotes);
+const NERVE_NAG_RHYTHM = [[1, 2, 0, 1, 2, 0, 1, 0], [1, 2, 0, 1, 2, 0, 1, 2]]; // 1 - нижня нота, 2 - верхня. Другий ритм - з четвертої капості
+const NERVE_TONE = [2400, 4000];  // те саме, що MUSIC_TONE: коли все спокійно і коли всі от-от підуть
+const NERVE_BASS = [[1, 0, 1, 0, 1, 0, 1, 1], [1, 1, 2, 1, 1, 2, 1, 2]];       // 1 - основа, 2 - на октаву вище. Другий - з третьої капості
+// Остання мить: щосекунди, разом з ударом пульсу, акорд вищий. Нагорі починає спочатку, і так до самої скарги
+const LAST_CHORDS = [
+  'A2 A3 C4 E4 A4', 'A2 C4 E4 A4 C5', 'D3 D4 F4 A4 D5', 'E2 E4 G#4 B4 E5', 'F2 F4 A4 C5 F5', 'E2 G#4 B4 D5 F5', 'A2 A4 C5 E5 A5', 'E2 B4 D5 F5 G#5'
+].map(parseNotes);
+
 const clamp01 = v => Math.min(1, Math.max(0, v));
 
 class MusicBox {
@@ -91,17 +114,23 @@ class MusicBox {
     this.step = 0;        // номер восьмої. Кожні SONG_STEPS - наступна мелодія
     this.intro = 0;       // з якої восьмої починається наспів
     this.finalNote = -1;  // остання зіграна нота фіналу
+    this.lastFrom = 0;    // з якої секунди гри рахуємо ноти останньої миті в хардкорі
+    this.wave = 0;        // скільки капостей уже чути в музиці. Міняється лише з початком такту
+    this.nerves = 0;      // від 0 до 1: наскільки все погано просто зараз
+    this.nervesAt = 0;
+    this.toneNerves = 0;  // за яких нервів востаннє міняли ясність звуку
     this.nextAt = 0;      // коли прозвучить наступна нота за годинником звуку
   }
   setup() {
     const { ctx } = sfx, soft = ctx.createBiquadFilter();
     // Без різкого верху: музика стоїть позаду, а не біля самого вуха
     soft.type = 'lowpass';
-    soft.frequency.value = 3400;
+    soft.frequency.value = MUSIC_TONE;
     soft.Q.value = 0.5;
     this.bus = ctx.createGain();
     this.bus.gain.value = 0;
     this.bus.connect(soft);
+    this.soft = soft;
     soft.connect(sfx.bed);
     const echo = ctx.createGain();
     echo.gain.value = 0.14;
@@ -131,32 +160,52 @@ class MusicBox {
       this.day = state.day;
       this.step = ((hashSeedStr(state.seed) + state.day) % MUSIC_SONGS.length) * SONG_STEPS;
       this.intro = this.step + 32; // перші чотири такти - вступ
+      if (state.mode === 'hardcore') this.step = 0;
+      this.nerves = this.toneNerves = 0;
+      this.soft.frequency.setTargetAtTime(state.mode === 'hardcore' ? NERVE_TONE[0] : MUSIC_TONE, ctx.currentTime, 0.1);
     }
+    if (state.mode === 'hardcore') this.feelNerves(ctx.currentTime);
     this.schedule(ctx.currentTime);
+  }
+  // Хардкор слухає чергу: що більше людей от-от підуть, то ясніша й настирливіша музика. Довіз їх - на мить відпускає
+  feelNerves(now) {
+    let angry = 0;
+    for (const p of getEveryone()) angry += clamp01(1 - p.patience / p.maxPatience / 0.4);
+    const want = clamp01(angry / 3), dt = Math.min(0.1, Math.max(0, now - this.nervesAt));
+    this.nervesAt = now;
+    this.nerves += (want - this.nerves) * (1 - Math.exp(-dt / (want > this.nerves ? 0.4 : 1.5)));
+    if (Math.abs(this.nerves - this.toneNerves) < 0.05) return; // не щокадру: інакше команди для звуку накопичуються
+    this.toneNerves = this.nerves;
+    this.soft.frequency.setTargetAtTime(NERVE_TONE[0] + (NERVE_TONE[1] - NERVE_TONE[0]) * this.nerves, now, 0.15);
   }
   schedule(now) {
     if (this.nextAt < now) this.nextAt = now + 0.02; // телефон пригальмував: пропущене не наздоганяємо
     const total = state.mode === 'career' ? CAREER_DAY_DURATION : SHIFT_DURATION, isHardcore = state.mode === 'hardcore';
-    const [slow, fast] = MUSIC_BPM[state.mode];
+    const [slow, fast] = MUSIC_BPM[state.mode], isLast = isLastChance();
+    if (isLast && this.finalNote < 0) this.lastFrom = Math.floor(state.timeElapsed);
+    // Скільки секунд уже триває фінал. До нього - від'ємне число, у кар'єрі й хардкорі до останньої миті його немає
+    const since = isLast ? state.timeElapsed - this.lastFrom : state.mode === 'career' ? -Infinity : FINAL_SECONDS - state.timeLeft;
     while (this.nextAt < now + MUSIC_AHEAD) {
-      const left = state.timeLeft - (this.nextAt - now); // скільки часу зміни лишиться, коли нота прозвучить
-      const heat = clamp01(isHardcore ? state.timeElapsed / HARDCORE_HEAT_TIME : 1 - left / total);
+      const ahead = this.nextAt - now; // за скільки секунд прозвучить наступна нота
+      const heat = clamp01(isHardcore ? state.timeElapsed / HARDCORE_HEAT_TIME : 1 - (state.timeLeft - ahead) / total);
       const eighth = 30 / (slow + (fast - slow) * Math.pow(heat, 1.3));
-      if (state.mode !== 'career' && left <= FINAL_SECONDS + eighth * 0.7) {
-        const k = Math.max(this.finalNote + 1, Math.round((FINAL_SECONDS - left) * FINAL_RATE));
-        if (k >= FINAL_SECONDS * FINAL_RATE) return;
+      if (since + ahead >= -eighth * 0.7) {
+        const k = Math.max(this.finalNote + 1, Math.round((since + ahead) * FINAL_RATE));
+        if (!isLast && k >= FINAL_SECONDS * FINAL_RATE) return;
         // Тримаємося ігрового часу, щоб мелодія не розійшлася з пульсом
-        const exact = now + state.timeLeft - FINAL_SECONDS + k / FINAL_RATE;
+        const exact = now - since + k / FINAL_RATE;
         // На слабкому телефоні час гри йде повільніше: чекаємо, а не граємо ту саму ноту двічі
         const late = exact - this.nextAt > 0.5 / FINAL_RATE;
         this.nextAt = k === 0 || late ? Math.max(now, exact) : this.nextAt + (exact - this.nextAt) * 0.3;
         if (this.nextAt >= now + MUSIC_AHEAD) return;
         this.finalNote = k;
-        this.playFinal(k, this.nextAt);
+        if (isLast) this.playLast(k, this.nextAt);
+        else this.playFinal(k, this.nextAt);
         this.nextAt += 1 / FINAL_RATE;
       } else {
         this.finalNote = -1;
-        this.playStep(this.step++, this.nextAt, eighth, heat);
+        if (isHardcore) this.playNerves(this.step++, this.nextAt, eighth, heat);
+        else this.playStep(this.step++, this.nextAt, eighth, heat);
         this.nextAt += eighth;
       }
     }
@@ -188,6 +237,42 @@ class MusicBox {
     if (pos % 2 === 0) this.note(at, root * (pos % 4 ? 2 : 1), 0.2, 0.075 * power, 'bass');
     if (pos === 0) this.note(at, chord[3] * 2, 0.8, 0.03 * power, 'bell', 0.2);
     if (pos % 4 === 2) this.brush(at, 0.05 * power, 0.06);
+  }
+  // Хардкор. Кожна капость додає щось своє: барабан, акорди врозтіч, швидший бас, другий голос, дріб щіточок
+  playNerves(step, at, eighth, heat) {
+    const beat = step % 8, bar = (step >> 3) % NERVE_CHORDS.length, breath = bar % 8 - 6, half = at + eighth / 2;
+    if (!beat) this.wave = Math.min(NERVE_NAGS.length - 1, getWaveAt(state.timeElapsed));
+    const { wave, nerves } = this, power = 0.85 + 0.3 * heat, [root, ...chord] = NERVE_CHORDS[bar], side = beat % 2 ? 0.25 : -0.25;
+    // Годинник: коли хтось от-от піде, цокає вдвічі частіше
+    if (beat % 2 === 0 || nerves > 0.5) this.note(at, beat % 4 ? 659.3 : 880, 0.035, (beat % 2 ? 0.034 : 0.058) * (1 + 0.3 * nerves) * power, 'wood', beat % 4 ? 0.35 : -0.35);
+    if (breath >= 0) { // усе завмирає й дряпається вгору
+      const n = breath * 8 + beat, hz = NERVE_CLIMBS[bar >> 3][n], vol = (0.045 + 0.0024 * n) * power;
+      this.note(at, hz, 0.17, vol, 'pluck', side);
+      if (wave > 2) this.note(half, hz, 0.1, vol * 0.6, 'pluck', -side);
+      if (!beat) this.note(at, root, eighth * 7, 0.08 * power, 'bass');
+      if (breath) this.brush(at, (0.016 + 0.006 * beat) * power, 0.05);
+      if (wave && breath) this.brush(half, (0.012 + 0.006 * beat) * power, 0.05);
+      return;
+    }
+    const isLanding = step % 64 === 0, step16 = step % 16;
+    const low = NERVE_BASS[wave > 1 ? 1 : 0][beat];
+    if (low) this.note(at, root * low, eighth * 0.75, (beat % 4 ? 0.06 : 0.078) * power, 'bass');
+    const nag = NERVE_NAG_RHYTHM[wave > 2 ? 1 : 0][beat], pair = NERVE_NAGS[wave], nagVol = (0.062 + 0.018 * nerves) * power;
+    if (nag) this.note(at, pair[nag - 1], 0.13, nagVol, 'pluck', 0.2);
+    if (nag && wave > 3) this.note(half, pair[2 - nag] / 2, 0.09, nagVol * 0.7, 'pluck', -0.3); // другий голос устигає між нотами першого
+    if (beat % 4 === 0 || (wave > 2 && beat % 2 === 0)) this.knock(at, (beat % 4 ? 0.07 : 0.1) * power, 240, 70);
+    if (wave && beat % 4 === 2) this.brush(at, 0.055 * power, 0.07);
+    if (wave > 4) this.brush(half, 0.022 * power, 0.03);
+    if (isLanding || (wave && [3, 6, 11, 14].includes(step16))) chord.forEach(hz => this.note(at, hz, isLanding ? 0.3 : 0.09, 0.036 * power, 'warm', -0.2));
+  }
+  // Остання мить хардкору: вісім нот на секунду, кожна восьма - разом з ударом пульсу
+  playLast(k, at) {
+    const pos = k % FINAL_RATE, [root, ...chord] = LAST_CHORDS[Math.floor(k / FINAL_RATE) % LAST_CHORDS.length], power = 1 + 0.25 * this.nerves;
+    this.note(at, chord[FINAL_RUN[pos]], 0.15, 0.055 * power, 'pluck', pos % 2 ? 0.25 : -0.25);
+    if (pos % 2 === 0) this.note(at, pos % 4 ? 659.3 : 880, 0.035, 0.036 * power, 'wood', pos % 4 ? 0.35 : -0.35);
+    if (pos && pos % 2 === 0) this.note(at, root * (pos === 4 ? 1 : 2), 0.14, 0.065 * power, 'bass'); // на саму секунду б'є пульс
+    if (pos % 4 === 2) this.brush(at, 0.05 * power, 0.06);
+    if (pos % 2) this.brush(at, 0.022 * power, 0.03);
   }
   note(at, hz, dur, vol, wave, pan = 0) {
     const { ctx } = sfx, osc = ctx.createOscillator(), attack = wave === 'flute' ? 0.03 : 0.006, g = sfx.shape(at, dur, vol, attack);

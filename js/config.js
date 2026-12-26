@@ -1,7 +1,7 @@
 // =========================================================================
 // 0. CLOUD LEADERBOARD CONFIG (Optional Firebase Realtime DB REST URL)
 // =========================================================================
-const GAME_VERSION = '7.39.0';
+const GAME_VERSION = '7.42.0';
 // Відбиток усіх картинок з img/look. Поки вони ті самі, телефон не качає їх заново з кожною версією. Рахує bump.mjs
 const LOOK_VERSION = '8af99955';
 const PUBLIC_URL = 'https://alex013p.github.io/lifter/';

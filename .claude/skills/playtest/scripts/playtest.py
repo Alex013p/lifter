@@ -345,8 +345,9 @@ def main():
           sfx.muted = true; if (plays()) bad.push('грає без звуку'); sfx.muted = false;
           music.off = true; if (plays()) bad.push('грає вимкнена'); music.off = false;
           if (!plays()) bad.push('мовчить після паузи');
-          let notes, step = music.playStep, final = music.playFinal;
+          let notes, step = music.playStep, final = music.playFinal, nervy = music.playNerves, last = music.playLast, alien = 0;
           music.playStep = (n, at) => notes.push(at); music.playFinal = (k, at) => notes.push([k, at]);
+          music.playNerves = (n, at) => { notes.push(at); if (state.mode !== 'hardcore') alien++; }; music.playLast = (k, at) => notes.push([k, at]);
           const run = (fps, mode = 'shift', total = SHIFT_DURATION) => {
             notes = []; music.nextAt = 0; state.mode = mode;
             for (let now = 0; now < total; now += 1 / fps) { state.timeElapsed = now; state.timeLeft = mode === 'hardcore' ? Infinity : total - now; music.schedule(now); }
@@ -366,11 +367,44 @@ def main():
           if (run(60, 'career', CAREER_DAY_DURATION).some(Array.isArray)) bad.push("фінал у кар'єрі");
           const usual = run(60).filter(Number.isFinite).length, hard = run(60, 'hardcore', 300), quick = hard.filter(at => at < 170).length, pause = i => hard[i + 1] - hard[i];
           if (hard.some(Array.isArray) || quick <= usual || hard.some((_, i) => i > 1 && i < hard.length - 1 && pause(i) > pause(i - 1) + 0.001)) bad.push(`хардкор: ${quick} нот проти ${usual} у спринті`);
-          music.playStep = step; music.playFinal = final;
+          // Остання мить хардкору: рівно вісім нот на секунду, кожна восьма разом з пульсом, хоч скільки вона триває
+          const brands = state.shafts.map(s => s.brandId), own = music.playStep; state.shafts.forEach(s => { s.brandId = 'sovlift'; });
+          music.playStep = () => { alien++; };
+          for (const fps of [30, 60, 120]) {
+            music.finalNote = -1; const all = run(fps, 'hardcore', 40);
+            if (all.length < 315 || all.some((e, i) => !Array.isArray(e) || e[0] !== i || Math.abs(e[1] - i / 8) > 0.03)) bad.push(`${fps}: остання мить не збігається з пульсом, ${all.length} нот`);
+          }
+          music.playStep = own; state.shafts.forEach((s, i) => { s.brandId = brands[i]; });
+          run(60); run(60, 'career', CAREER_DAY_DURATION);
+          if (alien) bad.push('музика хардкору й інших режимів переплутані');
+          music.playStep = step; music.playFinal = final; music.playNerves = nervy; music.playLast = last;
           returnToMenu(); if (plays()) bad.push('грає в меню');
           return bad;
         }""")
         t.check('Музика грає лише під час зміни й прискорюється до фіналу', not bad and not page.errors, ', '.join(bad + page.errors))
+        page.context.close()
+
+        # --- Музика хардкору: густішає з кожною капостю, нервує разом із чергою, чужі ноти лише там, де все завмирає
+        page = new_page(); open_game(page); start(page, 'Hardcore')
+        page.wait_for_function("sfx.ctx && sfx.ctx.state === 'running'")
+        bad = page.evaluate("""() => {
+          const bad = [], white = hz => [0, 2, 4, 5, 7, 9, 11].includes(((Math.round(12 * Math.log2(hz / 440)) + 9) % 12 + 12) % 12);
+          music.update();
+          if (NERVE_CHORDS.length !== 16 || NERVE_CLIMBS.some(c => c.length !== 16) || NERVE_NAGS.length !== MISCHIEFS.length || LAST_CHORDS.some(c => c.length !== 5)) bad.push('мелодія неповна');
+          let heard = []; const note = music.note, brush = music.brush, knock = music.knock;
+          music.note = (at, hz, dur, vol) => heard.push([hz, vol]); music.brush = music.knock = (at, vol) => heard.push([0, vol]);
+          const amount = [0, 1, 2, 3, 4, 5].map(w => { heard = []; state.timeElapsed = w * HARDCORE.wave; for (let i = 0; i < 48; i++) music.playNerves(i, 1, 0.2, 0.5); return heard.length; });
+          if (amount.some((n, i) => i && n <= amount[i - 1])) bad.push(`не густішає: ${amount}`);
+          for (let i = 0; i < 128; i++) { heard = []; music.playNerves(i, 1, 0.2, 0.5); if (heard.some(([hz, vol]) => !Number.isFinite(hz + vol) || vol <= 0 || vol > 0.2 || hz > 1500)) bad.push(`крок ${i}: негодяща нота`); if (i % 64 < 48 && heard.some(([hz]) => hz && !white(hz))) bad.push(`крок ${i}: фальшива нота`); }
+          Object.assign(music, { note, brush, knock });
+          state.timeElapsed = 1; state.waitingByFloor.forEach(q => q.splice(0)); state.shafts.forEach(s => { s.passengers = []; });
+          const feel = sec => { for (let i = 0; i < sec * 60; i++) music.feelNerves(music.nervesAt + 1 / 60); return music.nerves; };
+          const calm = feel(10), who = patience => [1, 2, 3, 4].map(id => ({ id, patience, maxPatience: 30 }));
+          state.waitingByFloor[3] = who(29); const fresh = feel(3); state.waitingByFloor[3] = who(2); const tense = feel(2); state.waitingByFloor[3] = []; const relief = feel(8);
+          if (calm > 0.01 || fresh > 0.01 || tense < 0.9 || relief > 0.05) bad.push(`нерви: ${[calm, fresh, tense, relief]}`);
+          return bad;
+        }""")
+        t.check('Музика хардкору густішає з кожною капостю й нервує разом із чергою', not bad and not page.errors, ', '.join(bad + page.errors))
         page.context.close()
 
         # --- Лад і міра: монети дзенькають раз на жменю, наспів не фальшивить з акордом, кожна подія й радість мають свій звук
