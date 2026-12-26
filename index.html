@@ -30,9 +30,9 @@
   </style>
   <link rel="preload" href="fonts/golos-cyrillic.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="preload" href="fonts/golos-latin.woff2" as="font" type="font/woff2" crossorigin>
-  <link rel="stylesheet" href="css/style.css?v=7.52.0">
-  <link rel="stylesheet" href="css/tailwind.css?v=7.52.0">
-  <link rel="stylesheet" href="css/panel.css?v=7.52.0">
+  <link rel="stylesheet" href="css/style.css?v=7.53.0">
+  <link rel="stylesheet" href="css/tailwind.css?v=7.53.0">
+  <link rel="stylesheet" href="css/panel.css?v=7.53.0">
 </head>
 <body class="in-menu is-loading flex flex-col h-[100dvh] w-screen overflow-hidden select-none">
 
@@ -316,10 +316,11 @@
         <button id="lbTabHardcore" class="key key-tab">Хардкор</button>
         <button id="lbTabCareer" class="key key-tab">Кар'єра</button>
       </div>
-      <div class="grid grid-cols-2 gap-2 mb-2 shrink-0">
-        <button id="lbScopeGlobal" class="key key-tab">Зал слави</button>
-        <button id="lbScopeSeed" class="key key-tab">Ця зміна</button>
+      <div id="lbScopes" class="hidden grid grid-cols-2 gap-2 mb-2 shrink-0">
+        <button id="lbScopeGlobal" class="key key-tab">За весь час</button>
+        <button id="lbScopeSeed" class="key key-tab">Зміна дня</button>
       </div>
+      <p id="lbRule" class="lb-rule"></p>
       <div id="leaderboardList" class="led scroll-area min-h-[210px]"></div>
       <button id="btnInviteFriend" class="key w-full mt-3 shrink-0">Покликати друга</button>
     </div>
@@ -438,37 +439,37 @@
     <button onclick="location.reload()">Спробувати ще раз</button>
   </div>
 
-  <script src="js/config.js?v=7.52.0"></script>
-  <script src="js/timeline.js?v=7.52.0"></script>
-  <script src="js/audio.js?v=7.52.0"></script>
-  <script src="js/music.js?v=7.52.0"></script>
-  <script src="js/leaderboard.js?v=7.52.0"></script>
-  <script src="js/nick.js?v=7.52.0"></script>
-  <script src="js/save.js?v=7.52.0"></script>
-  <script src="js/daily.js?v=7.52.0"></script>
-  <script src="js/league.js?v=7.52.0"></script>
-  <script src="js/album.js?v=7.52.0"></script>
-  <script src="js/career.js?v=7.52.0"></script>
-  <script src="js/stats.js?v=7.52.0"></script>
-  <script src="js/state.js?v=7.52.0"></script>
-  <script src="js/cards.js?v=7.52.0"></script>
-  <script src="js/hardcore.js?v=7.52.0"></script>
-  <script src="js/engine.js?v=7.52.0"></script>
-  <script src="js/newyear.js?v=7.52.0"></script>
-  <script src="js/scene.js?v=7.52.0"></script>
-  <script src="js/actors.js?v=7.52.0"></script>
-  <script src="js/render.js?v=7.52.0"></script>
-  <script src="js/input.js?v=7.52.0"></script>
-  <script src="js/hud.js?v=7.52.0"></script>
-  <script src="js/liftbar.js?v=7.52.0"></script>
-  <script src="js/shop.js?v=7.52.0"></script>
-  <script src="js/tutorial.js?v=7.52.0"></script>
-  <script src="js/protocol.js?v=7.52.0"></script>
-  <script src="js/fired.js?v=7.52.0"></script>
-  <script src="js/flow.js?v=7.52.0"></script>
-  <script src="js/modes.js?v=7.52.0"></script>
-  <script src="js/trailer.js?v=7.52.0"></script>
-  <script src="js/back.js?v=7.52.0"></script>
-  <script src="js/main.js?v=7.52.0"></script>
+  <script src="js/config.js?v=7.53.0"></script>
+  <script src="js/timeline.js?v=7.53.0"></script>
+  <script src="js/audio.js?v=7.53.0"></script>
+  <script src="js/music.js?v=7.53.0"></script>
+  <script src="js/leaderboard.js?v=7.53.0"></script>
+  <script src="js/nick.js?v=7.53.0"></script>
+  <script src="js/save.js?v=7.53.0"></script>
+  <script src="js/daily.js?v=7.53.0"></script>
+  <script src="js/league.js?v=7.53.0"></script>
+  <script src="js/album.js?v=7.53.0"></script>
+  <script src="js/career.js?v=7.53.0"></script>
+  <script src="js/stats.js?v=7.53.0"></script>
+  <script src="js/state.js?v=7.53.0"></script>
+  <script src="js/cards.js?v=7.53.0"></script>
+  <script src="js/hardcore.js?v=7.53.0"></script>
+  <script src="js/engine.js?v=7.53.0"></script>
+  <script src="js/newyear.js?v=7.53.0"></script>
+  <script src="js/scene.js?v=7.53.0"></script>
+  <script src="js/actors.js?v=7.53.0"></script>
+  <script src="js/render.js?v=7.53.0"></script>
+  <script src="js/input.js?v=7.53.0"></script>
+  <script src="js/hud.js?v=7.53.0"></script>
+  <script src="js/liftbar.js?v=7.53.0"></script>
+  <script src="js/shop.js?v=7.53.0"></script>
+  <script src="js/tutorial.js?v=7.53.0"></script>
+  <script src="js/protocol.js?v=7.53.0"></script>
+  <script src="js/fired.js?v=7.53.0"></script>
+  <script src="js/flow.js?v=7.53.0"></script>
+  <script src="js/modes.js?v=7.53.0"></script>
+  <script src="js/trailer.js?v=7.53.0"></script>
+  <script src="js/back.js?v=7.53.0"></script>
+  <script src="js/main.js?v=7.53.0"></script>
 </body>
 </html>
