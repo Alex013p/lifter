@@ -41,7 +41,7 @@ function renderModeInfo() {
   }
   document.getElementById('modeLines').innerHTML = (withKinds ? ['shift', 'hardcore'] : [shownMode]).map(mode =>
     `<ul class="${mode === shownMode ? 'is-on' : ''}">${MODE_INFO[mode].lines.map(line => `<li>${line}</li>`).join('')}</ul>`).join('');
-  document.getElementById('modeLines').classList.toggle('hidden', Boolean(save)); // хто продовжує, той правила вже знає
+  document.getElementById('modeLines').classList.toggle('hidden', Boolean(save && save.day > 1)); // хто пройшов перший день, той правила вже знає
   document.getElementById('modeLed').textContent = getModeLed(save);
   document.getElementById('btnModeGo').textContent = save ? 'Продовжити' : 'Їдемо';
   renderBook();

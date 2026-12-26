@@ -9,7 +9,10 @@ let lessonPassed = false;
 let hintsInMemory = null;
 
 function loadHints() {
-  try { return JSON.parse(lsGet(LS_HINTS, 'null')) || hintsInMemory; } catch { return hintsInMemory; }
+  try {
+    const saved = JSON.parse(lsGet(LS_HINTS, 'null'));
+    return saved && typeof saved === 'object' ? saved : hintsInMemory;
+  } catch { return hintsInMemory; }
 }
 function saveHints() {
   hintsInMemory = coach.hints;
@@ -105,12 +108,15 @@ function getLiftOffer() {
   return offer && { shaftIdx: weakest.index, cost: offer.cost };
 }
 
+// Лагодити можна й під час блекауту, тому вимкнені шахти теж рахуються
+function getBrokenShaft() { return state.shafts.find(s => !s.locked && s.state === 'broken'); }
+
 // Підказки, які зараз доречні. Порядок - від найтерміновішої
 function findHints() {
   const out = [];
   const active = getActiveShafts();
 
-  const broken = active.find(s => s.state === 'broken');
+  const broken = getBrokenShaft();
   if (broken) out.push({ id: 'broken', kind: 'broken', target: { shaftIdx: broken.index, floor: broken.y } });
 
   const red = state.waitingByFloor.flat().find(p => p.patience / p.maxPatience < 0.25);
@@ -126,7 +132,8 @@ function findHints() {
   }
   // Перший кращий ліфт уже є, а гроші знову назбиралися й лежать. Наприкінці спринту купувати вже пізно
   const isLate = state.mode === 'shift' && state.timeLeft < 25;
-  if (canLift && !isLate && coach.idleMoney >= HINT_IDLE_MONEY) out.push({ id: 'spend', kind: 'spend', shaftIdx: lift.shaftIdx });
+  const hasBetter = open.some(s => BRAND_MAP[s.brandId].tier > 0);
+  if (canLift && hasBetter && !isLate && coach.idleMoney >= HINT_IDLE_MONEY) out.push({ id: 'spend', kind: 'spend', shaftIdx: lift.shaftIdx });
   // Без апгрейдів кар'єру не пройти, але спершу шахти й кращі ліфти
   if (state.mode === 'career' && !shaft && open.every(s => BRAND_MAP[s.brandId].tier > 0)
     && BUILDING_UPGRADES.some(u => state.upgrades[u.id] < u.maxLvl && state.coins >= getUpgradeCost(u, state.upgrades[u.id], state.mode))) {
@@ -233,7 +240,7 @@ function updateCoach(dt) {
     renderCoachCard(step && step.text, null, 'Пропустити');
     return;
   }
-  if (coach.note && coach.hints && getActiveShafts().some(s => s.state === 'broken') && canShowHint({ id: 'broken', kind: 'broken' })) {
+  if (coach.note && coach.hints && getBrokenShaft() && canShowHint({ id: 'broken', kind: 'broken' })) {
     coach.note = null; // поломка важливіша за похвалу
   }
   if (coach.note) {

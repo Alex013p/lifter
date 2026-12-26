@@ -551,6 +551,8 @@ def main():
         page.evaluate('() => { state.day = 6; state.timeElapsed = 5 * CAREER_DAY_DURATION; commitCareerCheckpoint(); saveCareerProgress(); returnToMenu(); }')
         page.tap('#btnStartCareer')
         t.check('Хто продовжує кар’єру, бачить свій день і «Продовжити», а не правила', page.inner_text('#btnModeGo') == 'Продовжити' and not page.is_visible('#modeLines') and 'иждень 2' in page.inner_text('#modeLed'), page.inner_text('#modeModal'))
+        gaps = page.evaluate("() => { lsSet(LS_BOOK, JSON.stringify({ day: 9, stars: [2] })); renderModeInfo(); return [modeBook.getClientRects().length, modeBook.getBoundingClientRect().top - modeLed.getBoundingClientRect().bottom]; }")
+        t.check('Трудова книжка не торкається рядка з днем', gaps[0] and gaps[1] >= 8, str(gaps))
         page.dblclick('#btnResetCareerSave')
         t.check('«Почати кар’єру заново» перепитує, подвійний дотик не стирає прогрес', page.evaluate('loadCareerSave().day === 6'))
         box = page.locator('#btnResetCareerSave').bounding_box(); x, y = box['x'] + box['width'] / 2, box['y'] + box['height'] / 2
@@ -751,6 +753,8 @@ def main():
           return [__hint({ coins: 950, lifts: eco, hints: { ...done, upgrade: 2 } }), __hint({ coins: 950, lifts: eco, hints: { ...done, upgrade: 2 }, idle: 12 }), __lit(),
             __hint({ coins: 200, lifts: eco, hints: done }), __lit(), __hint({ coins: 200, lifts: eco, hints: done, mode: 'shift' }), __lit()]; }""")
         t.check('Гроші лежать без діла: блимає кнопка ліфта, а в кар’єрі ще й кнопка апгрейдів', money == [None, 'spend', '0', 'upgrade', 'btnShop', None, ''], str(money))
+        early = page.evaluate("() => { const seen = [__hint({ coins: 300, lifts: ['sovlift', 'sovlift'], hints: { lift: 2 }, idle: 20 })]; state.shafts[1].blackoutPaused = true; triggerBreakdown(state.shafts[1]); __tick(0.1); seen.push(coach.hint && coach.hint.id); state.shafts[1].blackoutPaused = false; return seen; }")
+        t.check('Хто ще не купував кращого ліфта, не чує про «іще кращий», а про поломку гра каже й у блекаут', early == [None, 'broken'], str(early))
         again = page.evaluate("""() => { const seen = [__hint({ coins: 100, lifts: ['sovlift'] })]; coach.hint = null; coach.gap = 0; __tick(20); seen.push(coach.hint && coach.hint.id); __tick(12); seen.push(coach.hint && coach.hint.id, coach.hints.shaft1); return seen; }""")
         t.check('Про шахту гра нагадує вдруге тієї самої зміни, але не одразу', again == ['shaft1', None, 'shaft1', 2], str(again))
         broken = page.evaluate("""() => { const seen = [__hint({ coins: 100, lifts: ['sovlift'] })]; triggerBreakdown(state.shafts[0]); __tick(0.1); seen.push(coach.hint.id, coach.hints.shaft1);
