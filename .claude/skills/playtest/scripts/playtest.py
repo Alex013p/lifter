@@ -856,35 +856,43 @@ def main():
             page.evaluate('''() => { for (const k of [LS_CAREER_SAVE, LS_CAREER_CHALLENGE_SAVE]) lsSet(k, JSON.stringify({ seed: 'WXYZ', day: 12, hearts: 3, coins: 1, score: 1, shafts: [] })); setIncomingChallenge(incomingChallenge); }''')
             bad = page.evaluate('''() => {
               const bad = [], box = s => document.querySelector(s).getBoundingClientRect(), a = box('.menu-notice'), b = box('.menu-console');
-              const c = box('#btnStartAlbum');
-              if (c.height && c.bottom > b.top + 1 && c.right > b.left + 6) bad.push('альбом на пульті');
               if (box('#btnTrailer').height) bad.push('трейлер поверх оголошення');
               if (a.height && a.bottom > b.top + 1 && a.right > b.left + 1) bad.push(`оголошення на пульті ${Math.round(a.bottom - b.top)}`);
-              for (const id of ['btnStartShift', 'btnStartCareer', 'btnStartLb', 'nicknameInput', 'btnStartAlbum']) {
+              for (const id of ['btnStartShift', 'btnStartCareer', 'btnStartLb', 'nicknameInput']) {
                 const el = document.getElementById(id), r = el.getBoundingClientRect();
-                if (id === 'btnStartAlbum' && !r.height) continue; // над клавіатурою стіни не видно
                 if (!el.contains(document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2)) || r.right > innerWidth || r.bottom > innerHeight) bad.push(id);
               }
               return bad; }''')
             if h != 380: # 380 - це відкрита клавіатура, вікно режиму тоді не відкрити
                 for mode, last in (('career', 'btnResetCareerSave'), ('shift', 'modeKinds'), ('hardcore', 'modeKinds')):
                     page.evaluate('m => { if (m !== "career") setIncomingChallenge(null); openModeInfo(m === "career" ? m : "shift"); windowTapAt = -Infinity; if (m === "hardcore") pickSprintKind(m); }', mode)
-                    if not page.evaluate("last => [btnModeClose, btnModeGo, document.getElementById(last)].every(el => { const r = el.getBoundingClientRect(); return r.height && r.top >= 0 && r.bottom <= innerHeight && el.contains(document.elementFromPoint(r.left + r.width / 3, r.top + r.height / 2)); })", last): bad.append(f'вікно режиму {mode}')
+                    if not page.evaluate("last => [btnModeClose, btnModeGo, document.getElementById(last), ...(shownMode === 'career' ? [btnStartAlbum] : [])].every(el => { const r = el.getBoundingClientRect(); return r.height && r.top >= 0 && r.bottom <= innerHeight && el.contains(document.elementFromPoint(r.left + r.width / 3, r.top + r.height / 2)); })", last): bad.append(f'вікно режиму {mode}')
             t.check(f'Меню вміщується на низькому екрані ({w}×{h})', not bad, ', '.join(bad))
             if shots: page.screenshot(path=str(shots / f'8-menu-{w}x{h}.png'))
             page.context.close()
 
-        # --- Трейлер: картка стоїть рівно поруч з альбомом, відео вантажиться лише після дотику, вікно вміщується й закривається саме
+        # Після програшу у вікні кар'єри разом правила, книжка й альбом з «Нове!»: «Їдемо» має бути на екрані за будь-якої висоти
+        bad = []
+        for w, heights in ((320, range(480, 700, 8)), (360, range(480, 700, 4)), (412, range(480, 700, 8)), (568, range(320, 470, 4)), (844, range(320, 470, 4))):
+            page = new_page(viewport={'width': w, 'height': 700}); open_game(page); page.evaluate('document.fonts.ready')
+            page.evaluate('''() => { lsSet(LS_BOOK, JSON.stringify({ day: 34, stars: [3, 3, 3, 3, 3, 3, 0, 0, 0, 0], wins: 0 })); lsSet(LS_ALBUM, JSON.stringify({ rides: {}, photos: ['grandma'], seen: [] })); openModeInfo('career'); }''')
+            for h in heights:
+                page.set_viewport_size({'width': w, 'height': h})
+                if page.evaluate("btnModeGo.getBoundingClientRect().bottom > innerHeight - 6 || btnModeClose.getBoundingClientRect().top < 4 || !btnStartAlbum.offsetHeight"): bad.append(f'{w}×{h}')
+            page.context.close()
+        t.check('Після програшу вікно кар’єри вміщує правила, альбом і «Їдемо» за будь-якої висоти екрана', not bad, ', '.join(bad[:8]))
+
+        # --- Трейлер: картка висить посередині стіни, відео вантажиться лише після дотику, вікно вміщується й закривається саме
         for w, h in ((360, 520), (360, 560), (360, 640), (390, 664), (390, 844), (568, 320), (844, 390), (1280, 800)):
             page = new_page(viewport={'width': w, 'height': h}); asked = []
             page.on('request', lambda r, asked=asked: asked.append(r.url) if '.mp4' in r.url else None)
             page.add_init_script("HTMLMediaElement.prototype.play = async function () { window.__plays = (window.__plays || 0) + 1; }")  # у Chromium для тестів немає кодека H.264
             open_game(page); page.evaluate('document.fonts.ready')
             bad = page.evaluate('''() => {
-              const bad = [], box = s => document.querySelector(s).getBoundingClientRect(), t = box('#btnTrailer'), a = box('#btnStartAlbum'), hit = document.elementFromPoint(t.left + t.width / 2, t.top + t.height / 2);
+              const bad = [], box = s => document.querySelector(s).getBoundingClientRect(), t = box('#btnTrailer'), wall = box('.menu-wall'), hit = document.elementFromPoint(t.left + t.width / 2, t.top + t.height / 2);
               if (!btnTrailer.contains(hit)) bad.push('картку закрито');
-              if (Math.abs(t.top - a.top) > 1 || Math.abs(t.bottom - a.bottom) > 4) bad.push(`картки різної висоти: ${t.height} і ${a.height}`);
-              if (t.right > a.left - 8) bad.push('картка на альбомі');
+              if (Math.abs(t.left + t.right - wall.left - wall.right) > 2) bad.push('картка не посередині');
+              if (btnStartAlbum.offsetParent) bad.push('альбом у меню');
               for (const s of ['.menu-console', '.menu-console > .led', '.menu-title h1']) { const b = box(s); if (b.height && t.left < b.right && b.left < t.right && t.top < b.bottom && b.top < t.bottom) bad.push(`картка на ${s}`); }
               return bad; }''')
             if asked: bad.append('відео просять ще до дотику')
@@ -1157,9 +1165,11 @@ def main():
         def go_back(): page.evaluate('() => { setTimeout(() => history.back()); }'); page.wait_for_timeout(600)
         def want(name, ok):
             if not ok: bad.append(f"{name}: {page.evaluate('JSON.stringify([history.state, history.length, location.hash, state.isDemo, state.paused])')}")
-        for button, modal in (('#btnStartShift', '#modeModal'), ('#btnStartLb', '#leaderboardModal'), ('#btnStartAlbum', '#albumModal'), ('#btnTrailer', '#trailerModal')):
+        for button, modal in (('#btnStartShift', '#modeModal'), ('#btnStartLb', '#leaderboardModal'), ('#btnTrailer', '#trailerModal')):
             page.wait_for_timeout(450); page.tap(button); opened = page.is_visible(modal); page.wait_for_timeout(50); go_back()
             want(modal, opened and not page.is_visible(modal) and page.evaluate("history.state.backDepth === 0"))
+        page.wait_for_timeout(450); page.tap('#btnStartCareer'); page.wait_for_timeout(450); page.tap('#btnStartAlbum'); page.wait_for_timeout(50); opened = page.is_visible('#albumModal'); go_back()
+        want('альбом', opened and not page.is_visible('#albumModal') and page.is_visible('#modeModal')); go_back(); want('кар’єра', not page.is_visible('#modeModal') and page.evaluate('history.state.backDepth === 0'))
         entries = page.evaluate('history.length')
         for _ in range(3):
             page.wait_for_timeout(450); page.click('#btnStartShift'); go_back(); want('пауза', page.is_visible('#pauseOverlay') and page.evaluate('state.paused'))
@@ -1371,8 +1381,12 @@ def main():
 
         # --- Альбом мешканців
         ride = '''([id, n]) => { const r = RESIDENTS.find(q => q.id === id); for (let i = 0; i < n; i++) meetResident({ arch: r.arch, fromFloor: i % 2 ? 1 : r.floor, toFloor: i % 2 ? r.floor : 1 }); }'''
+        def career_window(page): page.evaluate("openModeInfo('career')"); page.wait_for_timeout(450)  # альбом відкривають звідси, у меню його немає
         page = new_page(); open_game(page); total = page.evaluate('RESIDENTS.length')
-        t.check('Альбом: у гравця без альбому він порожній', page.inner_text('#albumBtnCount') == f'0 із {total}' and not page.is_visible('#albumBtnNew'), page.inner_text('#albumBtnCount'))
+        page.evaluate("openModeInfo('shift')"); hidden = not page.is_visible('#btnStartAlbum'); page.evaluate('closeModeInfo()'); hidden = hidden and not page.is_visible('#btnStartAlbum')
+        career_window(page)
+        t.check('Альбом: є лише у вікні кар’єри, навіть коли її ще не починали, а в меню і спринті немає', hidden and page.is_visible('#btnStartAlbum') and page.evaluate('loadCareerSave() === null'))
+        t.check('Альбом: у гравця без альбому він порожній', page.inner_text('#albumBtnCount') == 'Збирай фото сусідів' and not page.is_visible('#albumBtnNew'), page.inner_text('#albumBtnCount')); page.evaluate('closeModeInfo()')
         page.evaluate("lsSet(LS_ALBUM, JSON.stringify({ rides: { grandma: 2, student: 4 }, photos: ['grandma', 'sofa'], seen: ['grandma', 'sofa'] }))")
         page.click('#btnStartShift'); page.evaluate(ride, ['student', 3]); page.evaluate(ride, ['sofa', 1])
         t.check('Альбом: у спринті поїздки не рахуються, а зібране раніше лишається', page.evaluate("loadAlbum().rides.student === 4 && loadAlbum().rides.grandma === 2 && !loadAlbum().rides.sofa && getAlbumCount().have === 2 && !state.newResidents.length"))
@@ -1384,9 +1398,10 @@ def main():
         page.evaluate('''() => { const s = state.shafts[0]; s.y = 5; s.state = 'idle'; s.passengers = [{ id: 7001, arch: 'student', fromFloor: 1, toFloor: 5, patience: 20, maxPatience: 28, bobPhase: 0 }]; arriveAtFloor(s, 5); }''')
         t.check('Альбом: остання потрібна поїздка дає фото', page.evaluate("loadAlbum().photos.join() === 'student' && state.newResidents.join() === 'student'"))
         page.goto('about:blank'); page.goto(url, wait_until='load')
-        t.check('Альбом: фото лишається, навіть якщо гру закрили посеред дня', page.inner_text('#albumBtnCount') == f'1 із {total}' and page.is_visible('#albumBtnNew'), page.inner_text('#albumBtnCount'))
+        career_window(page)
+        t.check('Альбом: фото лишається, навіть якщо гру закрили посеред дня', page.inner_text('#albumBtnCount') == f'1 із {total} фото' and page.is_visible('#albumBtnNew'), page.inner_text('#albumBtnCount'))
         page.click('#btnStartAlbum'); shown = page.inner_text('#albumModal'); page.wait_for_timeout(450); page.click('#btnCloseAlbum')
-        t.check('Альбом: нове фото позначено, доки його не переглянули', 'Нове!' in shown and not page.is_visible('#albumBtnNew') and not page.is_visible('#albumModal'))
+        t.check('Альбом: нове фото позначено, доки його не переглянули', 'Нове!' in shown and not page.is_visible('#albumBtnNew') and not page.is_visible('#albumModal') and page.is_visible('#modeModal')); page.evaluate('closeModeInfo()')
         page.click('#btnStartCareer'); page.evaluate(ride, ['student', 5]); again = page.evaluate('loadAlbum().rides.student')
         page.evaluate(ride, ['student', 1]); more = page.evaluate('loadAlbum().rides.student')
         t.check('Альбом: повтор того самого дня не рахує поїздку вдруге, а понад те - рахує', again == 5 and more == 6, f'{again} {more}')
@@ -1406,7 +1421,7 @@ def main():
         page.wait_for_timeout(450); page.click('#btnModeGo')
         t.check('Альбом: кнопка під дошкою пояснює кар’єру й починає її, навіть зі звіту', mode_top == "Кар'єра" and page.evaluate("state.mode === 'career' && !state.isDemo && !state.gameOver") and not page.is_visible('#albumModal'))
         page.context.close()
-        page = new_page(); open_game(page); page.click('#btnStartAlbum'); page.wait_for_timeout(450); help_ = page.inner_text('.album-help'); name = page.inner_text('#btnAlbumCareer')
+        page = new_page(); open_game(page); career_window(page); page.click('#btnStartAlbum'); page.wait_for_timeout(450); help_ = page.inner_text('.album-help'); name = page.inner_text('#btnAlbumCareer')
         where = page.evaluate("() => { const a = document.querySelector('.album-help').getBoundingClientRect(), b = albumGrid.getBoundingClientRect(); return a.top >= b.top && a.bottom <= b.bottom; }")
         page.evaluate("openResident(RESIDENTS.findIndex(r => r.id === 'sofa'))"); how = page.inner_text('#residentCard'); page.evaluate('closeResident()')
         t.check('Альбом: одразу каже, що збирають у кар’єрі і як', where and "у кар'єрі" in help_ and 'додому або з дому' in help_ and 'Торкнися картки' in help_ and 'світиться золотом' in how and "в кар'єрі" in how and name == "Кар'єра", f'{where} {help_} {how} {name}')
@@ -1430,12 +1445,12 @@ def main():
         lost = []
         for w, h in ((360, 640), (375, 667), (390, 664), (412, 732)):
             page = new_page(viewport={'width': w, 'height': h}); open_game(page, '#career=ABCD&beat=Оля:900')
-            box = page.locator('#btnStartAlbum').bounding_box()
+            career_window(page); box = page.locator('#btnStartAlbum').bounding_box()
             for dx in (0.15, 0.5, 0.85):
                 x, y = box['x'] + box['width'] * dx, box['y'] + box['height'] * 0.8
                 page.touchscreen.tap(x, y); page.touchscreen.tap(x, y)
                 if not page.evaluate("state.isDemo && Boolean(incomingChallenge) && !albumModal.classList.contains('hidden') && residentView.classList.contains('hidden')"): lost.append(f'{w}×{h}, {dx}'); break
-                page.evaluate('closeAlbum()')
+                page.evaluate('closeAlbum()'); page.wait_for_timeout(450)
             page.context.close()
         t.check('Альбом: подвійний дотик лише відкриває його й не губить виклику друга', not lost, ', '.join(lost))
         page = new_page(); open_game(page); page.evaluate("startGame('career', { seed: 'ABCD' })")
@@ -1972,6 +1987,12 @@ def main():
         begun = page.evaluate("[state.mode, state.shafts.map(s => s.brandId + s.locked).join(), location.hash === '#hardcore=' + state.seed, isNewcomer()]")
         t.check('Хардкор вибирають у вікні спринту: вкладки стоять на місці, текст міняється, гру починає «Їдемо»', usual[0] == hard[0] and usual[1] == hard[1] == 'Спринт' and (usual[3], hard[3]) == ('Звичайний', 'Хардкор')
                 and '50 очок' in usual[2] and 'програють усі' in hard[2] and '50 очок' not in hard[2] and waits and begun == ['hardcore', 'konefalse,schindlerfalse,otisfalse', True, False], str([usual, hard, waits, begun]))
+        # «Кров» є лише у вікні хардкору, вікна не розпирає, а в того, хто вимкнув рух, просто стоїть
+        blood = "(box => [getComputedStyle(box).backgroundImage.includes('svg'), box.scrollWidth > box.clientWidth, document.getAnimations().filter(a => String(a.animationName).startsWith('blood')).length])(document.querySelector('#modeModal .console'))"
+        other = new_page(); open_game(other); other.tap('#btnStartShift'); other.wait_for_timeout(450); seen = [other.evaluate(blood)]
+        for kind in ('hardcore', 'shift'): other.tap(f'#modeKinds [data-kind={kind}]'); seen.append(other.evaluate(blood))
+        other.emulate_media(reduced_motion='reduce'); other.tap('#modeKinds [data-kind=hardcore]'); seen.append(other.evaluate(blood)); other.tap('#btnModeClose'); other.tap('#btnStartCareer'); seen.append(other.evaluate(blood))
+        t.check('«Кров» стікає лише у вікні хардкору й не рухається в тих, хто вимкнув рух', seen == [[False, False, 0], [True, False, 5], [False, False, 0], [True, False, 0], [False, False, 0]] and not other.errors, str([seen, other.errors])); other.context.close()
         # Магазину немає: ні кнопок, ні чайових, ні слова про гроші
         page.evaluate("() => { openShop('lifts', 0); window.__popups = []; const add = addPopup; addPopup = (x, y, text, ...more) => { window.__popups.push(text); add(x, y, text, ...more); }; }"); page.keyboard.press('b')
         ride = page.evaluate("""() => { const s = state.shafts[0]; s.passengers = [{ id: 9001, arch: 'vip', isVip: true, fromFloor: 1, toFloor: 1, patience: 20, maxPatience: 20, bobPhase: 0 }]; arriveAtFloor(s, 1);
@@ -2007,7 +2028,7 @@ def main():
             rust: +both('rust', () => getBreakdownRate(BRAND_MAP.kone)).reduce((a, b) => b - a).toFixed(2),
             boxes: both('boxes', () => ELEVATOR_BRANDS.map(b => getLiftSeats({ brandId: b.id })).join()),
             crowd: +((spread(id => id === 'crowd') / crowds) / (spread(id => id !== 'crowd') / (300 - crowds))).toFixed(1),
-            dark: both('dark', () => { const empty = seen7(); spawnPassenger({ arch: 'manager', fromFloor: 3, toFloor: 7, bobPhase: 0 }); const asks = texts().includes('?'), hall = seen7() - empty; park(1, 1, 1); s.passengers = [state.waitingByFloor[3].pop()]; return [asks, hall, seen7() - empty > 0]; }) }; }""")
+            dark: both('dark', () => { render(); const empty = seen7(); /* перший кадр міг щойно перемалювати стіни з номерами поверхів */ spawnPassenger({ arch: 'manager', fromFloor: 3, toFloor: 7, bobPhase: 0 }); const asks = texts().includes('?'), hall = seen7() - empty; park(1, 1, 1); s.passengers = [state.waitingByFloor[3].pop()]; return [asks, hall, seen7() - empty > 0]; }) }; }""")
         caps = page.evaluate('ELEVATOR_BRANDS.map(b => b.weightCap)')
         t.check('Кожна капость робить саме те, що каже', fx == {'doors': 3.5, 'slow': fx['slow'], 'rush': 0.82, 'rust': 0.09, 'boxes': [','.join(map(str, caps)), ','.join(str(min(c, max(3, c - 2))) for c in caps)], 'crowd': 1.2, 'dark': [[False, 1, True], [True, 0, True]]}
                 and 1.8 <= fx['slow'] <= 2.1, str(fx))
@@ -2055,7 +2076,7 @@ def main():
         t.check('Повтор і нова зміна теж у хардкорі, і знову з найкращих ліфтів', again == ['hardcore', 'ABCD', 'kone,schindler,otis', 0] and fresh == ['hardcore', 'kone,schindler,otis'], str([again, fresh]))
         t.check('Гра пам’ятає вибраний спринт, а звичайний після хардкору такий, як був', kept == 'Хардкор' and usual == ['shift', 'false,true,true', 0, False] and page.is_visible('#liftBar') and not page.errors, str([kept, usual, page.errors]))
         page.click('#btnPause'); usual = page.evaluate('pauseMischiefs.childElementCount'); page.click('#btnHelp'); t.check('У спринті шпаргалка, як і раніше, розповідає про чайові, а пауза - без капостей', 'чайові' in page.inner_text('#helpRows') and usual == 0)
-        # Виклик друга зберігає режим, а вибору за викликом і для новачка немає
+        # Виклик друга зберігає режим, а вибору за викликом немає
         bad = []
         for newcomer in (True, False):
             for hash_, want, title in (('#hardcore=abcdef&beat=Олег:900&held=107', ['hardcore', 'ABCDE', 900, 107], 'Хардкор'), ('#hardcore=ABCD&beat=Олег:900', ['hardcore', 'ABCD', 900, None], 'Хардкор'), ('#hardcore=ABCD&beat=Олег:900&held=-5', ['hardcore', 'ABCD', 900, None], 'Хардкор'),
@@ -2065,12 +2086,15 @@ def main():
                 if 'hardcore' in hash_ and 'хардкор' not in page.inner_text('#seedChallengeText'): bad.append(page.inner_text('#seedChallengeText'))
                 if want[3] and 'протримайся в хардкорі 1:47 і набери 900' not in page.inner_text('#seedChallengeText'): bad.append(page.inner_text('#seedChallengeText'))
                 page.tap('#btnStartShift'); page.wait_for_timeout(450)
-                if page.is_visible('#modeKinds') != (not newcomer and not hash_): bad.append(f'{hash_ or "без виклику"}, новачок {newcomer}: вкладки')
+                if page.is_visible('#modeKinds') == bool(hash_): bad.append(f'{hash_ or "без виклику"}, новачок {newcomer}: вкладки')
                 if page.inner_text('#modeTitle') != title: bad.append(f'{hash_}: вікно «{page.inner_text("#modeTitle")}»')
+                if page.evaluate(blood)[0] != (title == 'Хардкор'): bad.append(f'{hash_}: «кров» не там')
                 page.tap('#btnModeGo'); got = page.evaluate('[state.mode, state.seed, state.duel ? state.duel.score : 0, state.duel && state.duel.held || null]')
                 if got != (want if hash_ else ['shift', got[1], 0, None]) or page.errors: bad.append(f'{hash_}: {got} {page.errors}')
                 page.context.close()
         t.check('Виклик друга зберігає режим: хардкор починає хардкор, спринт - спринт', not bad, '; '.join(bad))
+        page = new_page(newcomer=True); page.goto(url, wait_until='load'); page.tap('#btnStartShift'); page.wait_for_timeout(450); shown = page.evaluate(view)[3]; page.tap('#modeKinds [data-kind=hardcore]'); page.tap('#btnModeGo')
+        t.check('Хардкор можна вибрати ще до першої гри, хоча спершу вибрано звичайний спринт', shown == 'Звичайний' and page.evaluate('[state.mode, Boolean(coach.lesson)]') == ['hardcore', True] and not page.errors, str([shown, page.errors]))
         page = new_page(); open_game(page, '#hardcore=ABCD&beat=Олег:900&held=107'); page.click('#btnStartShift'); page.wait_for_timeout(50); go_back()
         stops = [page.is_visible('#pauseOverlay') and page.evaluate("state.paused && state.mode === 'hardcore'")]; go_back(); stops.append(not page.evaluate('state.paused'))
         page.evaluate("() => { Object.defineProperty(document, 'hidden', { value: true, configurable: true }); document.dispatchEvent(new Event('visibilitychange')); }"); stops.append(page.evaluate('state.paused'))
@@ -2279,7 +2303,7 @@ def main():
         tabs = [page.evaluate(top, 'lbTabShift')]; page.click('#lbTabCareer'); page.wait_for_timeout(100); tabs.append(page.evaluate(top, 'lbTabShift')); invite = page.is_visible('#btnInviteFriend')
         page.evaluate("() => { navigator.share = undefined; window.__copied = ''; copyTextToClipboard = text => { window.__copied = text; }; }"); page.click('#btnInviteFriend'); page.wait_for_timeout(50); text = page.evaluate('window.__copied')
         t.check('Таблиця лідерів: вкладки не стрибають, а «Покликати друга» дає посилання на гру без випадкового коду', tabs[0] == tabs[1] and invite and 'index.html' in text and '#' not in text, f'{tabs} {text}')
-        page.click('#btnCloseLeaderboard'); page.click('#btnStartAlbum'); page.wait_for_timeout(450); page.evaluate('openResident(0)'); page.click('#residentCard .key-close')
+        page.click('#btnCloseLeaderboard'); page.evaluate("openModeInfo('career')"); page.wait_for_timeout(450); page.click('#btnStartAlbum'); page.wait_for_timeout(450); page.evaluate('openResident(0)'); page.click('#residentCard .key-close')
         t.check('Картку мешканця закриває хрестик, а альбом лишається', not page.is_visible('#residentView') and page.is_visible('#albumModal') and not page.errors, str(page.errors))
         page.context.close()
 
@@ -2484,7 +2508,7 @@ def main():
               document.getElementById('dailyTop').textContent = 'Рекорд дня: 18120, Олександр Довгий'; }""")
             page.evaluate('document.fonts.ready')
             hit = page.evaluate("""() => { const box = q => document.querySelector(q).getBoundingClientRect(), a = box('#btnStartLeague');
-              return ['.menu-notice', '#btnStartAlbum', '.menu-console'].filter(q => { const b = box(q); return a.left < b.right - 1 && b.left < a.right - 1 && a.top < b.bottom - 1 && b.top < a.bottom - 1; }).concat(a.bottom > innerHeight || a.height < 44 ? ['екран'] : []); }""")
+              return ['.menu-notice', '#btnTrailer', '.menu-console'].filter(q => { const b = box(q); return a.left < b.right - 1 && b.left < a.right - 1 && a.top < b.bottom - 1 && b.top < a.bottom - 1; }).concat(a.bottom > innerHeight || a.height < 44 ? ['екран'] : []); }""")
             if hit: blocked.append(f'{w}×{h}: {", ".join(hit)}')
             page.context.close()
         t.check('Ліга: табличка в меню нічого не перекриває', not blocked, '; '.join(blocked))

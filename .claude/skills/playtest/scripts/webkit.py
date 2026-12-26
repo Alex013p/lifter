@@ -98,7 +98,7 @@ def play(b, check, shot, url):
     b.js('state.timeElapsed = CAREER_DAY_DURATION - 0.5'); check("День кар'єри закінчується картками", b.wait('Boolean(state.cardOffer)')); time.sleep(0.5); shot('cards')
     b.click('[data-day-card]:not([disabled])'); check('Картку вибрано', b.get('Boolean(state.card) && !state.paused'))
     b.open(url); b.click('#btnStartCareer'); shot('career'); b.click('#btnModeGo'); check("Кар'єра продовжується після перезавантаження", b.get('state.day === 2 && Boolean(state.cardOffer)'))
-    b.click('#btnMenuFromCards'); b.click('#btnStartAlbum'); shot('album'); b.click('#btnCloseAlbum')
+    b.click('#btnMenuFromCards'); b.click('#btnStartCareer'); b.click('#btnStartAlbum'); shot('album'); b.click('#btnCloseAlbum'); b.click('#btnModeClose')
     b.click('#btnStartShift'); b.click('#modeKinds [data-kind=hardcore]'); shot('mode-hardcore'); b.click('#btnModeGo')
     check('Хардкор починається з найкращих ліфтів', b.get("state.mode === 'hardcore' && state.shafts.map(s => s.brandId).join() === HARDCORE.lifts.join()"))
     b.js('state.mischiefPlan = MISCHIEFS; state.timeElapsed = 225; state.shafts.forEach((s, i) => dispatchShaftToFloor(i, 8))'); check('Усі капості діють разом', b.wait('state.mischiefs.length === MISCHIEFS.length && state.catJumps > 0')); shot('hardcore')

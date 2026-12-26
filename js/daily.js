@@ -104,7 +104,6 @@ function refreshDailyCard() {
   document.getElementById('dailyCardDate').textContent = getDailyDate(today);
   document.getElementById('dailyCardDesc').textContent = saved && saved.day === today ? `Твій рахунок: ${saved.best}`
     : isStreakOnSickLeave() ? 'Лікарняний береже твою серію. Зіграй сьогодні!' : 'Одна на добу, однакова для всіх.';
-  refreshAlbumButton();
   refreshDailyTop();
 }
 
