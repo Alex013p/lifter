@@ -83,17 +83,35 @@ function renderCard(id) {
   `;
 }
 
-// finished - щойно пройдений день { day, healed } або null, якщо гравець продовжує збережену кар'єру
+// Підсумок тижня стоїть над картками: зірки, чого забракло до наступної, нова посада й записка від голови ОСББ
+function renderWeekNote(week) {
+  const el = document.getElementById('cardsWeek');
+  el.classList.toggle('hidden', !week);
+  if (!week) return;
+  el.innerHTML = `
+    <span class="week-pic"><img src="img/look/osbbhead-photo.webp?v=${GAME_VERSION}" alt="" draggable="false"></span>
+    <div>
+      ${renderStars(week.stars)}
+      <h3>Тиждень ${week.week} пройдено</h3>
+      <p>${week.post ? `<b class="accent">Нова посада: ${week.post.name.toLowerCase()}!</b> ` : ''}${getStarsHint(week)}</p>
+      <p class="week-quote">«${WEEK_NOTES[week.week - 1]}»</p>
+      <p class="week-who">Лариса Петрівна, ОСББ</p>
+    </div>`;
+}
+
+// finished - щойно пройдений день { healed, week } або null, якщо гравець продовжує збережену кар'єру. week - див. closeCareerDay
 function showCardPicker(finished) {
   const guest = getCareerGuest(`${state.mode}-${state.seed}`, state.day);
   if (guest) loadRareLook(guest.arch); // доки гравець вибирає картку, картинки встигнуть завантажитися
   cardsShownAt = performance.now();
-  document.getElementById('cardsTitle').textContent = `День ${state.day}: яким він буде?`;
-  // Про важку частину кар'єри кажемо перед першим її днем і щоразу, коли гравець повертається в неї після перерви
-  const late = getLateDays(state.day);
-  document.getElementById('cardsInfo').textContent = finished
-    ? `День ${finished.day} пройдено: +250 очок${finished.healed ? ' і +1 серце' : ''}.${late === 1 ? ' Далі важче: мешканці щодня нетерплячіші.' : ''}`
-    : `Картка діє один день. ${late ? 'Мешканці щодня нетерплячіші.' : 'Час стоїть.'}`;
+  document.getElementById('cardsTitle').textContent = formatCareerDay(state.day);
+  document.getElementById('cardsInfo').textContent = [
+    finished ? `День пройдено: +250 очок${finished.healed ? ' і +1 серце' : ''}.` : 'Картка діє один день. Час стоїть.',
+    // Про важку частину кар'єри кажемо щоразу, коли гравець повертається в неї після перерви. Перед першим її днем про це пише Лариса Петрівна
+    state.day >= LAST_CAREER_DAY ? "Останній день: витримай його, і кар'єру пройдено!" : !finished && getLateDays(state.day) ? 'Мешканці щодня нетерплячіші.' : ''
+  ].filter(Boolean).join(' ');
+  renderWeekNote(finished && finished.week);
+  if (state.day >= LAST_CAREER_DAY) loadHousePics(); // спільне фото для переможця
   document.getElementById('cardsCoins').textContent = state.coins;
   document.getElementById('cardsHearts').textContent = state.hearts;
   const list = document.getElementById('cardsList');
@@ -102,6 +120,7 @@ function showCardPicker(finished) {
     closeCardsWith(btn, () => { pickDayCard(btn.dataset.dayCard); updateHUD(true); });
   }));
   document.getElementById('cardsModal').classList.remove('hidden');
+  document.getElementById('cardsModal').scrollTop = 0; // з підсумком тижня екран довший за малий телефон
   updateHUD(true);
 }
 

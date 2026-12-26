@@ -73,3 +73,39 @@ function closeCareerDay() {
   recordCareerWeek(week, stars, isLast);
   return { week, lost, stars, post: CAREER_POSTS.find(p => p.weeks === week) || null };
 }
+
+// ---------- Вигляд зірок і книжки ----------
+const STAR_PATH = 'M12 1.8l3.1 6.6 7.2.9-5.3 5 1.4 7.1L12 17.9l-6.4 3.5L7 14.3l-5.3-5 7.2-.9z';
+// Рядок із трьох зірок, перші count світяться
+function renderStars(count) {
+  return `<span class="stars" role="img" aria-label="Зірок: ${count} з ${WEEK_STARS.length}">${WEEK_STARS.map((_, i) =>
+    `<svg viewBox="0 0 24 24" class="${i < count ? 'is-on' : ''}" aria-hidden="true"><path d="${STAR_PATH}"/></svg>`).join('')}</span>`;
+}
+
+// Чого забракло до наступної зірки, або похвала
+function getStarsHint({ lost, stars }) {
+  const goal = WEEK_STARS[stars];
+  if (goal === undefined) return 'Жодного втраченого!';
+  return lost === null ? '' : `Втрачено ${lost}. ${stars === 1 ? 'Друга' : 'Третя'} зірка - ${goal ? `якщо втрат не більше ${goal}` : 'за тиждень без втрат'}.`;
+}
+
+// Трудова книжка у вікні кар'єри. Новачкові показувати ще нічого
+function renderBook() {
+  const book = loadBook(), el = document.getElementById('modeBook'), show = shownMode === 'career' && book.day > 1;
+  el.classList.toggle('hidden', !show);
+  if (!show) return;
+  const post = getPost(getWeeksDone(book.day, book.wins > 0));
+  el.innerHTML = `
+    <div class="book-head"><b>${post.name}</b><span>${sumStars(book.stars)} із ${MAX_CAREER_STARS} зірок</span></div>
+    <div class="book-weeks">${book.stars.map((n, i) => `<div><span>${i + 1}</span>${renderStars(n)}</div>`).join('')}</div>
+    <p>${book.wins ? "Кар'єру пройдено." : `Найдалі: ${formatCareerDay(book.day).toLowerCase()}.`} <br>★ тиждень пройдено, ★★ не більше ${WEEK_STARS[1]} втрат, ★★★ жодної</p>`;
+}
+
+// Звіт кар'єри: порівнюємо з найдальшим днем за всі попередні спроби, а потім кажемо, скільки лишилося до нової посади
+function getCareerGoals({ day, bestDay, won, stars }) {
+  if (won) return { title: CAREER_POSTS.at(-1).name, text: sumStars(stars) === MAX_CAREER_STARS ? `Усі ${MAX_CAREER_STARS} зірок. Кращого диспетчера немає!` : `Зірок ${sumStars(stars)} із ${MAX_CAREER_STARS}. Решту добереш у новій кар'єрі.`, part: 1, isRecord: false };
+  const next = getNextPost(getWeeksDone(Math.max(day, bestDay))), postLeft = next.weeks * WEEK_DAYS.length - day + 1;
+  const post = `${next.name}: забракло ${formatDays(postLeft)}`;
+  if (day < bestDay) return { title: `До рекорду забракло ${formatDays(bestDay - day)}`, text: post, part: day / bestDay, isRecord: false };
+  return { title: post, text: day > bestDay ? '' : 'Рекорд повторено', part: (day - 1) / (next.weeks * WEEK_DAYS.length), isRecord: day > Math.max(1, bestDay) };
+}

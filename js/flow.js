@@ -142,6 +142,7 @@ function getMenuLedLines() {
     lines.push(`${formatDays(streak)} поспіль`);
     lines.push(isStreakOnSickLeave() ? 'Зіграй зміну дня сьогодні' : getSickLeaveNote());
   }
+  if (loadBook().wins) lines.push(CAREER_POSTS.at(-1).name);
   if (save) lines.push("Кар'єра чекає на тебе");
   if (best) lines.push(`Рекорд спринту ${best}`);
   if (hardBest) lines.push(`Рекорд хардкору ${hardBest}`);
@@ -273,6 +274,7 @@ function pointsWord(n) { return n % 10 === 1 && n % 100 !== 11 ? 'очка' : '�
 
 // Скільки забракло до наступного рангу та до власного рекорду
 function renderEndGoals(mode, score, ownBest) {
+  if (mode === 'career') { renderCareerGoals(); return; }
   const next = getNextRank(mode, score);
   const from = getRank(mode, score).from;
   document.getElementById('endRankText').textContent = next
@@ -290,6 +292,19 @@ function renderEndGoals(mode, score, ownBest) {
       : score === ownBest ? `Власний рекорд ${ownBest} повторено`
       : `До власного рекорду ${ownBest} забракло ${ownBest - score} ${pointsWord(ownBest - score)}`;
   }
+}
+
+// У кар'єрі важить не рахунок, а як далеко вдалося дійти: рекорд за днями й наступна посада
+function renderCareerGoals() {
+  const { title, text, part, isRecord } = getCareerGoals(state);
+  document.getElementById('endRankText').textContent = title;
+  const fill = document.getElementById('endRankFill'), bestEl = document.getElementById('endBestText');
+  fill.style.width = '0%';
+  void fill.offsetWidth; // щоб смужка щоразу росла від нуля
+  fill.style.width = `${Math.round(100 * part)}%`;
+  bestEl.classList.toggle('hidden', !text);
+  bestEl.textContent = text;
+  document.getElementById('endNewRecord').classList.toggle('hidden', !isRecord);
 }
 
 // 125 секунд -> «2:05»
@@ -332,12 +347,13 @@ function endGame() {
 
   const multStr = getScoreMult(state.maxCombo).toFixed(2).replace(/\.00$/, '.0').replace(/(\.\d)0$/, '$1');
   const subtitleEl = document.getElementById('endSubtitle');
-  subtitleEl.classList.toggle('hidden', !state.duel);
+  subtitleEl.classList.toggle('hidden', !state.duel && !state.won);
   if (state.duel) subtitleEl.textContent = getDuelResult(state.duel, state.score);
+  else if (state.won) subtitleEl.textContent = `Лариса Петрівна, голова ОСББ:\n«${WEEK_NOTES.at(-1)}»`;
   // Без сердець власна кар'єра закінчується, тож і «Переграти», і «Нова зміна» були б тим самим першим днем
   const isOwnCareer = state.mode === 'career' && state.careerSlot === 'main';
   document.getElementById('gameOverModal').classList.toggle('is-own-career', isOwnCareer);
-  document.getElementById('btnPlayNewSeed').textContent = isOwnCareer ? "Почати кар'єру знову" : state.mode === 'career' ? "Моя кар'єра" : 'Нова зміна';
+  document.getElementById('btnPlayNewSeed').textContent = isOwnCareer ? (state.won ? "Нова кар'єра" : "Почати кар'єру знову") : state.mode === 'career' ? "Моя кар'єра" : 'Нова зміна';
 
   document.getElementById('endGrade').textContent = grade;
   document.getElementById('endDelivered').textContent = state.delivered;
@@ -346,9 +362,11 @@ function endGame() {
   const isHardcore = state.mode === 'hardcore', heldTime = formatHeldTime(state.timeElapsed);
   document.getElementById('endEarnedLabel').textContent = isHardcore ? 'Протримано' : 'Зароблено';
   document.getElementById('endEarned').textContent = isHardcore ? heldTime : `${state.totalEarned} ₴`;
-  document.getElementById('endComboClean').textContent = `Комбо ×${multStr} • Чисті рейси ${state.cleanTrips}`;
-  document.getElementById('endMvpLabel').textContent = !isHardcore ? 'Найбільше перевіз' : state.hearts ? 'Сердець лишилося:' : 'Останнє серце забирає';
-  document.getElementById('endMvpLift').textContent = !isHardcore ? mvpLabel : state.hearts || describePassenger(state.lastLost);
+  document.getElementById('endComboClean').textContent = state.mode === 'career' && !state.won ? `Зірок ${sumStars(state.stars)}` : `Комбо ×${multStr} • Чисті рейси ${state.cleanTrips}`;
+  const isSprint = state.mode === 'shift';
+  document.getElementById('gameOverModal').classList.toggle('is-career', state.mode === 'career');
+  document.getElementById('endMvpLabel').textContent = isSprint ? 'Найбільше перевіз' : state.hearts ? 'Сердець лишилося:' : 'Останнє серце:';
+  document.getElementById('endMvpLift').textContent = isSprint ? mvpLabel : state.hearts || describePassenger(state.lastLost);
 
   const daily = state.dailyDay ? recordDaily(state.dailyDay, state.score) : null;
   const dailyEl = document.getElementById('endDaily');
@@ -365,6 +383,8 @@ function endGame() {
     delivered: state.delivered,
     bestLift: bestTierBrand.name,
     day: state.day,
+    won: state.won,
+    stars: [...state.stars],
     dailyDay: state.dailyDay,
     heldTime: isHardcore ? heldTime : '',
     streak: daily ? daily.streak : 0,
@@ -389,7 +409,7 @@ function endGame() {
     bestLift: bestTierBrand.name,
     delivered: state.delivered,
     cleanTrips: state.cleanTrips,
-    day: state.day
+    day: state.day + (state.won ? 1 : 0) // день після останнього означає, що кар'єру пройдено
   });
 
   document.getElementById('shopModal').classList.add('hidden');
@@ -491,11 +511,12 @@ function updateLbTabStyles() {
 function buildChallengeText(s) {
   const hash = `#${s.mode}=${s.seed}&beat=${encodeURIComponent(playerNickname)}:${s.score}`;
   const url = getShareUrl(hash);
-  const modeName = s.dailyDay ? `Зміна дня, ${getDailyDate(s.dailyDay)}` : s.mode === 'career' ? `Кар'єра (день ${s.day})` : s.mode === 'hardcore' ? 'Хардкор 3:00' : 'Спринт 3:00';
+  const modeName = s.dailyDay ? `Зміна дня, ${getDailyDate(s.dailyDay)}` : s.mode === 'career' ? (s.won ? "Кар'єру пройдено!" : `Кар'єра, ${formatCareerDay(s.day).toLowerCase()}`) : s.mode === 'hardcore' ? 'Хардкор 3:00' : 'Спринт 3:00';
   return [
     `ГОДИНА ПІК: ЛІФТЕР - ${modeName}`,
     `Ранг: ${s.grade} | Рахунок: ${s.score} | Пасажирів: ${s.delivered}`,
     s.heldTime ? `Протримано ${s.heldTime}, три старі ліфти, три серця` : `Найкращий ліфт: ${s.bestLift}`,
+    ...(s.won ? [`Зірок: ${sumStars(s.stars)} із ${MAX_CAREER_STARS}`] : []),
     ...(s.streak > 1 ? [`Граю ${formatDays(s.streak)} поспіль`] : []),
     s.dailyDay ? 'Ця зміна однакова для всіх. Побий мій результат:' : 'Побий мій результат у тій самій зміні:',
     url

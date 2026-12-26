@@ -276,6 +276,7 @@
 }
 
 /* ---------- Пояснення режиму ---------- */
+#modeModal .console { max-height: 100dvh; overflow-y: auto; }
 #modeModal .window-head { margin-bottom: 0; }
 #modeModal .panel-title { flex: 1; font-size: 28px; }
 #modeLed { display: block; margin-top: 2px; font-weight: 700; font-size: 16px; color: var(--glow); }
@@ -474,9 +475,9 @@
   #endStats { display: none; }
   #endPicture { --end-rest: 264px; }
   /* У хардкорі другий рядок каже, хто забрав останнє серце або скільки їх лишилося: це не дрібниця */
-  .no-shop #endStats { display: block; }
-  .no-shop #endStats > :first-child { display: none; }
-  .no-shop #endPicture { --end-rest: 285px; }
+  :is(.no-shop, .is-career) #endStats { display: block; }
+  :is(.no-shop, .is-career) #endStats > :first-child { display: none; }
+  :is(.no-shop, .is-career) #endPicture { --end-rest: 285px; }
   .end-album { margin-top: 4px; padding-top: 4px; }
   .end-album .album-photo { width: 34px; height: 34px; }
 }
@@ -489,3 +490,50 @@
 @media (prefers-reduced-motion: reduce) {
   .cash-pop, .badge.nick-missing, .buy.is-hinted { animation: none; }
 }
+
+/* ---------- Тижні кар'єри, зірки й трудова книжка ---------- */
+.hud-week { display: none; }
+.is-career .hud-week { display: block; font-weight: 600; font-size: 13px; line-height: 1.15; white-space: nowrap; }
+.is-career .hud-value { font-size: 19px; line-height: 1.1; }
+.stars { display: inline-flex; flex: none; gap: 2px; }
+.stars svg { width: 22px; height: 22px; fill: rgba(255, 233, 207, 0.18); }
+.stars svg.is-on { fill: var(--glow); }
+.week-note { display: flex; gap: 12px; margin-bottom: 14px; padding: 0 15px 0 8px; border-radius: 18px; overflow: hidden; font-weight: 500; font-size: 14px; line-height: 1.35; background: var(--night); }
+.week-note > div { flex: 1; min-width: 0; padding: 13px 0 14px; }
+.week-pic { position: relative; flex: none; width: 88px; }
+.week-pic img { position: absolute; left: 50%; top: 2px; height: 235px; max-width: none; transform: translateX(-46%); }
+.week-note .stars svg { width: 27px; height: 27px; }
+.week-note h3 { margin-top: 3px; font-weight: 800; font-size: 17px; line-height: 1.2; }
+.week-note p { margin-top: 4px; }
+.week-quote { font-weight: 600; }
+.week-who { font-size: 12px; color: var(--soft); }
+.book { margin: -4px 0 16px; padding: 11px 13px 12px; border-radius: 18px; background: var(--night); font-weight: 500; font-size: 13px; line-height: 1.35; }
+.book-head { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; font-size: 16px; }
+.book-head b { font-weight: 800; }
+.book-head span { font-weight: 700; font-size: 14px; color: var(--glow); }
+.book-weeks { display: grid; grid-template-columns: repeat(10, minmax(0, 1fr)); gap: 4px; margin: 8px 0; text-align: center; font-weight: 700; }
+.book-weeks > div { padding: 3px 0 4px; border-radius: 8px; background: var(--raised); }
+.book-weeks > div > span:first-child { display: block; }
+.book-weeks .stars { gap: 0; }
+.book-weeks .stars svg { width: 9px; height: 9px; }
+.book p { color: var(--soft); }
+.album-house { grid-column: 1 / -1; }
+.album-house canvas, .house-photo { display: block; width: 100%; border-radius: 13px; }
+.album-house-note { grid-column: 1 / -1; margin: 6px 0 0; text-align: center; font-weight: 500; font-size: 14px; line-height: 1.35; color: var(--soft); }
+@media (max-height: 700px) { .week-pic { width: 70px; } .week-pic img { height: 190px; } .week-who { display: none; } .week-note { font-size: 13px; } }
+@media (max-height: 600px) {
+  .mode-lines { margin: 10px 0 14px; font-size: 14px; line-height: 1.32; }
+  .mode-lines ul { gap: 6px; }
+  .book { margin-bottom: 12px; padding: 9px 11px; }
+  .book-weeks { margin-bottom: 0; }
+  .book p { display: none; }
+}
+@media (max-height: 460px) {
+  #modeModal .console { padding-top: 12px; }
+  .mode-lines { margin: 8px 0 10px; font-size: 13px; line-height: 1.3; }
+  .book { display: flex; align-items: center; gap: 12px; margin: 0 0 8px; padding: 7px 10px; }
+  .book-head { display: block; flex: none; font-size: 14px; }
+  .book-head > * { display: block; }
+  .book-weeks { flex: 1; margin: 0; }
+}
+@media (max-height: 340px) { .book { display: none; } }

@@ -27,6 +27,7 @@
   <div id="hudPanel" class="shrink-0 w-full">
     <header class="hud-row max-w-6xl mx-auto">
       <div id="hudTimePill" class="hud-time">
+        <span class="hud-week" id="hudWeek"></span>
         <span class="hud-value" id="hudTimer">3:00</span>
         <span class="hud-bar"><span id="hudTimeBar" style="width:0%"></span></span>
       </div>
@@ -130,6 +131,8 @@
           <div class="led-red"><span id="cardsHearts">5</span> ♥</div>
         </div>
       </div>
+      <!-- Підсумок тижня з запискою від Лариси Петрівни, лише після п'ятниці (js/cards.js) -->
+      <div id="cardsWeek" class="hidden week-note"></div>
       <div id="cardsList" class="flex flex-col gap-3 mb-3"></div>
       <button id="btnMenuFromCards" class="key w-full">Перерва: до меню</button>
     </div>
@@ -213,6 +216,8 @@
         <button data-kind="hardcore" class="key key-tab">Хардкор</button>
       </div>
       <div id="modeLines" class="mode-lines"></div>
+      <!-- Трудова книжка: посада й найкращі зірки за всі кар'єри (js/career.js) -->
+      <div id="modeBook" class="hidden book"></div>
       <button id="btnModeGo" class="key key-main key-big w-full"></button>
       <button id="btnResetCareerSave" class="hidden link"></button>
     </div>

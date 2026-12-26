@@ -68,9 +68,9 @@ function refreshStartCareerCard() {
   const own = loadCareerSave('main'), note = document.getElementById('challengeNote');
   note.classList.toggle('hidden', !challenge);
   if (challenge) {
-    note.textContent = save ? `Продовжиш із дня ${save.day}.`
-      : own ? `Твоя кар'єра (день ${own.day}) не зміниться.`
-      : 'Окрема гра з дня 1, 5 сердець.';
+    note.textContent = save ? `Продовжиш: ${formatCareerDay(save.day).toLowerCase()}.`
+      : own ? `Твоя кар'єра (${formatCareerDay(own.day).toLowerCase()}) не зміниться.`
+      : 'Окрема гра з першого тижня, 5 сердець.';
   }
 }
 

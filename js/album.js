@@ -138,11 +138,13 @@ function renderAlbum(album) {
       ${albumFresh.includes(r.id) ? '<span class="album-new">Нове!</span>' : ''}
     </button>`;
   };
-  grid.innerHTML = help + ALBUM_SECTIONS.map(({ title, has }) => {
+  const house = loadBook().wins ? `<button class="photo-card album-house" id="btnAlbumHouse"><canvas></canvas><span class="album-name">Весь під'їзд</span></button>` : '';
+  grid.innerHTML = help + house + ALBUM_SECTIONS.map(({ title, has }) => {
     const list = RESIDENTS.map((r, i) => [r, i]).filter(([r]) => has(ARCHETYPES[r.arch]));
     const got = list.filter(([r]) => album.photos.includes(r.id)).length;
     return `<h3 class="album-section">${title} <small>${got} із ${list.length}</small></h3>` + list.map(([r, i]) => card(r, i)).join('');
-  }).join('') + (have || Object.keys(album.rides).length ? '<button id="btnResetAlbum" class="link album-reset">Обнулити альбом</button>' : '');
+  }).join('') + (loadBook().wins ? '' : "<p class=\"album-house-note\">Спільне фото «Весь під'їзд» чекає на того, хто пройде кар'єру до кінця.</p>") + (have || Object.keys(album.rides).length ? '<button id="btnResetAlbum" class="link album-reset">Обнулити альбом</button>' : '');
+  paintAlbumHouse(grid);
   const reset = document.getElementById('btnResetAlbum');
   if (reset) reset.addEventListener('click', () => askAlbumReset(reset));
   grid.querySelectorAll('[data-resident]').forEach(btn => btn.addEventListener('click', () => { if (takeWindowTap()) openResident(Number(btn.dataset.resident)); }));
@@ -177,6 +179,29 @@ function getAlbumHint(album) {
   return have === total ? 'Усі фото зібрано. Сусіди й далі чекають на ліфт!'
     : next ? `${next.title}: до фото ще ${formatRides(getRidesLeft(next, album))}.`
     : have ? "Нові фото чекають на тебе в кар'єрі." : "Перше фото чекає на тебе в кар'єрі.";
+}
+
+// Спільне фото всіх мешканців: його отримує той, хто пройшов кар'єру до кінця (js/career.js). До лічби «N із 24» не входить
+const HOUSE_PHOTO_W = 1080, HOUSE_PHOTO_H = 690;
+function drawHousePhoto(canvas) {
+  canvas.width = HOUSE_PHOTO_W; canvas.height = HOUSE_PHOTO_H;
+  const paint = () => paintHouse(canvas.getContext('2d'), 0, 0, HOUSE_PHOTO_W, HOUSE_PHOTO_H);
+  paint();
+  loadHousePics().then(paint);
+}
+function paintAlbumHouse(grid) {
+  const btn = grid.querySelector('#btnAlbumHouse');
+  if (!btn) return;
+  drawHousePhoto(btn.querySelector('canvas'));
+  btn.addEventListener('click', () => {
+    if (!takeWindowTap()) return;
+    document.getElementById('residentCard').innerHTML = `
+      <canvas class="house-photo"></canvas>
+      <span class="resident-name">Весь під'їзд</span>
+      <span class="resident-joke">Зібралися всі до одного. Цього разу ліфт чекав на них.</span>`;
+    drawHousePhoto(document.querySelector('#residentCard canvas'));
+    document.getElementById('residentView').classList.remove('hidden');
+  });
 }
 
 function openResident(i) {
