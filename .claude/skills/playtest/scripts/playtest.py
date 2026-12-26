@@ -165,7 +165,7 @@ def main():
         page.goto(url, wait_until='load')
         t.check('Запуск не чекає на чужі сервери', not foreign, ', '.join(foreign))
         fonts = page.evaluate("""async () => { const bad = [];
-          for (const f of ['Unbounded', 'Manrope', 'JetBrains Mono', 'Golos Text']) for (const text of ['Її', 'A1', ...(f === 'JetBrains Mono' ? [] : ['₴'])]) {
+          for (const f of ['Manrope', 'Golos Text']) for (const text of ['Її', 'A1', '₴']) {
             const got = await document.fonts.load(`800 12px '${f}'`, text).catch(() => []);
             if (!got.length || got.some(x => x.status !== 'loaded')) bad.push(`${f} ${text}`); }
           return bad; }""")
@@ -243,7 +243,7 @@ def main():
           state.activeEvent = { ...OSBB_EVENTS[0], timeLeft: 9.9 }; updateInfoStrip(); see.takeRecords();
           for (const s of [9.8, 9.5, 9.1]) { state.activeEvent.timeLeft = s; updateInfoStrip(); } const idle = see.takeRecords().length;
           state.activeEvent.timeLeft = 8.9; updateInfoStrip(); const text = document.getElementById('infoStripRight').textContent; state.activeEvent = null; updateInfoStrip(); return [idle, text]; }""")
-        t.check('Рядок події оновлюється раз на секунду, а не щокадру', strip == [0, '9с'], str(strip))
+        t.check('Рядок події оновлюється раз на секунду, а не щокадру', strip == [0, '9 с'], str(strip))
         same = page.evaluate("""() => { render(); const pic = [...backdrop.pics.values()][0], seen = () => ctx.getImageData(canvas.width / 2, canvas.height / 2, 1, 1).data[3]; resizeCanvas(); const kept = seen(); render(); return [kept, [...backdrop.pics.values()][0] === pic]; }""")
         zoom = page.evaluate("""() => { const w = innerWidth, h = innerHeight, d = devicePixelRatio, set = (k, v) => Object.defineProperty(window, k, { value: v, configurable: true, writable: true });
           set('innerWidth', w * 2); set('innerHeight', h * 2); set('devicePixelRatio', d / 2); resizeCanvas(); const small = fxCtx.getTransform().a; // масштаб 50%: пікселів стільки ж, а міра інша
@@ -417,7 +417,7 @@ def main():
           out.push([ys.length, ys.every((y, i) => !i || y - ys[i - 1] >= 20), state.popups.every(p => p.y - POPUP_RISE * p.maxLife >= 10)]);
           return out; }""")
         t.check('Угорі лише час і рахунок, а множники спливають біля ліфта й зникають',
-                got == [['Комбо ×1.25', False], ['Комбо ×2', False], ['', False], ['Чайові ×1.5', False], 0, [4, True, True]] and not page.errors, str(got + page.errors))
+                got == [['Комбо ×1,25', False], ['Комбо ×2', False], ['', False], ['Чайові ×1,5', False], 0, [4, True, True]] and not page.errors, str(got + page.errors))
 
         # --- Кнопка звуку: три стани, вибір переживає перезавантаження, старе «без звуку» діє
         page.click('#btnPause'); label = lambda: page.inner_text('#muteLabel').strip(); seen = [label()]
@@ -1427,7 +1427,7 @@ def main():
           const stop = (card, brand, doors) => { state.card = card; state.upgrades.doors = doors; const s = state.shafts[0]; s.brandId = brand; s.passengers = []; state.waitingByFloor[4] = []; arriveAtFloor(s, 4); return s.doorTimer; };
           const doors = [['sovlift', 0], ['kone', 3]].map(([b, d]) => [stop('polite', b, d) / stop(null, b, d), stop('sticky', b, d) / stop(null, b, d)].map(x => +x.toFixed(2)));
           state.card = 'treat'; togglePause(); const today = document.getElementById('pauseNote').textContent; togglePause();
-          state.card = 'insurance'; const golden = n => { state.shield = n; updateHUD(true); return document.querySelectorAll('#hudHeartsPill .text-amber-300').length; }, shields = [golden(2), golden(0)];
+          state.card = 'insurance'; const golden = n => { state.shield = n; updateHUD(true); return document.querySelectorAll('#hudHeartsPill .heart.is-gold').length; }, shields = [golden(2), golden(0)];
           const rate = card => { state.card = card; return getBreakdownRate(BRAND_MAP.sovlift); };
           const patience = card => { state.card = card; state.waitingByFloor[3] = []; spawnPassenger({ fromFloor: 3, toFloor: 1, arch: 'manager', bobPhase: 0 }); return state.waitingByFloor[3][0].maxPatience; };
           return { hearts, doors, today, shields, crew: rate('crew'), worse: rate('savings') > rate(null), patience: [patience('rush') < 27, patience(null) === 27, patience('treat') > 27] };
@@ -1550,7 +1550,7 @@ def main():
             ('перша гра', ['shift', 'AAAA', 3000, 2], 'До рангу A забракло 3000 очок |  | рекорд | 2'),
             ('гірше за рекорд', ['shift', 'BBBB', 1799, 0], 'До рангу B забракло 1201 очка | До рекорду 3000 забракло 1201 очка |  | 0'),
             ('краще лише в цій зміні', ['shift', 'BBBB', 2000, 0], 'До рангу B забракло 1000 очок | До рекорду 3000 забракло 1000 очок |  | 0'),
-            ('рекорд повторено', ['shift', 'CCCC', 3000, 0], 'До рангу A забракло 3000 очок | Власний рекорд 3000 повторено |  | 0'),
+            ('рекорд повторено', ['shift', 'CCCC', 3000, 0], 'До рангу A забракло 3000 очок | Рекорд 3000 повторено |  | 0'),
             ('новий рекорд', ['shift', 'CCCC', 8500, 0], 'Найвищий ранг! | Попередній рекорд: 3000 | рекорд | 0'),
             ('за крок до рангу', ['shift', 'DDDD', 8499, 0], 'До рангу S забракло 1 очка | До рекорду 8500 забракло 1 очка |  | 0'),
             ('кар’єра рахує дні до посади', ['career', 'AAAA', 0, 5], 'До диспетчера забракло 15 днів |  |  | 5')):
@@ -1769,7 +1769,7 @@ def main():
         t.check('Подія обіцяє чайові лише там, де вони є', marks[0] > 0 and marks[1] == 0, str(marks))
         # Справжня втрата: терпіння скінчилося. Третє серце закінчує зміну
         LEAVE = """([arch, floor]) => { state.timeElapsed = Math.max(state.timeElapsed, 35); state.waitingByFloor[floor] = [{ id: 9100 + state.lost, arch, isVip: arch === 'vip', fromFloor: floor, toFloor: 1, patience: 0.001, maxPatience: 20, bobPhase: 0 }];
-          updateGame(1 / 60); return [state.hearts, state.gameOver, document.querySelectorAll('#hudHeartsPill .text-rose-500').length, infoStripTitle.textContent]; }"""
+          updateGame(1 / 60); return [state.hearts, state.gameOver, document.querySelectorAll('#hudHeartsPill .heart:not(.is-empty)').length, infoStripTitle.textContent]; }"""
         page.evaluate('() => { state.passengerTimeline.takeUntil(SHIFT_DURATION); state.waitingByFloor.forEach(q => q.splice(0)); state.score = 2500; }')
         steps = [page.evaluate(LEAVE, who) for who in (['grandma', 6], ['vip', 3], ['courier', 5])]
         stats_ = page.inner_text('#endStats'); text = page.evaluate('buildChallengeText(lastEndSummary)')
@@ -1925,6 +1925,22 @@ def main():
         page.evaluate("() => { startGame('career', { seed: 'ABCD', duel: { nick: 'Олег', score: 900 }, careerSlot: 'challenge' }); state.hearts = 0; state.lastLost = { arch: 'courier', fromFloor: 5 }; endGame(); }"); other = page.evaluate(keys)
         page.evaluate("() => { startGame('shift'); endGame(); }"); sprint = page.evaluate(keys)
         t.check('Звіт власної кар’єри має одну кнопку, щоб почати знову', own == ['Поділитися з друзями', "Почати кар'єру заново", 'Лідери', 'До меню'] and again and other[1:3] == ['↺ Переграти', "Моя кар'єра"] and sprint[1:3] == ['↺ Переграти', 'Нова зміна'], str([own, again, other, sprint]))
+
+        # --- Брендбук: кольори, розміри й форми лише ті, що в docs/brandbook.md
+        css = (ROOT / 'css/panel.css').read_text()
+        windows = re.sub(r'/\* -+ Екран гри.*?(?=/\* -+ Меню)', '', css, flags=re.S)  # числа на екрані гри мають власні розміри
+        odd = [v for v in re.findall(r'font-size: (\d+)px', windows) if v not in ('12', '13', '14', '16', '18', '24')]
+        odd += [v for v in re.findall(r'border-radius: ([^;}]+)', css) if not re.fullmatch(r'(var\(--r-(window|card|key|tag)\)|0|[1-3]px|50%|inherit|\s)+', v)]
+        t.check('Розміри літер і заокруглення лише з брендбуку', not odd, ', '.join(odd))
+        code = ''.join(f.read_text() for f in sorted((ROOT / 'js').glob('*.js'))) + (ROOT / 'index.html').read_text() + (ROOT / 'stats.html').read_text()
+        old = sorted(set(re.findall(r'#(?:fbbf24|34d399|fb7185)|251, 191, 36|52, 211, 153|251, 113, 133|Unbounded|JetBrains', code)))
+        t.check('Старих кольорів і шрифтів не лишилося', not old, ', '.join(old))
+        page = new_page(); page.goto(url, wait_until='load')
+        t.check('Числа: тисячі з проміжком, дріб через кому', page.evaluate("[7420, 48200, 1.5, 255000].map(formatNum)") == ['7420', '48\u00a0200', '1,5', '255\u00a0000'])
+        same = page.evaluate("""() => { const css = getComputedStyle(document.documentElement), v = n => css.getPropertyValue(n).trim();
+          return [[AMBER, '--glow'], [AMBER_INK, '--glow-ink'], [GOOD, '--good'], [BAD, '--bad'], [CALM, '--calm'], [FRAME_DARK, '--night']].filter(([c, n]) => c.toLowerCase() !== v(n).toLowerCase()).map(([c, n]) => `${n} ${c} ${v(n)}`); }""")
+        t.check('Кольори гри й вікон ті самі', not same, ', '.join(same))
+        page.context.close()
 
         # --- Зручність: написи не закривають вікон, вкладки не стрибають, підсумок тижня видно разом із картками
         page = new_page(SMALL); open_game(page); page.click('#btnStartCareer'); bad = []

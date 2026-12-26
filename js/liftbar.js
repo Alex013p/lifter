@@ -83,7 +83,7 @@ function updateLiftBar() {
     const [, name, price, goal] = btn.children;
     const here = BRAND_MAP[shaft.brandId].short;
     name.textContent = offer && !fresh ? offer.brand.short : here;
-    price.textContent = fresh ? 'Готово!' : offer ? `${offer.cost} ₴` : 'Найкращий';
+    price.textContent = fresh ? 'Готово!' : offer ? `${formatNum(offer.cost)} ₴` : 'Найкращий';
     goal.firstElementChild.style.width = `${pct}%`;
     btn.disabled = !can && !fresh; // «Готово» має чути дотики: серія, що почалася з купівлі, другого ліфта не купує
     btn.classList.toggle('is-ready', can);

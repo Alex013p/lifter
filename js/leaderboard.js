@@ -255,7 +255,7 @@ async function renderLeaderboardModal() {
           <div class="lb-nick truncate">${escapeHtml(r.nickname)}${isMe ? ' (ти)' : ''}</div>
           <div class="lb-info">${info}</div>
         </div>
-        <span class="lb-score">${r.score}</span>
+        <span class="lb-score">${formatNum(r.score)}</span>
       </div>
     `;
   }).join('');

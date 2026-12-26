@@ -139,18 +139,18 @@ function drawFloorPlate(f, light, small) {
   ctx.font = gameFont(size, small ? 800 : 700); ctx.textBaseline = 'middle'; ctx.textAlign = 'left';
   if (small) {
     const w = 5 + 7 * text.length;
-    fillRound(ctx, 0, top - 5, w, 14, 5, rare ? '#ffcf4a' : 'rgba(14,16,32,0.92)');
-    ctx.fillStyle = rare ? '#3d2300' : CREAM; ctx.fillText(text, 2.6, top + 2.8);
+    fillRound(ctx, 0, top - 5, w, 14, 5, rare ? AMBER : 'rgba(14,16,32,0.92)');
+    ctx.fillStyle = rare ? AMBER_INK : CREAM; ctx.fillText(text, 2.6, top + 2.8);
     return;
   }
   const x = 9, y = top + size * 0.86;
   ctx.lineJoin = 'round'; ctx.lineWidth = 3.4; ctx.strokeStyle = 'rgba(14,16,32,0.82)'; ctx.strokeText(text, x, y);
-  ctx.fillStyle = rare ? '#ffcf4a' : CREAM; ctx.fillText(text, x, y);
+  ctx.fillStyle = rare ? AMBER : CREAM; ctx.fillText(text, x, y);
   if (!rare) return;
   const cx = x + ctx.measureText(text).width + 8;
   ctx.beginPath();
   for (let i = 0; i < 10; i++) { const a = -Math.PI / 2 + i * Math.PI / 5, r = i % 2 ? 2.6 : 6; ctx.lineTo(cx + Math.cos(a) * r, y - 1 + Math.sin(a) * r); }
-  ctx.closePath(); ctx.fillStyle = '#ffcf4a'; ctx.strokeStyle = '#3d2300'; ctx.lineWidth = 1; ctx.lineJoin = 'round'; ctx.stroke(); ctx.fill();
+  ctx.closePath(); ctx.fillStyle = AMBER; ctx.strokeStyle = AMBER_INK; ctx.lineWidth = 1; ctx.lineJoin = 'round'; ctx.stroke(); ctx.fill();
 }
 
 // Золоте світло на поверсі, де чекає рідкісний сусід
@@ -159,7 +159,7 @@ function drawRareFloor(now) {
   for (let f = 1; f <= NUM_FLOORS; f++) {
     if (!isRareWaiting(f)) continue;
     ctx.globalCompositeOperation = 'screen'; ctx.globalAlpha = reducedMotion.matches ? 0.4 : 0.34 + 0.16 * Math.sin(now * 4);
-    ctx.drawImage(sideLightSprite('#ffc53d'), 0, layout.roofH + (NUM_FLOORS - f) * layout.floorH, getShaftX(0), layout.floorH - SLAB_H);
+    ctx.drawImage(sideLightSprite(AMBER), 0, layout.roofH + (NUM_FLOORS - f) * layout.floorH, getShaftX(0), layout.floorH - SLAB_H);
     ctx.globalCompositeOperation = 'source-over'; ctx.globalAlpha = 1;
   }
 }
@@ -302,7 +302,7 @@ function drawShaftPeek(c, s, now) {
   else if (width < 90) { c.save(); c.translate(cx, cy + (plateH < 140 ? -5 : 1)); c.rotate(-Math.PI / 2); c.fillText(`Шахта ${s + 1}`, 0, 0); c.restore(); }
   else c.fillText(`Шахта ${s + 1}`, cx, cy);
   c.fillStyle = ink; c.font = gameFont(13, 800);
-  c.fillText(String(cost), cx, top + plateH - 27); c.fillText('₴', cx, top + plateH - 12);
+  c.fillText(formatNum(cost), cx, top + plateH - 27); c.fillText('₴', cx, top + plateH - 12);
   c.restore();
 }
 
@@ -383,8 +383,8 @@ function updateAndRenderFlyingCoins(dt) {
     const y = u * u * fc.sy + 2 * u * fc.t * fc.cy + fc.t * fc.t * fc.ey;
     const rx = Math.max(2, Math.abs(Math.cos(fc.spin)) * 6);
 
-    fxCtx.fillStyle = '#fbbf24';
+    fxCtx.fillStyle = AMBER;
     fxCtx.beginPath(); fxCtx.ellipse(x, y, rx, 6, 0, 0, Math.PI * 2); fxCtx.fill();
-    fxCtx.strokeStyle = '#fef08a'; fxCtx.lineWidth = 1.4; fxCtx.stroke();
+    fxCtx.strokeStyle = CREAM; fxCtx.lineWidth = 1.4; fxCtx.stroke();
   }
 }

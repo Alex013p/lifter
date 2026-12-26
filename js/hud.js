@@ -19,11 +19,11 @@ function updateHUD(force = false) {
 
   if (hudCache.coins !== state.coins) {
     hudCache.coins = state.coins;
-    document.getElementById('hudCoins').textContent = state.coins;
+    document.getElementById('hudCoins').textContent = formatNum(state.coins);
   }
   if (hudCache.score !== state.score) {
     hudCache.score = state.score;
-    document.getElementById('hudScore').textContent = state.score;
+    document.getElementById('hudScore').textContent = formatNum(state.score);
     document.getElementById('hudScorePill').classList.toggle('is-long', state.score >= 100000);
   }
   const secs = Math.max(0, Math.ceil(state.timeLeft));
