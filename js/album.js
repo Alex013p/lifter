@@ -75,8 +75,8 @@ function announceRareGuest(p) {
 // Тло світлини - справжня стіна поверху, де живе сусід. wall - яку частину коридору видно, у відсотках
 const ALBUM_WALLS = [64, 12, 88, 40];
 const residentPhoto = (r, i, locked) => `
-  <span class="album-photo${locked ? ' is-locked' : ''}" ${locked ? '' : `style="background-image:url('img/look/floor${r.floor}-amb.webp?v=${GAME_VERSION}');background-position:${ALBUM_WALLS[i % ALBUM_WALLS.length]}% 100%"`}>
-    <img src="img/look/${r.arch}-photo.webp?v=${GAME_VERSION}" alt="" draggable="false">
+  <span class="album-photo${locked ? ' is-locked' : ''}" ${locked ? '' : `style="background-image:url('img/look/floor${r.floor}-amb.webp?v=${LOOK_VERSION}');background-position:${ALBUM_WALLS[i % ALBUM_WALLS.length]}% 100%"`}>
+    <img src="img/look/${r.arch}-photo.webp?v=${LOOK_VERSION}" alt="" draggable="false">
   </span>`;
 
 function formatRides(n) {

@@ -174,6 +174,10 @@ def main():
         version = page.evaluate('GAME_VERSION')
         tags = re.findall(r'(?:src|href)="(?:js|css)/[^"]+\?v=([^"]+)"', (ROOT / 'index.html').read_text())
         t.check('Версія файлів збігається з GAME_VERSION', tags and set(tags) == {version}, f'{version} / {set(tags)}')
+        look = hashlib.sha1()
+        for f in sorted(p.relative_to(ROOT / 'img/look').as_posix() for p in (ROOT / 'img/look').rglob('*.webp')): look.update(f.encode()); look.update((ROOT / 'img/look' / f).read_bytes())
+        tags = [page.evaluate('LOOK_VERSION')] + re.findall(r'\.webp\?v=([^"]+)"', (ROOT / 'index.html').read_text())
+        t.check('Позначка картинок відповідає самим картинкам (інакше запусти bump.mjs --look)', set(tags) == {look.hexdigest()[:8]}, f'{look.hexdigest()[:8]} / {set(tags)}')
         page.fill('#nicknameInput', 'Гравець'); page.click('#btnStartShift')
         t.check('Урок починається без вікон, гра не на паузі', page.evaluate('Boolean(coach.lesson) && !tutActive && !state.paused && !state.isDemo'))
         page.click('#btnCoachClose')  # «Пропустити»
@@ -184,6 +188,69 @@ def main():
         page.touchscreen.tap(*box)
         page.evaluate('() => { for (let i = 0; i < 300; i++) updateGame(1 / 60); }')
         t.check('Дотик до шахти відправляє саме цей ліфт', page.evaluate('state.shafts[0].y === 5 && state.shafts[1].locked && state.shafts[1].y === 1'))
+
+        # --- Дві руки, клавіатура, спокійна картинка на паузі й у звіті
+        page = new_page(); open_game(page); start(page, 'Hardcore')
+        moved = page.evaluate("""() => {
+          state.waitingByFloor.forEach(q => q.splice(0)); state.shafts.forEach(s => { s.y = 4; });
+          const r = canvas.getBoundingClientRect(), touch = (type, id, x, y) => canvas.dispatchEvent(new PointerEvent(type, { pointerId: id, clientX: r.left + x, clientY: r.top + y, bubbles: true, cancelable: true }));
+          const [a, b, c] = [0, 1, 2].map(i => getCabCenter(i, 4)), up = floorToY(7);
+          touch('pointerdown', 1, a.x, a.y); touch('pointerdown', 2, b.x, b.y); touch('pointermove', 2, b.x, up); touch('pointerup', 1, a.x, a.y); touch('pointerup', 2, b.x, up);
+          touch('pointerdown', 3, c.x, c.y); touch('pointercancel', 3, c.x, c.y);
+          return state.shafts.map(s => `${s.state} ${s.targetFloor}`).join(); }""")
+        t.check('Двома пальцями одразу: обидва ліфти чують свою команду', moved == 'doors_open null,moving 7,idle null', moved)
+        both = page.evaluate("""() => { state.shafts.forEach(s => { s.state = 'idle'; s.y = 4; s.queue = []; s.targetFloor = null; });
+          const r = canvas.getBoundingClientRect(), touch = (type, id, i, f) => canvas.dispatchEvent(new PointerEvent(type, { pointerId: id, clientX: r.left + (i < 0 ? 20 : getCabCenter(i, 4).x), clientY: r.top + floorToY(f), bubbles: true, cancelable: true }));
+          touch('pointerdown', 1, 0, 4); touch('pointermove', 1, 0, 5); touch('pointerdown', 2, 1, 4); touch('pointerdown', 3, -1, 6); touch('pointerup', 3, -1, 6);
+          touch('pointermove', 1, 0, 7); touch('pointermove', 2, 1, 2); render(); touch('pointerup', 1, 0, 7); touch('pointerup', 2, 1, 2);
+          return state.shafts.map(s => `${s.state} ${s.targetFloor}`).join() + ' ' + drags.size; }""")
+        t.check('Дві кабіни тягнуться одночасно, навіть коли долоня зачепила коридор', both == 'moving 7,moving 2,idle null 0' and not page.errors, both)
+        left = page.evaluate("""() => { const r = canvas.getBoundingClientRect(), touch = (type, f) => canvas.dispatchEvent(new PointerEvent(type, { pointerId: 1, clientX: r.left + getCabCenter(0, 4).x, clientY: r.top + floorToY(f), bubbles: true, cancelable: true }));
+          state.shafts[0].state = 'idle'; state.shafts[0].y = 4; touch('pointerdown', 4); touch('pointermove', 7); startGame('hardcore'); touch('pointerup', 7); return state.shafts[0].state; }""")
+        t.check('Палець, що лишився від минулої гри, не керує новою', left == 'idle', left)
+        run = page.evaluate("""() => { const s = state.shafts[0]; s.cleanRunDelivered = 2; s.cleanRunDir = 1; s.state = 'doors_open'; s.doorTimer = 1; s.y = 4;
+          dispatchShaftToFloor(0, 4, true); updateGame(1 / 60); updateGame(1 / 60); return [s.state, s.cleanRunDelivered]; }""")
+        t.check('Палець ковзнув по відчиненій кабіні: чистий рейс не згорає', run == ['doors_open', 2], str(run))
+        lit = page.evaluate("""() => { const s = state.shafts[0]; s.passengers = []; s.queue = []; s.state = 'idle'; dispatchShaftToFloor(0, 8); updateGame(1 / 60);
+          const seen = () => { let n = 0; const text = ctx.fillText; ctx.fillText = function (w, x, ...rest) { if (w === '8' && Math.abs(x - getCabCenter(0, 8).x) < 1) n++; text.call(ctx, w, x, ...rest); }; render(); delete ctx.fillText; return n; };
+          const before = seen(); triggerBreakdown(s); while (s.state === 'broken') repairShaftClick(0); return [before, seen()]; }""")
+        t.check('Після ремонту в шахті не світиться поверх, куди ліфт уже не їде', lit == [1, 0], str(lit))
+        still = page.evaluate("""() => { const s = state.shafts[0], draw = drawElevatorCab, look = () => { const xs = new Set(); drawElevatorCab = (...a) => { xs.add(`${a[2]} ${ctx.getTransform().e}`); draw(...a); }; for (let i = 0; i < 5; i++) render(); drawElevatorCab = draw; return xs.size; };
+          const shake = () => { s.shakeTimer = 0.3; cameraShake = 0.25; };
+          shake(); const live = look(); togglePause(); shake(); const paused = look(); togglePause(); shake(); endGame(); return [live > 3, paused, look()]; }""")
+        t.check('На паузі й за звітом будинок не тремтить', still == [True, 3, 3], str(still))
+        page = new_page(); open_game(page); page.click('#btnStartShift')
+        keys = page.evaluate("""() => { const press = (key, code, repeat = false) => { window.dispatchEvent(new KeyboardEvent('keydown', { key, code, repeat })); return state.paused; };
+          return [press('з', 'KeyP'), press('з', 'KeyP', true), press('Escape', 'Escape'), press('и', 'KeyB') && !document.getElementById('shopModal').classList.contains('hidden'), press('и', 'KeyB')]; }""")
+        t.check('Клавіші паузи й магазину працюють в українській розкладці', keys == [True, True, False, True, False], str(keys))
+        t.check('Звук повертається після дзвінка на iPhone', page.evaluate("""() => { const { ctx } = sfx; let n = 0; sfx.ctx = { state: 'interrupted', resume: () => { n++; return Promise.resolve(); } }; sfx.init(); sfx.ctx = ctx; return n; }""") == 1)
+        page = new_page(); open_game(page, '#shift=ABCD&beat=' + 'x' * 15 + '%F0%9F%98%80:500'); page.click('#btnStartShift')
+        t.check('Виклик із розрізаним емодзі в нікнеймі починає гру', page.evaluate('!state.isDemo && state.duel.score === 500') and not page.errors, '; '.join(page.errors))
+
+        # --- Швидкодія: зайвої роботи немає там, де на екрані нічого не міняється
+        page = new_page(); open_game(page)
+        built = page.evaluate("""() => { const real = performance.now.bind(performance); let shift = 0; performance.now = () => real() + shift; sfx.init();
+          for (let i = 0; i < 20; i++) { shift += 400; updateMotorSounds(); } performance.now = real; return Object.keys(sfx.motorBuffers).length === ELEVATOR_BRANDS.length; }""")
+        t.check('Звуки всіх ліфтів складено ще в меню, а не посеред гри', built)
+        page.click('#btnStartShift')
+        calm = page.evaluate("""() => { const draw = render; let n = 0, ts = performance.now(); render = () => { n++; draw(); };
+          const run = secs => { n = 0; for (let i = 0; i < secs * 60; i++) loop(ts += 1000 / 60); return n; };
+          const live = run(1); togglePause(); const paused = run(10); togglePause(); const again = run(1); render = draw; return [live, paused < 150 && paused > 90, again]; }""")
+        t.check('На паузі будинок перемальовується лише зрідка, у грі - щокадру', calm == [60, True, 60], str(calm))
+        sprites = page.evaluate("""() => { let hot = 0; for (let i = 0; i < 900; i++) { getSprite('hot', 1, 1, 1, () => { hot++; }); getSprite(`cold${i}`, 1, 1, 1, () => {}); } return [hot, spriteCache.size <= 401]; }""")
+        t.check('Заготовлені картинки, які потрібні щокадру, не малюються вдруге', sprites == [1, True], str(sprites))
+        strip = page.evaluate("""() => { const see = new MutationObserver(() => {}); see.observe(document.getElementById('infoStripNews').parentElement, { subtree: true, childList: true, characterData: true, attributes: true });
+          state.activeEvent = { ...OSBB_EVENTS[0], timeLeft: 9.9 }; updateInfoStrip(); see.takeRecords();
+          for (const s of [9.8, 9.5, 9.1]) { state.activeEvent.timeLeft = s; updateInfoStrip(); } const idle = see.takeRecords().length;
+          state.activeEvent.timeLeft = 8.9; updateInfoStrip(); const text = document.getElementById('infoStripRight').textContent; state.activeEvent = null; updateInfoStrip(); return [idle, text]; }""")
+        t.check('Рядок події оновлюється раз на секунду, а не щокадру', strip == [0, '9с'], str(strip))
+        same = page.evaluate("""() => { render(); const pic = [...backdrop.pics.values()][0], seen = () => ctx.getImageData(canvas.width / 2, canvas.height / 2, 1, 1).data[3]; resizeCanvas(); const kept = seen(); render(); return [kept, [...backdrop.pics.values()][0] === pic]; }""")
+        zoom = page.evaluate("""() => { const w = innerWidth, h = innerHeight, d = devicePixelRatio, set = (k, v) => Object.defineProperty(window, k, { value: v, configurable: true, writable: true });
+          set('innerWidth', w * 2); set('innerHeight', h * 2); set('devicePixelRatio', d / 2); resizeCanvas(); const small = fxCtx.getTransform().a; // масштаб 50%: пікселів стільки ж, а міра інша
+          set('innerWidth', w); set('innerHeight', h); set('devicePixelRatio', d); resizeCanvas(); return [small, fxCtx.getTransform().a]; }""")
+        t.check('Після зміни масштабу браузера монети летять куди треба', zoom == [1, 2], str(zoom))
+        t.check('Екран того самого розміру не стирається й не малюється заново', same == [255, True], str(same))
+        page.context.close()
 
         # --- Звук руху: свій для кожного ліфта, лунає лише тоді, коли кабіна їде
         page = new_page(); open_game(page); page.click('#btnStartShift')

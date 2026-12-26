@@ -135,8 +135,7 @@ function loop(ts) {
   music.update();
   updateFinale();
   updateCoach(dt);
-  render();
-  drawCoachTarget(ctx);
+  if (isFrameNeeded(ts)) { render(); drawCoachTarget(ctx); }
   updateAndRenderFlyingCoins(dt);
   renderShopPreviews(ts / 1000);
 
