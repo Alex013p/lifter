@@ -18,21 +18,22 @@ function getTrackGrid() {
   return Array.from({ length: TRACK_ROWS }, (_, row) => {
     const start = (isCareer ? firstDay - 1 + row : row) * TRACK_COLS;
     return {
-      label: isCareer ? `День ${firstDay + row}` : '',
+      label: isCareer && firstDay + row <= Math.max(state.day, LAST_CAREER_DAY) ? getWeekDayName(firstDay + row) : '',
       cells: Array.from({ length: TRACK_COLS }, (_, col) => (start + col > last ? null : marks[start + col] || 0))
     };
   });
 }
 
 // Та сама гра завжди отримує ту саму репліку
-function pickProtocolQuote({ seed, score, delivered, lost }) {
+function pickProtocolQuote({ seed, score, delivered, lost, won }) {
+  if (won) return { arch: 'osbbhead', text: WEEK_NOTES.at(-1), who: 'Лариса Петрівна, голова ОСББ' };
   const group = lost === 0 && delivered > 0 ? 'clean' : lost * 8 >= delivered ? 'many' : 'few';
   const list = PROTOCOL_QUOTES[group], quote = list[hashSeedStr(`${seed}-${score}`) % list.length];
   return { ...quote, who: `${ARCHETYPES[quote.arch].label}, ${RESIDENTS.find(r => r.arch === quote.arch).floor}-й поверх` };
 }
 
 function getProtocolMode(s) {
-  return s.dailyDay ? 'Зміна дня' : s.mode === 'career' ? `Кар'єра, день ${s.day}` : s.mode === 'hardcore' ? `Хардкор ${s.heldTime}` : 'Спринт';
+  return s.dailyDay ? 'Зміна дня' : s.won ? CAREER_POSTS.at(-1).name : s.mode === 'career' ? formatCareerDay(s.day) : s.mode === 'hardcore' ? `Хардкор ${s.heldTime}` : 'Спринт';
 }
 
 // Якщо задано maxWidth, задовгий текст зменшується, доки не вміститься
@@ -104,13 +105,85 @@ function paintLift(c, s) {
   c.drawImage(lit, x, LIFT.footY - LIFT.personH);
 }
 
+// ---------- Весь під'їзд: спільне фото для того, хто пройшов кар'єру ----------
+// Рядки від заднього до переднього. Лариса Петрівна стоїть попереду посередині, ключі висять на її піднятому пальці
+const HOUSE_PICS = ['report-lift', ...RESIDENTS.map(r => `${r.arch}-photo`)];
+function loadHousePics() { return Promise.all(HOUSE_PICS.map(loadProtocolPic)); }
+const HOUSE_LOW = ['runner', 'grandma', 'dogwalker', 'schoolgirl', 'cat'], HOUSE_BIG = ['sofa', 'bassist', 'ficus', 'cook', 'builder', 'newcomer', 'opera', 'knight', 'astronaut']; // хто губиться позаду і хто затуляє інших
+function getHouseRows() {
+  const others = RESIDENTS.map(r => r.arch).filter(a => a !== 'osbbhead'), perRow = Math.ceil(others.length / 3);
+  const back = others.filter(a => HOUSE_BIG.includes(a)), front = [...HOUSE_LOW];
+  const rest = others.filter(a => !HOUSE_BIG.includes(a) && !HOUSE_LOW.includes(a));
+  while (back.length < perRow && rest.length) back.push(rest.shift());
+  while (front.length < perRow - 1 && rest.length) front.push(rest.pop());
+  front.splice(front.indexOf('cat'), 0, 'osbbhead'); // біля низького сусіда видно її руку з ключами
+  return [back, rest, front];
+}
+function paintHouse(c, x, y, w, h) {
+  const lift = getProtocolPic('report-lift');
+  c.save();
+  c.beginPath(); c.rect(x, y, w, h); c.clip();
+  c.fillStyle = PROTOCOL_BG; c.fillRect(x, y, w, h);
+  c.imageSmoothingQuality = 'high';
+  if (lift) {
+    const k = Math.max(w / lift.naturalWidth, h / lift.naturalHeight);
+    c.drawImage(lift, x, y + h - lift.naturalHeight * k, lift.naturalWidth * k, lift.naturalHeight * k);
+  }
+  c.fillStyle = linGrad(c, 0, y, 0, y + h * 0.28, PROTOCOL_BG, 'rgba(25,29,54,0)'); c.fillRect(x, y, w, h * 0.28);
+  getHouseRows().forEach((row, i) => {
+    const personH = h * [0.6, 0.6, 0.61][i], personW = personH * PHOTO_W / PHOTO_H, footY = y + h * [0.73, 0.84, 0.95][i];
+    const edge = personW * (i === 1 ? 0.62 : 0.34), step = (w - edge * 2) / Math.max(1, row.length - 1); // середній рядок зсунуто, щоб обличчя були між головами переднього
+    row.forEach((arch, n) => {
+      const pic = getProtocolPic(`${arch}-photo`), px = x + edge + n * step - personW / 2;
+      if (!pic) return;
+      c.drawImage(pic, px, footY - personH, personW, personH);
+      if (arch === 'osbbhead') drawKeyring(c, px + personW * 0.7, footY - personH * 0.77, personH * 0.14);
+    });
+    if (i < 2) { c.fillStyle = 'rgba(14,16,32,0.2)'; c.fillRect(x, y, w, h); } // задні рядки трохи в тіні
+  });
+  c.fillStyle = linGrad(c, 0, y + h * 0.8, 0, y + h, 'rgba(14,16,32,0)', 'rgba(14,16,32,0.92)'); c.fillRect(x, y + h * 0.8, w, h * 0.2);
+  c.restore();
+}
+const PHOTO_W = 245, PHOTO_H = 353; // розмір світлин *-photo.webp
+function drawKeyring(c, x, y, size) {
+  c.save();
+  c.translate(x, y); c.lineWidth = size * 0.09; c.strokeStyle = AMBER; c.lineCap = 'round';
+  c.shadowColor = 'rgba(0,0,0,0.6)'; c.shadowBlur = size * 0.15;
+  c.beginPath(); c.arc(0, size * 0.25, size * 0.25, 0, Math.PI * 2); c.stroke();
+  for (const turn of [-0.45, 0, 0.45]) {
+    c.save(); c.translate(0, size * 0.48); c.rotate(turn);
+    c.beginPath(); c.arc(0, size * 0.16, size * 0.13, 0, Math.PI * 2);
+    c.moveTo(0, size * 0.3); c.lineTo(0, size * 0.78);
+    c.moveTo(0, size * 0.74); c.lineTo(size * 0.15, size * 0.74);
+    c.moveTo(0, size * 0.58); c.lineTo(size * 0.12, size * 0.58); c.stroke();
+    c.restore();
+  }
+  c.restore();
+}
+
+// Зірки десяти тижнів замість сітки: два рядки по п'ять
+function paintWeekStars(c, stars, part) {
+  const cols = CAREER_WEEKS / 2, gap = 12, w = (PROTOCOL_TEXT_W + gap) / cols - gap, h = 84, size = 34, star = new Path2D(STAR_PATH);
+  for (let i = 0; i < CAREER_WEEKS; i++) {
+    const x = PROTOCOL_PAD + (i % cols) * (w + gap), y = GRID.y + Math.floor(i / cols) * (h + gap), shown = i / CAREER_WEEKS < part;
+    fillRound(c, x, y, w, h, 16, 'rgba(255,233,207,0.08)');
+    c.fillStyle = PROTOCOL_SOFT; c.textAlign = 'center'; setProtocolFont(c, 700, 32); c.fillText(i + 1, x + 30, y + h / 2 + 11);
+    WEEK_STARS.forEach((_, n) => {
+      c.save(); c.translate(x + 54 + n * (size + 4), y + (h - size) / 2); c.scale(size / 24, size / 24);
+      c.fillStyle = shown && n < (stars[i] || 0) ? AMBER : PROTOCOL_CELL_EMPTY; c.fill(star);
+      c.restore();
+    });
+  }
+}
+
 function paintSheet(c, s) {
   const left = PROTOCOL_PAD, right = PROTOCOL_W - PROTOCOL_PAD;
   c.fillStyle = PROTOCOL_BG; c.fillRect(0, 0, PROTOCOL_W, PROTOCOL_H);
-  paintLift(c, s);
+  if (s.won) paintHouse(c, 0, LIFT.y, PROTOCOL_W, LIFT.h);
+  else paintLift(c, s);
   c.textBaseline = 'alphabetic';
 
-  c.textAlign = 'left'; c.fillStyle = AMBER; setProtocolFont(c, 700, 38); c.fillText('Протокол зміни', left, 98);
+  c.textAlign = 'left'; c.fillStyle = AMBER; setProtocolFont(c, s.won ? 800 : 700, s.won ? 54 : 38); c.fillText(s.won ? "Кар'єру пройдено!" : 'Протокол зміни', left, 98);
   c.fillStyle = PROTOCOL_SOFT; c.fillText(fitProtocolSub(c, getProtocolMode(s), s.nick), left, 152);
   c.textAlign = 'right'; setProtocolFont(c, 600, 38); c.fillText(s.date, right, 98); c.fillText('Ранг', right, 152);
 
@@ -118,6 +191,14 @@ function paintSheet(c, s) {
   const people = formatCount(s.delivered, 'пасажир', 'пасажири', 'пасажирів') + (s.lost === null ? '' : s.lost ? `, втрачено ${s.lost}` : ', жодного втраченого');
   setProtocolFont(c, 600, 42, PROTOCOL_TEXT_W, people); c.fillText(people, left, 412);
 
+  if (!s.won) paintLegendAndQuote(c, s, left, right);
+
+  // Адреса внизу: якщо посилання загубиться, гру все одно знайдуть
+  c.textAlign = 'left'; c.fillStyle = CREAM; setProtocolFont(c, 700, 34); c.fillText('Година пік: ліфтер', left, PROTOCOL_H - 34);
+  c.textAlign = 'right'; c.fillStyle = AMBER; c.fillText(PUBLIC_URL.replace(/^https:\/\/|\/$/g, ''), right, PROTOCOL_H - 34);
+}
+
+function paintLegendAndQuote(c, s, left, right) {
   // Під сіткою: що означають кольори
   const legendY = GRID.y + TRACK_ROWS * (GRID.h + GRID.gap) + 14, legend = ['спокійно', 'хтось нервував', 'хтось пішов'];
   setProtocolFont(c, 600, 32);
@@ -134,10 +215,6 @@ function paintSheet(c, s) {
   const lines = wrapProtocolText(c, `«${s.quote.text}»`, quoteW), quoteY = QUOTE.midY - (lines.length * 54 + 46) / 2 + 38;
   lines.forEach((line, i) => c.fillText(line, quoteX, quoteY + i * 54));
   c.fillStyle = PROTOCOL_SOFT; setProtocolFont(c, 600, 32, quoteW, s.quote.who); c.fillText(s.quote.who, quoteX, quoteY + lines.length * 54);
-
-  // Адреса внизу: якщо посилання загубиться, гру все одно знайдуть
-  c.fillStyle = CREAM; setProtocolFont(c, 700, 34); c.fillText('Година пік: ліфтер', left, PROTOCOL_H - 34);
-  c.textAlign = 'right'; c.fillStyle = AMBER; c.fillText(PUBLIC_URL.replace(/^https:\/\/|\/$/g, ''), right, PROTOCOL_H - 34);
 }
 
 // Не лише колір: на жовтій клітинці риска, на червоній хрестик
@@ -167,8 +244,9 @@ function paintScore(c, score) {
 function paintResult(c, s, part, stamp) {
   c.save();
   paintScore(c, Math.round(s.score * (1 - Math.pow(1 - part, 3))));
+  if (s.won) paintWeekStars(c, s.stars, part);
   const labelW = s.mode === 'career' ? 168 : 0, cellW = (PROTOCOL_TEXT_W - labelW + GRID.gap) / TRACK_COLS - GRID.gap;
-  s.grid.forEach(({ label, cells }, row) => {
+  if (!s.won) s.grid.forEach(({ label, cells }, row) => {
     const y = GRID.y + row * (GRID.h + GRID.gap);
     if (label) { c.fillStyle = PROTOCOL_SOFT; setProtocolFont(c, 600, 32, labelW - 16, label); c.fillText(label, PROTOCOL_PAD, y + GRID.h / 2 + 11); }
     cells.forEach((level, col) => {
@@ -210,7 +288,7 @@ function showProtocol(s) {
 
   // Шрифти й картинки могли ще не завантажитися: тоді тло малюємо знову, і лише потім робимо файл
   const fonts = [600, 700, 800].map(w => `${w} 40px "Golos Text"`), sample = 'Їжак 1';
-  const pics = ['report-lift', `${s.quote.arch}-photo`];
+  const pics = s.won ? HOUSE_PICS : ['report-lift', `${s.quote.arch}-photo`];
   const isWhole = fonts.every(f => document.fonts.check(f, sample)) && pics.every(getProtocolPic);
   const loading = Promise.all([...fonts.map(f => document.fonts.load(f, sample).catch(() => {})), ...pics.map(loadProtocolPic)]);
   s.ready = Promise.race([loading, new Promise(done => setTimeout(done, PROTOCOL_PICS_WAIT_MS))])

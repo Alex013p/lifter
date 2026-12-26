@@ -119,8 +119,6 @@ const ALBUM_SECTIONS = [
   { title: 'Суперрідкісні ★★', has: a => a.superRare },
   { title: 'Для тих, хто далеко пройшов', has: a => a.fromWeek }
 ];
-// Перший день тижня, з якого мешканець уперше приїздить
-function getDebutDay({ fromWeek }) { return (fromWeek - 1) * SPECIAL_GUEST.weekDays + 1; }
 
 function renderAlbum(album) {
   const { have, total } = getAlbumCount(album);
@@ -135,7 +133,7 @@ function renderAlbum(album) {
     </div>`;
   const card = (r, i) => {
     const locked = !album.photos.includes(r.id), { rare, superRare, fromWeek } = ARCHETYPES[r.arch];
-    const badge = superRare ? '★★' : fromWeek ? `з ${getDebutDay({ fromWeek })}-го дня` : rare ? '★' : `${Math.min(r.need - 1, album.rides[r.id] || 0)} із ${r.need}`;
+    const badge = superRare ? '★★' : fromWeek ? `з ${fromWeek}-го тижня` : rare ? '★' : `${Math.min(r.need - 1, album.rides[r.id] || 0)} із ${r.need}`;
     return `
     <button class="photo-card album-card${rare ? ' is-rare' : ''}" data-resident="${i}">
       ${residentPhoto(r, i, locked)}
@@ -144,11 +142,13 @@ function renderAlbum(album) {
       ${albumFresh.includes(r.id) ? '<span class="album-new">Нове!</span>' : ''}
     </button>`;
   };
-  grid.innerHTML = help + ALBUM_SECTIONS.map(({ title, has }) => {
+  const house = loadBook().wins ? `<button class="photo-card album-house" id="btnAlbumHouse"><canvas></canvas><span class="album-name">Весь під'їзд</span></button>` : '';
+  grid.innerHTML = help + house + ALBUM_SECTIONS.map(({ title, has }) => {
     const list = RESIDENTS.map((r, i) => [r, i]).filter(([r]) => has(ARCHETYPES[r.arch]));
     const got = list.filter(([r]) => album.photos.includes(r.id)).length;
     return `<h3 class="album-section">${title} <small>${got} із ${list.length}</small></h3>` + list.map(([r, i]) => card(r, i)).join('');
-  }).join('') + (have || Object.keys(album.rides).length ? '<button id="btnResetAlbum" class="link album-reset">Обнулити альбом</button>' : '');
+  }).join('') + (loadBook().wins ? '' : "<p class=\"album-house-note\">Спільне фото «Весь під'їзд» чекає на того, хто пройде кар'єру до кінця.</p>") + (have || Object.keys(album.rides).length ? '<button id="btnResetAlbum" class="link album-reset">Обнулити альбом</button>' : '');
+  paintAlbumHouse(grid);
   const reset = document.getElementById('btnResetAlbum');
   if (reset) reset.addEventListener('click', () => askAlbumReset(reset));
   grid.querySelectorAll('[data-resident]').forEach(btn => btn.addEventListener('click', () => { if (takeWindowTap()) openResident(Number(btn.dataset.resident)); }));
@@ -185,11 +185,34 @@ function getAlbumHint(album) {
     : have ? "Нові фото чекають на тебе в кар'єрі." : "Перше фото чекає на тебе в кар'єрі.";
 }
 
+// Спільне фото всіх мешканців: його отримує той, хто пройшов кар'єру до кінця (js/career.js). До лічби «N із 24» не входить
+const HOUSE_PHOTO_W = 1080, HOUSE_PHOTO_H = 690;
+function drawHousePhoto(canvas) {
+  canvas.width = HOUSE_PHOTO_W; canvas.height = HOUSE_PHOTO_H;
+  const paint = () => paintHouse(canvas.getContext('2d'), 0, 0, HOUSE_PHOTO_W, HOUSE_PHOTO_H);
+  paint();
+  loadHousePics().then(paint);
+}
+function paintAlbumHouse(grid) {
+  const btn = grid.querySelector('#btnAlbumHouse');
+  if (!btn) return;
+  drawHousePhoto(btn.querySelector('canvas'));
+  btn.addEventListener('click', () => {
+    if (!takeWindowTap()) return;
+    document.getElementById('residentCard').innerHTML = `
+      <canvas class="house-photo"></canvas>
+      <span class="resident-name">Весь під'їзд</span>
+      <span class="resident-joke">Зібралися всі до одного. Цього разу ліфт чекав на них.</span>`;
+    drawHousePhoto(document.querySelector('#residentCard canvas'));
+    document.getElementById('residentView').classList.remove('hidden');
+  });
+}
+
 function openResident(i) {
   const r = RESIDENTS[i], album = loadAlbum(), rides = album.rides[r.id] || 0, known = album.photos.includes(r.id);
   const { rare, superRare, fromWeek } = ARCHETYPES[r.arch];
-  const how = superRare ? "Суперрідкісний сусід. Приїздить лише в кар'єрі, приблизно раз на 10 днів. Довези його, і фото твоє!"
-    : fromWeek ? `Уперше приїздить десь після ${getDebutDay({ fromWeek }) - 1}-го дня кар'єри. Протримайся й довези додому чи з дому, і фото твоє!`
+  const how = superRare ? "Суперрідкісний сусід. Приїздить лише в кар'єрі, приблизно раз на два тижні. Довези його, і фото твоє!"
+    : fromWeek ? `Уперше приїздить на ${fromWeek}-му тижні кар'єри. Протримайся й довези додому чи з дому, і фото твоє!`
     : rare ? "Рідкісний сусід. Приїздить лише в кар'єрі, раз на кілька днів. Довези його, і фото твоє!"
     : `Живе на ${r.floor}-му поверсі. Вози в кар'єрі додому або з дому: до фото ще ${formatRides(getRidesLeft(r, album))}.`;
   document.getElementById('residentCard').innerHTML = `

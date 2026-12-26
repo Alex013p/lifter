@@ -42,7 +42,8 @@ function renderModeInfo() {
   document.getElementById('modeLines').innerHTML = (withKinds ? ['shift', 'hardcore'] : [shownMode]).map(mode =>
     `<ul class="${mode === shownMode ? 'is-on' : ''}">${MODE_INFO[mode].lines.map(line => `<li>${line}</li>`).join('')}</ul>`).join('');
   document.getElementById('modeLed').textContent = getModeLed(save);
-  document.getElementById('btnModeGo').textContent = save ? `Їдемо, день ${save.day}` : 'Їдемо';
+  document.getElementById('btnModeGo').textContent = 'Їдемо';
+  renderBook();
   resetCareerAsk(!save);
 }
 
@@ -50,9 +51,9 @@ function renderModeInfo() {
 function getModeLed(save) {
   if (incomingChallenge && incomingChallenge.mode === shownMode) {
     const { duel } = incomingChallenge, goal = duel ? `Виклик: побий ${duel.score}` : 'Виклик друга';
-    return save ? `${goal}, день ${save.day}` : goal;
+    return save ? `${goal}, тиждень ${getCareerWeek(save.day)}` : goal;
   }
-  if (shownMode === 'career') return save ? `День ${save.day}, ${save.coins} ₴, ${save.hearts} ♥` : 'Починаєш із дня 1';
+  if (shownMode === 'career') return save ? `${formatCareerDay(save.day)}, ${save.coins} ₴, ${save.hearts} ♥` : 'Починаєш із першого тижня';
   const best = getOwnBest(shownMode, playerNickname);
   return best ? `Твій рекорд ${best}` : 'Рекорду ще немає';
 }

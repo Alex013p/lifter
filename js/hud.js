@@ -28,11 +28,14 @@ function updateHUD(force = false) {
   }
   const secs = Math.max(0, Math.ceil(state.timeLeft));
   const timerTxt = state.mode === 'career'
-    ? `День ${state.day}`
+    ? formatCareerDay(state.day)
     : `${Math.floor(secs / 60)}:${String(secs % 60).padStart(2, '0')}`;
   if (hudCache.timerTxt !== timerTxt) {
     hudCache.timerTxt = timerTxt;
-    document.getElementById('hudTimer').textContent = timerTxt;
+    const isCareer = state.mode === 'career';
+    document.getElementById('hudWeek').textContent = isCareer ? `Тиждень ${getCareerWeek(state.day)}` : '';
+    document.getElementById('hudTimer').textContent = isCareer ? getWeekDayName(state.day) : timerTxt;
+    document.getElementById('hudTimePill').classList.toggle('is-career', isCareer);
   }
   const duration = state.mode === 'career' ? CAREER_DAY_DURATION : SHIFT_DURATION;
   const timePct = Math.round(Math.min(1, Math.max(0, 1 - state.timeLeft / duration)) * 100);

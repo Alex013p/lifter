@@ -242,7 +242,7 @@ async function renderLeaderboardModal() {
   const offlineNote = isOffline ? '<div class="lb-note">Спільний рейтинг зараз недоступний. Це результати з цього пристрою.</div>' : '';
   listEl.innerHTML = offlineNote + filtered.map((r, i) => {
     const isMe = myNick && r.nickname.toLowerCase() === myNick;
-    const dayPart = r.mode === 'career' ? `, день ${r.day}` : '';
+    const dayPart = r.mode === 'career' ? `, ${r.day === LAST_CAREER_DAY + 1 ? "кар'єру пройдено" : formatCareerDay(r.day).toLowerCase()}` : '';
     return `
       <div class="lb-row ${isMe ? 'is-me' : ''}">
         <span class="lb-place">${i + 1}</span>

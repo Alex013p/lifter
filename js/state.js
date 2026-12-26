@@ -80,6 +80,10 @@ function createState(mode, { isDemo = false, seed = generateSeedCode(), duel = n
     delivered: 0, cleanTrips: 0,
     track: { fromDay: day, marks: {} }, // як ішла зміна: найгірше за кожен відрізок часу, див. noteTrouble
     lost: 0, // null - невідомо: кар'єру почато до версії, яка рахує втрачених
+    weekLost: 0, // скільки людей втрачено цього тижня кар'єри. null - тиждень почато до версії, яка рахує зірки
+    stars: [], // зірки за пройдені тижні цієї кар'єри
+    bestDay: 0, // найдальший день у трудовій книжці до цієї кар'єри: з ним порівнює звіт
+    won: false, // кар'єру пройдено до кінця
     passengerIdSeq: 1,
     upgrades: { doors: 0, coffee: 0, toolkit: 0 },
     waitingByFloor: Array.from({ length: NUM_FLOORS + 1 }, () => []),
