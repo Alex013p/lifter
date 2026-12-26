@@ -1876,8 +1876,9 @@ def main():
         kept = page.evaluate("LeaderboardService.getLocal().filter(r => r.mode === 'blitz' && r.score === 9900).length")
         t.check('Старий рекорд бліцу не плутається зі спринтом і не губиться', 'Рекорд спринту 700' in led and '9900' not in led + ''.join(tables) and '700' in tables[0]
                 and page.is_visible('#endNewRecord') and kept == 1 and not page.errors, str([led, tables, kept, page.errors]))
-        page = new_page(daily=True); open_game(page); page.evaluate("async () => { startDailyShift(); openLeaderboard('career', 'seed'); }")
-        t.check('«Зміна дня» в таблиці - лише про спринт', page.inner_text('#lbScopeSeed') == 'Ця зміна', page.inner_text('#lbScopeSeed'))
+        page = new_page(daily=True); open_game(page); page.evaluate("async () => { startDailyShift(); openLeaderboard('shift', 'seed'); }")
+        rows = [page.is_visible('#lbScopeSeed')]; page.click('#lbTabCareer'); rows.append(page.is_visible('#lbScopeSeed'))
+        t.check('«Зміна дня» в таблиці - лише про спринт', rows == [True, False], str(rows))
         page = new_page(); open_game(page)
         t.check('Бліцу немає ні в меню, ні в таблиці', 'Бліц' not in page.content() and page.evaluate("[...document.querySelectorAll('#leaderboardModal .key-tab')].map(b => b.id).join()") == 'lbTabShift,lbTabHardcore,lbTabCareer,lbScopeGlobal,lbScopeSeed')
 
@@ -2326,8 +2327,8 @@ def main():
             route.fulfill(content_type='application/json', body=json.dumps({i: hard_db[i] for _, i in rows} or None), headers=head)
         finish_ = """([mode, score, delivered = 90]) => { startGame(mode, { seed: 'ABCD' }); Object.assign(state, { delivered, score, cleanTrips: Math.floor(delivered / 3), timeElapsed: 107, lastLost: { arch: 'builder', fromFloor: 8 } }); endGame();
           return [endRankText.textContent, endBestText.classList.contains('hidden') ? '' : endBestText.textContent, !endNewRecord.classList.contains('hidden')]; }"""
-        def table(page, tab, scope='global'):
-            page.evaluate('([tab, scope]) => openLeaderboard(tab, scope)', [tab, scope]); page.wait_for_function("!leaderboardList.textContent.includes('Завантаження')", polling=50)
+        def table(page, tab):
+            page.evaluate('tab => openLeaderboard(tab)', tab); page.wait_for_function("!leaderboardList.textContent.includes('Завантаження')", polling=50)
             return re.sub(r'\s+', ' ', page.inner_text('#leaderboardList')).strip()
         olia, ihor = cloud_page(hard_cloud), cloud_page(hard_cloud); olia.fill('#nicknameInput', 'Оля'); ihor.fill('#nicknameInput', 'Ігор')
         # Хардкор до 7.37.0 мав інші правила: його записів немає ні в спільній таблиці, ні серед власних рекордів
@@ -2339,14 +2340,24 @@ def main():
         olia.evaluate('returnToMenu()'); led = olia.evaluate('getMenuLedLines().join()'); olia.tap('#btnStartShift'); leds = [olia.inner_text('#modeLed')]; olia.wait_for_timeout(450); olia.tap('#modeKinds [data-kind=hardcore]'); leds.append(olia.inner_text('#modeLed')); olia.evaluate('closeModeInfo()')
         t.check('Меню й вікно спринту показують обидва рекорди окремо', 'Рекорд спринту 5000' in led and 'Рекорд хардкору 3000' in led and leds == ['Твій рекорд 5000', 'Твій рекорд 1:47 і 3000'], str([led, leds]))
         ihor.evaluate(finish_, ['hardcore', 7100]); ihor.evaluate('async () => { await LeaderboardService.flushPending(); }')
-        tables = [table(ihor, 'shift'), table(ihor, 'hardcore'), table(ihor, 'shift', 'seed'), table(ihor, 'hardcore', 'seed')]
-        t.check('Спільний рейтинг: хардкор має свою таблицю з часом, у спринті його записів немає', tables[0] == tables[2] == '1 Оля 90 пасажирів • СовЛіфт-79 5000' and tables[1] == tables[3] == '1 Ігор (ти) 1:47 • 90 пасажирів 7100 2 Оля 1:47 • 90 пасажирів 3000', str(tables))
+        tables = [table(ihor, 'shift'), table(ihor, 'hardcore')]
+        t.check('Спільний рейтинг: хардкор має свою таблицю з часом, у спринті його записів немає', tables[0] == '1 Оля 90 пасажирів • СовЛіфт-79 5000' and tables[1] == '1 Ігор (ти) Протримано 1:47 7100 2 Оля Протримано 1:47 3000', str(tables))
         t.check('Спільний рейтинг: записи хардкору проходять нинішні правила бази', len(hard_puts) == 2 and all(re.fullmatch(r'X00(?:3000|7100)_-[0-9A-Za-z]{11}', i) and (hard_db[i]['seed'], hard_db[i]['score'], hard_db[i]['bestLift']) == ('XABCD', 0, '1:47') for i in hard_puts) and not refused and not olia.errors + ihor.errors, str([hard_puts, refused, olia.errors, ihor.errors]))
         ihor.unroute('https://lifter.test/**'); ihor.route('https://lifter.test/**', lambda r: r.abort()); ihor.evaluate(finish_, ['hardcore', 17600, 249]); alone = table(ihor, 'hardcore')
         ihor.unroute('https://lifter.test/**'); ihor.route('https://lifter.test/**', hard_cloud); back = [table(ihor, 'hardcore') for _ in range(2)][-1]
-        t.check("Спільний рейтинг: найдовший хардкор, зіграний без зв'язку, надсилається потім і лише раз", 'недоступний' in alone and '249 пасажирів 17 600' in alone and back.startswith('1 Ігор (ти) 1:47 • 200 пасажирів 17 600') and len(hard_puts) == 3 and not refused, str([alone, back, hard_puts, refused]))
+        t.check("Спільний рейтинг: найдовший хардкор, зіграний без зв'язку, надсилається потім і лише раз", 'недоступний' in alone and 'Протримано 1:47 17 600' in alone and back.startswith('1 Ігор (ти) Протримано 1:47 17 600') and len(hard_puts) == 3 and not refused, str([alone, back, hard_puts, refused]))
         hard_db.update({f'X{17601 + i:06d}_-{i:011d}': {**hard_db[hard_puts[-1]], 'nickname': f'Гравець {i}'} for i in range(250)}); crowd = [table(ihor, 'shift'), table(ihor, 'hardcore')]
-        t.check('Спільний рейтинг: 250 сильних хардкорів не витісняють спринт із таблиці', crowd[0] == tables[0] and crowd[1].startswith('1 Гравець 249 1:47 • 200 пасажирів 17 850 2 Гравець 248'), str(crowd)[:300])
+        t.check('Спільний рейтинг: 250 сильних хардкорів не витісняють спринт із таблиці', crowd[0] == tables[0] and crowd[1].startswith('1 Гравець 249 Протримано 1:47 17 850 2 Гравець 248'), str(crowd)[:300])
+        # Лад у таблиці: одна вкладка на режим, відкривається та, у яку грали, видно, за що місця, і хто на п'єдесталі
+        rows = lambda p: (p.wait_for_function("!leaderboardList.textContent.includes('Завантаження')", polling=50), p.evaluate("[...document.querySelectorAll('#leaderboardModal .key-tab')].filter(b => b.offsetParent).map(b => b.id + (b.classList.contains('is-on') ? '+' : '')).join(' ')"))[1]
+        ihor.evaluate('closeLeaderboard()'); ihor.evaluate(finish_, ['hardcore', 3100]); ihor.wait_for_timeout(450); ihor.click('#btnEndLb'); opened = [rows(ihor)]; ihor.evaluate('() => { closeLeaderboard(); returnToMenu(); }'); ihor.wait_for_timeout(450)
+        ihor.click('#btnStartLb'); opened.append(rows(ihor)); ihor.evaluate('() => { closeLeaderboard(); lastEndSummary = null; }'); ihor.click('#btnStartLb'); opened.append(rows(ihor))
+        t.check('Таблиця лідерів відкривається на режимі останньої гри й має лише три вкладки', opened == ['lbTabShift lbTabHardcore+ lbTabCareer'] * 3 and 'Ця зміна' not in ihor.content() and not ihor.errors, str(opened + ihor.errors))
+        rules = []
+        for tab, word in (('lbTabShift', '3 хвилини'), ('lbTabHardcore', 'доки тримався'), ('lbTabCareer', "кар'єру")): ihor.click(f'#{tab}'); rules.append(ihor.is_visible('#lbRule') and word in ihor.inner_text('#lbRule'))
+        ihor.click('#lbTabHardcore'); rows(ihor); awards = ihor.evaluate("[...document.querySelectorAll('#leaderboardList .lb-row')].slice(0, 5).map(r => { const p = r.querySelector('.lb-place'); return [p.innerText.trim(), p.className.replace('lb-place', '').replace('lb-award', '').trim(), p.querySelectorAll('svg').length].join(' '); })")
+        t.check('Таблиця лідерів каже, за що місця, а трьом першим дає корону, срібло й бронзу', rules == [True] * 3 and awards == ['1 is-gold 1', '2 is-silver 1', '3 is-bronze 1', '4  0', '5  0'], str([rules, awards]))
+        ihor.evaluate('closeLeaderboard()')
         # Рядок новин: нова капость, ціль друга поруч з усіма значками й остання скарга мають вміститися й на малому телефоні, зокрема боком
         page = new_page(); open_game(page); page.evaluate("startGame('hardcore', { seed: 'ABCD' })"); page.evaluate('document.fonts.ready'); bad = []
         for w, h in ((320, 568), (360, 640), (390, 844), (640, 360), (667, 375), (740, 360), (844, 390)):
@@ -2365,7 +2376,7 @@ def main():
         ready.evaluate(finish_, ['hardcore', 5200]); ready.evaluate('async () => { await LeaderboardService.flushPending(); returnToMenu(); }'); ready.wait_for_timeout(450); old_nick(ready, False)
         ready.fill('#nicknameInput', 'Соломія'); ready.locator('#nicknameInput').blur(); ready.evaluate('async () => { await LeaderboardService.flushPending(); }')
         moved = [table(ready, 'hardcore'), table(cloud_page(hard_cloud), 'hardcore'), table(ready, 'shift')]
-        t.check('Рекорд хардкору теж переходить на вписаний нікнейм', moved[0] == '1 Соломія (ти) 1:47 • 90 пасажирів 5200' and moved[1] == '1 Соломія 1:47 • 90 пасажирів 5200' and 'Записів ще немає' in moved[2] and len(hard_puts) == 2 and not refused and not ready.errors, str([moved, hard_puts, refused, ready.errors]))
+        t.check('Рекорд хардкору теж переходить на вписаний нікнейм', moved[0] == '1 Соломія (ти) Протримано 1:47 5200' and moved[1] == '1 Соломія Протримано 1:47 5200' and 'Записів ще немає' in moved[2] and len(hard_puts) == 2 and not refused and not ready.errors, str([moved, hard_puts, refused, ready.errors]))
         # Усі репліки вміщуються на картинці поруч із кабіною: не заходять ні на сітку, ні на адресу гри
         page = new_page(); open_game(page); page.evaluate('document.fonts.ready')
         bad = page.evaluate("""async () => { const bad = []; startGame('hardcore', { seed: 'ABCD' }); Object.assign(state, { timeElapsed: 235, delivered: 121, score: 12345, mischiefs: MISCHIEFS }); state.lastLost = { arch: 'fashionista', fromFloor: 8 }; endGame(); await lastEndSummary.ready;
