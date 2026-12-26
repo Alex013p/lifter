@@ -2,6 +2,8 @@
 // 11. URL HASH PARSING (SEED + DUEL), GAME FLOW, END REPORT & EVENTS
 // =========================================================================
 function safeDecode(s) { try { return decodeURIComponent(s); } catch { return s; } }
+// Обрізає нікнейм до 16 символів. Половинка емодзі в кінці не дала б скласти посилання й почати гру
+function cutNick(nick) { return nick.slice(0, 16).replace(/[\ud800-\udbff]$/, ''); }
 
 function parseUrlHash() {
   const raw = (window.location.hash || '').replace('#', '').trim();
@@ -17,7 +19,7 @@ function parseUrlHash() {
       const val = parts[i].slice(5);
       const sep = val.lastIndexOf(':');
       if (sep > 0) {
-        const nick = safeDecode(val.slice(0, sep)).slice(0, 16);
+        const nick = cutNick(safeDecode(val.slice(0, sep)));
         const score = parseInt(val.slice(sep + 1), 10);
         if (nick && Number.isFinite(score) && score > 0) duel = { nick, score };
       }
@@ -196,6 +198,7 @@ function startGame(mode, { seed = null, duel = null, save = null, careerSlot = '
   if (scoreAnimRaf) { cancelAnimationFrame(scoreAnimRaf); scoreAnimRaf = null; }
   flyingCoins = [];
   cameraShake = 0;
+  drags.clear(); // пальці, що лишилися на екрані, не керують новою грою
   sfx.init();
   const isOwnGame = !seed; // код друга завжди приходить у seed, власна кар'єра продовжується без нього
   const seedToUse = save ? save.seed : (seed || generateSeedCode());
@@ -591,7 +594,7 @@ function returnToMenu() {
   shopPreviews = [];
   flyingCoins = [];
   cameraShake = 0;
-  dragState = { active: false, dragging: false, shaftIdx: -1, startX: 0, startY: 0, targetFloor: null };
+  drags.clear();
 
   stopCoach();
   state = createState('shift', { isDemo: true });

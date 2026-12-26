@@ -113,6 +113,7 @@ function fillDot(c, x, y, r, fill) { c.fillStyle = fill; c.beginPath(); c.arc(x,
 
 // ---------- Заготовлені картинки ----------
 const spriteCache = new Map();
+const SPRITE_LIMIT = 400;
 
 function paintOffscreen(w, h, scale, draw) {
   const cv = document.createElement('canvas');
@@ -125,11 +126,12 @@ function paintOffscreen(w, h, scale, draw) {
 }
 function getSprite(key, w, h, scale, draw) {
   let s = spriteCache.get(key);
-  if (!s) {
-    if (spriteCache.size > 400) spriteCache.clear();
+  if (s) spriteCache.delete(key); // і назад у кінець: на початку лишається те, що давно не потрібне
+  else {
     s = paintOffscreen(w, h, scale, draw);
-    spriteCache.set(key, s);
+    if (spriteCache.size >= SPRITE_LIMIT) spriteCache.delete(spriteCache.keys().next().value);
   }
+  spriteCache.set(key, s);
   return s;
 }
 

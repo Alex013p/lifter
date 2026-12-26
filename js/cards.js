@@ -87,7 +87,7 @@ function renderWeekNote(week) {
   el.classList.toggle('hidden', !week);
   if (!week) return;
   el.innerHTML = `
-    <span class="week-pic"><img src="img/look/osbbhead-photo.webp?v=${GAME_VERSION}" alt="" draggable="false"></span>
+    <span class="week-pic"><img src="img/look/osbbhead-photo.webp?v=${LOOK_VERSION}" alt="" draggable="false"></span>
     <div>
       ${renderStars(week.stars)}
       <h3>Тиждень ${week.week} пройдено</h3>

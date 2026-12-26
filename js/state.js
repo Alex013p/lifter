@@ -14,7 +14,7 @@ let shopSelectedShaft = 0;
 let shopPreviews = [];
 let pendingInstallFx = [];
 let flyingCoins = [];
-let dragState = { active: false, dragging: false, shaftIdx: -1, startX: 0, startY: 0, targetFloor: null };
+const drags = new Map(); // кабіни, які зараз тягнуть: окремо для кожного пальця, бо грають і двома руками
 let tutActive = false; // відкрито шпаргалку
 let cameraShake = 0;
 let lastTime = 0;
@@ -243,8 +243,12 @@ function getCurrentPhase() {
 
 // Рядок під часом: подія з відліком, ціль виклику або нова пора зміни, яка показується кілька секунд і зникає.
 // Множників і бонусів тут немає: вони спливають у будинку, там, де сталися
+let infoStripKey = ''; // що вже показано: під час події рядок оновлюють щокадру, а змінюється він раз на секунду
 function updateInfoStrip() {
   const show = (kind, title, { sub = '', icon = '', color = '', right = '' } = {}) => {
+    const key = [kind, title, sub, icon, color, right].join('|');
+    if (key === infoStripKey) return;
+    infoStripKey = key;
     const news = document.getElementById('infoStripNews'), titleEl = document.getElementById('infoStripTitle');
     const fresh = news.dataset.kind !== kind || (kind === 'phase' && titleEl.textContent !== title);
     news.dataset.kind = kind;
