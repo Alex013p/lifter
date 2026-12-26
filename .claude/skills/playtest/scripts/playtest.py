@@ -182,6 +182,34 @@ def main():
         t.check('Урок починається без вікон, гра не на паузі', page.evaluate('Boolean(coach.lesson) && !tutActive && !state.paused && !state.isDemo'))
         page.click('#btnCoachClose')  # «Пропустити»
 
+        # --- Поганий зв'язок: повільно, файл не дійшов, картинка не дійшла
+        first_game = page
+        page = new_page(newcomer=True); held = []
+        page.route('**/js/main.js*', held.append)
+        page.goto(url, wait_until='commit'); page.wait_for_selector('#menuLed', state='attached')
+        page.wait_for_function("typeof openModeInfo === 'function' && getComputedStyle(document.getElementById('startModal')).display === 'flex'", polling=100)
+        early = page.evaluate("""() => [document.getElementById('menuLed').textContent, document.getElementById('btnStartDaily').offsetParent === null,
+          ...['btnStartShift', 'btnStartCareer'].map(id => getComputedStyle(document.getElementById(id)).pointerEvents)]""")
+        for _ in range(50):
+            if held: break
+            page.wait_for_timeout(100)
+        held[0].continue_(); page.wait_for_function("!document.body.classList.contains('is-loading')", polling=100)
+        ready = page.evaluate("getComputedStyle(document.getElementById('btnStartShift')).pointerEvents")
+        t.check('Доки гра вантажиться, меню каже про це й не показує кнопок, які не діють', early == ['Завантаження...', True, 'none', 'none'] and ready == 'auto', f'{early} {ready}')
+        t.check("Коли все дійшло, напису про зв'язок немає", not page.is_visible('#loadError') and not page.errors, '; '.join(page.errors))
+        page.context.close()
+        for lost in ('js/protocol.js', 'js/config.js', 'css/panel.css'):
+            page = new_page(newcomer=True); page.route(f'**/{lost}*', lambda r: r.abort()); page.goto(url, wait_until='load')
+            seen = page.is_visible('#loadError'); page.unroute(f'**/{lost}*'); page.click('#loadError button'); page.wait_for_function("!document.body.classList.contains('is-loading')", polling=100)
+            t.check(f'Файл {lost} не дійшов: гра каже про це, кнопка відкриває її знову', seen and not page.is_visible('#loadError') and page.is_visible('#btnStartShift'))
+            page.context.close()
+        page = new_page(); tries = []
+        page.route('**/img/look/shaft.webp*', lambda r: (tries.append(1), r.abort() if len(tries) < 2 else r.continue_()))
+        page.route('**/floor3-amb.webp*', lambda r: r.abort())
+        open_game(page); page.wait_for_function("lookWaiting === 0", timeout=12000, polling=200)
+        t.check('Картинка, що не дійшла, просить себе ще раз, а без неї гра йде далі', page.evaluate("[lookPics.has('shaft'), lookPics.has('floor3-amb')]") == [True, False] and len(tries) == 2 and not page.errors, str(len(tries)))
+        page.context.close(); page = first_game
+
         # --- Дотики: шахта 1, поверх 5
         box = page.evaluate("""() => { const r = canvas.getBoundingClientRect(), c = getCabCenter(0, 5); return [r.left + c.x, r.top + c.y]; }""")
         page.evaluate('() => { state.breakdownRngs = state.breakdownRngs.map(() => () => 1); }')  # без випадкових поломок
@@ -1795,6 +1823,16 @@ def main():
         t.check('Спільний рейтинг: завантажуються лише найкращі записи', all('orderBy=' in u and 'limitToLast=' in u for u in asked), str(asked))
         t.check('Спільний рейтинг: час запису ставить сервер', all(r['ts'] == {'.sv': 'timestamp'} for r in cloud['shift'].values()))
         if shots: second.screenshot(path=str(shots / '5-leaderboard.png'))
+        # Вигадані рахунки, які правила бази пропускали до 7.36.1: день 1000 у спринті, рейсів більше, ніж людей на них, людей більше, ніж приходить
+        fake = {'nickname': 'Хитрун', 'mode': 'shift', 'seed': 'AB23', 'score': 9000, 'bestLift': 'Вжух Про', 'delivered': 100, 'cleanTrips': 20, 'day': 1, 'ts': 1}
+        forged = [{**fake, 'day': 1000, 'score': 362000}, {**fake, 'cleanTrips': 60}, {**fake, 'delivered': 290, 'score': 40000}]
+        cloud['shift'].update({f'_forged{i}'.ljust(20, 'x'): r for i, r in enumerate(forged)})
+        text = board(second)
+        t.check('Спільний рейтинг: вигадані рахунки в таблицю не потрапляють', 'Хитрун' not in text and 'Аня' in text, text)
+        for i in range(len(forged)): del cloud['shift'][f'_forged{i}'.ljust(20, 'x')]
+        honest = second.evaluate("""() => [{ mode: 'shift', delivered: 141, cleanTrips: 47, score: 13000, day: 1 }, { mode: 'hardcore', delivered: 141, cleanTrips: 30, score: 12000, day: 1 },
+          { mode: 'career', delivered: 28, cleanTrips: 9, score: 2500, day: 1 }, { mode: 'career', delivered: 3400, cleanTrips: 900, score: 350000, day: 51 }].map(r => LeaderboardService.isRealistic(r)).join()""")
+        t.check('Спільний рейтинг: найкращі можливі результати межі не відсікають', honest == 'true,true,true,true', honest)
         offline = cloud_page(lambda r: r.abort())
         text = board(offline)
         offline.evaluate('''async () => { await LeaderboardService.submit({ nickname: 'Аня', mode: 'shift', seed: 'AB23',

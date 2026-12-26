@@ -15,13 +15,25 @@
   <meta property="og:image:height" content="630" />
   <meta name="twitter:card" content="summary_large_image" />
   <meta name="theme-color" content="#0e1020" />
+  <!-- Поганий зв'язок: без будь-якого зі своїх файлів гра мертва, а меню на вигляд живе. Тоді кажемо про це прямо.
+       Стилі теж тут, бо не дійти могли й вони -->
+  <script>
+    addEventListener('error', e => {
+      if (e.target.tagName === 'SCRIPT' || e.target.rel === 'stylesheet') document.documentElement.classList.add('load-failed');
+    }, true);
+  </script>
+  <style>
+    #loadError { display: none; }
+    .load-failed #loadError { position: fixed; inset: 0; z-index: 99; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 20px; padding: 24px; background: #0e1020; color: #fff3e2; font: 600 18px/1.4 'Golos Text', system-ui, sans-serif; text-align: center; text-wrap: balance; }
+    #loadError button { min-height: 56px; padding: 0 28px; border: 0; border-radius: 14px; background: #ffb75e; color: #23130a; font: inherit; font-weight: 800; }
+  </style>
   <link rel="preload" href="fonts/golos-cyrillic.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="preload" href="fonts/golos-latin.woff2" as="font" type="font/woff2" crossorigin>
-  <link rel="stylesheet" href="css/style.css?v=7.36.0">
-  <link rel="stylesheet" href="css/tailwind.css?v=7.36.0">
-  <link rel="stylesheet" href="css/panel.css?v=7.36.0">
+  <link rel="stylesheet" href="css/style.css?v=7.36.1">
+  <link rel="stylesheet" href="css/tailwind.css?v=7.36.1">
+  <link rel="stylesheet" href="css/panel.css?v=7.36.1">
 </head>
-<body class="in-menu flex flex-col h-[100dvh] w-screen overflow-hidden select-none">
+<body class="in-menu is-loading flex flex-col h-[100dvh] w-screen overflow-hidden select-none">
 
   <!-- Металева панель над будинком. У меню її не видно, на її місці назва гри -->
   <!-- Угорі лише час, рахунок і пауза. Множники й бонуси спливають у самому будинку -->
@@ -138,7 +150,7 @@
   </div>
 
   <!-- Меню: угорі справжній будинок, унизу пульт. is-first: новачок бачить лише кнопки, з яких починається гра, no-daily: зміну дня вимкнено. Обидва вирішує refreshMenu -->
-  <div id="startModal" class="is-first">
+  <div id="startModal" class="is-first no-daily">
     <header class="menu-title">
       <h1>Година пік<span>Ліфтер</span></h1>
     </header>
@@ -173,7 +185,7 @@
       </button>
     </div>
     <div class="console menu-console">
-      <div class="led led-line"><i class="led-arrow" aria-hidden="true"></i><span id="menuLed" class="flex-1 truncate text-center"></span></div>
+      <div class="led led-line"><i class="led-arrow" aria-hidden="true"></i><span id="menuLed" class="flex-1 truncate text-center">Завантаження...</span></div>
       <div class="menu-dial">
         <div class="dial-main">
           <button id="btnStartDaily" class="ride ride-daily is-lit"><span>Їдемо</span><small id="mainStartLabel"></small></button>
@@ -362,33 +374,38 @@
   <!-- TOAST -->
   <div id="toastContainer"></div>
 
-  <script src="js/config.js?v=7.36.0"></script>
-  <script src="js/timeline.js?v=7.36.0"></script>
-  <script src="js/audio.js?v=7.36.0"></script>
-  <script src="js/music.js?v=7.36.0"></script>
-  <script src="js/leaderboard.js?v=7.36.0"></script>
-  <script src="js/save.js?v=7.36.0"></script>
-  <script src="js/daily.js?v=7.36.0"></script>
-  <script src="js/league.js?v=7.36.0"></script>
-  <script src="js/album.js?v=7.36.0"></script>
-  <script src="js/career.js?v=7.36.0"></script>
-  <script src="js/stats.js?v=7.36.0"></script>
-  <script src="js/state.js?v=7.36.0"></script>
-  <script src="js/cards.js?v=7.36.0"></script>
-  <script src="js/engine.js?v=7.36.0"></script>
-  <script src="js/newyear.js?v=7.36.0"></script>
-  <script src="js/scene.js?v=7.36.0"></script>
-  <script src="js/actors.js?v=7.36.0"></script>
-  <script src="js/render.js?v=7.36.0"></script>
-  <script src="js/input.js?v=7.36.0"></script>
-  <script src="js/hud.js?v=7.36.0"></script>
-  <script src="js/liftbar.js?v=7.36.0"></script>
-  <script src="js/shop.js?v=7.36.0"></script>
-  <script src="js/tutorial.js?v=7.36.0"></script>
-  <script src="js/protocol.js?v=7.36.0"></script>
-  <script src="js/flow.js?v=7.36.0"></script>
-  <script src="js/modes.js?v=7.36.0"></script>
-  <script src="js/back.js?v=7.36.0"></script>
-  <script src="js/main.js?v=7.36.0"></script>
+  <div id="loadError" role="alert">
+    <p>Гра не завантажилася.<br>Перевір інтернет і спробуй ще раз.</p>
+    <button onclick="location.reload()">Спробувати ще раз</button>
+  </div>
+
+  <script src="js/config.js?v=7.36.1"></script>
+  <script src="js/timeline.js?v=7.36.1"></script>
+  <script src="js/audio.js?v=7.36.1"></script>
+  <script src="js/music.js?v=7.36.1"></script>
+  <script src="js/leaderboard.js?v=7.36.1"></script>
+  <script src="js/save.js?v=7.36.1"></script>
+  <script src="js/daily.js?v=7.36.1"></script>
+  <script src="js/league.js?v=7.36.1"></script>
+  <script src="js/album.js?v=7.36.1"></script>
+  <script src="js/career.js?v=7.36.1"></script>
+  <script src="js/stats.js?v=7.36.1"></script>
+  <script src="js/state.js?v=7.36.1"></script>
+  <script src="js/cards.js?v=7.36.1"></script>
+  <script src="js/engine.js?v=7.36.1"></script>
+  <script src="js/newyear.js?v=7.36.1"></script>
+  <script src="js/scene.js?v=7.36.1"></script>
+  <script src="js/actors.js?v=7.36.1"></script>
+  <script src="js/render.js?v=7.36.1"></script>
+  <script src="js/input.js?v=7.36.1"></script>
+  <script src="js/hud.js?v=7.36.1"></script>
+  <script src="js/liftbar.js?v=7.36.1"></script>
+  <script src="js/shop.js?v=7.36.1"></script>
+  <script src="js/tutorial.js?v=7.36.1"></script>
+  <script src="js/protocol.js?v=7.36.1"></script>
+  <script src="js/flow.js?v=7.36.1"></script>
+  <script src="js/modes.js?v=7.36.1"></script>
+  <script src="js/back.js?v=7.36.1"></script>
+  <script src="js/main.js?v=7.36.1"></script>
 </body>
 </html>
