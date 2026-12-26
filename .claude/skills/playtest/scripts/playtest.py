@@ -627,18 +627,18 @@ def main():
         # --- Перша гра: у меню лише «Спринт» і «Кар'єра», решта з'являється, коли гру дограно
         lit = "[...document.querySelectorAll('.menu-dial .is-lit')].filter(el => el.offsetParent).map(el => el.id)"
         controls = '''() => [...document.querySelectorAll('#startModal button, #startModal input')].filter(el => el.offsetParent).map(el => el.id)'''
-        two = ['btnStartShift', 'btnStartCareer']
+        two = ['btnStartShift', 'btnStartCareer']; simple = ['btnTrailer', *two]  # трейлер новачкові показуємо, решту ні
         page = new_page(newcomer=True, daily=True); page.goto(url, wait_until='load')
-        t.check('Зі зміною дня новачок бачив би лише «Їдемо»', page.evaluate(controls) == ['btnStartDaily'] and page.inner_text('#mainStartLabel') == 'Перша зміна'); page.context.close()
+        t.check('Зі зміною дня новачок бачив би лише «Їдемо» й трейлер', page.evaluate(controls) == ['btnTrailer', 'btnStartDaily'] and page.inner_text('#mainStartLabel') == 'Перша зміна'); page.context.close()
         page = new_page(newcomer=True); page.goto(url, wait_until='load')
         ready, seen, notice = page.input_value('#nicknameInput'), page.evaluate(controls), page.is_visible('#menuNotice')
         if shots: page.wait_for_timeout(400); page.screenshot(path=str(shots / '1-menu-first.png'))
-        t.check('Новачок бачить у меню лише «Спринт» і «Кар’єру», світиться спринт', seen == two and not notice and page.evaluate(lit) == ['btnStartShift'], str(seen))
+        t.check('Новачок бачить у меню лише «Спринт», «Кар’єру» і трейлер, світиться спринт', seen == simple and not notice and page.evaluate(lit) == ['btnStartShift'], str(seen))
         page.click('#btnStartShift')
         t.check('Новачок має готовий нікнейм і починає одним дотиком', re.fullmatch(r'Диспетчер \d{4}', ready) and page.evaluate('state.mode === "shift" && !state.dailyDay && Boolean(coach.lesson) && playerNickname') == ready, ready)
         page.evaluate('returnToMenu()'); left = page.evaluate(controls)
         page.reload(wait_until='load'); left += page.evaluate(controls)
-        t.check('Недограна перша гра лишає просте меню', left == two * 2, str(left))
+        t.check('Недограна перша гра лишає просте меню', left == simple * 2, str(left))
         page.click('#btnStartShift'); page.evaluate('() => { endGame(); returnToMenu(); }'); full = page.evaluate(controls)
         page.reload(wait_until='load')
         t.check('Після першої дограної гри меню відкривається повністю й лишається таким', len(full) >= 5 and 'btnStartDaily' not in full and 'nicknameInput' in full and page.evaluate(controls) == full and not page.is_visible('#menuNotice'), str(full))
@@ -652,7 +652,7 @@ def main():
             page.click(f'#{btn}')
             if not page.evaluate('!state.isDemo && ' + run): bad.append(f'{hash_}: не та гра')
             page.goto('about:blank'); page = new_page(newcomer=True); page.goto(url + hash_, wait_until='load'); page.click('#btnClearSeed')
-            if page.evaluate(controls) != two or page.is_visible('#menuNotice'): bad.append(f'{hash_}: після відмови {page.evaluate(controls)}')
+            if page.evaluate(controls) != simple or page.is_visible('#menuNotice'): bad.append(f'{hash_}: після відмови {page.evaluate(controls)}')
         t.check('Новачок за посиланням друга бачить запрошення, а кнопка потрібного режиму світиться', not bad, '; '.join(bad))
         bad = []
         for key, value in (('LS_CAREER_SAVE', {'seed': 'AAAA', 'day': 6, 'hearts': 3, 'coins': 1, 'score': 1, 'shafts': []}), ('LS_DAILY', {'day': 20000, 'best': 5, 'streak': 1}),
@@ -801,6 +801,7 @@ def main():
                 if page.evaluate('modeLed.scrollWidth > modeLed.clientWidth'): bad.append(f'табло обрізає напис у вікні {mode}')
                 if shots: page.wait_for_timeout(300); page.screenshot(path=str(shots / f'1-mode-{mode}-{vp["width"]}.png'))
             page.evaluate('closeModeInfo()')
+            page.evaluate('openTrailer()'); bad += page.evaluate(small, 'trailerModal'); page.evaluate('closeTrailer()')
             page.evaluate('openLeaderboard()'); bad += page.evaluate(small, 'leaderboardModal'); page.evaluate('() => { closeLeaderboard(); lsSet(LS_CAREER_SAVE, ""); }')
             if daily: page.evaluate('openLeague()'); bad += page.evaluate(small, 'leagueModal')
             if daily: page.evaluate("() => { joinLeague('ABCDEF', 'Програмісти третього під'); openLeague(); }"); bad += page.evaluate(small, 'leagueModal'); page.evaluate('() => { lsSet(LS_LEAGUE, ''); closeLeague(); }')
@@ -823,6 +824,7 @@ def main():
               const bad = [], box = s => document.querySelector(s).getBoundingClientRect(), a = box('.menu-notice'), b = box('.menu-console');
               const c = box('#btnStartAlbum');
               if (c.height && c.bottom > b.top + 1 && c.right > b.left + 6) bad.push('альбом на пульті');
+              if (box('#btnTrailer').height) bad.push('трейлер поверх оголошення');
               if (a.height && a.bottom > b.top + 1 && a.right > b.left + 1) bad.push(`оголошення на пульті ${Math.round(a.bottom - b.top)}`);
               for (const id of ['btnStartShift', 'btnStartCareer', 'btnStartLb', 'nicknameInput', 'btnStartAlbum']) {
                 const el = document.getElementById(id), r = el.getBoundingClientRect();
@@ -837,6 +839,38 @@ def main():
             t.check(f'Меню вміщується на низькому екрані ({w}×{h})', not bad, ', '.join(bad))
             if shots: page.screenshot(path=str(shots / f'8-menu-{w}x{h}.png'))
             page.context.close()
+
+        # --- Трейлер: картка стоїть рівно поруч з альбомом, відео вантажиться лише після дотику, вікно вміщується й закривається саме
+        for w, h in ((360, 520), (360, 560), (360, 640), (390, 664), (390, 844), (568, 320), (844, 390), (1280, 800)):
+            page = new_page(viewport={'width': w, 'height': h}); asked = []
+            page.on('request', lambda r, asked=asked: asked.append(r.url) if '.mp4' in r.url else None)
+            page.add_init_script("HTMLMediaElement.prototype.play = async function () { window.__plays = (window.__plays || 0) + 1; }")  # у Chromium для тестів немає кодека H.264
+            open_game(page); page.evaluate('document.fonts.ready')
+            bad = page.evaluate('''() => {
+              const bad = [], box = s => document.querySelector(s).getBoundingClientRect(), t = box('#btnTrailer'), a = box('#btnStartAlbum'), hit = document.elementFromPoint(t.left + t.width / 2, t.top + t.height / 2);
+              if (!btnTrailer.contains(hit)) bad.push('картку закрито');
+              if (Math.abs(t.top - a.top) > 1 || Math.abs(t.bottom - a.bottom) > 4) bad.push(`картки різної висоти: ${t.height} і ${a.height}`);
+              if (t.right > a.left - 8) bad.push('картка на альбомі');
+              for (const s of ['.menu-console', '.menu-console > .led', '.menu-title h1']) { const b = box(s); if (b.height && t.left < b.right && b.left < t.right && t.top < b.bottom && b.top < t.bottom) bad.push(`картка на ${s}`); }
+              return bad; }''')
+            if asked: bad.append('відео просять ще до дотику')
+            page.evaluate("() => { trailerVideo.addEventListener('error', e => { if (!window.__fail) e.stopImmediatePropagation(); }, true); }"); page.tap('#btnTrailer')
+            if not page.evaluate("isTrailerOpen() && __plays === 1 && !trailerVideo.muted && trailerVideo.src.includes('trailer.mp4?v=' + TRAILER.version)"): bad.append('дотик не вмикає відео')
+            page.keyboard.press('Enter')
+            if page.evaluate('__plays') != 1 or page.evaluate('document.activeElement.id') != 'trailerVideo': bad.append('клавіша починає трейлер спочатку')
+            bad += page.evaluate('''() => [document.querySelector('.trailer-box'), btnCloseTrailer, trailerVideo].filter(el => { const r = el.getBoundingClientRect(); return !r.width || r.top < 0 || r.left < 0 || r.right > innerWidth || r.bottom > innerHeight; }).map(el => `${el.id || el.className} поза екраном`)''')
+            if shots: page.screenshot(path=str(shots / f'8-trailer-{w}x{h}.png'))
+            page.evaluate("trailerVideo.dispatchEvent(new Event('ended'))")
+            if page.evaluate("isTrailerOpen() || trailerVideo.hasAttribute('src')") or not page.is_visible('#startModal'): bad.append('після кінця не повертає в меню')
+            page.wait_for_timeout(450); page.evaluate('sfx.setMuted(true)'); page.tap('#btnTrailer')
+            if not page.evaluate('trailerVideo.muted'): bad.append('без звуку в грі, а трейлер звучить')
+            page.evaluate("() => { window.__fail = true; trailerVideo.dispatchEvent(new Event('error')); }")
+            if not page.is_visible('#trailerError') or page.evaluate("() => { const r = document.querySelector('.trailer-box').getBoundingClientRect(); return r.top < 0 || r.bottom > innerHeight; }"): bad.append('про невдале завантаження не сказано або напис обрізано')
+            page.wait_for_timeout(450); page.click('#btnCloseTrailer')
+            if page.evaluate('isTrailerOpen()'): bad.append('✕ не закриває')
+            t.check(f'Трейлер у меню ({w}×{h})', not bad and not page.errors, ', '.join(bad + page.errors)); page.context.close()
+        size, top = (ROOT / 'video/trailer.mp4').stat().st_size, (ROOT / 'video/trailer.mp4').read_bytes()[:4096]
+        t.check('Відео трейлера до 8 МБ і починає грати, не чекаючи кінця файла', size < 8 * 1024 * 1024 and b'moov' in top, f'{size // 1024} КБ')
 
         # --- Відступ від панелі браузера: на кожному екрані кнопки вищі за неї, а верх не забирає зайвого
         # На iPhone панель лежить поверх низу сторінки. Chromium цього не вміє, тому відступ iPhone (28) підставляємо самі
@@ -1089,7 +1123,7 @@ def main():
         def go_back(): page.evaluate('() => { setTimeout(() => history.back()); }'); page.wait_for_timeout(600)
         def want(name, ok):
             if not ok: bad.append(f"{name}: {page.evaluate('JSON.stringify([history.state, history.length, location.hash, state.isDemo, state.paused])')}")
-        for button, modal in (('#btnStartShift', '#modeModal'), ('#btnStartLb', '#leaderboardModal'), ('#btnStartAlbum', '#albumModal')):
+        for button, modal in (('#btnStartShift', '#modeModal'), ('#btnStartLb', '#leaderboardModal'), ('#btnStartAlbum', '#albumModal'), ('#btnTrailer', '#trailerModal')):
             page.wait_for_timeout(450); page.tap(button); opened = page.is_visible(modal); page.wait_for_timeout(50); go_back()
             want(modal, opened and not page.is_visible(modal) and page.evaluate("history.state.backDepth === 0"))
         entries = page.evaluate('history.length')
@@ -1904,6 +1938,12 @@ def main():
         begun = page.evaluate("[state.mode, state.shafts.map(s => s.brandId + s.locked).join(), location.hash === '#hardcore=' + state.seed, isNewcomer()]")
         t.check('Хардкор вибирають у вікні спринту: вкладки стоять на місці, текст міняється, гру починає «Їдемо»', usual[0] == hard[0] and usual[1] == hard[1] == 'Спринт' and (usual[3], hard[3]) == ('Звичайний', 'Хардкор')
                 and '50 очок' in usual[2] and 'програють усі' in hard[2] and '50 очок' not in hard[2] and waits and begun == ['hardcore', 'konefalse,schindlerfalse,otisfalse', True, False], str([usual, hard, waits, begun]))
+        # «Кров» є лише у вікні хардкору, вікна не розпирає, а в того, хто вимкнув рух, просто стоїть
+        blood = "(box => [getComputedStyle(box).backgroundImage.includes('svg'), box.scrollWidth > box.clientWidth, document.getAnimations().filter(a => String(a.animationName).startsWith('blood')).length])(document.querySelector('#modeModal .console'))"
+        other = new_page(); open_game(other); other.tap('#btnStartShift'); other.wait_for_timeout(450); seen = [other.evaluate(blood)]
+        for kind in ('hardcore', 'shift'): other.tap(f'#modeKinds [data-kind={kind}]'); seen.append(other.evaluate(blood))
+        other.emulate_media(reduced_motion='reduce'); other.tap('#modeKinds [data-kind=hardcore]'); seen.append(other.evaluate(blood)); other.tap('#btnModeClose'); other.tap('#btnStartCareer'); seen.append(other.evaluate(blood))
+        t.check('«Кров» стікає лише у вікні хардкору й не рухається в тих, хто вимкнув рух', seen == [[False, False, 0], [True, False, 5], [False, False, 0], [True, False, 0], [False, False, 0]] and not other.errors, str([seen, other.errors])); other.context.close()
         # Магазину немає: ні кнопок, ні чайових, ні слова про гроші
         page.evaluate("() => { openShop('lifts', 0); window.__popups = []; const add = addPopup; addPopup = (x, y, text, ...more) => { window.__popups.push(text); add(x, y, text, ...more); }; }"); page.keyboard.press('b')
         ride = page.evaluate("""() => { const s = state.shafts[0]; s.passengers = [{ id: 9001, arch: 'vip', isVip: true, fromFloor: 1, toFloor: 1, patience: 20, maxPatience: 20, bobPhase: 0 }]; arriveAtFloor(s, 1);
@@ -1987,7 +2027,7 @@ def main():
         t.check('Повтор і нова зміна теж у хардкорі, і знову з найкращих ліфтів', again == ['hardcore', 'ABCD', 'kone,schindler,otis', 0] and fresh == ['hardcore', 'kone,schindler,otis'], str([again, fresh]))
         t.check('Гра пам’ятає вибраний спринт, а звичайний після хардкору такий, як був', kept == 'Хардкор' and usual == ['shift', 'false,true,true', 0, False] and page.is_visible('#liftBar') and not page.errors, str([kept, usual, page.errors]))
         page.click('#btnPause'); usual = page.evaluate('pauseMischiefs.childElementCount'); page.click('#btnHelp'); t.check('У спринті шпаргалка, як і раніше, розповідає про чайові, а пауза - без капостей', 'чайові' in page.inner_text('#helpRows') and usual == 0)
-        # Виклик друга зберігає режим, а вибору за викликом і для новачка немає
+        # Виклик друга зберігає режим, а вибору за викликом немає
         bad = []
         for newcomer in (True, False):
             for hash_, want, title in (('#hardcore=abcdef&beat=Олег:900&held=107', ['hardcore', 'ABCDE', 900, 107], 'Хардкор'), ('#hardcore=ABCD&beat=Олег:900', ['hardcore', 'ABCD', 900, None], 'Хардкор'), ('#hardcore=ABCD&beat=Олег:900&held=-5', ['hardcore', 'ABCD', 900, None], 'Хардкор'),
@@ -1999,6 +2039,7 @@ def main():
                 page.tap('#btnStartShift'); page.wait_for_timeout(450)
                 if page.is_visible('#modeKinds') == bool(hash_): bad.append(f'{hash_ or "без виклику"}, новачок {newcomer}: вкладки')
                 if page.inner_text('#modeTitle') != title: bad.append(f'{hash_}: вікно «{page.inner_text("#modeTitle")}»')
+                if page.evaluate(blood)[0] != (title == 'Хардкор'): bad.append(f'{hash_}: «кров» не там')
                 page.tap('#btnModeGo'); got = page.evaluate('[state.mode, state.seed, state.duel ? state.duel.score : 0, state.duel && state.duel.held || null]')
                 if got != (want if hash_ else ['shift', got[1], 0, None]) or page.errors: bad.append(f'{hash_}: {got} {page.errors}')
                 page.context.close()

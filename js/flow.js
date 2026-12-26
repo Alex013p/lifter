@@ -56,6 +56,7 @@ function clearUrlHash() {
 
 function applyIncomingHash(isBoot = false) {
   closeModeInfo(); // нове посилання змінює те, що запустить режим
+  closeTrailer(); // виклик друга чекає в меню під вікном
   // Старі посилання на те, чого в грі вже немає, ведуть у звичайне меню. Рахунок бліцу (версії 7.12-7.16)
   // зі спринтом не порівняти, тому спринтом такий виклик не стає
   const gone = /^#blitz=/i.test(window.location.hash) ? 'Бліцу в грі більше немає'

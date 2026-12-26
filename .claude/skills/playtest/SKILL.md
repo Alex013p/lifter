@@ -25,7 +25,7 @@ python3 .claude/skills/playtest/scripts/playtest.py --shots .cache/shots
 Playwright тут має лише Chromium, а багато гравців грає з iPhone. Рушій Safari перевіряє окремий скрипт, близько хвилини:
 
 ```bash
-apt-get update && apt-get install -y webkit2gtk-driver xvfb    # один раз на машину
+apt-get update && apt-get install -y webkit2gtk-driver xvfb gstreamer1.0-libav    # один раз на машину
 python3 .claude/skills/playtest/scripts/webkit.py --shots .cache/shots
 ```
 

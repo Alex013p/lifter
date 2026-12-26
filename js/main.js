@@ -89,6 +89,8 @@ document.getElementById('btnLeaguePlay').addEventListener('click', () => { if (t
 document.getElementById('btnLeagueLeave').addEventListener('click', () => { if (takeWindowTap()) leaveLeague(); });
 document.getElementById('btnLeagueCreate').addEventListener('click', () => { if (takeWindowTap()) createLeague(); });
 document.getElementById('btnLeagueDecline').addEventListener('click', () => { sfx.click(); setLeagueInvite(null); clearUrlHash(); refreshMenu(); });
+document.getElementById('btnTrailer').addEventListener('click', openTrailer);
+document.getElementById('btnCloseTrailer').addEventListener('click', () => { if (takeWindowTap()) closeTrailer(); });
 document.getElementById('btnStartAlbum').addEventListener('click', () => { sfx.init(); sfx.click(); openAlbum(); });
 document.getElementById('btnEndAlbum').addEventListener('click', () => { sfx.click(); openAlbum(); });
 document.getElementById('btnCloseAlbum').addEventListener('click', () => { if (takeWindowTap()) closeAlbum(); });
@@ -152,6 +154,7 @@ document.getElementById('nicknameInput').addEventListener('focus', e => { if (is
 LeaderboardService.claimReadyRecords(playerNickname); // хто змінив нікнейм ще у старій версії
 document.getElementById('nicknameInput').value = playerNickname || suggestNickname();
 updateMuteUI();
+showTrailerCard();
 loadLook();
 resizeCanvas();
 document.getElementById('gameVersion').textContent = `Версія ${GAME_VERSION.replace(/\.0$/, '')}`;

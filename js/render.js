@@ -75,6 +75,7 @@ let stillSince = 0, stillFrameAt = 0;
 const MIN_FRAME_MS = 9;
 let drawnAt = 0;
 function isFrameNeeded(ts) {
+  if (isTrailerOpen()) return false; // відео й будинок разом гріли б телефон
   if (window.innerWidth < 700 && !document.getElementById('albumModal').classList.contains('hidden')) return false; // на телефоні альбом закриває весь будинок
   if (!state || !isSceneStill()) {
     stillSince = 0;
