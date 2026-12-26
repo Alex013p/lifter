@@ -837,6 +837,17 @@ def main():
             if shots: page.screenshot(path=str(shots / f'8-menu-{w}x{h}.png'))
             page.context.close()
 
+        # Після програшу у вікні кар'єри разом правила, книжка й альбом з «Нове!»: «Їдемо» має бути на екрані за будь-якої висоти
+        bad = []
+        for w, heights in ((320, range(480, 700, 8)), (360, range(480, 700, 4)), (412, range(480, 700, 8)), (568, range(320, 470, 4)), (844, range(320, 470, 4))):
+            page = new_page(viewport={'width': w, 'height': 700}); open_game(page); page.evaluate('document.fonts.ready')
+            page.evaluate('''() => { lsSet(LS_BOOK, JSON.stringify({ day: 34, stars: [3, 3, 3, 3, 3, 3, 0, 0, 0, 0], wins: 0 })); lsSet(LS_ALBUM, JSON.stringify({ rides: {}, photos: ['grandma'], seen: [] })); openModeInfo('career'); }''')
+            for h in heights:
+                page.set_viewport_size({'width': w, 'height': h})
+                if page.evaluate("btnModeGo.getBoundingClientRect().bottom > innerHeight - 6 || btnModeClose.getBoundingClientRect().top < 4 || !btnStartAlbum.offsetHeight"): bad.append(f'{w}×{h}')
+            page.context.close()
+        t.check('Після програшу вікно кар’єри вміщує правила, альбом і «Їдемо» за будь-якої висоти екрана', not bad, ', '.join(bad[:8]))
+
         # --- Трейлер: картка висить посередині стіни, відео вантажиться лише після дотику, вікно вміщується й закривається саме
         for w, h in ((360, 520), (360, 560), (360, 640), (390, 664), (390, 844), (568, 320), (844, 390), (1280, 800)):
             page = new_page(viewport={'width': w, 'height': h}); asked = []
