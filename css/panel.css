@@ -439,7 +439,7 @@
 /* Відео займає стільки місця, скільки є, але заголовок із хрестиком завжди на екрані */
 .trailer-box { width: min(100%, 860px, calc((100dvh - 130px) * 16 / 9 + 24px)); padding: 12px; border-radius: var(--r-window); }
 .trailer-box .window-head { margin: 0 0 10px 6px; }
-.trailer-box video { display: block; width: 100%; max-height: calc(100dvh - 130px); aspect-ratio: 16 / 9; border-radius: var(--r-card); background: #000; }
+.trailer-box video { display: block; outline: none; width: 100%; max-height: calc(100dvh - 130px); aspect-ratio: 16 / 9; border-radius: var(--r-card); background: #000; }
 #trailerError { margin: 12px 6px 4px; font-weight: 600; font-size: 14px; line-height: 1.4; color: var(--bad); }
 @media (max-height: 460px) and (min-width: 560px) { .menu-wall { column-gap: 10px; } #startModal { --card: clamp(72px, 12vw, 104px); } }
 
