@@ -174,6 +174,10 @@ def main():
         version = page.evaluate('GAME_VERSION')
         tags = re.findall(r'(?:src|href)="(?:js|css)/[^"]+\?v=([^"]+)"', (ROOT / 'index.html').read_text())
         t.check('Версія файлів збігається з GAME_VERSION', tags and set(tags) == {version}, f'{version} / {set(tags)}')
+        look = hashlib.sha1()
+        for f in sorted(p.relative_to(ROOT / 'img/look').as_posix() for p in (ROOT / 'img/look').rglob('*.webp')): look.update(f.encode()); look.update((ROOT / 'img/look' / f).read_bytes())
+        tags = [page.evaluate('LOOK_VERSION')] + re.findall(r'\.webp\?v=([^"]+)"', (ROOT / 'index.html').read_text())
+        t.check('Позначка картинок відповідає самим картинкам (інакше запусти bump.mjs --look)', set(tags) == {look.hexdigest()[:8]}, f'{look.hexdigest()[:8]} / {set(tags)}')
         page.fill('#nicknameInput', 'Гравець'); page.click('#btnStartShift')
         t.check('Урок починається без вікон, гра не на паузі', page.evaluate('Boolean(coach.lesson) && !tutActive && !state.paused && !state.isDemo'))
         page.click('#btnCoachClose')  # «Пропустити»
@@ -213,6 +217,27 @@ def main():
         t.check('Звук повертається після дзвінка на iPhone', page.evaluate("""() => { const { ctx } = sfx; let n = 0; sfx.ctx = { state: 'interrupted', resume: () => { n++; return Promise.resolve(); } }; sfx.init(); sfx.ctx = ctx; return n; }""") == 1)
         page = new_page(); open_game(page, '#shift=ABCD&beat=' + 'x' * 15 + '%F0%9F%98%80:500'); page.click('#btnStartShift')
         t.check('Виклик із розрізаним емодзі в нікнеймі починає гру', page.evaluate('!state.isDemo && state.duel.score === 500') and not page.errors, '; '.join(page.errors))
+
+        # --- Швидкодія: зайвої роботи немає там, де на екрані нічого не міняється
+        page = new_page(); open_game(page)
+        built = page.evaluate("""() => { const real = performance.now.bind(performance); let shift = 0; performance.now = () => real() + shift; sfx.init();
+          for (let i = 0; i < 20; i++) { shift += 400; updateMotorSounds(); } performance.now = real; return Object.keys(sfx.motorBuffers).length === ELEVATOR_BRANDS.length; }""")
+        t.check('Звуки всіх ліфтів складено ще в меню, а не посеред гри', built)
+        page.click('#btnStartShift')
+        calm = page.evaluate("""() => { const draw = render; let n = 0, ts = performance.now(); render = () => { n++; draw(); };
+          const run = secs => { n = 0; for (let i = 0; i < secs * 60; i++) loop(ts += 1000 / 60); return n; };
+          const live = run(1); togglePause(); const paused = run(10); togglePause(); const again = run(1); render = draw; return [live, paused < 150 && paused > 90, again]; }""")
+        t.check('На паузі будинок перемальовується лише зрідка, у грі - щокадру', calm == [60, True, 60], str(calm))
+        sprites = page.evaluate("""() => { let hot = 0; for (let i = 0; i < 900; i++) { getSprite('hot', 1, 1, 1, () => { hot++; }); getSprite(`cold${i}`, 1, 1, 1, () => {}); } return [hot, spriteCache.size <= 401]; }""")
+        t.check('Заготовлені картинки, які потрібні щокадру, не малюються вдруге', sprites == [1, True], str(sprites))
+        strip = page.evaluate("""() => { const see = new MutationObserver(() => {}); see.observe(document.getElementById('infoStripNews').parentElement, { subtree: true, childList: true, characterData: true, attributes: true });
+          state.activeEvent = { ...OSBB_EVENTS[0], timeLeft: 9.9 }; updateInfoStrip(); see.takeRecords();
+          for (const s of [9.8, 9.5, 9.1]) { state.activeEvent.timeLeft = s; updateInfoStrip(); } const idle = see.takeRecords().length;
+          state.activeEvent.timeLeft = 8.9; updateInfoStrip(); const text = document.getElementById('infoStripRight').textContent; state.activeEvent = null; updateInfoStrip(); return [idle, text]; }""")
+        t.check('Рядок події оновлюється раз на секунду, а не щокадру', strip == [0, '9с'], str(strip))
+        same = page.evaluate("""() => { render(); const pic = [...backdrop.pics.values()][0], seen = () => ctx.getImageData(canvas.width / 2, canvas.height / 2, 1, 1).data[3]; resizeCanvas(); const kept = seen(); render(); return [kept, [...backdrop.pics.values()][0] === pic]; }""")
+        t.check('Екран того самого розміру не стирається й не малюється заново', same == [255, True], str(same))
+        page.context.close()
 
         # --- Звук руху: свій для кожного ліфта, лунає лише тоді, коли кабіна їде
         page = new_page(); open_game(page); page.click('#btnStartShift')

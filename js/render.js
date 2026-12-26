@@ -4,13 +4,17 @@
 function resizeCanvas() {
   const rect = wrapper.getBoundingClientRect();
   const dpr = Math.min(window.devicePixelRatio || 1, 2);
-  canvas.width = Math.floor(rect.width * dpr);
-  canvas.height = Math.floor(rect.height * dpr);
-  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-
-  fxCanvas.width = Math.floor(window.innerWidth * dpr);
-  fxCanvas.height = Math.floor(window.innerHeight * dpr);
-  fxCtx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  // Новий розмір стирає полотно й змушує наново малювати тло, тому без потреби його не чіпаємо
+  const fit = (cv, c, w, h) => {
+    const pw = Math.floor(w * dpr), ph = Math.floor(h * dpr);
+    if (cv.width === pw && cv.height === ph) return false;
+    cv.width = pw; cv.height = ph;
+    c.setTransform(dpr, 0, 0, dpr, 0, 0);
+    return true;
+  };
+  if (fit(canvas, ctx, rect.width, rect.height)) resetBackdrop();
+  fit(fxCanvas, fxCtx, window.innerWidth, window.innerHeight);
+  stillFrameAt = 0;
 
   layout.w = rect.width;
   layout.h = rect.height;
@@ -20,7 +24,6 @@ function resizeCanvas() {
   const minBase = short ? 10 : clampNum(rect.height * 0.034, 20, 40);
   layout.floorH = Math.max(20, Math.floor((rect.height - layout.roofH - minBase) / NUM_FLOORS));
   layout.baseH = rect.height - layout.roofH - NUM_FLOORS * layout.floorH;
-  resetBackdrop();
   refitShafts();
   placeLiftBar();
 }
@@ -58,13 +61,28 @@ function getCabLight(shaft, f) {
 }
 // Гра стоїть: пауза, вікно або звіт. Тоді ніщо в будинку не має тремтіти
 function isSceneStill() { return !state.isDemo && (state.paused || state.gameOver); }
+
+// Нерухомий будинок щокадру не перемальовуємо, щоб не гріти телефон. Спершу дограє світло,
+// далі вистачає кількох кадрів на секунду: на випадок купівлі в магазині чи картинки, що довантажилася
+const STILL_SETTLE_MS = 1500, STILL_FRAME_MS = 250;
+let stillSince = 0, stillFrameAt = 0;
+function isFrameNeeded(ts) {
+  if (!state || !isSceneStill()) { stillSince = 0; return true; }
+  if (!stillSince) stillSince = ts;
+  if (ts - stillSince > STILL_SETTLE_MS && ts - stillFrameAt < STILL_FRAME_MS) return false;
+  stillFrameAt = ts;
+  return true;
+}
+let sceneNow = 0; // на паузі цей час стоїть, тому ніщо не блимає ривками
 function isShaftLive(shaft) { return !shaft.locked && Boolean(shaft.brandId) && getShaftW(shaft.index) >= 12; }
 
 function render() {
   const { w, h } = layout;
   if (!state) { ctx.clearRect(0, 0, w, h); return; }
-  const now = performance.now() / 1000;
-  updateLights(now);
+  const realNow = performance.now() / 1000;
+  if (!isSceneStill()) sceneNow = realNow;
+  const now = sceneNow;
+  updateLights(realNow);
   const blend = getSkyBlend(), light = getSkyLight(blend);
   syncSkyUi(blend, blackoutLevel);
   // У темряві блекауту кабіна на генераторі світить найяскравіше
@@ -74,8 +92,8 @@ function render() {
   ctx.save();
   if (cameraShake > 0 && !isSceneStill() && !reducedMotion.matches) ctx.translate((Math.random() - 0.5) * 24 * cameraShake, (Math.random() - 0.5) * 24 * cameraShake);
 
-  ctx.drawImage(getBackdrop(blend.from, now * 1000), 0, 0, w, h);
-  if (blend.t > 0.01) { ctx.globalAlpha = blend.t; ctx.drawImage(getBackdrop(blend.to, now * 1000), 0, 0, w, h); ctx.globalAlpha = 1; }
+  ctx.drawImage(getBackdrop(blend.from, realNow * 1000), 0, 0, w, h);
+  if (blend.t > 0.01) { ctx.globalAlpha = blend.t; ctx.drawImage(getBackdrop(blend.to, realNow * 1000), 0, 0, w, h); ctx.globalAlpha = 1; }
   else prepareBackdrop(blend.to);
   if (blackoutLevel > 0.01) { ctx.fillStyle = `rgba(4,7,24,${0.66 * blackoutLevel})`; ctx.fillRect(-20, -20, w + 40, h + 40); }
 
@@ -343,8 +361,11 @@ function drawBonusPopup(pop) {
   ctx.restore();
 }
 
+let coinsShown = false;
 function updateAndRenderFlyingCoins(dt) {
+  if (!coinsShown && flyingCoins.length === 0) return; // порожній екран стирати не треба
   fxCtx.clearRect(0, 0, window.innerWidth, window.innerHeight);
+  coinsShown = flyingCoins.length > 0;
   for (let i = flyingCoins.length - 1; i >= 0; i--) {
     const fc = flyingCoins[i];
     fc.t += dt / fc.dur;

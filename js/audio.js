@@ -294,10 +294,11 @@ class SoundEngine {
   // Складання відрізка на слабкому телефоні помітне оку, тому робимо його заздалегідь і не більше одного за кадр
   prepareMotors(brandIds) {
     const id = brandIds.find(b => b && !this.motorBuffers[b]);
-    if (!id || !this.ctx || this.muted) return;
+    if (!id || !this.ctx || this.muted) return false;
     const buffer = this.ctx.createBuffer(1, MOTOR_SAMPLES, MOTOR_RATE);
     buffer.getChannelData(0).set(buildMotorLoop(id));
     this.motorBuffers[id] = buffer;
+    return true;
   }
   startMotor(brandId, shaftIdx, isDeparture = true) {
     const m = MOTOR_SOUNDS[brandId];
@@ -469,8 +470,15 @@ function isGameLive() {
   return Boolean(state && !state.isDemo && state.running && !state.paused && !state.gameOver && !document.hidden);
 }
 
+const MOTOR_PREPARE_PAUSE_MS = 300;
+let motorPreparedAt = 0;
+
 // Щокадру: гуде лише той ліфт, який справді їде
 function updateMotorSounds() {
-  if (state && !state.isDemo) sfx.prepareMotors([...state.shafts.map(s => s.brandId), ...state.shafts.map((s, i) => getNextLiftOffer(i)?.brand.id)]); // і наступні: купівля не має пригальмувати гру
+  // Звуки всіх ліфтів складаємо по одному в меню й на паузі. Під час гри - лише ті, що от-от знадобляться
+  if (!isGameLive()) {
+    const now = performance.now();
+    if (now - motorPreparedAt > MOTOR_PREPARE_PAUSE_MS && sfx.prepareMotors(Object.keys(MOTOR_SOUNDS))) motorPreparedAt = now;
+  } else sfx.prepareMotors([...state.shafts.map(s => s.brandId), ...state.shafts.map((s, i) => getNextLiftOffer(i)?.brand.id)]); // і наступні: купівля не має пригальмувати гру
   sfx.setMotors(isGameLive() ? state.shafts.map(s => (s.state === 'moving' && !s.locked && !s.blackoutPaused ? s.brandId : null)) : []);
 }

@@ -244,8 +244,12 @@ function getCurrentPhase() {
 
 // Рядок під часом: подія з відліком, ціль виклику або нова пора зміни, яка показується кілька секунд і зникає.
 // Множників і бонусів тут немає: вони спливають у будинку, там, де сталися
+let infoStripKey = ''; // що вже показано: під час події рядок оновлюють щокадру, а змінюється він раз на секунду
 function updateInfoStrip() {
   const show = (kind, title, { sub = '', icon = '', color = '', right = '' } = {}) => {
+    const key = [kind, title, sub, icon, color, right].join('|');
+    if (key === infoStripKey) return;
+    infoStripKey = key;
     const news = document.getElementById('infoStripNews'), titleEl = document.getElementById('infoStripTitle');
     const fresh = news.dataset.kind !== kind || (kind === 'phase' && titleEl.textContent !== title);
     news.dataset.kind = kind;

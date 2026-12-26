@@ -12,7 +12,7 @@ function isNewYearTime(day = getDailyDay()) {
 }
 const newYear = isNewYearTime();
 const NEW_YEAR_PIC = /^(floor\d-|basement|roof)/; // решта картинок цілий рік однакова
-function getLookUrl(name) { return `img/look/${newYear && NEW_YEAR_PIC.test(name) ? 'ny/' : ''}${name}.webp?v=${GAME_VERSION}`; }
+function getLookUrl(name) { return `img/look/${newYear && NEW_YEAR_PIC.test(name) ? 'ny/' : ''}${name}.webp?v=${LOOK_VERSION}`; }
 
 // Яскравість групи лампочок: удень слабша, у блекаут гірлянди гаснуть разом з усім будинком
 function getGarlandPower(group, shift, light, now) {
