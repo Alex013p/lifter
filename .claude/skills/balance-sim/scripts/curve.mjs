@@ -13,7 +13,7 @@ import { loadGame } from './game.mjs';
 const TARGET = {
   novice:  { 1: [80, 100], 2: [50, 95], 3: [10, 30], 5: [0, 3] },
   average: { 1: [95, 100], 2: [95, 100], 3: [85, 100], 5: [50, 75], 7: [12, 32], 10: [0, 3] },
-  skilled: { 1: [98, 100], 2: [98, 100], 3: [98, 100], 5: [95, 100], 7: [85, 100], 10: [35, 55] }
+  skilled: { 1: [98, 100], 2: [98, 100], 3: [98, 100], 5: [95, 100], 7: [85, 100], 10: [30, 50] }
 };
 const WEEKS = [1, 2, 3, 5, 7, 10], WEEK_DAYS = 5, LAST_WEEK = [46, 47, 48, 49, 50];
 const CLEAN_CODES = 12, CLEAN_TRIES = 300, CLEAN_SHARE = 0.9; // кодів на кожен день, спроб на код, яка частка має бути чистою
@@ -54,7 +54,7 @@ if (isMainThread) {
   if (clean < last.length * CLEAN_SHARE) problems.push({ week: 10, text: `Останній тиждень: чистих ігор ${clean} із ${last.length}, замало. Там є моменти, які не пройде ніхто. Збільш ${KNOB(10)}` });
 
   problems.sort((a, b) => a.week - b.week); // пізні тижні залежать від ранніх
-  console.log(problems.length ? `\n✗ Поза межами:\n${problems.map(p => `  ${p.text}`).join('\n')}\nПочинай згори: пізніші тижні залежать від раніших. Крок для patience 0.01-0.02, для interval 0.1` : '\n✓ Крива в межах');
+  console.log(problems.length ? `\n✗ Поза межами:\n${problems.map(p => `  ${p.text}`).join('\n')}\nПочинай згори: пізніші тижні залежать від раніших. Крок для patience: 0.01 у рядку «day: 50», 0.03 в інших. Для interval - 0.1` : '\n✓ Крива в межах');
   process.exitCode = problems.length ? 1 : 0;
 } else {
   const at = loadGame(), playGame = at('playGame'), searchBestGame = at('searchBestGame'), skills = at('BOT_SKILLS');

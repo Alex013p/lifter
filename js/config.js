@@ -259,7 +259,7 @@ const CAREER_DAYS = [
   { day: 11, interval: 1.80, patience: 1.00, wear: 0 },     // тижні 3-4: мешканці щодня нетерплячіші, ліфти зношуються
   { day: 21, interval: 1.15, patience: 0.58, wear: 0.02 },  // тижні 5-7: майже рівна дорога, далі важчає лише від терпіння
   { day: 36, interval: 1.15, patience: 0.49, wear: 0.02 },  // тижні 8-10: найважче
-  { day: 50, interval: 1.15, patience: 0.27, wear: 0.02 }
+  { day: 50, interval: 1.15, patience: 0.25, wear: 0.02 }
 ];
 
 const SHIFT_PHASES = [
