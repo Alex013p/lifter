@@ -200,7 +200,7 @@ function drawShaftLight(shaft, light, now) {
 // (крапки під номером показують, яка за порядком), зі світлим обідком - туди хоче хтось із кабіни
 function drawShaftStops(shaft, x, w) {
   const goals = new Set([...shaft.passengers.map(p => p.toFloor), ...shaft.queue]);
-  const target = shaft.state === 'idle' ? null : shaft.targetFloor; // після ремонту ліфт стоїть і чекає на нову команду
+  const target = shaft.targetFloor;
   if (target) goals.add(target);
   const { roofH, floorH } = layout, big = Math.min(15, floorH * 0.36, w * 0.3), gx = x + w / 2;
   ctx.textAlign = 'center'; ctx.textBaseline = 'middle';

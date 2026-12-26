@@ -65,7 +65,7 @@ function installLift(shaftIdx, brandId) {
   if (state.coins < cost) return false;
   state.coins -= cost;
   shaft.brandId = brandId;
-  if (shaft.state === 'broken') shaft.state = 'idle';
+  if (shaft.state === 'broken') resumeTrip(shaft);
   return true;
 }
 
@@ -77,8 +77,22 @@ function buyUpgrade(id) {
   if (state.coins < cost) return false;
   state.coins -= cost;
   state.upgrades[id]++;
+  if (id === 'coffee') treatEveryone();
   return true;
 }
+
+// Кава дістається і тим, хто вже чекає або їде: терпіння в них стає стільки, ніби автомат стояв тут завжди
+function treatEveryone() {
+  const { coffeePatience } = UPGRADE_FX, before = 1 + (state.upgrades.coffee - 1) * coffeePatience;
+  for (const p of [...state.waitingByFloor.flat(), ...state.shafts.flatMap(s => s.passengers)]) {
+    const extra = p.maxPatience / before * coffeePatience;
+    p.maxPatience += extra;
+    p.patience += extra;
+  }
+}
+
+// Полагоджений ліфт їде далі туди, куди прямував. Черга зупинок чекає, як і до поломки
+function resumeTrip(shaft) { shaft.state = shaft.targetFloor === null ? 'idle' : 'moving'; }
 
 function dispatchShaftToFloor(shaftIdx, floor, immediate = false) {
   if (!state || !state.running || state.paused || state.gameOver) return;
@@ -139,7 +153,7 @@ function repairShaftClick(shaftIdx) {
     const actualFee = Math.min(state.coins, fee);
     state.coins = Math.max(0, state.coins - actualFee);
 
-    shaft.state = 'idle';
+    resumeTrip(shaft);
     shaft.brokenClicks = 0;
     state.score += 20;
     checkDuelBeaten();
@@ -172,6 +186,7 @@ const FULL_CAB_KICK = 11; // як сильно повна кабіна осід�
 
 function arriveAtFloor(shaft, floor) {
   shaft.y = floor;
+  shaft.targetFloor = null;
   shaft.state = 'doors_open';
   shaft.springVel = 2.9;
   shaft.arrivalPulse = 1.0;
@@ -247,12 +262,14 @@ function arriveAtFloor(shaft, floor) {
     if (hadFast && state.combo > 1) news.push({ text: `Комбо ×${formatNum(getScoreMult(state.combo))}`, color: AMBER, bonus: true });
     if (hadVip) news.push({ text: 'VIP ×2', color: AMBER, bonus: true });
 
-    if (shaft.cleanRunDelivered >= 3) {
-      shaft.cleanRunDelivered = 0;
-      state.cleanTrips++;
-      state.score += 60;
+    // Бонус за кожних трьох. Хто лишився понад трійку, рахується в наступну, поки ліфт їде в той самий бік
+    const cleanRuns = Math.floor(shaft.cleanRunDelivered / 3);
+    if (cleanRuns > 0) {
+      shaft.cleanRunDelivered %= 3;
+      state.cleanTrips += cleanRuns;
+      state.score += cleanRuns * 60;
       sfx.fanfare('clean');
-      news.push({ text: 'ЧИСТИЙ РЕЙС +60!', color: '#7fd4ff' });
+      news.push({ text: `ЧИСТИЙ РЕЙС${cleanRuns > 1 ? ` ×${cleanRuns}` : ''} +${cleanRuns * 60}!`, color: '#7fd4ff' });
     }
     addPopupStack(pos.x, pos.y - 16, news);
     checkDuelBeaten();
@@ -537,7 +554,6 @@ function updateGame(dt) {
       shaft.targetFloor = shaft.queue.shift();
       if (Math.abs(shaft.y - shaft.targetFloor) < 0.05) {
         arriveAtFloor(shaft, shaft.targetFloor);
-        shaft.targetFloor = null;
       } else {
         const newDir = shaft.targetFloor > shaft.y ? 1 : -1;
         if (shaft.cleanRunDir !== 0 && shaft.cleanRunDir !== newDir) {
@@ -572,9 +588,7 @@ function updateGame(dt) {
       }
 
       if (Math.abs(shaft.targetFloor - shaft.y) <= step) {
-        const arrived = shaft.targetFloor;
-        shaft.targetFloor = null;
-        arriveAtFloor(shaft, arrived);
+        arriveAtFloor(shaft, shaft.targetFloor);
       } else {
         shaft.y += dir * step;
       }
