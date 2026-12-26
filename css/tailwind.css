@@ -875,6 +875,14 @@ video {
   white-space: nowrap;
 }
 
+.text-wrap {
+  text-wrap: wrap;
+}
+
+.border {
+  border-width: 1px;
+}
+
 .p-4 {
   padding: 1rem;
 }

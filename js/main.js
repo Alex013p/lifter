@@ -161,3 +161,4 @@ state = createState('shift', { isDemo: true });
 spawnOpeningPassengers(2);
 updateInfoStrip();
 requestAnimationFrame(loop);
+document.body.classList.remove('is-loading'); // останній файл виконано: кнопки меню вже працюють

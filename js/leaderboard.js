@@ -54,7 +54,11 @@ const LeaderboardService = {
   saveLocal(records) {
     lsSet(LS_LB, JSON.stringify(records));
   },
+  // Чи могла гра дати такий результат. Межі з запасом: за зміну приходить до 141 людини, за день кар'єри в середньому до 71,
+  // а чистий рейс - це троє. Ті самі межі - у правилах бази (docs/firebase.rules.json)
   isRealistic(rec) {
+    const day = rec.day || 1, isCareer = rec.mode === 'career';
+    if (day > (isCareer ? LAST_CAREER_DAY + 1 : 1) || rec.delivered > (isCareer ? day * 80 : 200) || rec.cleanTrips * 3 > rec.delivered) return false;
     const cap = (rec.delivered || 0) * 135 + (rec.cleanTrips || 0) * 70 + (rec.day || 1) * 300 + 1200;
     return typeof rec.score === 'number' && rec.score >= 0 && rec.score <= cap;
   },

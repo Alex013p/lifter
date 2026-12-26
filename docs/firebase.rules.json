@@ -6,14 +6,14 @@
         ".indexOn": ["score", "seed"],
         "$id": {
           ".write": "!data.exists() && newData.exists()",
-          ".validate": "$id.matches(/^[-0-9A-Za-z_]{20}$/) && ($mode === 'shift' || $mode === 'career') && newData.child('mode').val() === $mode && newData.hasChildren(['nickname', 'seed', 'score', 'delivered', 'cleanTrips', 'day', 'bestLift', 'ts']) && newData.child('score').val() <= newData.child('delivered').val() * 135 + newData.child('cleanTrips').val() * 70 + newData.child('day').val() * 300 + 1200",
+          ".validate": "$id.matches(/^[-0-9A-Za-z_]{20}$/) && ($mode === 'shift' || $mode === 'career') && newData.child('mode').val() === $mode && newData.hasChildren(['nickname', 'seed', 'score', 'delivered', 'cleanTrips', 'day', 'bestLift', 'ts']) && newData.child('score').val() <= newData.child('delivered').val() * 135 + newData.child('cleanTrips').val() * 70 + newData.child('day').val() * 300 + 1200 && newData.child('cleanTrips').val() * 3 <= newData.child('delivered').val() && newData.child('delivered').val() <= ($mode === 'career' ? newData.child('day').val() * 80 : 200)",
           "nickname": { ".validate": "newData.isString() && newData.val().length > 0 && newData.val().length <= 16 && newData.val().matches(/[^ ]/)" },
           "mode": { ".validate": "newData.isString()" },
           "seed": { ".validate": "newData.isString() && newData.val().matches(/^[A-Z0-9]{1,6}$/)" },
           "score": { ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() <= 10000000" },
-          "delivered": { ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() <= 100000 && ($mode === 'career' || newData.val() <= 300)" },
+          "delivered": { ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() <= 4080" },
           "cleanTrips": { ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() <= newData.parent().child('delivered').val()" },
-          "day": { ".validate": "newData.isNumber() && newData.val() >= 1 && newData.val() <= 1000" },
+          "day": { ".validate": "newData.isNumber() && newData.val() >= 1 && newData.val() <= ($mode === 'career' ? 51 : 1)" },
           "bestLift": { ".validate": "newData.isString() && newData.val().length <= 24" },
           "ts": { ".validate": "newData.isNumber() && newData.val() === now" },
           "$other": { ".validate": false }

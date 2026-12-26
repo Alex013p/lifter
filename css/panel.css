@@ -215,6 +215,8 @@
 .ride:active img { transform: translateY(-6px); animation: none; }
 @keyframes ridePeek { 0%, 55%, 100% { transform: translateY(6px); } 68%, 86% { transform: translateY(0) rotate(-1.5deg); } }
 @keyframes rideGlow { 0%, 100% { outline-color: #fff3e2; } 50% { outline-color: #ffb75e; } }
+.is-loading .menu-console > .led { display: flex !important; } /* на малому екрані табло сховане, але «Завантаження...» має бути видно */
+.is-loading .ride { opacity: 0.45; pointer-events: none; } /* файли гри ще в дорозі, кнопка нічого не зробила б */
 .ride.is-lit { outline: 4px solid var(--glow); outline-offset: 2px; animation: rideGlow 1.4s ease-in-out infinite; }
 @media (prefers-reduced-motion: reduce) { .ride.is-lit, .ride-person img { animation: none; } }
 .menu-dial { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 36px 14px; margin: 14px 0 22px; }
@@ -314,6 +316,7 @@
 #tutorialOverlay .panel-title { font-size: 18px; }
 @media (max-width: 379px) { #coachDesc { font-size: 12px; letter-spacing: -0.015em; } .coach { padding-left: 11px; } .coach .link { padding: 0 6px; font-size: 13px; } }
 @media (max-height: 700px) { #tutorialOverlay { --pad: 10px; } #tutorialOverlay .sheet { padding: 16px 16px 8px; } #tutorialOverlay .panel-title { margin-bottom: 10px; font-size: 18px; } #helpRows { margin-bottom: 10px; font-size: 14px; line-height: 1.32; } }
+@media (max-height: 560px) and (max-width: 559px) { #helpRows { font-size: 13px; } } /* iPhone SE: остання кнопка лягала під панель браузера */
 
 /* ---------- Картки дня ---------- */
 #cardsTitle { font-weight: 800; font-size: 18px; line-height: 1.2; }

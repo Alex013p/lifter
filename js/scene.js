@@ -55,34 +55,30 @@ const LOOK_REPAINT_MS = 700; // на повільній мережі тло он
 const lookPics = new Map();
 let lookWaiting = LOOK_NAMES.length;
 
+// Картинку, що не дійшла через поганий зв'язок, просимо ще двічі. Далі гра йде без неї, лише простіша
+const LOOK_RETRY_MS = [2000, 6000];
+function loadPic(name, onDone = () => {}, tries = 0) {
+  const img = new Image();
+  img.onload = () => { lookPics.set(name, img); onDone(); };
+  img.onerror = () => {
+    if (tries < LOOK_RETRY_MS.length) setTimeout(() => loadPic(name, onDone, tries + 1), LOOK_RETRY_MS[tries]);
+    else onDone();
+  };
+  img.src = getLookUrl(name);
+}
+
 function loadLook() {
-  for (const name of LOOK_NAMES) {
-    const img = new Image();
-    const done = () => { if (--lookWaiting === 0) loadCabLook(LOOK_PEOPLE); };
-    img.onload = () => { lookPics.set(name, img); backdrop.stale = true; done(); };
-    img.onerror = done; // без картинки гра йде далі, лише простіша
-    img.src = getLookUrl(name);
-  }
+  for (const name of LOOK_NAMES) loadPic(name, () => { backdrop.stale = true; if (--lookWaiting === 0) loadCabLook(LOOK_PEOPLE); });
 }
 
 // Живі люди в кабіні вантажаться останніми, щоб не затримувати запуск. Доти в кабіні стоять спокійні
 function loadCabLook(people) {
-  for (const name of people.map(a => `${a}-cab`)) {
-    if (lookPics.has(name)) continue;
-    const img = new Image();
-    img.onload = () => lookPics.set(name, img);
-    img.src = getLookUrl(name);
-  }
+  for (const name of people.map(a => `${a}-cab`)) if (!lookPics.has(name)) loadPic(name);
 }
 
 // Рідкісний сусід потрібен раз на кілька днів кар'єри, тому його картинки вантажаться вранці саме його дня
 function loadRareLook(arch) {
-  for (const name of [`${arch}-face`, `${arch}-body`, `${arch}-rim`]) {
-    if (lookPics.has(name)) continue;
-    const img = new Image();
-    img.onload = () => lookPics.set(name, img);
-    img.src = getLookUrl(name);
-  }
+  for (const name of [`${arch}-face`, `${arch}-body`, `${arch}-rim`]) if (!lookPics.has(name)) loadPic(name);
   loadCabLook([arch]);
 }
 

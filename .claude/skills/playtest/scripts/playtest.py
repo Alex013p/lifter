@@ -182,6 +182,36 @@ def main():
         t.check('Урок починається без вікон, гра не на паузі', page.evaluate('Boolean(coach.lesson) && !tutActive && !state.paused && !state.isDemo'))
         page.click('#btnCoachClose')  # «Пропустити»
 
+        # --- Поганий зв'язок: повільно, файл не дійшов, картинка не дійшла
+        first_game = page
+        page = new_page(newcomer=True); held = []
+        page.route('**/js/main.js*', held.append)
+        page.goto(url, wait_until='commit'); page.wait_for_selector('#menuLed', state='attached')
+        page.wait_for_function("typeof openModeInfo === 'function' && getComputedStyle(document.getElementById('startModal')).display === 'flex'", polling=100)
+        early = page.evaluate("""() => [document.getElementById('menuLed').textContent, document.getElementById('btnStartDaily').offsetParent === null,
+          ...['btnStartShift', 'btnStartCareer'].map(id => getComputedStyle(document.getElementById(id)).pointerEvents)]""")
+        for _ in range(50):
+            if held: break
+            page.wait_for_timeout(100)
+        page.set_viewport_size({'width': 375, 'height': 553}); small = page.is_visible('#menuLed')
+        held[0].continue_(); page.wait_for_function("!document.body.classList.contains('is-loading')", polling=100)
+        ready = page.evaluate("getComputedStyle(document.getElementById('btnStartShift')).pointerEvents")
+        t.check('Доки гра вантажиться, меню каже про це й не показує кнопок, які не діють', early == ['Завантаження...', True, 'none', 'none'] and small and ready == 'auto', f'{early} {ready}')
+        page.evaluate("() => new Promise(done => { const s = document.createElement('script'); s.src = '/extension.js'; s.onerror = () => setTimeout(done, 50); document.head.append(s); })")
+        t.check("Коли все дійшло, напису про зв'язок немає, навіть якщо розширення браузера загубило свій файл", not page.is_visible('#loadError') and not page.errors, '; '.join(page.errors))
+        page.context.close()
+        for lost in ('js/protocol.js', 'js/config.js', 'css/panel.css'):
+            page = new_page(newcomer=True); page.route(f'**/{lost}*', lambda r: r.abort()); page.goto(url, wait_until='load')
+            seen = page.is_visible('#loadError'); page.unroute(f'**/{lost}*'); page.click('#loadError button'); page.wait_for_function("!document.body.classList.contains('is-loading')", polling=100)
+            t.check(f'Файл {lost} не дійшов: гра каже про це, кнопка відкриває її знову', seen and not page.is_visible('#loadError') and page.is_visible('#btnStartShift'))
+            page.context.close()
+        page = new_page(); tries = []
+        page.route('**/img/look/shaft.webp*', lambda r: (tries.append(1), r.abort() if len(tries) < 2 else r.continue_()))
+        page.route('**/floor3-amb.webp*', lambda r: r.abort())
+        open_game(page); page.wait_for_function("lookWaiting === 0", timeout=12000, polling=200)
+        t.check('Картинка, що не дійшла, просить себе ще раз, а без неї гра йде далі', page.evaluate("[lookPics.has('shaft'), lookPics.has('floor3-amb')]") == [True, False] and len(tries) == 2 and not page.errors, str(len(tries)))
+        page.context.close(); page = first_game
+
         # --- Дотики: шахта 1, поверх 5
         box = page.evaluate("""() => { const r = canvas.getBoundingClientRect(), c = getCabCenter(0, 5); return [r.left + c.x, r.top + c.y]; }""")
         page.evaluate('() => { state.breakdownRngs = state.breakdownRngs.map(() => () => 1); }')  # без випадкових поломок
@@ -258,6 +288,10 @@ def main():
           const run = secs => { n = 0; for (let i = 0; i < secs * 60; i++) loop(ts += 1000 / 60); return n; };
           const live = run(1); togglePause(); const paused = run(10); togglePause(); const again = run(1); render = draw; return [live, paused < 150 && paused > 90, again]; }""")
         t.check('На паузі будинок перемальовується лише зрідка, у грі - щокадру', calm == [60, True, 60], str(calm))
+        rates = page.evaluate("""() => { const draw = render, album = document.getElementById('albumModal'); let n = 0, ts = performance.now() + 1e6; render = () => { n++; };
+          const run = hz => { n = 0; for (let i = 0; i < hz; i++) loop(ts += 1000 / hz); return n; };
+          const out = [60, 90, 100.05, 120].map(run); album.classList.remove('hidden'); out.push(run(60)); album.classList.add('hidden'); render = draw; return out; }""")
+        t.check('Екран на 120 Гц не гріє телефон зайвими кадрами, а під альбомом будинок не малюється', rates == [60, 90, 101, 60, 0], str(rates))
         sprites = page.evaluate("""() => { let hot = 0; for (let i = 0; i < 900; i++) { getSprite('hot', 1, 1, 1, () => { hot++; }); getSprite(`cold${i}`, 1, 1, 1, () => {}); } return [hot, spriteCache.size <= 401]; }""")
         t.check('Заготовлені картинки, які потрібні щокадру, не малюються вдруге', sprites == [1, True], str(sprites))
         strip = page.evaluate("""() => { const see = new MutationObserver(() => {}); see.observe(document.getElementById('infoStripNews').parentElement, { subtree: true, childList: true, characterData: true, attributes: true });
@@ -1046,7 +1080,8 @@ def main():
 
         # --- «Назад» закриває вікно або ставить паузу, з меню виходить із гри. Згорнута гра чекає на паузі
         page = new_page(); open_game(page); bad = []
-        def go_back(): page.evaluate('() => { setTimeout(() => history.back()); }'); page.wait_for_timeout(200)
+        # Історія браузера відповідає не одразу: на завантаженій машині крок «Назад» триває 200-300 мс, тому чекаємо із запасом
+        def go_back(): page.evaluate('() => { setTimeout(() => history.back()); }'); page.wait_for_timeout(600)
         def want(name, ok):
             if not ok: bad.append(f"{name}: {page.evaluate('JSON.stringify([history.state, history.length, location.hash, state.isDemo, state.paused])')}")
         for button, modal in (('#btnStartShift', '#modeModal'), ('#btnStartLb', '#leaderboardModal'), ('#btnStartAlbum', '#albumModal')):
@@ -1057,7 +1092,7 @@ def main():
             page.wait_for_timeout(450); page.click('#btnStartShift'); go_back(); want('пауза', page.is_visible('#pauseOverlay') and page.evaluate('state.paused'))
             page.click('#btnHelp'); go_back(); want('шпаргалка', not page.is_visible('#tutorialOverlay') and page.is_visible('#pauseOverlay'))
             go_back(); want('знову гра', not page.is_visible('#pauseOverlay') and not page.evaluate('state.paused'))
-            page.click('#btnPause'); page.click('#btnMenuFromPause'); page.wait_for_timeout(200)
+            page.click('#btnPause'); page.click('#btnMenuFromPause'); page.wait_for_timeout(600)
             want('меню', page.evaluate("history.state.backDepth === 0 && !incomingChallenge") and page.evaluate('history.length') == entries)
         # Chrome пропускає записи історії, додані без дотику, тож «Назад» сам нічого не додає
         page.wait_for_timeout(450); page.click('#btnStartShift'); page.wait_for_timeout(50)
@@ -1065,21 +1100,21 @@ def main():
         for paused in (True, False, True): go_back(); want('«Назад» поспіль', page.is_visible('#pauseOverlay') == paused and page.evaluate('window.__pushes === 0'))
         page.evaluate("() => { togglePause(); canvas.dispatchEvent(new PointerEvent('pointerup', { bubbles: true, pointerId: 1 })); }"); page.wait_for_timeout(50)
         want('перетягування повертає запас', page.evaluate('history.state.backDepth === BACK_DEPTH'))
-        page.click('#btnPause'); page.click('#btnMenuFromPause'); page.wait_for_timeout(200)
+        page.click('#btnPause'); page.click('#btnMenuFromPause'); page.wait_for_timeout(600)
         t.check('«Назад» закриває вікно або ставить паузу, а в меню зайвих кроків не лишається', not bad, '; '.join(bad)); bad = []
-        page.wait_for_timeout(450); page.click('#btnStartShift'); page.evaluate('() => { endGame(); }'); go_back(); page.wait_for_timeout(200)
+        page.wait_for_timeout(450); page.click('#btnStartShift'); page.evaluate('() => { endGame(); }'); go_back(); page.wait_for_timeout(600)
         want('звіт', page.evaluate('state.isDemo') and not page.is_visible('#gameOverModal') and not page.is_visible('#seedChallengeBanner'))
         go_back(); t.check('«Назад» зі звіту веде в меню, а з меню - геть із гри', not bad and page.url == 'about:blank', '; '.join(bad) or page.url)
         page = new_page(); open_game(page, '#shift=ABCD&beat=Олег:900'); page.click('#btnStartShift')
         page.evaluate('''() => { window.__hide = on => { Object.defineProperty(document, 'hidden', { value: on, configurable: true }); document.dispatchEvent(new Event('visibilitychange')); }; __hide(true); __hide(false); }''')
         paused = page.is_visible('#pauseOverlay') and page.evaluate('state.paused'); page.evaluate('() => { __hide(true); __hide(false); }')
         t.check('Згорнута гра чекає на паузі', paused and page.is_visible('#pauseOverlay') and page.evaluate('state.paused'))
-        page.click('#btnMenuFromPause'); page.wait_for_timeout(200)
+        page.click('#btnMenuFromPause'); page.wait_for_timeout(600)
         t.check('Недограний виклик друга у спринті лишається в меню', page.is_visible('#seedChallengeBanner') and page.evaluate('incomingChallenge.duel.score === 900'))
         page.evaluate('() => { __hide(true); __hide(false); }'); t.check('У меню згортання паузи не вмикає', not page.is_visible('#pauseOverlay'))
         page.evaluate("location.hash = '#shift=QWER'"); page.wait_for_timeout(450); page.click('#btnStartShift')
         page.click('#btnPause'); page.click('#btnRestartFromPause'); page.wait_for_timeout(600); page.click('#btnRestartFromPause')
-        page.click('#btnPause'); page.click('#btnMenuFromPause'); page.wait_for_timeout(200)
+        page.click('#btnPause'); page.click('#btnMenuFromPause'); page.wait_for_timeout(600)
         t.check('Зміна з посилання без рахунку теж лишається в меню', page.evaluate("incomingChallenge && incomingChallenge.seed === 'QWER'"))
         page.click('#btnClearSeed'); page.click('#btnStartCareer'); page.evaluate('() => { state.day = 3; offerDayCards(); }'); page.wait_for_timeout(700)
         page.click('#cardsList button'); page.evaluate('() => { __hide(true); }'); page.wait_for_timeout(700); page.evaluate('() => { __hide(false); }')
@@ -1795,6 +1830,16 @@ def main():
         t.check('Спільний рейтинг: завантажуються лише найкращі записи', all('orderBy=' in u and 'limitToLast=' in u for u in asked), str(asked))
         t.check('Спільний рейтинг: час запису ставить сервер', all(r['ts'] == {'.sv': 'timestamp'} for r in cloud['shift'].values()))
         if shots: second.screenshot(path=str(shots / '5-leaderboard.png'))
+        # Вигадані рахунки, які правила бази пропускали до 7.36.1: день 1000 у спринті, рейсів більше, ніж людей на них, людей більше, ніж приходить
+        fake = {'nickname': 'Хитрун', 'mode': 'shift', 'seed': 'AB23', 'score': 9000, 'bestLift': 'Вжух Про', 'delivered': 100, 'cleanTrips': 20, 'day': 1, 'ts': 1}
+        forged = [{**fake, 'day': 1000, 'score': 362000}, {**fake, 'cleanTrips': 60}, {**fake, 'delivered': 290, 'score': 40000}]
+        cloud['shift'].update({f'_forged{i}'.ljust(20, 'x'): r for i, r in enumerate(forged)})
+        text = board(second)
+        t.check('Спільний рейтинг: вигадані рахунки в таблицю не потрапляють', 'Хитрун' not in text and 'Аня' in text, text)
+        for i in range(len(forged)): del cloud['shift'][f'_forged{i}'.ljust(20, 'x')]
+        honest = second.evaluate("""() => [{ mode: 'shift', delivered: 141, cleanTrips: 47, score: 13000, day: 1 }, { mode: 'hardcore', delivered: 141, cleanTrips: 30, score: 12000, day: 1 },
+          { mode: 'career', delivered: 28, cleanTrips: 9, score: 2500, day: 1 }, { mode: 'career', delivered: 3400, cleanTrips: 900, score: 350000, day: 51 }].map(r => LeaderboardService.isRealistic(r)).join()""")
+        t.check('Спільний рейтинг: найкращі можливі результати межі не відсікають', honest == 'true,true,true,true', honest)
         offline = cloud_page(lambda r: r.abort())
         text = board(offline)
         offline.evaluate('''async () => { await LeaderboardService.submit({ nickname: 'Аня', mode: 'shift', seed: 'AB23',
