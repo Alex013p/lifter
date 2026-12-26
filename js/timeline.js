@@ -91,6 +91,13 @@ function getCareerGuest(seedKey, day) {
   };
 }
 
+// У кар'єрі на своєму поверсі звичайного пасажира заступає його сусід: студента з 3-го - школярка.
+// Випадкових чисел не бере, тому хто, коли й куди їде, лишається таким самим
+function getCareerNeighbour(arch, fromFloor, toFloor) {
+  const who = RESIDENTS.find(q => ARCHETYPES[q.arch].like === arch && (q.floor === fromFloor || q.floor === toFloor));
+  return who ? who.arch : arch;
+}
+
 function createPassengerTimeline(mode, seedKey, eventAt) {
   const rng = createMulberry32(`${seedKey}-passengers`);
   let nextAt = FIRST_PASSENGER_AT;
@@ -121,6 +128,7 @@ function createPassengerTimeline(mode, seedKey, eventAt) {
       do { toFloor = 1 + Math.floor(r() * NUM_FLOORS); } while (toFloor === fromFloor);
     }
     if (!arch) arch = r() < ph.vip ? 'vip' : REGULAR_ARCH_KEYS[Math.floor(r() * REGULAR_ARCH_KEYS.length)];
+    if (mode === 'career') arch = getCareerNeighbour(arch, fromFloor, toFloor);
     return { at: t, fromFloor, toFloor, arch, bobPhase: r() * Math.PI * 2 };
   }
 

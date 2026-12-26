@@ -1012,11 +1012,25 @@ def main():
           for (const code of ['ABCD', '241226', '271226', 'SIM1', 'SIM2', 'SIM3']) if (make('shift', code).takeUntil(180).some(isRare)) bad.push(`спринт ${code}`);
           return bad; }''')
         t.check('Рідкісний сусід не змінює решти пасажирів і не їздить у спринті', not same, ', '.join(same))
-        logs = []
+        near = page.evaluate('''() => {
+          const bad = [], make = (mode, code) => createPassengerTimeline(mode, `${mode}-${code}`, createEventTimeline(mode, `${mode}-${code}`).at), kin = Object.keys(CAREER_NEIGHBOURS), T = CAREER_DAY_DURATION * 10;
+          const found = getCareerNeighbour, all = make('career', 'KIN').takeUntil(T); getCareerNeighbour = a => a; const plain = make('career', 'KIN').takeUntil(T); getCareerNeighbour = found;
+          if (JSON.stringify(all.map(p => ({ ...p, arch: ARCHETYPES[p.arch].like || p.arch }))) !== JSON.stringify(plain)) bad.push('решта змінилася');
+          for (const a of kin) {
+            const { floor } = RESIDENTS.find(q => q.arch === a), { like } = ARCHETYPES[a];
+            if (!all.some(p => p.arch === a)) bad.push(`${a} не їздить`);
+            if (all.some(p => p.arch === a && p.fromFloor !== floor && p.toFloor !== floor)) bad.push(`${a} не на своєму поверсі`);
+            for (const k of ['weight', 'patience', 'boardMult', 'tipMult', 'isVip']) if (ARCHETYPES[a][k] !== ARCHETYPES[like][k]) bad.push(`${a}: ${k}`);
+            if (RESIDENTS.some(q => q.arch !== a && q.floor === floor && (q.arch === like || ARCHETYPES[q.arch].like === like))) bad.push(`${a}: двоє на одному поверсі`);
+          }
+          for (const code of ['ABCD', 'SIM1', 'SIM2']) if (make('shift', code).takeUntil(180).some(p => kin.includes(p.arch))) bad.push(`спринт ${code}`);
+          return bad; }''')
+        t.check('Сусіди з кар’єри живуть на своїх поверхах, а решта пасажирів, числа й спринт ті самі', not near, ', '.join(near))
+        logs, rares = [], page.evaluate('RARE_ARCH_KEYS')
         for active, fps in ((True, 60), (False, 24)):
             page.evaluate("startGame('career', { seed: 'RARE' })")
             page.evaluate('state.hearts = state.maxHearts = 400')
-            logs.append([q for q in page.evaluate(RUN, {'seconds': 75 * 5, 'fps': fps, 'active': active})['log'] if q.split(':')[0] in ('osbbhead', 'sofa', 'dogwalker', 'plumber', 'robe')])
+            logs.append([q for q in page.evaluate(RUN, {'seconds': 75 * 5, 'fps': fps, 'active': active})['log'] if q.split(':')[0] in rares])
         t.check('Рідкісний сусід приїздить у кар’єрі, хоч як грай', logs[0] == logs[1] and len(logs[0]) == 2, str(logs))
         page.context.close()
         page = new_page(); open_game(page)
@@ -1029,15 +1043,15 @@ def main():
           spawnPassenger({ arch: 'sofa', fromFloor: 1, toFloor: 7, bobPhase: 0 }); render();
           const s = state.shafts[0]; s.y = 1; s.state = 'idle'; s.passengers = []; arriveAtFloor(s, 1);
           return s.passengers.some(p => p.arch === 'sofa') && getShaftWeight(s) === 4; }'''))
-        missing = [f'{a}-{k}' for a in page.evaluate('RARE_ARCH_KEYS') for k in ('body', 'rim') if not (ROOT / f'img/look/{a}-{k}.webp').exists()]
+        missing = [f'{a}-{k}' for a in page.evaluate('[...RARE_ARCH_KEYS, ...Object.keys(CAREER_NEIGHBOURS)]') for k in ('body', 'rim', 'face', 'cab') if not (ROOT / f'img/look/{a}-{k}.webp').exists()]
         missing += [f'{a}-photo' for a in page.evaluate('RESIDENTS.map(r => r.arch)') if not (ROOT / f'img/look/{a}-photo.webp').exists()]
         t.check('У кожного сусіда є картинки', not missing, ', '.join(missing))
         page.context.close()
 
         # --- Альбом мешканців
         ride = '''([id, n]) => { const r = RESIDENTS.find(q => q.id === id); for (let i = 0; i < n; i++) meetResident({ arch: r.arch, fromFloor: i % 2 ? 1 : r.floor, toFloor: i % 2 ? r.floor : 1 }); }'''
-        page = new_page(); open_game(page)
-        t.check('Альбом: у гравця без альбому він порожній', page.inner_text('#albumBtnCount') == '0 із 12' and not page.is_visible('#albumBtnNew'), page.inner_text('#albumBtnCount'))
+        page = new_page(); open_game(page); total = page.evaluate('RESIDENTS.length')
+        t.check('Альбом: у гравця без альбому він порожній', page.inner_text('#albumBtnCount') == f'0 із {total}' and not page.is_visible('#albumBtnNew'), page.inner_text('#albumBtnCount'))
         page.evaluate("lsSet(LS_ALBUM, JSON.stringify({ rides: { grandma: 2, student: 4 }, photos: ['grandma', 'sofa'], seen: ['grandma', 'sofa'] }))")
         page.click('#btnStartShift'); page.evaluate(ride, ['student', 3]); page.evaluate(ride, ['sofa', 1])
         t.check('Альбом: у спринті поїздки не рахуються, а зібране раніше лишається', page.evaluate("loadAlbum().rides.student === 4 && loadAlbum().rides.grandma === 2 && !loadAlbum().rides.sofa && getAlbumCount().have === 2 && !state.newResidents.length"))
@@ -1049,7 +1063,7 @@ def main():
         page.evaluate('''() => { const s = state.shafts[0]; s.y = 5; s.state = 'idle'; s.passengers = [{ id: 7001, arch: 'student', fromFloor: 1, toFloor: 5, patience: 20, maxPatience: 28, bobPhase: 0 }]; arriveAtFloor(s, 5); }''')
         t.check('Альбом: остання потрібна поїздка дає фото', page.evaluate("loadAlbum().photos.join() === 'student' && state.newResidents.join() === 'student'"))
         page.goto('about:blank'); page.goto(url, wait_until='load')
-        t.check('Альбом: фото лишається, навіть якщо гру закрили посеред дня', page.inner_text('#albumBtnCount') == '1 із 12' and page.is_visible('#albumBtnNew'), page.inner_text('#albumBtnCount'))
+        t.check('Альбом: фото лишається, навіть якщо гру закрили посеред дня', page.inner_text('#albumBtnCount') == f'1 із {total}' and page.is_visible('#albumBtnNew'), page.inner_text('#albumBtnCount'))
         page.click('#btnStartAlbum'); shown = page.inner_text('#albumModal'); page.wait_for_timeout(450); page.click('#btnCloseAlbum')
         t.check('Альбом: нове фото позначено, доки його не переглянули', 'Нове!' in shown and not page.is_visible('#albumBtnNew') and not page.is_visible('#albumModal'))
         page.click('#btnStartCareer'); page.evaluate(ride, ['student', 5]); again = page.evaluate('loadAlbum().rides.student')
@@ -1090,7 +1104,7 @@ def main():
         page.wait_for_timeout(450); page.evaluate('btnResetCareerSave.click()'); page.wait_for_timeout(550); page.evaluate('btnResetCareerSave.click()')
         t.check('Альбом: зайвий дотик після стирання кар’єри не влучає у звіт під вікном', page.is_visible('#gameOverModal') and page.evaluate("getComputedStyle(gameOverModal).pointerEvents === 'none' && loadCareerSave() === null"))
         page.evaluate("lsSet(LS_ALBUM, JSON.stringify({ rides: {}, photos: RESIDENTS.map(r => r.id) })); openAlbum()")
-        t.check('Альбом: коли зібрано всіх, пояснення зникає', page.locator('.album-help').count() == 0 and page.locator('#albumGrid .album-card').count() == 12)
+        t.check('Альбом: коли зібрано всіх, пояснення зникає', page.locator('.album-help').count() == 0 and page.locator('#albumGrid .album-card').count() == total)
         page.context.close()
         lost = []
         for w, h in ((360, 640), (375, 667), (390, 664), (412, 732)):
@@ -1997,8 +2011,8 @@ def main():
             page.context.close()
         # Повна черга в аврал: портрети не налазять одне на одного й на шахту, номер великий, обличчя трьох настроїв різні
         for vp in (SMALL, PHONE, {'width': 412, 'height': 915}, {'width': 844, 'height': 390}):
-            page = new_page(viewport=vp); open_game(page); page.click('#btnStartShift'); page.evaluate('RARE_ARCH_KEYS.forEach(loadRareLook)')
-            page.wait_for_function('lookWaiting === 0 && RARE_ARCH_KEYS.every(a => lookPics.has(`${a}-face`))', polling=100)
+            page = new_page(viewport=vp); open_game(page); page.click('#btnStartShift'); page.evaluate('RARE_ARCH_KEYS.forEach(loadRareLook); loadCareerLook()')
+            page.wait_for_function('lookWaiting === 0 && [...RARE_ARCH_KEYS, ...Object.keys(CAREER_NEIGHBOURS)].every(a => lookPics.has(`${a}-face`))', polling=100)
             bad = page.evaluate("""() => {
               if (typeof getQueueTiles === 'undefined') return ['портретів немає'];
               const bad = [], archs = Object.keys(ARCHETYPES), left = [1, 0.4, 0.1];
@@ -2030,7 +2044,7 @@ def main():
             if shots: page.screenshot(path=str(shots / f'8-queue-{vp["width"]}.png'))
             page.context.close()
         # Люди в кабіні: обличчя не ховаються за табло, стулками й одне за одним, а жести відповідають тому, що відбувається
-        page = new_page(); open_game(page); page.click('#btnStartShift'); page.evaluate('RARE_ARCH_KEYS.forEach(loadRareLook)')
+        page = new_page(); open_game(page); page.click('#btnStartShift'); page.evaluate('RARE_ARCH_KEYS.forEach(loadRareLook); loadCareerLook()')
         try: page.wait_for_function('Object.keys(ARCHETYPES).every(a => lookPics.has(`${a}-cab`))', polling=100)
         except Exception: pass  # яких саме картинок немає, скаже перевірка нижче
         bad = page.evaluate('''() => {

@@ -67,7 +67,7 @@ function meetResident(p) {
 function announceRareGuest(p) {
   sfx.eventChime('rare');
   sfx.vibrate([20, 40, 20]);
-  showToast(`Рідкісний сусід на ${p.fromFloor}-му поверсі: ${ARCHETYPES[p.arch].label}`, true);
+  showToast(`Рідкісний сусід, ${p.fromFloor}-й поверх: ${ARCHETYPES[p.arch].label}`, true);
 }
 
 // ---------- Вікно альбому ----------
@@ -111,6 +111,12 @@ function openAlbum() {
 
 function closeAlbum() { document.getElementById('albumModal').classList.add('hidden'); }
 
+// Дошка розкладена за тим, як важко когось зустріти
+const ALBUM_SECTIONS = [
+  { title: 'Сусіди', has: a => !a.rare },
+  { title: 'Рідкісні ★', has: a => a.rare }
+];
+
 function renderAlbum(album) {
   const { have, total } = getAlbumCount(album);
   document.getElementById('albumCount').textContent = have === total ? "Увесь під'їзд у зборі!" : `${have} із ${total} мешканців`;
@@ -122,7 +128,7 @@ function renderAlbum(album) {
       <h3 class="paper-title">Як збирати мешканців</h3>
       ${ALBUM_HELP.map(line => `<p>${line}</p>`).join('')}
     </div>`;
-  grid.innerHTML = help + RESIDENTS.map((r, i) => {
+  const card = (r, i) => {
     const locked = !album.photos.includes(r.id), { rare } = ARCHETYPES[r.arch];
     return `
     <button class="photo-card album-card${rare ? ' is-rare' : ''}" data-resident="${i}">
@@ -131,6 +137,11 @@ function renderAlbum(album) {
       <span class="album-name">${r.title}</span>
       ${albumFresh.includes(r.id) ? '<span class="album-new">Нове!</span>' : ''}
     </button>`;
+  };
+  grid.innerHTML = help + ALBUM_SECTIONS.map(({ title, has }) => {
+    const list = RESIDENTS.map((r, i) => [r, i]).filter(([r]) => has(ARCHETYPES[r.arch]));
+    const got = list.filter(([r]) => album.photos.includes(r.id)).length;
+    return `<h3 class="album-section">${title} <small>${got} із ${list.length}</small></h3>` + list.map(([r, i]) => card(r, i)).join('');
   }).join('') + (have || Object.keys(album.rides).length ? '<button id="btnResetAlbum" class="link album-reset">Обнулити альбом</button>' : '');
   const reset = document.getElementById('btnResetAlbum');
   if (reset) reset.addEventListener('click', () => askAlbumReset(reset));
