@@ -1,11 +1,16 @@
 function openShop(tab = 'lifts', shaftIdx = 0) {
   if (!state || state.isDemo || state.gameOver || state.cardOffer || !hasShop()) return;
-  shopTab = tab;
   shopSelectedShaft = state.shafts[shaftIdx].locked ? 0 : shaftIdx;
   state.paused = true;
   hideToast();
-  renderShop();
   document.getElementById('shopModal').classList.remove('hidden');
+  showShopTab(tab);
+}
+
+function showShopTab(tab) {
+  shopTab = tab;
+  renderShop();
+  document.getElementById('shopScroll').scrollTop = 0;
 }
 
 function closeShop() {
@@ -28,6 +33,14 @@ function closeShop() {
   }
 }
 
+// Після купівлі список перемальовується, і під пальцем опиняється вже інша ціна. Тому на мить усі ціни неактивні,
+// інакше швидкий подвійний дотик купив би два ліфти чи два рівні апгрейду
+let shopBoughtAt = -Infinity, shopWaitTimer = 0;
+function getShopWait() { return Math.max(shaftUnlockedAt, shopBoughtAt) + SHAFT_UNLOCK_PAUSE_MS - performance.now(); }
+
+const START_BRAND = ELEVATOR_BRANDS[0].id; // з ним відкривається кожна нова шахта
+function picHtml(brandId) { return `<div class="plate-pic"><canvas class="shop-preview" data-brand="${brandId}" width="116" height="116"></canvas></div>`; }
+
 function renderShop() {
   document.getElementById('shopCoinsDisplay').textContent = formatNum(state.coins);
   const tLifts = document.getElementById('shopTabLifts');
@@ -36,26 +49,25 @@ function renderShop() {
   const shaftTabs = document.getElementById('shopShaftTabs');
   const body = document.getElementById('shopBody');
   shopPreviews = [];
+  const wait = getShopWait(), isWaiting = wait > 0;
+  clearTimeout(shopWaitTimer);
+  if (isWaiting) shopWaitTimer = setTimeout(() => { if (!document.getElementById('shopModal').classList.contains('hidden')) renderShop(); }, wait + 20);
 
   tLifts.classList.toggle('is-on', shopTab === 'lifts');
   tUpg.classList.toggle('is-on', shopTab !== 'lifts');
 
   if (shopTab === 'lifts') {
-    shaftTabs.classList.remove('hidden');
-
     const offer = getNextShaftOffer();
     if (offer) {
       const { cost, shaftIdx } = offer;
-      // Перші миті після купівлі кнопка неактивна: під пальцем уже інша шахта (див. unlockShaft)
-      const wait = shaftUnlockedAt + SHAFT_UNLOCK_PAUSE_MS - performance.now();
-      const can = state.coins >= cost && wait <= 0;
-      if (wait > 0) setTimeout(() => { if (!document.getElementById('shopModal').classList.contains('hidden')) renderShop(); }, wait + 20);
+      const can = state.coins >= cost && !isWaiting;
       banner.classList.remove('hidden');
       banner.innerHTML = `
-        <div class="plate flex items-center justify-between gap-3">
-          <div class="min-w-0">
-            <div class="plate-name">Відкрити ${shaftIdx === 1 ? '2-гу' : '3-тю'} шахту</div>
-            <div class="plate-text">Ще один ліфт одразу</div>
+        <div class="plate flex items-center gap-2.5">
+          ${picHtml(START_BRAND)}
+          <div class="min-w-0 flex-1">
+            <div class="plate-name">Шахта ${shaftIdx + 1}</div>
+            <div class="plate-text">Одразу з ліфтом</div>
           </div>
           <button id="btnBannerUnlock" ${can ? '' : 'disabled'} class="key key-main">${formatNum(cost)} ₴</button>
         </div>
@@ -67,6 +79,7 @@ function renderShop() {
     }
 
     const visible = state.shafts.filter(sh => !sh.locked);
+    shaftTabs.classList.toggle('hidden', visible.length < 2); // з одного вибирати нічого
     shaftTabs.style.gridTemplateColumns = `repeat(${visible.length}, minmax(0, 1fr))`;
     shaftTabs.innerHTML = visible.map((sh, i) => `
       <button data-shop-shaft="${i}" class="key key-tab shaft-key ${i === shopSelectedShaft ? 'is-on' : ''}">
@@ -79,32 +92,29 @@ function renderShop() {
 
     const curShaft = state.shafts[shopSelectedShaft];
     const curBrand = BRAND_MAP[curShaft.brandId];
-    const tradeIn = getTradeIn(curBrand, state.mode);
 
     // Показуємо лише те, що стоїть зараз, і те, на що можна замінити: нижчий клас купити не можна
-    const note = tradeIn > 0 && curBrand !== ELEVATOR_BRANDS[ELEVATOR_BRANDS.length - 1] ? `<p class="plate-text text-center">Ціни вже зменшено на ${formatNum(tradeIn)} ₴ за старий ліфт</p>` : '';
     body.innerHTML = ELEVATOR_BRANDS.filter(b => b.tier >= curBrand.tier).map(b => {
       const isInst = b.id === curBrand.id;
       const cost = getLiftPrice(curBrand, b, state.mode);
       const action = isInst ? '<div class="plate-state">Стоїть зараз</div>'
-        : `<button data-buy-lift="${b.id}" ${state.coins >= cost ? '' : 'disabled'} class="key key-main">${formatNum(cost)} ₴</button>`;
+        : `<button data-buy-lift="${b.id}" ${state.coins >= cost && !isWaiting ? '' : 'disabled'} class="key key-main">${formatNum(cost)} ₴</button>`;
       const stat = (label, pct) => `<div class="stat"><span>${label}</span><i><i style="width:${pct}%"></i></i></div>`;
       return `
         <div class="plate ${isInst ? 'is-here' : ''}">
           <div class="flex items-center gap-2.5">
-            <div class="plate-pic"><canvas class="shop-preview" data-brand="${b.id}" width="128" height="128" style="width:64px;height:64px;"></canvas></div>
+            ${picHtml(b.id)}
             <div class="min-w-0 flex-1">
               <div class="plate-name">${b.name}</div>
               ${stat('Швидкість', b.speedPct)}${stat(`Місць: ${b.weightCap}`, b.capPct)}${stat('Надійність', b.relPct)}
             </div>
             <div class="plate-side">${action}Чайові ×${formatNum(b.tipMult)}</div>
           </div>
-          ${b.tier === curBrand.tier + 1 ? `<p class="plate-text mt-1.5">${b.desc}</p>` : ''}
         </div>
       `;
-    }).join('') + note;
+    }).join('');
 
-    shopPreviews = Array.from(body.querySelectorAll('.shop-preview')).map(cv => {
+    shopPreviews = Array.from(document.querySelectorAll('#shopModal .shop-preview')).map(cv => {
       const c = cv.getContext('2d');
       c.setTransform(2, 0, 0, 2, 0, 0);
       return { ctx: c, brandId: cv.dataset.brand };
@@ -115,6 +125,7 @@ function renderShop() {
         const bid = btn.dataset.buyLift;
         const b = BRAND_MAP[bid];
         if (!installLift(shopSelectedShaft, bid)) return;
+        shopBoughtAt = performance.now();
         pendingInstallFx.push({ shaftIdx: shopSelectedShaft, color: b.accent, label: `${b.short}!` });
         sfx.fanfare('lift', bid);
         updateHUD(); renderShop();
@@ -128,10 +139,9 @@ function renderShop() {
       const lvl = state.upgrades[up.id];
       const isMax = lvl >= up.maxLvl;
       const cost = isMax ? 0 : getUpgradeCost(up, lvl, state.mode);
-      const can = !isMax && state.coins >= cost;
+      const can = !isMax && state.coins >= cost && !isWaiting;
       const action = isMax ? '<div class="plate-state">Найвищий рівень</div>'
         : `<button data-buy-upg="${up.id}" ${can ? '' : 'disabled'} class="key key-main">${formatNum(cost)} ₴</button>`;
-      const lamps = Array.from({ length: up.maxLvl }, (_, i) => `<i class="${i < lvl ? 'is-on' : ''}"></i>`).join('');
 
       return `
         <div class="plate">
@@ -139,7 +149,7 @@ function renderShop() {
             <div class="plate-pic">${SVG_ICONS[up.iconKey] || ''}</div>
             <div class="min-w-0 flex-1">
               <div class="plate-name">${up.name}</div>
-              <div class="plate-text flex items-center gap-2">Рівень ${lvl} з ${up.maxLvl} <span class="lamps" aria-hidden="true">${lamps}</span></div>
+              <div class="plate-text">Рівень ${lvl} з ${up.maxLvl}</div>
             </div>
             ${action}
           </div>
@@ -152,6 +162,7 @@ function renderShop() {
       btn.addEventListener('click', () => {
         const id = btn.dataset.buyUpg;
         if (!buyUpgrade(id)) return;
+        shopBoughtAt = performance.now();
         sfx.fanfare('upgrade');
         updateHUD(); renderShop();
       });
@@ -165,10 +176,10 @@ function renderShopPreviews(now) {
   const door = wave > 0.62 ? (wave - 0.62) / 0.38 : 0;
   for (const item of shopPreviews) {
     const c = item.ctx;
-    c.clearRect(0, 0, 64, 64);
+    c.clearRect(0, 0, 58, 58);
     c.fillStyle = '#060a14';
-    c.fillRect(0, 0, 64, 64);
-    drawElevatorCab(c, item.brandId, 32, 36, 48, 43, {
+    c.fillRect(0, 0, 58, 58);
+    drawElevatorCab(c, item.brandId, 29, 33, 48, 43, {
       doorProgress: door, floorNum: 8, passengers: [], isBroken: false,
       arrivalPulse: item.brandId === 'kone' && door > 0.7 ? 0.85 : 0, now
     });

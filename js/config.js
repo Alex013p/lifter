@@ -1,7 +1,7 @@
 // =========================================================================
 // 0. CLOUD LEADERBOARD CONFIG (Optional Firebase Realtime DB REST URL)
 // =========================================================================
-const GAME_VERSION = '7.35.0';
+const GAME_VERSION = '7.35.1';
 // Відбиток усіх картинок з img/look. Поки вони ті самі, телефон не качає їх заново з кожною версією. Рахує bump.mjs
 const LOOK_VERSION = '8af99955';
 const PUBLIC_URL = 'https://alex013p.github.io/lifter/';
@@ -124,8 +124,7 @@ const ELEVATOR_BRANDS = [
     speed: 1.18, speedPct: 35, weightCap: 4, capPct: 50,
     doorTime: 0.92, breakdownRate: 0.046, relPct: 25,
     repairClicks: 4, repairFee: 15, tipMult: 1.0, tipPct: 30,
-    accent: '#a3a375', lightRgb: '253, 224, 71', lightAlpha: 0.16,
-    desc: 'Потерта ДВП, решітка, оливкові двері й тьмяна лампа. Часто іскрить, запчастини 15 ₴.'
+    accent: '#a3a375', lightRgb: '253, 224, 71', lightAlpha: 0.16
   },
   {
     id: 'huinyan', tier: 1, name: 'Хуйнянь-3000', short: 'Хуйнянь', origin: 'Економ',
@@ -133,8 +132,7 @@ const ELEVATOR_BRANDS = [
     speed: 1.58, speedPct: 52, weightCap: 5, capPct: 62,
     doorTime: 0.78, breakdownRate: 0.028, relPct: 48,
     repairClicks: 4, repairFee: 20, tipMult: 1.15, tipPct: 45,
-    accent: '#94a3b8', lightRgb: '224, 242, 254', lightAlpha: 0.20,
-    desc: 'Матова оцинкована кабіна, холодна лампа й червоні цифри на табло.'
+    accent: '#94a3b8', lightRgb: '224, 242, 254', lightAlpha: 0.20
   },
   {
     id: 'otis', tier: 2, name: 'Вжух Про', short: 'Вжух Про', origin: 'Сучасний',
@@ -142,8 +140,7 @@ const ELEVATOR_BRANDS = [
     speed: 2.08, speedPct: 68, weightCap: 6, capPct: 75,
     doorTime: 0.60, breakdownRate: 0.010, relPct: 74,
     repairClicks: 4, repairFee: 10, tipMult: 1.35, tipPct: 65,
-    accent: '#38bdf8', lightRgb: '56, 189, 248', lightAlpha: 0.26,
-    desc: 'Шліфована нержавійка, світла стеля та синє табло.'
+    accent: '#38bdf8', lightRgb: '56, 189, 248', lightAlpha: 0.26
   },
   {
     id: 'schindler', tier: 3, name: 'Шеф-700', short: 'Шеф-700', origin: 'Бізнес',
@@ -151,8 +148,7 @@ const ELEVATOR_BRANDS = [
     speed: 2.68, speedPct: 84, weightCap: 7, capPct: 88,
     doorTime: 0.46, breakdownRate: 0.003, relPct: 90,
     repairClicks: 5, repairFee: 0, tipMult: 1.70, tipPct: 82,
-    accent: '#f43f5e', lightRgb: '244, 63, 94', lightAlpha: 0.30,
-    desc: 'Титан, димчасте скло, червоно-бурштинове світло. Безкоштовний ремонт.'
+    accent: '#f43f5e', lightRgb: '244, 63, 94', lightAlpha: 0.30
   },
   {
     id: 'kone', tier: 4, name: 'Сяйво Люкс', short: 'Сяйво Люкс', origin: 'Преміум',
@@ -160,8 +156,7 @@ const ELEVATOR_BRANDS = [
     speed: 3.35, speedPct: 100, weightCap: 8, capPct: 100,
     doorTime: 0.34, breakdownRate: 0.0005, relPct: 100,
     repairClicks: 5, repairFee: 0, tipMult: 2.20, tipPct: 100,
-    accent: '#22d3ee', lightRgb: '34, 211, 238', lightAlpha: 0.36,
-    desc: 'Панорамне сапфірове скло, північне сяйво та неоновий шлейф.'
+    accent: '#22d3ee', lightRgb: '34, 211, 238', lightAlpha: 0.36
   }
 ];
 const BRAND_MAP = Object.fromEntries(ELEVATOR_BRANDS.map(b => [b.id, b]));

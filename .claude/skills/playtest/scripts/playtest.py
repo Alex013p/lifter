@@ -1534,6 +1534,14 @@ def main():
         t.check('Магазин: дві шахти, ліфт і апгрейд списують правильну суму',
                 page.evaluate('state.coins === 1000 - 80 - 200 - 420 - 90 && state.shafts[0].brandId === "otis" && !state.shafts[2].locked && state.upgrades.doors === 1'),
                 str(page.evaluate('state.coins')))
+        # Швидкий подвійний дотик в одне місце: список перемалювався, і під пальцем уже інша ціна
+        twice = """selector => { const b = document.querySelector(selector).getBoundingClientRect(), x = b.left + b.width / 2, y = b.top + b.height / 2;
+          for (let i = 0; i < 2; i++) document.elementFromPoint(x, y).closest('button')?.click(); }"""
+        page.evaluate("() => { state.coins = 99999; shopBoughtAt = -Infinity; state.shafts[0].brandId = 'sovlift'; showShopTab('upgrades'); }")
+        page.evaluate(twice, '[data-buy-upg="coffee"]'); page.evaluate("() => { shopBoughtAt = -Infinity; showShopTab('lifts'); }")
+        page.evaluate(twice, '[data-buy-lift="huinyan"]'); got = page.evaluate('[state.upgrades.coffee, state.shafts[0].brandId]')
+        page.wait_for_timeout(1000)
+        t.check('Подвійний дотик у магазині купує один ліфт і один рівень', got == [1, 'huinyan'] and page.is_enabled('[data-buy-lift="otis"]'), str(got))
         page.click('#btnCloseShop')
         t.check('Після магазину гра йде далі', page.evaluate('!state.paused'))
 
@@ -1977,7 +1985,12 @@ def main():
         t.check('Напис угорі каже, скільки бракує на шахту, і не закриває нижніх поверхів', toast == ['На 2-гу шахту бракує 40 ₴', True], str(toast))
         page.evaluate("() => { state.coins = 900; unlockShaft(1); openShop('lifts'); }"); top = "id => Math.round(document.getElementById(id).getBoundingClientRect().top)"
         tabs = [page.evaluate(top, 'shopTabLifts')]; page.click('#shopTabUpgrades'); tabs.append(page.evaluate(top, 'shopTabLifts')); page.click('#shopTabLifts')
+        plates = page.evaluate("[...document.querySelectorAll('#shopBody .plate')].map(e => [e.offsetHeight, e.querySelectorAll('p').length, e.querySelectorAll('.stat').length, e.querySelectorAll('.plate-pic').length])")
+        t.check('Усі картки ліфтів у магазині однакові й без описів', len(plates) > 3 and all(x == [plates[0][0], 0, 3, 1] for x in plates), str(plates))
         t.check('Вкладки магазину не стрибають, а закрита шахта серед них не показується', tabs[0] == tabs[1] and page.locator('[data-shop-shaft]').count() == 2, str(tabs))
+        page.evaluate("() => { closeShop(); state.shafts[1].locked = true; openShop('lifts'); }"); one = page.is_visible('#shopShaftTabs')
+        page.evaluate("() => { closeShop(); state.shafts[1].locked = false; openShop('lifts'); }")
+        t.check('Шахту вибирають, лише коли їх кілька', not one and page.is_visible('#shopShaftTabs'))
         page.evaluate('closeShop()'); fits = []
         for vp in (SMALL, {'width': 390, 'height': 664}):
             page.set_viewport_size(vp)

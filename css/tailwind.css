@@ -837,10 +837,6 @@ video {
   justify-content: center;
 }
 
-.justify-between {
-  justify-content: space-between;
-}
-
 .gap-0\.5 {
   gap: 0.125rem;
 }
