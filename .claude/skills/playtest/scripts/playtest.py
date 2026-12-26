@@ -2001,8 +2001,10 @@ def main():
         t.check('У хардкорі магазин зачинено: чайових немає, а шпаргалка каже про скарги', ride == [1, True, 0, 0, False] and not page.is_visible('#liftBar') and not page.is_visible('#shopModal') and not page.evaluate('state.paused')
                 and not re.search(r'(?i)чайов|магазин|платить|грош|апгрейд|серц', help_) and 'скаргу' in help_, str([ride, help_]))
         # Кур'єр у спринті має позначку ₴, бо платить більше. У хардкорі не платить ніхто
-        page.evaluate("""() => { window.texts = () => { const proto = CanvasRenderingContext2D.prototype, write = proto.fillText, seen = []; proto.fillText = function (text, ...at) { seen.push(String(text)); return write.call(this, text, ...at); };
-          render(); proto.fillText = write; return seen; }; }""")
+        page.evaluate("""() => { window.texts = () => { const proto = CanvasRenderingContext2D.prototype, write = proto.fillText, seen = []; proto.fillText = function (text, ...at) { if (!wall) seen.push(String(text)); return write.call(this, text, ...at); };
+          render(); proto.fillText = write; return seen; };
+          // Стіни шахт із номерами поверхів гра малює про запас, по одній за кадр. Ці номери не рахуємо
+          let wall = false; const paint = paintShaft; paintShaft = (...a) => { wall = true; paint(...a); wall = false; }; }""")
         marks = page.evaluate("""() => ['shift', 'hardcore'].map(mode => { startGame(mode, { seed: 'ABCD' }); spawnPassenger({ arch: 'courier', fromFloor: 5, toFloor: 1, bobPhase: 0 }); const seen = texts(); return [seen.length > 0, seen.includes('₴')]; })""")
         t.check('Позначку ₴ на кур’єрі видно лише там, де є чайові', marks == [[True, True], [True, False]], str(marks))
         # Розклад капостей: усі вісім по разу, порядок вирішує лише код зміни, коротких подій немає
@@ -2028,7 +2030,7 @@ def main():
             rust: +both('rust', () => getBreakdownRate(BRAND_MAP.kone)).reduce((a, b) => b - a).toFixed(2),
             boxes: both('boxes', () => ELEVATOR_BRANDS.map(b => getLiftSeats({ brandId: b.id })).join()),
             crowd: +((spread(id => id === 'crowd') / crowds) / (spread(id => id !== 'crowd') / (300 - crowds))).toFixed(1),
-            dark: both('dark', () => { render(); const empty = seen7(); /* перший кадр міг щойно перемалювати стіни з номерами поверхів */ spawnPassenger({ arch: 'manager', fromFloor: 3, toFloor: 7, bobPhase: 0 }); const asks = texts().includes('?'), hall = seen7() - empty; park(1, 1, 1); s.passengers = [state.waitingByFloor[3].pop()]; return [asks, hall, seen7() - empty > 0]; }) }; }""")
+            dark: both('dark', () => { render(); const empty = seen7(); spawnPassenger({ arch: 'manager', fromFloor: 3, toFloor: 7, bobPhase: 0 }); const asks = texts().includes('?'), hall = seen7() - empty; park(1, 1, 1); s.passengers = [state.waitingByFloor[3].pop()]; return [asks, hall, seen7() - empty > 0]; }) }; }""")
         caps = page.evaluate('ELEVATOR_BRANDS.map(b => b.weightCap)')
         t.check('Кожна капость робить саме те, що каже', fx == {'doors': 3.5, 'slow': fx['slow'], 'rush': 0.82, 'rust': 0.09, 'boxes': [','.join(map(str, caps)), ','.join(str(min(c, max(3, c - 2))) for c in caps)], 'crowd': 1.2, 'dark': [[False, 1, True], [True, 0, True]]}
                 and 1.8 <= fx['slow'] <= 2.1, str(fx))

@@ -13,7 +13,7 @@ const MUSIC_BPM = { shift: [96, 148], hardcore: [120, 172], career: [96, 124] };
 const HARDCORE_HEAT_TIME = 180; // у хардкорі кінця не видно: музика розганяється стільки секунд і далі не сповільнюється
 
 const MUSIC_NOTES = { C: 0, D: 2, E: 4, F: 5, G: 7, A: 9, B: 11 };
-function noteHz(name) { return 440 * Math.pow(2, (MUSIC_NOTES[name[0]] + (name[1] === '#' ? 1 : 0) - 9) / 12 + Number(name.at(-1)) - 4); }
+function noteHz(name) { return 440 * Math.pow(2, (MUSIC_NOTES[name[0]] + (name[1] === '#' ? 1 : 0) - 9) / 12 + Number(name.slice(-1)) - 4); }
 const parseNotes = text => text.split(' ').map(n => (n === '.' ? 0 : noteHz(n)));
 
 // Усе в до мажорі без дієзів, щоб музика не сперечалася з дзвінками й шурхотом ліфтів.
@@ -238,13 +238,14 @@ class MusicBox {
     if (pos === 0) this.note(at, chord[3] * 2, 0.8, 0.03 * power, 'bell', 0.2);
     if (pos % 4 === 2) this.brush(at, 0.05 * power, 0.06);
   }
-  // Хардкор. Кожна капость додає щось своє: барабан, акорди врозтіч, швидший бас, другий голос, дріб щіточок
+  // Хардкор. Кожна капость додає щось своє: акорди врозтіч, швидший бас, частіший барабан, другий голос, дріб щіточок.
+  // Голосів більшає, тому кожен потроху тихішає (power): музика густіша, а не гучніша
   playNerves(step, at, eighth, heat) {
     const beat = step % 8, bar = (step >> 3) % NERVE_CHORDS.length, breath = bar % 8 - 6, half = at + eighth / 2;
     if (!beat) this.wave = Math.min(NERVE_NAGS.length - 1, getWaveAt(state.timeElapsed));
-    const { wave, nerves } = this, power = 0.85 + 0.3 * heat, [root, ...chord] = NERVE_CHORDS[bar], side = beat % 2 ? 0.25 : -0.25;
-    // Годинник: коли хтось от-от піде, цокає вдвічі частіше
-    if (beat % 2 === 0 || nerves > 0.5) this.note(at, beat % 4 ? 659.3 : 880, 0.035, (beat % 2 ? 0.034 : 0.058) * (1 + 0.3 * nerves) * power, 'wood', beat % 4 ? 0.35 : -0.35);
+    const { wave, nerves } = this, power = 1.08 - 0.1 * heat, [root, ...chord] = NERVE_CHORDS[bar], side = beat % 2 ? 0.25 : -0.25;
+    // Годинник: коли хтось от-от піде, цокає вдвічі частіше. Він нижчий за «тук-тук» про нетерплячого (urgentTick), щоб їх не сплутати
+    if (beat % 2 === 0 || nerves > 0.25) this.note(at, beat % 4 ? 392 : 523.3, 0.035, (beat % 2 ? 0.034 : 0.058) * (1 + 0.3 * nerves) * power, 'wood', beat % 4 ? 0.35 : -0.35);
     if (breath >= 0) { // усе завмирає й дряпається вгору
       const n = breath * 8 + beat, hz = NERVE_CLIMBS[bar >> 3][n], vol = (0.045 + 0.0024 * n) * power;
       this.note(at, hz, 0.17, vol, 'pluck', side);
@@ -267,9 +268,9 @@ class MusicBox {
   }
   // Остання мить хардкору: вісім нот на секунду, кожна восьма - разом з ударом пульсу
   playLast(k, at) {
-    const pos = k % FINAL_RATE, [root, ...chord] = LAST_CHORDS[Math.floor(k / FINAL_RATE) % LAST_CHORDS.length], power = 1 + 0.25 * this.nerves;
+    const pos = k % FINAL_RATE, [root, ...chord] = LAST_CHORDS[Math.floor(k / FINAL_RATE) % LAST_CHORDS.length], power = 0.95 + 0.15 * this.nerves;
     this.note(at, chord[FINAL_RUN[pos]], 0.15, 0.055 * power, 'pluck', pos % 2 ? 0.25 : -0.25);
-    if (pos % 2 === 0) this.note(at, pos % 4 ? 659.3 : 880, 0.035, 0.036 * power, 'wood', pos % 4 ? 0.35 : -0.35);
+    if (pos % 2 === 0) this.note(at, pos % 4 ? 392 : 523.3, 0.035, 0.036 * power, 'wood', pos % 4 ? 0.35 : -0.35);
     if (pos && pos % 2 === 0) this.note(at, root * (pos === 4 ? 1 : 2), 0.14, 0.065 * power, 'bass'); // на саму секунду б'є пульс
     if (pos % 4 === 2) this.brush(at, 0.05 * power, 0.06);
     if (pos % 2) this.brush(at, 0.022 * power, 0.03);
