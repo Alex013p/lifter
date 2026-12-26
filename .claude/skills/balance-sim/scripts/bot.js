@@ -71,7 +71,7 @@ function botPickCard(strategy, goal) {
 // Поверхи, куди варто їхати, від найвигіднішого: скільки людей обслужимо за секунду дороги, з увагою до терпіння
 function rankFloors(shaft) {
   const brand = BRAND_MAP[shaft.brandId];
-  const room = brand.weightCap - getShaftWeight(shaft);
+  const room = getLiftSeats(shaft) - getShaftWeight(shaft);
   const options = [];
   for (let f = 1; f <= NUM_FLOORS; f++) {
     // На своєму поверсі двері варто відчиняти, лише коли хтось вийде чи увійде. Після ремонту ліфт стоїть між поверхами, тоді найближчий теж годиться
@@ -93,8 +93,8 @@ function playGame({ mode, seed, skill, plan, maxDays, cards = 'mixed', live = 0 
   const cfg = BOT_SKILLS[skill], strategy = BOT_PLANS[plan];
   state = createState(mode, { seed });
   spawnOpeningPassengers(3);
-  const res = { lost: 0, bought: {}, cards: {}, cardSpend: 0, incomeByMinute: [0, 0, 0] };
-  botHooks.lost = () => { res.lost++; };
+  const res = { lost: 0, lostAt: [], bought: {}, cards: {}, cardSpend: 0, incomeByMinute: [0, 0, 0] }; // lostAt - на якій секунді хто пішов
+  botHooks.lost = () => { res.lost++; res.lostAt.push(Math.round(state.timeElapsed)); };
   const rides = {}; // мешканці альбому: скільки разів довезено й на який день зібрано потрібне для фото
   res.photoDays = [];
   res.rareSeen = 0; res.rareMet = 0; // рідкісні сусіди: скільки приїхало й скількох довезено
@@ -134,7 +134,7 @@ function playGame({ mode, seed, skill, plan, maxDays, cards = 'mixed', live = 0 
       const floors = rankFloors(s);
       if (!floors.length) continue;
       dispatchShaftToFloor(s.index, luck() < cfg.miss ? floors[Math.floor(luck() * floors.length)] : floors[0]);
-      think = cfg.think * (0.7 + luck() * 0.6);
+      think = cfg.think * (0.7 + luck() * 0.6) * (getMischief('dark') ? 1.2 : 1); // у темряві не видно, кому куди, і людина вагається довше
       break;
     }
   }

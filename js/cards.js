@@ -12,9 +12,10 @@ function getCardOffer(seedKey, day) {
   });
 }
 
+// Дію картки дня в кар'єрі й капостей у хардкорі рахуємо однаково: множники множаться, решта (у CARD_FX_NONE там нуль) додається
 function getCardFx(key) {
-  const card = state && state.card ? CARD_MAP[state.card] : null;
-  return card && key in card.fx ? card.fx[key] : CARD_FX_NONE[key];
+  const none = CARD_FX_NONE[key], active = !state ? [] : state.card ? [CARD_MAP[state.card]] : state.mischiefs;
+  return active.reduce((v, { fx }) => (key in fx ? (none ? v * fx[key] : v + fx[key]) : v), none);
 }
 
 // Гра стоїть, доки гравець не вибере. Збережено вже ранковий стан, тому картка й гроші за неї

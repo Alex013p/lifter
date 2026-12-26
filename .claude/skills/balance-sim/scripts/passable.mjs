@@ -2,11 +2,12 @@
 // Чи можна пройти зміну без жодної втрати: шукає таку гру на кожному коді зміни.
 //   node .claude/skills/balance-sim/scripts/passable.mjs                                   спринт, миттєві команди
 //   node .claude/skills/balance-sim/scripts/passable.mjs --gap 1                           людський темп: одна команда на секунду
-//   node .claude/skills/balance-sim/scripts/passable.mjs --mode hardcore --gap 1           хардкор
+//   node .claude/skills/balance-sim/scripts/passable.mjs --mode hardcore                   хардкор: скільки протримається той, хто знає все наперед
 //   node .claude/skills/balance-sim/scripts/passable.mjs --mode career --days 8            кар'єра з нуля, дні 1-8 поспіль
 //   node .claude/skills/balance-sim/scripts/passable.mjs --mode career --from 20 --days 1 --park kone,kone,kone --upgrades 3
 //   параметри: --games 200  --tries 60  --plans steady,cheap,otis (none - без покупок)  --park a,b,c («-» - зачинена шахта)
-// Втратою вважаємо і пасажира, який не дочекався, і того, хто не прийшов, бо на поверсі вже шестеро. У хардкорі - лише першого: він забирає серце.
+// Втратою вважаємо і пасажира, який не дочекався, і того, хто не прийшов, бо на поверсі вже шестеро.
+// Хардкор пройти не має ніхто, тому там скрипт шукає найдовшу гру на кожному коді й показує, чи вона десь не стала вічною.
 // Знайдена гра доводить, що зміна прохідна. Не знайдена - ще не доказ неможливості: збільште --tries.
 import os from 'node:os';
 import { fileURLToPath } from 'node:url';
@@ -29,10 +30,15 @@ if (isMainThread) {
     new Worker(self, { workerData: { job, games, first, threads } })
       .on('message', r => results.push(r)).on('error', reject).on('exit', code => code ? reject(new Error(`код ${code}`)) : resolve());
   })));
-  const hard = results.filter(r => r.lost.length).sort((a, b) => b.lost.length - a.lost.length);
   const what = mode === 'career' ? `Кар'єра, дні ${job.fromDay}-${job.fromDay + job.days - 1}` : mode === 'hardcore' ? 'Хардкор' : 'Спринт';
-  console.log(`${what}, ${job.gap ? `пауза між командами ${job.gap} с` : 'миттєві команди'}: без жодної втрати ${games - hard.length} з ${games}`);
-  if (mode === 'hardcore') console.log(`Дійти до кінця, втративши не більше двох сердець: ${results.filter(r => r.lost.length <= 2).length} з ${games}`);
+  const pace = job.gap ? `пауза між командами ${job.gap} с` : 'миттєві команди';
+  if (mode === 'hardcore') {
+    const held = results.map(r => r.lost).sort((a, b) => a - b), time = s => `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
+    console.log(`${what}, ${pace}: найдовша гра на одному коді ${time(held[0])}-${time(held.at(-1))}, медіана ${time(held[held.length >> 1])} (${games} кодів, спроб на код ${job.tries})`);
+    process.exit();
+  }
+  const hard = results.filter(r => r.lost.length).sort((a, b) => b.lost.length - a.lost.length);
+  console.log(`${what}, ${pace}: без жодної втрати ${games - hard.length} з ${games}`);
   if (hard.length) console.log(`Втрат у найкращій знайденій грі: у середньому ${(hard.reduce((s, r) => s + r.lost.length, 0) / games).toFixed(2)}, найбільше ${hard[0].lost.length}`);
   for (const r of hard.slice(0, 10)) console.log(`  ${r.seed}: на ${r.lost.join(', ')} с`);
 } else {

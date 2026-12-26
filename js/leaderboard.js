@@ -12,10 +12,13 @@ const LB_SHOW_LIMIT = 30;     // скільки рядків показуємо
 const LB_SEND_LIMIT = 5;      // скільки ненадісланих результатів відправляємо за раз
 const LB_TIMEOUT_MS = 8000;
 
-// Правила бази знають лише спринт і кар'єру, тому хардкор лежить у гілці спринту, а впізнає його гра за літерою H:
+// Правила бази знають лише спринт і кар'єру, тому хардкор лежить у гілці спринту, а впізнає його гра за літерою X:
 // з неї починаються і id запису, і код зміни. Далі в id стоїть рахунок, тому найкращі записи - останні за абеткою.
-// У полі score в них нуль, щоб хардкор не витісняв спринт із його найкращих записів (docs/firebase.md)
-const HARDCORE_MARK = 'H';
+// У полі score в них нуль, щоб хардкор не витісняв спринт із його найкращих записів, а в полі ліфта - скільки протримано,
+// «1:47» (docs/firebase.md). З літери H починалися записи хардкору до 7.37.0: правила були інші, тому їх уже не читаємо
+const HARDCORE_MARK = 'X';
+function isHeldTime(text) { return /^\d+:\d\d$/.test(text); }
+const SHIFT_MAX_DELIVERED = 200; // більше на запис спринту чи хардкору правила бази не приймають
 // Після скидання 26.12.2026 гра сама складає id і ставить у ньому позначку: на початку, а в хардкорі після рахунку.
 // Записи без неї - це результати до скидання або зі старої версії, яку хтось ще не закрив. Таблиця їх пропускає
 const SEASON_MARK = '_';
@@ -43,11 +46,11 @@ const LeaderboardService = {
   baseUrl() {
     return FIREBASE_DB_URL.trim().replace(/\/+$/, '');
   },
-  // Записи без ts - це вигадані гравці, яких старі версії гри зберігали разом зі справжніми
+  // Записи без ts - це вигадані гравці, яких старі версії гри зберігали разом зі справжніми. Хардкор без часу - це старі правила
   getLocal() {
     try {
       const records = JSON.parse(localStorage.getItem(LS_LB));
-      if (Array.isArray(records)) return records.filter(r => r && r.ts && typeof r.nickname === 'string');
+      if (Array.isArray(records)) return records.filter(r => r && r.ts && typeof r.nickname === 'string' && (r.mode !== 'hardcore' || isHeldTime(r.bestLift)));
     } catch {}
     return [];
   },
@@ -55,10 +58,10 @@ const LeaderboardService = {
     lsSet(LS_LB, JSON.stringify(records));
   },
   // Чи могла гра дати такий результат. Межі з запасом: за зміну приходить до 141 людини, за день кар'єри в середньому до 71,
-  // а чистий рейс - це троє. Ті самі межі - у правилах бази (docs/firebase.rules.json)
+  // а чистий рейс - це троє. Ті самі межі - у правилах бази (docs/firebase.rules.json). У хардкорі бот довозив щонайбільше 250
   isRealistic(rec) {
-    const day = rec.day || 1, isCareer = rec.mode === 'career';
-    if (day > (isCareer ? LAST_CAREER_DAY + 1 : 1) || rec.delivered > (isCareer ? day * 80 : 200) || rec.cleanTrips * 3 > rec.delivered) return false;
+    const day = rec.day || 1, isCareer = rec.mode === 'career', maxDelivered = isCareer ? day * 80 : rec.mode === 'hardcore' ? 400 : SHIFT_MAX_DELIVERED;
+    if (day > (isCareer ? LAST_CAREER_DAY + 1 : 1) || rec.delivered > maxDelivered || rec.cleanTrips * 3 > rec.delivered) return false;
     const cap = (rec.delivered || 0) * 135 + (rec.cleanTrips || 0) * 70 + (rec.day || 1) * 300 + 1200;
     return typeof rec.score === 'number' && rec.score >= 0 && rec.score <= cap;
   },
@@ -79,7 +82,7 @@ const LeaderboardService = {
       day,
       bestLift: typeof raw.bestLift === 'string' ? raw.bestLift.slice(0, 24) : ''
     };
-    return this.isRealistic(rec) ? rec : null;
+    return this.isRealistic(rec) && (mode !== 'hardcore' || isHeldTime(rec.bestLift)) ? rec : null;
   },
   // Повертає список записів або null, якщо хмара не відповіла.
   async fetchCloud(mode, seedFilter) {
@@ -158,8 +161,9 @@ const LeaderboardService = {
   async sendPending() {
     // Найкращі першими: за найкращим таблиця впізнає гравця, який змінив готовий нікнейм
     for (const rec of this.getLocal().filter(r => r.pending).sort((a, b) => b.score - a.score).slice(0, LB_SEND_LIMIT)) {
-      const { nickname, mode, seed, score, bestLift, delivered, cleanTrips, day } = rec;
-      const isHardcore = mode === 'hardcore', branch = isHardcore ? 'shift' : mode;
+      const { nickname, mode, seed, score, bestLift, day } = rec, isHardcore = mode === 'hardcore', branch = isHardcore ? 'shift' : mode;
+      // За довгий хардкор довозять і понад 200 людей: зайвих у базу не пишемо, а рейсів має бути не більше, ніж людей на них
+      const delivered = isHardcore ? Math.min(SHIFT_MAX_DELIVERED, rec.delivered) : rec.delivered, cleanTrips = Math.min(rec.cleanTrips, Math.floor(delivered / 3));
       let status;
       try {
         const res = await fetchWithTimeout(`${this.baseUrl()}/scores/${branch}/${makeRecordId(mode, score)}.json`, {
@@ -251,7 +255,7 @@ async function renderLeaderboardModal() {
     const isMe = myNick && r.nickname.toLowerCase() === myNick;
     // Одного рядка досить: у кар'єрі важить, як далеко дійшли, у спринті - люди й ліфт
     const people = formatCount(r.delivered, 'пасажир', 'пасажири', 'пасажирів');
-    const info = r.mode === 'career' ? (r.day === LAST_CAREER_DAY + 1 ? "Кар'єру пройдено" : formatCareerDay(r.day)) : r.mode === 'hardcore' ? people : `${people} • ${escapeHtml(getCurrentLiftName(r.bestLift))}`;
+    const info = r.mode === 'career' ? (r.day === LAST_CAREER_DAY + 1 ? "Кар'єру пройдено" : formatCareerDay(r.day)) : r.mode === 'hardcore' ? `${r.bestLift} • ${people}` : `${people} • ${escapeHtml(getCurrentLiftName(r.bestLift))}`;
     return `
       <div class="lb-row ${isMe ? 'is-me' : ''}">
         <span class="lb-place">${i + 1}</span>
