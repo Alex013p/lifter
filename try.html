@@ -1,0 +1,469 @@
+<!DOCTYPE html>
+<html lang="uk">
+<head>
+  <meta name="robots" content="noindex" />
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <title>Година пік: ліфтер</title>
+  <meta name="description" content="Керуй трьома ліфтами в годину пік: вози пасажирів, купуй нові кабіни й побий рекорд друга." />
+  <meta property="og:type" content="website" />
+  <meta property="og:locale" content="uk_UA" />
+  <meta property="og:url" content="https://alex013p.github.io/lifter/" />
+  <meta property="og:title" content="Година пік: ліфтер" />
+  <meta property="og:description" content="Три ліфти, вісім поверхів і нетерплячі сусіди. Встигнеш за 3 хвилини?" />
+  <meta property="og:image" content="https://alex013p.github.io/lifter/img/preview.jpg?v=2" />
+  <meta property="og:image:width" content="1200" />
+  <meta property="og:image:height" content="630" />
+  <meta name="twitter:card" content="summary_large_image" />
+  <meta name="theme-color" content="#0e1020" />
+  <!-- Поганий зв'язок: без будь-якого зі своїх файлів гра мертва, а меню на вигляд живе. Тоді кажемо про це прямо.
+       Стилі теж тут, бо не дійти могли й вони -->
+  <script>
+    addEventListener('error', e => {
+      const el = e.target, file = el.getAttribute && (el.getAttribute('src') || el.getAttribute('href')) || '';
+      if (/^(js|css)\//.test(file)) document.documentElement.classList.add('load-failed'); // чужий файл, доданий розширенням браузера, гру не спиняє
+    }, true);
+  </script>
+  <style>
+    #loadError { display: none; }
+    .load-failed #loadError { position: fixed; inset: 0; z-index: 99; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 20px; padding: 24px; background: #0e1020; color: #fff3e2; font: 600 18px/1.4 'Golos Text', system-ui, sans-serif; text-align: center; text-wrap: balance; }
+    #loadError button { min-height: 56px; padding: 0 28px; border: 0; border-radius: 14px; background: #ffb75e; color: #23130a; font: inherit; font-weight: 800; }
+  </style>
+  <link rel="preload" href="fonts/golos-cyrillic.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="preload" href="fonts/golos-latin.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="css/style.css?v=7.44.0">
+  <link rel="stylesheet" href="css/tailwind.css?v=7.44.0">
+  <link rel="stylesheet" href="css/panel.css?v=7.44.0">
+</head>
+<body class="in-menu is-loading flex flex-col h-[100dvh] w-screen overflow-hidden select-none">
+
+  <!-- Металева панель над будинком. У меню її не видно, на її місці назва гри -->
+  <!-- Угорі лише час, рахунок і пауза. Множники й бонуси спливають у самому будинку -->
+  <div id="hudPanel" class="shrink-0 w-full">
+    <header class="hud-row max-w-6xl mx-auto">
+      <div id="hudTimePill" class="hud-time">
+        <span class="hud-week" id="hudWeek"></span>
+        <span class="hud-value" id="hudTimer">3:00</span>
+        <span class="hud-bar"><span id="hudTimeBar" style="width:0%"></span></span>
+      </div>
+      <div id="hudScorePill" class="hud-score"><span id="hudScore">0</span></div>
+      <button id="btnPause" class="hud-pause" title="Пауза (P)" aria-label="Пауза">
+        <svg width="20" height="20" viewBox="0 0 18 18" fill="currentColor" aria-hidden="true"><rect x="3" y="2" width="4" height="14" rx="1.6"/><rect x="11" y="2" width="4" height="14" rx="1.6"/></svg>
+      </button>
+    </header>
+
+    <!-- Рядок новин: подія, ціль виклику або нова пора зміни. У кар'єрі праворуч серця -->
+    <div id="infoStripInner" class="max-w-6xl mx-auto">
+      <div id="infoStripNews">
+        <span id="infoStripIcon"></span>
+        <span id="infoStripTitle"></span>
+        <span id="infoStripSub"></span>
+        <span id="infoStripRight"></span>
+      </div>
+      <div id="hudHeartsPill" class="hidden flex items-center gap-0.5 shrink-0"></div>
+    </div>
+  </div>
+
+  <!-- CENTER STAGE: HI-DPI 2.5D DIORAMA BUILDING CANVAS -->
+  <main class="relative flex-1 w-full sm:max-w-[73.5rem] mx-auto sm:px-3 sm:pb-3 min-h-0 flex flex-col">
+    <div id="canvasWrapper" class="relative flex-1 w-full sm:rounded-3xl overflow-hidden">
+      <canvas id="gameCanvas"></canvas>
+      <div id="finalGlow" aria-hidden="true"></div>
+
+      <!-- Урок і підказки: одна записка на даху, вікон немає -->
+      <div id="coachCard" class="hidden absolute top-0.5 inset-x-1 z-20 flex justify-center" aria-live="polite">
+        <div class="paper coach">
+          <div class="flex-1 min-w-0">
+            <div id="coachTitle"></div>
+            <div id="coachDesc"></div>
+          </div>
+          <button id="btnCoachAction" class="hidden key key-main"></button>
+          <button id="btnCoachClose" class="link"></button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Пульт під будинком: гроші з апгрейдами, а під кожною шахтою кнопка наступного ліфта (js/liftbar.js) -->
+    <div id="liftBar">
+      <button id="btnShop" class="key hud-shop" aria-label="Апгрейди будинку">
+        <span class="hud-shop-text">
+          <span id="hudCashPill"><span id="hudCoins">0</span></span>
+          <span class="hud-label">Апгрейди</span>
+        </span>
+        <span class="hud-shop-goal"><span id="shopProgressBar" style="width:0%"></span></span>
+      </button>
+    </div>
+
+    <!-- Пауза -->
+    <div id="pauseOverlay" class="hidden window !absolute !z-30">
+      <div class="metal console">
+        <div class="pause-head"><h2 class="panel-title">Пауза</h2><span id="pauseNote" class="truncate"></span></div>
+        <!-- Капості хардкору, що вже діють: на екрані гри від них лишаються самі значки -->
+        <ul id="pauseMischiefs"></ul>
+        <div class="flex flex-col gap-2.5">
+          <button id="btnResume" class="key key-main key-big">Продовжити</button>
+          <button id="btnRestartFromPause" class="key">↺ Почати спочатку</button>
+          <div class="grid grid-cols-2 gap-2.5">
+            <button id="btnHelp" class="key">
+              <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><path d="M9.1 9a3 3 0 0 1 5.8 1c0 2-3 3-3 3"/><path d="M12 17h.01"/></svg>
+              <span>Як грати</span>
+            </button>
+            <button id="btnMute" class="key">
+              <svg id="iconSoundOn" class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><path d="M15.54 8.46a5 5 0 0 1 0 7.07"/><path d="M19.07 4.93a10 10 0 0 1 0 14.14"/></svg>
+              <svg id="iconSoundOff" class="hidden w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><line x1="23" y1="9" x2="17" y2="15"/><line x1="17" y1="9" x2="23" y2="15"/></svg>
+              <span id="muteLabel">Звук є</span>
+            </button>
+          </div>
+          <button id="btnMenuFromPause" class="key">До меню</button>
+        </div>
+        <p id="pauseCareerNote" class="hidden fine-print">Вийдеш із гри - день почнеться з ранку, але втрачені серця не повернуться.</p>
+        <p id="pauseSeedInfo" class="fine-print"></p>
+      </div>
+    </div>
+  </main>
+
+  <!-- FULL-SCREEN FX OVERLAY FOR FLYING SPINNING GOLD COINS -->
+  <canvas id="fxCanvas"></canvas>
+
+  <!-- Шпаргалка (кнопка «Як грати» на паузі) -->
+  <div id="tutorialOverlay" class="hidden window window-center">
+    <div class="metal sheet p-5">
+      <h3 class="panel-title mb-4">Як грати</h3>
+      <div id="helpRows" class="space-y-3 mb-4"></div>
+      <button id="btnHelpClose" class="key key-main key-big w-full">Зрозуміло</button>
+      <button id="btnHelpLesson" class="link w-full mt-1">Пройти навчання ще раз</button>
+    </div>
+  </div>
+
+  <!-- Картки дня -->
+  <div id="cardsModal" class="hidden window window-center !z-40">
+    <div class="metal sheet p-4">
+      <div class="cards-head">
+        <h2 id="cardsTitle"></h2>
+        <p id="cardsInfo"></p>
+      </div>
+      <!-- Підсумок тижня з запискою від Лариси Петрівни, лише після п'ятниці (js/cards.js) -->
+      <div id="cardsWeek" class="hidden week-note"></div>
+      <div class="cards-pick">
+        <span>Вибери картку на день</span>
+        <div class="cards-stats"><span><span id="cardsCoins">0</span> ₴</span><span class="led-red"><span id="cardsHearts">5</span> ♥</span></div>
+      </div>
+      <div id="cardsList"></div>
+      <button id="btnMenuFromCards" class="key w-full">До меню</button>
+    </div>
+  </div>
+
+  <!-- Меню: угорі справжній будинок, унизу пульт. is-first: новачок бачить лише кнопки, з яких починається гра, no-daily: зміну дня вимкнено. Обидва вирішує refreshMenu -->
+  <div id="startModal" class="is-first no-daily">
+    <header class="menu-title">
+      <h1>Година пік<span>Ліфтер</span></h1>
+    </header>
+    <div class="menu-wall">
+      <section id="menuNotice" class="paper menu-notice hidden">
+        <div id="dailyNotice">
+          <p>Зміна дня, <b id="dailyCardDate"></b></p>
+          <p id="dailyCardDesc"></p>
+          <p id="dailyTop" class="red-ink hidden"></p>
+        </div>
+        <div id="seedChallengeBanner" class="hidden">
+          <p id="seedChallengeText"></p>
+          <p id="challengeNote" class="hidden"></p>
+          <button id="btnClearSeed" class="link">Відмовитися</button>
+        </div>
+        <div id="leagueInviteBanner" class="hidden">
+          <p id="leagueInviteText"></p>
+          <button id="btnLeagueDecline" class="link">Відмовитися</button>
+        </div>
+      </section>
+      <!-- Трейлер бачить і новачок: відео для нього найпотрібніше. Кадр і тривалість підставляє js/trailer.js -->
+      <button id="btnTrailer" class="photo-card menu-trailer" aria-label="Дивитися трейлер">
+        <span id="trailerPoster" class="trailer-poster"><i class="trailer-play" aria-hidden="true"></i></span>
+        <span class="trailer-name">Трейлер <span id="trailerTime"></span></span>
+      </button>
+      <button id="btnStartLeague" class="metal league-plate">
+        <svg class="w-6 h-6 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>
+        <span class="league-plate-text"><b id="leaguePlateTitle"></b><span id="leaguePlateText"></span></span>
+        <span class="league-plate-go" aria-hidden="true">›</span>
+        <span id="leaguePlateNew" class="album-new hidden">Нове!</span>
+      </button>
+    </div>
+    <div class="console menu-console">
+      <div class="led led-line"><i class="led-arrow" aria-hidden="true"></i><span id="menuLed" class="flex-1 truncate text-center">Завантаження...</span></div>
+      <div class="menu-dial">
+        <div class="dial-main">
+          <button id="btnStartDaily" class="ride ride-daily is-lit"><span>Їдемо</span><small id="mainStartLabel"></small></button>
+        </div>
+        <div class="dial-side">
+          <button id="btnStartShift" class="ride ride-shift"><i class="ride-person"><img src="img/look/courier-menu.webp?v=8af99955" alt="" draggable="false"></i><span>Спринт</span></button>
+        </div>
+        <div class="dial-side">
+          <button id="btnStartCareer" class="ride ride-career"><i class="ride-person"><img src="img/look/builder-menu.webp?v=8af99955" alt="" draggable="false"></i><span>Кар'єра</span></button>
+        </div>
+      </div>
+      <p id="nicknameError" role="alert" class="hidden">Щоб почати гру, потрібен нікнейм</p>
+      <div class="flex items-stretch gap-2.5">
+        <label class="badge">
+          <span>Твій нікнейм</span>
+          <input id="nicknameInput" type="text" maxlength="16" autocomplete="nickname" aria-describedby="nicknameError" placeholder="Впиши нікнейм" />
+        </label>
+        <button id="btnStartLb" class="key">
+          <svg class="w-5 h-5 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9H4.5a2.5 2.5 0 0 1 0-5H6"/><path d="M18 9h1.5a2.5 2.5 0 0 0 0-5H18"/><path d="M4 22h16"/><path d="M10 14.66V17c0 .55-.47.98-.97 1.21C7.85 18.75 7 20.24 7 22"/><path d="M14 14.66V17c0 .55.47.98.97 1.21C16.15 18.75 17 20.24 17 22"/><path d="M18 2H6v7a6 6 0 0 0 12 0V2Z"/></svg>
+          <span>Лідери</span>
+        </button>
+      </div>
+      <p id="gameVersion" class="fine-print"></p>
+    </div>
+  </div>
+
+  <!-- Що це за режим: відкривають «Спринт» і «Кар'єра» в меню, гру починає лише «Їдемо» (js/modes.js) -->
+  <div id="modeModal" class="hidden window !z-[60]">
+    <div class="metal console">
+      <div class="window-head">
+        <h2 id="modeTitle" class="panel-title"></h2>
+        <button id="btnModeClose" class="key key-close" aria-label="Назад до меню">✕</button>
+      </div>
+      <span id="modeLed" class="truncate"></span>
+      <!-- Спринт буває звичайний і хардкор. За викликом друга вибору немає: режим уже вибрав друг -->
+      <div id="modeKinds" class="hidden grid grid-cols-2 gap-2 mode-kinds">
+        <button data-kind="shift" class="key key-tab">Звичайний</button>
+        <button data-kind="hardcore" class="key key-tab">Хардкор</button>
+      </div>
+      <div id="modeLines" class="mode-lines"></div>
+      <!-- Трудова книжка: посада й найкращі зірки за всі кар'єри (js/career.js) -->
+      <div id="modeBook" class="hidden book"></div>
+      <!-- Альбом збирають у кар'єрі, тому вхід до нього лише тут, навіть коли незавершеної кар'єри немає (js/album.js) -->
+      <button id="btnStartAlbum" class="hidden mode-album">
+        <span id="albumBtnPhoto"></span>
+        <span class="mode-album-text"><b>Альбом мешканців</b><span id="albumBtnCount"></span></span>
+        <span id="albumBtnNew" class="mode-album-new hidden">Нове!</span>
+        <span class="end-album-go" aria-hidden="true">›</span>
+      </button>
+      <button id="btnModeGo" class="key key-main key-big w-full"></button>
+      <button id="btnResetCareerSave" class="hidden link"></button>
+    </div>
+  </div>
+
+  <!-- Трейлер: сам файл завантажується лише після дотику до картки в меню (js/trailer.js) -->
+  <div id="trailerModal" class="hidden window window-center !z-[60]">
+    <div class="metal trailer-box">
+      <div class="window-head">
+        <h2 class="panel-title flex-1">Трейлер</h2>
+        <button id="btnCloseTrailer" class="key key-close" aria-label="Закрити трейлер">✕</button>
+      </div>
+      <video id="trailerVideo" playsinline controls preload="none"></video>
+      <p id="trailerError" role="alert" class="hidden">Трейлер не завантажився. Перевір інтернет і відкрий його ще раз.</p>
+    </div>
+  </div>
+
+  <!-- Магазин -->
+  <div id="shopModal" class="hidden window">
+    <div class="metal console console-tall">
+      <div class="window-head">
+        <h2 class="panel-title">Магазин</h2>
+        <div class="led led-line"><span><span id="shopCoinsDisplay">0</span> ₴</span></div>
+        <button id="btnCloseShop" class="key key-close" aria-label="Закрити магазин">✕</button>
+      </div>
+      <div class="grid grid-cols-2 gap-2 mb-2.5 shrink-0">
+        <button id="shopTabLifts" class="key key-tab">Ліфти</button>
+        <button id="shopTabUpgrades" class="key key-tab">Апгрейди</button>
+      </div>
+      <div id="shopScroll" class="scroll-area">
+        <div id="shopUnlockBanner" class="hidden mb-2.5"></div>
+        <div id="shopShaftTabs" class="grid gap-2 mb-2.5"></div>
+        <div id="shopBody" class="space-y-2"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Таблиця лідерів -->
+  <div id="leaderboardModal" class="hidden window !z-[60]">
+    <div class="metal console console-tall">
+      <div class="window-head">
+        <h2 class="panel-title flex-1">Таблиця лідерів</h2>
+        <button id="btnCloseLeaderboard" class="key key-close" aria-label="Закрити таблицю">✕</button>
+      </div>
+      <div class="grid grid-cols-3 gap-2 mb-2 shrink-0">
+        <button id="lbTabShift" class="key key-tab">Спринт</button>
+        <button id="lbTabHardcore" class="key key-tab">Хардкор</button>
+        <button id="lbTabCareer" class="key key-tab">Кар'єра</button>
+      </div>
+      <div class="grid grid-cols-2 gap-2 mb-2 shrink-0">
+        <button id="lbScopeGlobal" class="key key-tab">Зал слави</button>
+        <button id="lbScopeSeed" class="key key-tab">Ця зміна</button>
+      </div>
+      <div id="leaderboardList" class="led scroll-area min-h-[210px]"></div>
+      <button id="btnInviteFriend" class="key w-full mt-3 shrink-0">Покликати друга</button>
+    </div>
+  </div>
+
+  <!-- Ліга під'їзду: таблиця тижня для своєї компанії -->
+  <div id="leagueModal" class="hidden window !z-[60]">
+    <div class="metal console console-tall">
+      <div class="window-head">
+        <h2 id="leagueTitle" class="panel-title flex-1 min-w-0 truncate"></h2>
+        <button id="btnCloseLeague" class="key key-close" aria-label="Закрити лігу">✕</button>
+      </div>
+      <div id="leagueInside" class="hidden league-inside">
+        <div class="led led-line mb-2 shrink-0"><i class="led-arrow" aria-hidden="true"></i><span id="leagueWeek" class="flex-1 truncate text-center"></span></div>
+        <div id="leagueWinner" class="hidden paper league-winner"></div>
+        <div id="leagueList" class="led scroll-area min-h-[180px]"></div>
+        <p class="league-rules">Щодня одна зміна, однакова для всіх. У залік ідуть 5 найкращих днів із 7. Тиждень закінчується в неділю.</p>
+        <div class="grid grid-cols-2 gap-2 shrink-0">
+          <button id="btnLeagueShare" class="key key-main">Покликати друзів</button>
+          <button id="btnLeaguePlay" class="key">Зміна дня</button>
+        </div>
+        <button id="btnLeagueLeave" class="link shrink-0"></button>
+      </div>
+      <div id="leagueOutside" class="hidden">
+        <div class="paper league-about">
+          <p>Одне посилання на всю компанію, і в кожного та сама таблиця.</p>
+          <p>Щодня всі грають ту саму зміну дня. Рахунки 5 найкращих днів додаються.</p>
+          <p>Після неділі гра оголошує <b class="red-ink">Диспетчера тижня</b>.</p>
+        </div>
+        <label class="badge">
+          <span>Назва ліги</span>
+          <input id="leagueNameInput" type="text" maxlength="24" autocomplete="off" />
+        </label>
+        <button id="btnLeagueCreate" class="key key-main key-big w-full mt-2.5">Створити й покликати друзів</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Кар'єру програно: наказ і штамп «Звільнено» на весь екран. Заповнює js/fired.js. Стоїть перед звітом: доки сцена триває, звіт під нею сховано -->
+  <div id="firedScene" class="hidden" role="dialog" aria-label="Кар'єру закінчено">
+    <div class="fired-paper">
+      <div id="firedSheet"></div>
+      <button id="btnFiredNext" class="key key-main key-big">До звіту</button>
+    </div>
+  </div>
+
+  <!-- Звіт: картинка «Протокол зміни», під нею рядки й кнопки -->
+  <div id="gameOverModal" class="hidden window window-center">
+    <div class="metal sheet">
+      <div class="report">
+        <p id="endSubtitle" class="hidden"></p>
+        <!-- Картинку малює js/protocol.js, її ж надсилає «Поділитися з друзями». Текст під нею - для читачів екрана -->
+        <canvas id="endPicture" aria-hidden="true"></canvas>
+        <div class="sr-only">
+          <h2>Протокол зміни</h2>
+          <p><span id="endHeld"></span>Рахунок: <span id="endScoreAnim">0</span>, ранг <span id="endGrade"></span>. Перевезено: <span id="endDelivered">0</span>, втрачено: <span id="endLost">0</span>.</p>
+          <p id="endQuote"></p>
+        </div>
+        <div class="report-bar"><div id="endRankFill"></div></div>
+        <div id="endRankText"></div>
+        <div class="flex items-center gap-2">
+          <div id="endNewRecord" class="hidden shrink-0">Новий рекорд!</div>
+          <div id="endBestText"></div>
+        </div>
+        <div id="endDaily" class="hidden"></div>
+        <div id="endLeague" class="hidden truncate"></div>
+        <div id="endStats">
+          <div class="truncate"><span id="endEarnedLabel"></span> <span id="endEarned">0</span> • <span id="endComboClean"></span></div>
+          <div class="truncate"><span id="endMvpLabel"></span> <span id="endMvpLift">-</span></div>
+        </div>
+        <!-- Альбом, лише в кар'єрі: нові фото або той, кому до фото лишилося найменше -->
+        <button id="btnEndAlbum" class="end-album hidden">
+          <span id="endAlbumPhotos" class="end-album-photos"></span>
+          <span class="end-album-text"><b id="endAlbumTitle"></b><span id="endAlbumText"></span></span>
+          <span class="end-album-go" aria-hidden="true">›</span>
+        </button>
+      </div>
+      <div class="report-keys">
+        <button id="btnShareChallenge" class="key key-main key-big">
+          <svg class="w-5 h-5 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12v8a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-8"/><polyline points="16 6 12 2 8 6"/><line x1="12" y1="2" x2="12" y2="15"/></svg>
+          <span>Поділитися з друзями</span>
+        </button>
+        <button id="btnReplaySameSeed" class="key">↺ Переграти</button>
+        <button id="btnPlayNewSeed" class="key">Нова зміна</button>
+        <button id="btnEndLb" class="key">Лідери</button>
+        <button id="btnEndMenu" class="key">До меню</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Альбом мешканців -->
+  <div id="albumModal" class="hidden window !z-[60]">
+    <div class="metal album-board">
+      <div class="album-head">
+        <div class="album-head-row">
+          <h2 class="panel-title">Альбом</h2>
+          <button id="btnCloseAlbum" class="key key-close" aria-label="Закрити альбом">✕</button>
+        </div>
+        <p id="albumCount"></p>
+        <div class="album-bar"><div id="albumFill"></div></div>
+      </div>
+      <div id="albumGrid" class="album-grid"></div>
+      <div class="album-foot">
+        <p id="albumHint"></p>
+        <button id="btnAlbumCareer" class="key key-main">Кар'єра</button>
+      </div>
+      <div id="residentView" class="resident-view hidden"><div id="residentCard" class="resident-card"></div></div>
+    </div>
+  </div>
+
+  <!-- TOAST -->
+  <div id="toastContainer"></div>
+
+  <div id="loadError" role="alert">
+    <p>Гра не завантажилася.<br>Перевір інтернет і спробуй ще раз.</p>
+    <button onclick="location.reload()">Спробувати ще раз</button>
+  </div>
+
+  <script src="js/config.js?v=7.44.0"></script>
+  <script src="js/timeline.js?v=7.44.0"></script>
+  <script src="js/audio.js?v=7.44.0"></script>
+  <script src="js/music.js?v=7.44.0"></script>
+  <script src="js/leaderboard.js?v=7.44.0"></script>
+  <script src="js/save.js?v=7.44.0"></script>
+  <script src="js/daily.js?v=7.44.0"></script>
+  <script src="js/league.js?v=7.44.0"></script>
+  <script src="js/album.js?v=7.44.0"></script>
+  <script src="js/career.js?v=7.44.0"></script>
+  <script src="js/stats.js?v=7.44.0"></script>
+  <script src="js/state.js?v=7.44.0"></script>
+  <script src="js/cards.js?v=7.44.0"></script>
+  <script src="js/hardcore.js?v=7.44.0"></script>
+  <script src="js/engine.js?v=7.44.0"></script>
+  <script src="js/newyear.js?v=7.44.0"></script>
+  <script src="js/scene.js?v=7.44.0"></script>
+  <script src="js/actors.js?v=7.44.0"></script>
+  <script src="js/render.js?v=7.44.0"></script>
+  <script src="js/input.js?v=7.44.0"></script>
+  <script src="js/hud.js?v=7.44.0"></script>
+  <script src="js/liftbar.js?v=7.44.0"></script>
+  <script src="js/shop.js?v=7.44.0"></script>
+  <script src="js/tutorial.js?v=7.44.0"></script>
+  <script src="js/protocol.js?v=7.44.0"></script>
+  <script src="js/fired.js?v=7.44.0"></script>
+  <script src="js/flow.js?v=7.44.0"></script>
+  <script src="js/modes.js?v=7.44.0"></script>
+  <script src="js/trailer.js?v=7.44.0"></script>
+  <script src="js/back.js?v=7.44.0"></script>
+  <script src="js/main.js?v=7.44.0"></script>
+  <style>
+    #tryBox { position: fixed; inset: auto 12px max(12px, var(--below)); z-index: 60; max-width: 420px; margin: 0 auto; padding: 14px 16px 16px; border-radius: 18px; background: #0e1020; color: #fff3e2; font: 500 14px/1.35 'Golos Text', sans-serif; box-shadow: 0 0 0 2px #ffb75e; }
+    #tryBox h2 { font-weight: 800; font-size: 18px; color: #ffb75e; }
+    #tryBox button { display: block; width: 100%; min-height: 54px; margin-top: 10px; border-radius: 14px; background: #ffb75e; color: #23130a; font: 800 18px/1.2 'Golos Text', sans-serif; }
+    body:not(.in-menu) #tryBox { display: none; }
+  </style>
+  <div id="tryBox">
+    <h2>Проба: «Звільнено»</h2>
+    <p>Лишилося одне серце, і за дві секунди хтось не дочекається. Увімкни звук. Рейтинг і твоя кар'єра не зміняться.</p>
+    <button id="tryGo">Програти кар'єру</button>
+  </div>
+  <script>
+    LeaderboardService.isCloud = false;
+    startCoach = () => {};
+    lsSet(LS_TUT, '1'); lsSet(LS_PLAYED, '1'); setNickname('Гравець');
+    document.getElementById('tryGo').addEventListener('click', () => {
+      sfx.init();
+      const day = [4, 23, 38][Math.floor(Math.random() * 3)], stars = Array(Math.floor((day - 1) / 5)).fill(2);
+      startGame('career', { save: { seed: generateSeedCode(), day, hearts: 1, coins: 900, totalEarned: 6000, score: day * 2100, maxCombo: 10, delivered: day * 40, cleanTrips: 0, lost: 12, weekLost: 0, stars, bestDay: 27,
+        upgrades: { doors: 1, coffee: 1, toolkit: 1 }, shafts: [0, 1, 2].map(() => ({ brandId: 'otis', locked: false, totalCarried: 90 })) } });
+      state.cardOffer = null; hideCardPicker(); state.paused = false;
+      if (!state.waitingByFloor.some(q => q.length)) spawnOpeningPassengers(3);
+      const late = state.waitingByFloor.flat()[0]; late.patience = Math.min(late.patience, 2);
+    });
+  </script>
+</body>
+</html>
