@@ -95,20 +95,14 @@ const WEEK_DAYS_SHORT = ['Пн', 'Вт', 'Ср', 'Чт', 'Пт'];
 
 function isEveningOpen() { return !document.getElementById('eveningModal').classList.contains('hidden'); }
 
+// На екрані лише головне: у будень - день і зірки тижня, після п'ятниці - підсумок тижня й зірки всієї кар'єри
 function showEvening({ today, healed, week }) {
   cardsShownAt = performance.now();
   hideToast();
-  document.getElementById('eveningTitle').textContent = formatCareerDay(today.day);
-  document.getElementById('eveningInfo').textContent = `День пройдено: +250 очок${healed ? ', +1 ♥' : ''}.`;
+  document.getElementById('eveningDay').classList.toggle('hidden', Boolean(week));
+  document.getElementById('eveningBook').classList.toggle('hidden', !week);
   renderWeekNote(week);
-  renderEveningDays(today.day, week);
-  const isFirst = today.day === 1; // першого дня «усього» нічого не додає
-  document.getElementById('eveningStats').innerHTML = [
-    ['Довезено', formatNum(today.delivered), formatNum(state.delivered)],
-    ['Зароблено', `${formatNum(today.earned)} ₴`, formatNum(state.totalEarned)],
-    ['Втрачено', formatNum(today.lost), state.lost === null ? '' : formatNum(state.lost)]
-  ].map(([label, now, total]) => `<div><span>${label}</span><b>${now}</b>${total && !isFirst ? `<small>усього ${total}</small>` : ''}</div>`).join('');
-  renderEveningBook(today.day);
+  if (week) renderEveningBook(today.day); else renderEveningDay(today, healed);
   renderEveningAlbum();
   document.getElementById('btnNextDay').textContent = week ? 'Наступний тиждень' : 'Наступний день';
   document.getElementById('eveningModal').classList.remove('hidden');
@@ -116,43 +110,32 @@ function showEvening({ today, healed, week }) {
   updateHUD(true);
 }
 
-// П'ять днів тижня й зірки, на які він іде зараз
-function renderEveningDays(day, week) {
-  const el = document.getElementById('eveningDays'), index = (day - 1) % WEEK_DAYS.length;
-  el.classList.toggle('hidden', Boolean(week));
-  if (week) return;
-  const lost = state.weekLost, stars = getWeekStars(lost);
-  const hint = lost === null ? 'Тиждень триває.' : !lost ? 'За тиждень жодної втрати!'
-    : stars > 1 ? `Втрат за тиждень: ${lost}. <span class="whitespace-nowrap">Для ★★ - до ${WEEK_STARS[1]}.</span>` : `Втрат за тиждень: ${lost}`;
-  el.innerHTML = `
+// Дні тижня, зірки, на які він іде зараз, і три числа за день
+function renderEveningDay({ day, delivered, earned, lost }, healed) {
+  const index = (day - 1) % WEEK_DAYS.length;
+  document.getElementById('eveningTitle').textContent = formatCareerDay(day);
+  document.getElementById('eveningInfo').textContent = `+250 очок${healed ? ', +1 ♥' : ''}`;
+  document.getElementById('eveningDays').innerHTML = `
     <div class="evening-week">${WEEK_DAYS_SHORT.map((name, i) => `<span class="${i < index ? 'is-done' : i === index ? 'is-done is-now' : ''}">${name}</span>`).join('')}</div>
-    <div class="evening-goal">${renderStars(stars)}<span>${hint}</span></div>`;
+    ${renderStars(getWeekStars(state.weekLost))}`;
+  document.getElementById('eveningStats').innerHTML = [['Довезено', formatNum(delivered)], ['Зароблено', `${formatNum(earned)} ₴`], ['Втрачено', formatNum(lost)]]
+    .map(([label, now]) => `<div><b>${now}</b><span>${label}</span></div>`).join('');
 }
 
 // Зірки й посада саме цієї кар'єри. Найкращі за всі спроби лежать у трудовій книжці
 function renderEveningBook(day) {
-  const weeksDone = getWeeksDone(day + 1), next = getNextPost(weeksDone);
   document.getElementById('eveningBook').innerHTML = `
-    <div class="book-head"><b>${getPost(weeksDone).name}</b><span>${sumStars(state.stars)} із ${MAX_CAREER_STARS} зірок</span></div>
-    ${renderBookWeeks(state.stars, getCareerWeek(day))}
-    <p>${next.goal} ще ${formatDays(next.weeks * WEEK_DAYS.length - day)}</p>`;
+    <div class="book-head"><b>${getPost(getWeeksDone(day + 1)).name}</b><span>${sumStars(state.stars)} із ${MAX_CAREER_STARS} зірок</span></div>
+    ${renderBookWeeks(state.stars, getCareerWeek(day))}`;
 }
 
-// Рядок альбому: нове фото, особливий гість завтра (не щодня, лише суперрідкісний чи пізній) або той, до чийого фото найближче
+// Рядок альбому: нове фото, якщо воно є
 function renderEveningAlbum() {
-  const album = loadAlbum(), { have, total } = getAlbumCount(album);
-  const fresh = RESIDENTS.filter(r => getNewResidents(album).includes(r.id)), closest = getClosestResident(album);
-  const guest = getCareerGuest(`${state.mode}-${state.seed}`, state.day);
-  const { superRare, fromWeek } = guest ? ARCHETYPES[guest.arch] : {};
-  const awaited = (superRare || fromWeek) && !album.photos.includes(RESIDENTS.find(r => r.arch === guest.arch).id);
-  const shown = fresh.at(-1) || closest || RESIDENTS.find(r => album.photos.includes(r.id)) || RESIDENTS[0];
-  const text = fresh.length ? `${have} із ${total} фото`
-    : awaited ? `${getWeekDayName(state.day) === WEEK_DAYS[0] ? 'У понеділок' : 'Завтра'} - рідкісний гість!`
-    : closest ? `${closest.title}: ще ${formatRides(getRidesLeft(closest, album))}`
-    : have ? `${have} із ${total} фото` : 'Збирай фото сусідів';
+  const album = loadAlbum(), fresh = RESIDENTS.filter(r => getNewResidents(album).includes(r.id));
+  const shown = fresh.at(-1) || RESIDENTS.find(r => album.photos.includes(r.id)) || RESIDENTS[0];
   document.getElementById('btnEveningAlbum').innerHTML = `
     ${residentPhoto(shown, RESIDENTS.indexOf(shown), !album.photos.includes(shown.id))}
-    <span class="mode-album-text"><b>${fresh.length > 1 ? `Нових фото: ${fresh.length}` : fresh.length ? `Нове фото: ${shown.title}` : 'Альбом мешканців'}</b><span>${text}</span></span>
+    <span class="mode-album-text"><b>${fresh.length > 1 ? `Нових фото: ${fresh.length}` : fresh.length ? `Нове фото: ${shown.title}` : 'Альбом мешканців'}</b></span>
     <span class="end-album-go" aria-hidden="true">›</span>`;
 }
 
@@ -164,7 +147,7 @@ document.getElementById('btnNextDay').addEventListener('click', () => {
 });
 document.getElementById('btnMenuFromEvening').addEventListener('click', e => closeCardsWith(e.currentTarget, returnToMenu));
 
-// Підсумок тижня: зірки, чого забракло до наступної, нова посада й записка від голови ОСББ
+// Підсумок тижня: зірки, нова посада або чого забракло до наступної зірки й записка від голови ОСББ
 function renderWeekNote(week) {
   const el = document.getElementById('eveningWeek');
   el.classList.toggle('hidden', !week);
@@ -174,7 +157,7 @@ function renderWeekNote(week) {
     <div>
       ${renderStars(week.stars)}
       <h3>Тиждень ${week.week} пройдено</h3>
-      <p>${week.post ? `<b class="accent">Нова посада: ${week.post.name.toLowerCase()}!</b> ` : ''}${getStarsHint(week)}</p>
+      <p>${week.post ? `<b class="accent">Нова посада: ${week.post.name.toLowerCase()}!</b>` : getStarsHint(week)}</p>
       <p class="week-quote">«${WEEK_NOTES[week.week - 1]}»</p>
       <p class="week-who">Лариса Петрівна, ОСББ</p>
     </div>`;

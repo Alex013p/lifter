@@ -1616,8 +1616,9 @@ def main():
         day_end = '() => { state.card = null; state.shield = 0; state.timeElapsed = state.day * CAREER_DAY_DURATION - 0.01; updateGame(0.05); }'
         page.evaluate("() => { state.delivered = 7; state.totalEarned = 90; %s; }" % lose_one); page.evaluate(day_end); text = page.inner_text('#eveningModal')
         nums = "[...document.querySelectorAll('#eveningStats b')].map(e => e.textContent).join('|')"
-        t.check('Вечір показує день, скільки довезено, зароблено й утрачено', 'Тиждень 1, понеділок' in text and page.evaluate(nums) == '7|90 ₴|1' and 'усього' not in text, f'{text} {page.evaluate(nums)}')
-        t.check('Увечері видно дні тижня й зірки, на які він іде', page.locator('#eveningDays .is-done').count() == 1 and page.locator('#eveningDays .stars .is-on').count() == 2 and 'Втрат за тиждень: 1' in text, text)
+        t.check('Вечір показує день, скільки довезено, зароблено й утрачено', 'Тиждень 1, понеділок' in text and page.evaluate(nums) == '7|90 ₴|1', f'{text} {page.evaluate(nums)}')
+        t.check('У будень вечір простий: без тижнів кар’єри й записки', not page.is_visible('#eveningBook') and not page.is_visible('#eveningWeek'))
+        t.check('Увечері видно дні тижня й зірки, на які він іде', page.locator('#eveningDays .is-done').count() == 1 and page.locator('#eveningDays .stars .is-on').count() == 2, text)
         page.evaluate('() => { cardsShownAt = performance.now(); btnEveningAlbum.click(); }'); t.check('Дотик, призначений ліфту, не відкриває альбом', not page.is_visible('#albumModal'))
         page.wait_for_timeout(650); page.click('#btnEveningAlbum'); label = page.inner_text('#btnAlbumCareer'); page.wait_for_timeout(450); page.click('#btnAlbumCareer')
         t.check('З вечора можна зайти в альбом і повернутися', label == 'Назад' and page.is_visible('#eveningModal') and not page.is_visible('#albumModal') and not page.is_visible('#modeModal') and page.evaluate('state.day === 2'), label)
@@ -1631,9 +1632,9 @@ def main():
         page.wait_for_timeout(650); page.click('#cardsList button'); page.wait_for_selector('#cardsModal', state='hidden')
         # Втрата до перерви лишається втратою цього дня
         page.evaluate("() => { state.card = null; state.shield = 0; %s; returnToMenu(); }" % lose_one); page.evaluate("() => { startCareer(); pickDayCard(state.cardOffer[1]); state.delivered += 4; }"); page.evaluate(day_end)
-        t.check('Другий вечір рахує лише свій день, а втрати до перерви не губить', page.evaluate(nums) == '4|0 ₴|1' and 'усього 11' in page.inner_text('#eveningStats') and 'усього 2' in page.inner_text('#eveningStats'), page.inner_text('#eveningStats'))
+        t.check('Другий вечір рахує лише свій день, а втрати до перерви не губить', page.evaluate(nums) == '4|0 ₴|1', page.inner_text('#eveningStats'))
         page.evaluate("() => { state.cardOffer = null; hideCardPicker(); state.paused = false; state.day = 5; }"); page.evaluate(day_end)
-        t.check("Після п'ятниці - підсумок тижня й зірки цієї кар'єри", page.inner_text('#btnNextDay') == 'Наступний тиждень' and page.is_visible('#eveningWeek') and not page.is_visible('#eveningDays') and '2 із 30 зірок' in page.inner_text('#eveningBook'), page.inner_text('#eveningModal'))
+        t.check("Після п'ятниці - підсумок тижня й зірки цієї кар'єри", page.inner_text('#btnNextDay') == 'Наступний тиждень' and page.is_visible('#eveningWeek') and not page.is_visible('#eveningDay') and '2 із 30 зірок' in page.inner_text('#eveningBook'), page.inner_text('#eveningModal'))
         page.wait_for_timeout(650); page.click('#btnMenuFromEvening'); page.wait_for_selector('#eveningModal', state='hidden')
         t.check('З вечора можна вийти в меню, а продовження починається з карток', page.is_visible('#startModal') and page.evaluate("() => { startCareer(); return !cardsModal.classList.contains('hidden') && !isEveningOpen() && state.day === 6; }") and not page.errors, '; '.join(page.errors))
         page.evaluate("() => { const s = JSON.parse(lsGet(LS_CAREER_SAVE, '') || lsGet(LS_CAREER_CHALLENGE_SAVE, '')); delete s.dayLost; returnToMenu(); startGame('career', { seed: s.seed, save: s }); }")

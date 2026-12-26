@@ -875,10 +875,6 @@ video {
   white-space: nowrap;
 }
 
-.whitespace-nowrap {
-  white-space: nowrap;
-}
-
 .text-wrap {
   text-wrap: wrap;
 }
