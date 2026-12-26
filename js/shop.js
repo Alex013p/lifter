@@ -120,7 +120,7 @@ function renderShop() {
         const b = BRAND_MAP[bid];
         if (!installLift(shopSelectedShaft, bid)) return;
         pendingInstallFx.push({ shaftIdx: shopSelectedShaft, color: b.accent, label: `${b.short}!` });
-        sfx.fanfare();
+        sfx.fanfare('lift', bid);
         showToast(`Встановлено ${b.name} у шахту ${shopSelectedShaft + 1}!`);
         updateHUD(); renderShop();
       });
@@ -158,7 +158,7 @@ function renderShop() {
         const id = btn.dataset.buyUpg;
         const up = BUILDING_UPGRADES.find(u => u.id === id);
         if (!buyUpgrade(id)) return;
-        sfx.fanfare();
+        sfx.fanfare('upgrade');
         showToast(`«${up.name}»: тепер рівень ${state.upgrades[id]}!`);
         updateHUD(); renderShop();
       });
