@@ -615,10 +615,6 @@ video {
   border-width: 0;
 }
 
-.pointer-events-none {
-  pointer-events: none;
-}
-
 .visible {
   visibility: visible;
 }
@@ -648,14 +644,6 @@ video {
   right: 0.25rem;
 }
 
-.bottom-24 {
-  bottom: 6rem;
-}
-
-.left-1\/2 {
-  left: 50%;
-}
-
 .top-0\.5 {
   top: 0.125rem;
 }
@@ -674,10 +662,6 @@ video {
 
 .z-20 {
   z-index: 20;
-}
-
-.z-\[70\] {
-  z-index: 70;
 }
 
 .mx-auto {
@@ -811,11 +795,6 @@ video {
 
 .grow {
   flex-grow: 1;
-}
-
-.-translate-x-1\/2 {
-  --tw-translate-x: -50%;
-  transform: translate(var(--tw-translate-x), var(--tw-translate-y)) rotate(var(--tw-rotate)) skewX(var(--tw-skew-x)) skewY(var(--tw-skew-y)) scaleX(var(--tw-scale-x)) scaleY(var(--tw-scale-y));
 }
 
 .transform {

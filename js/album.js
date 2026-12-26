@@ -240,7 +240,6 @@ function renderEndAlbum() {
   const show = state.mode === 'career' && (fresh.length > 0 || Boolean(next));
   document.getElementById('btnEndAlbum').classList.toggle('hidden', !show);
   if (!show) return;
-  hideToast(); // про нове фото тепер каже сам звіт
   const shown = fresh.length ? RESIDENTS.filter(r => fresh.includes(r.id)).slice(-3) : [next];
   document.getElementById('endAlbumPhotos').innerHTML = shown.map(r => residentPhoto(r, RESIDENTS.indexOf(r), !fresh.length)).join('');
   document.getElementById('endAlbumTitle').textContent = fresh.length > 1 ? `Нових фото в альбомі: ${fresh.length}`

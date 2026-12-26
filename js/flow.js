@@ -292,7 +292,7 @@ function renderEndGoals(mode, score, ownBest) {
   if (ownBest !== null) {
     bestEl.textContent = score > ownBest ? `Попередній рекорд: ${ownBest}`
       : score === ownBest ? `Власний рекорд ${ownBest} повторено`
-      : `До власного рекорду ${ownBest} забракло ${ownBest - score} ${pointsWord(ownBest - score)}`;
+      : `До рекорду ${ownBest} забракло ${ownBest - score} ${pointsWord(ownBest - score)}`;
   }
 }
 
@@ -420,6 +420,7 @@ function endGame() {
   document.getElementById('shopModal').classList.add('hidden');
   document.getElementById('pauseOverlay').classList.add('hidden');
   document.getElementById('gameOverModal').classList.remove('hidden');
+  hideToast();
   ignoreTaps('gameOverModal'); // дотик, призначений ліфту, не має натискати кнопку звіту
   renderEndGoals(state.mode, endScoreSnapshot, ownBest);
   renderEndAlbum();
@@ -479,11 +480,11 @@ function togglePause(withClick = true) {
   if (withClick) sfx.click();
 }
 
-// Напис лежить на даху будинку: унизу він закрив би перший поверх або кнопки вікна. Якщо там уже підказка, стає вниз
+// Напис лежить на даху будинку: унизу він закрив би перший поверх або кнопки вікна.
+// Якщо там підказка чи заголовок таблиці лідерів, стає вниз (#toastContainer у css/panel.css)
 function showToast(msg) {
   const container = document.getElementById('toastContainer');
   if (!container) return;
-  container.classList.toggle('toast-high', document.getElementById('coachCard').classList.contains('hidden'));
   container.innerHTML = `<div class="led toast">${escapeHtml(msg)}</div>`;
   if (toastTimer) clearTimeout(toastTimer);
   toastTimer = setTimeout(hideToast, 2600);

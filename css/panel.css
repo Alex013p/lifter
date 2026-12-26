@@ -495,9 +495,10 @@
 }
 
 .toast { color: var(--cream); box-shadow: inset 0 0 0 1.5px rgba(255, 183, 94, 0.6), 0 6px 18px rgba(4, 7, 18, 0.4); font-weight: 700; font-size: 14px; line-height: 1.3; padding: 10px 16px; text-align: center; }
-#toastContainer.toast-high { top: calc(90px + env(safe-area-inset-top)); bottom: auto; width: max-content; max-width: 94vw; }
+#toastContainer { position: fixed; z-index: 70; top: calc(90px + env(safe-area-inset-top)); left: 50%; width: max-content; max-width: 94vw; transform: translateX(-50%); pointer-events: none; }
+body:has(:is(#coachCard, #leaderboardModal):not(.hidden)) #toastContainer { top: auto; bottom: 96px; }
 /* Напис на даху має вміститися в один рядок, інакше він накриє чергу на 8-му поверсі */
-@media (max-width: 400px) { .toast-high .toast { padding: 7px 9px; font-size: 12px; } }
+@media (max-width: 400px) { .toast { padding: 7px 9px; font-size: 12px; } }
 
 @media (prefers-reduced-motion: reduce) {
   .cash-pop, .badge.nick-missing, .buy.is-hinted { animation: none; }
@@ -532,7 +533,7 @@
 .album-house { grid-column: 1 / -1; }
 .album-house canvas, .house-photo { display: block; width: 100%; border-radius: 13px; }
 .album-house-note { grid-column: 1 / -1; margin: 6px 0 0; text-align: center; font-weight: 500; font-size: 14px; line-height: 1.35; color: var(--soft); }
-@media (max-height: 700px) { #cardsModal { padding: 8px 12px; } .day-card { padding: 10px 14px; } #cardsList { gap: 8px; margin-bottom: 8px; } .week-note { margin-bottom: 10px; } .week-note > div { padding: 9px 0 10px; } .week-pic { width: 70px; } .week-pic img { height: 190px; } .week-who { display: none; } .week-note { font-size: 13px; } }
+@media (max-height: 700px) { #cardsModal { padding: 8px 12px; } #cardsModal .sheet { padding: 12px 14px; } .day-card { padding: 10px 14px; } #cardsList { gap: 8px; margin-bottom: 8px; } .week-note { margin-bottom: 10px; } .week-note > div { padding: 9px 0 10px; } .week-pic { width: 70px; } .week-pic img { height: 190px; } .week-who { display: none; } .week-note { font-size: 13px; } }
 @media (max-height: 600px) {
   .mode-lines { margin: 10px 0 14px; font-size: 14px; line-height: 1.32; }
   .mode-lines ul { gap: 6px; }

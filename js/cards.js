@@ -68,13 +68,12 @@ function closeCardsWith(btn, action) {
 function renderCard(id) {
   const card = CARD_MAP[id];
   const price = getCardPrice(card, state.day);
-  const short = Math.max(0, price - state.coins);
   const { id: kind, label } = card.group;
   return `
-    <button data-day-card="${id}" ${short ? 'disabled' : ''} class="day-card">
+    <button data-day-card="${id}" ${state.coins < price ? 'disabled' : ''} class="day-card">
       <div class="day-card-head">
         <span class="paper-title">${card.name}</span>
-        ${price ? `<span class="day-card-price">${short ? `бракує ${short}` : price} ₴</span>` : `<span class="day-card-kind kind-${kind}">${label}</span>`}
+        ${price ? `<span class="day-card-price">${price} ₴</span>` : `<span class="day-card-kind kind-${kind}">${label}</span>`}
       </div>
       <div class="good">▲ ${card.plus}</div>
       ${card.minus ? `<div class="bad">▼ ${card.minus}</div>` : ''}
@@ -106,7 +105,7 @@ function showCardPicker(finished) {
   hideToast();
   document.getElementById('cardsTitle').textContent = formatCareerDay(state.day);
   const info = [
-    finished && !finished.week ? `День пройдено: +250 очок${finished.healed ? ', +1 ♥' : ''}.` : '',
+    finished ? `День пройдено: +250 очок${finished.healed ? ', +1 ♥' : ''}.` : '',
     // Про важку частину кар'єри кажемо щоразу, коли гравець повертається в неї після перерви. Перед першим її днем про це пише Лариса Петрівна
     state.day >= LAST_CAREER_DAY ? "Останній день: витримай його, і кар'єру пройдено!" : !finished && getLateDays(state.day) ? 'Мешканці щодня нетерплячіші.' : ''
   ].filter(Boolean).join(' ');
