@@ -98,7 +98,7 @@ function drawPassengerBadge(c, x, y, p, tile, now) {
   c.fillStyle = MOOD_COLORS[mood]; c.fillRect(x, barY, barW * left, 3);
   c.fillStyle = p.isVip && !angry ? AMBER_INK : '#ffffff'; c.textAlign = 'center'; c.textBaseline = 'middle';
   c.font = gameFont(side ? 16 : Math.min(numH - 1, w), 800);
-  c.fillText(String(p.toFloor), side ? x + (faceW + w) / 2 : x + w / 2, side ? y + h / 2 + 1 : y + h - numH / 2 + 1.6);
+  c.fillText(getMischief('dark') ? '?' : String(p.toFloor), side ? x + (faceW + w) / 2 : x + w / 2, side ? y + h / 2 + 1 : y + h - numH / 2 + 1.6);
 }
 // Корона VIP, зірочка рідкісного сусіда, скільки місць займає, більша платня (у хардкорі чайових немає)
 function drawPassengerTag(c, x, y, p, tile) {
@@ -216,7 +216,7 @@ function cabDoorSprite(brandId) {
 
 function drawElevatorCab(c, brandId, cx, cy, w, h, opts) {
   const { doorProgress = 0, floorNum = 1, dir = 0, passengers = [], isBroken = false, brokenProg = 0, arrivalPulse = 0, isSelected = false,
-    blackoutPaused = false, power = 1, load = 0, capacity = 0, now = 0, playTime = 0, arrivesIn = Infinity, targetFloor = null } = opts;
+    blackoutPaused = false, power = 1, load = 0, capacity = 0, boxes = 0, now = 0, playTime = 0, arrivesIn = Infinity, targetFloor = null } = opts;
   const x = cx - w / 2, y = cy - h / 2, look = CAB_LOOKS[brandId], ratio = w / h;
   const nearest = CAB_RATIOS.reduce((best, r, i) => (Math.abs(r - ratio) < Math.abs(CAB_RATIOS[best] - ratio) ? i : best), 0);
   const inside = lookPics.get(`${brandId}-in${nearest}`), frame = lookPics.get(`${brandId}-frame${nearest}`), door = cabDoorSprite(brandId);
@@ -236,6 +236,7 @@ function drawElevatorCab(c, brandId, cx, cy, w, h, opts) {
     });
     c.restore();
   }
+  if (boxes) drawCabBoxes(c, x + w * 0.955, y + h * 0.955, Math.min(h * 0.4, w * 0.24));
   // Стара лампа іноді блимає
   if (brandId === 'sovlift' && power > 0.9 && !reducedMotion.matches && Math.sin(now * 24) * Math.sin(now * 7) > 0.8) { c.fillStyle = 'rgba(8,6,10,0.3)'; c.fillRect(x, y, w, h); }
 
@@ -268,9 +269,10 @@ function drawElevatorCab(c, brandId, cx, cy, w, h, opts) {
 
   if (isBroken) { drawBrokenCab(c, x, y, w, h, brokenProg, now); c.restore(); return; }
 
-  // Місця: риски під кабіною, зайняті світлі. Коли зайнято всі, риски бурштинові
+  // Місця: риски під кабіною, зайняті світлі. Коли зайнято всі, риски бурштинові. Останні коричневі - там стоять чужі речі
   const barW = low ? w - 42 : w - 6, seat = barW / Math.max(1, capacity), barX = low ? x + 40 : x + 3, barY = low ? y + h - 1.5 : y + h + 2.2;
-  for (let i = 0; i < capacity; i++) fillRound(c, barX + i * seat + 0.8, barY, seat - 1.6, 2.6, 1.3, i >= load ? 'rgba(255,233,207,0.24)' : load >= capacity ? AMBER : '#fff6ea');
+  const seats = capacity - boxes;
+  for (let i = 0; i < capacity; i++) fillRound(c, barX + i * seat + 0.8, barY, seat - 1.6, 2.6, 1.3, i >= seats ? BOX_COLOR : i >= load ? 'rgba(255,233,207,0.24)' : load >= seats ? AMBER : '#fff6ea');
 
   if (blackoutPaused) {
     const pauseX = low ? x + 25 : cx, pauseY = low ? cy - 1.5 : y + 3; // пауза закриває табло, а не обличчя: стоячий ліфт і так видно де
@@ -278,6 +280,18 @@ function drawElevatorCab(c, brandId, cx, cy, w, h, opts) {
     c.fillStyle = AMBER_INK; c.font = gameFont(11, 800); c.fillText('Пауза', pauseX, pauseY + 2);
   }
   c.restore();
+}
+
+// Коробки того, хто переїжджає: дві одна на одній у правому куті. x, y - правий нижній кут, size - ширина більшої
+const BOX_COLOR = '#b5793c';
+function drawCabBoxes(c, x, y, size) {
+  for (const [w, dx, dy] of [[size, 0, 0], [size * 0.76, size * 0.16, size * 0.78]]) {
+    const h = w * 0.78, left = x - dx - w, top = y - dy - h;
+    c.fillStyle = BOX_COLOR; c.fillRect(left, top, w, h);
+    c.fillStyle = 'rgba(40,20,6,0.32)'; c.fillRect(left, top + h * 0.82, w, h * 0.18); c.fillRect(left + w * 0.86, top, w * 0.14, h);
+    c.fillStyle = '#e7c591'; c.fillRect(left + w * 0.42, top, w * 0.16, h * 0.5);
+    c.strokeStyle = 'rgba(30,14,4,0.6)'; c.lineWidth = 0.8; c.strokeRect(left + 0.4, top + 0.4, w - 0.8, h - 0.8);
+  }
 }
 
 function drawBrokenCab(c, x, y, w, h, progress, now) {

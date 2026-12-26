@@ -13,7 +13,7 @@ function parseUrlHash() {
   const mode = Object.keys(MODE_NAMES).includes(modePart) ? modePart : null;
   // База приймає до 6 літер коду, а в хардкорі одну з них бере позначка режиму (js/leaderboard.js)
   const seed = seedPart ? seedPart.toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, mode === 'hardcore' ? 5 : 6) : null;
-  let duel = null;
+  let duel = null, held = 0;
   for (let i = 1; i < parts.length; i++) {
     if (parts[i].startsWith('beat=')) {
       const val = parts[i].slice(5);
@@ -24,9 +24,15 @@ function parseUrlHash() {
         if (nick && Number.isFinite(score) && score > 0) duel = { nick, score };
       }
     }
+    if (parts[i].startsWith('held=')) held = parseInt(parts[i].slice(5), 10);
   }
+  if (duel && mode === 'hardcore' && held > 0 && held < 3600) duel.held = held; // скільки секунд протримався друг
   return { mode, seed, duel };
 }
+
+// Ціль дуелі в посиланні, а в реченні - так: «1:47 і 4320», у спринті й кар'єрі лише рахунок
+function getDuelHash({ nick, score, held }) { return `&beat=${encodeURIComponent(nick)}:${score}${held ? `&held=${held}` : ''}`; }
+function getDuelGoal({ score, held }) { return `${held ? `${formatHeldTime(held)} і ` : ''}${formatNum(score)}`; }
 
 function isPageReload() {
   const nav = performance.getEntriesByType ? performance.getEntriesByType('navigation')[0] : null;
@@ -86,7 +92,10 @@ function setIncomingChallenge(challenge) {
     const isDaily = mode === 'shift' && isDailyCode(seed);
     const txtEl = document.getElementById('seedChallengeText');
     if (duel) {
-      txtEl.innerHTML = `Тебе викликає <b>${escapeHtml(duel.nick)}</b>: побий <b class="red-ink">${formatNum(duel.score)}</b> у ${isDaily ? 'зміні дня' : MODE_NAMES[mode].where}`;
+      const goal = n => `<b class="red-ink">${n}</b>`;
+      txtEl.innerHTML = `Тебе викликає <b>${escapeHtml(duel.nick)}</b>: ` + (duel.held
+        ? `протримайся в хардкорі ${goal(formatHeldTime(duel.held))} і набери ${goal(formatNum(duel.score))}`
+        : `побий ${goal(formatNum(duel.score))} у ${isDaily ? 'зміні дня' : MODE_NAMES[mode].where}`);
     } else if (isDaily) {
       txtEl.textContent = 'Виклик друга: зміна дня';
     } else {
@@ -216,7 +225,7 @@ function startGame(mode, { seed = null, duel = null, save = null, careerSlot = '
   const dailyDay = DAILY_ON && mode === 'shift' && seedToUse === getDailyCode(today) ? today : null;
 
   const hashBase = `#${mode}=${seedToUse}`;
-  setPageUrl(duel ? `${hashBase}&beat=${encodeURIComponent(duel.nick)}:${duel.score}` : hashBase);
+  setPageUrl(duel ? hashBase + getDuelHash(duel) : hashBase);
   if (isOwnGame || (dailyDay && !duel)) lsSet(LS_OWN_HASH, hashBase);
 
   state = createState(mode, { seed: seedToUse, duel, day: save ? save.day : 1, careerSlot });
@@ -268,6 +277,7 @@ function startGame(mode, { seed = null, duel = null, save = null, careerSlot = '
 
   // Продовжена кар'єра починається з вибору картки: перші пасажири приходять після нього, щоб картка діяла й на них
   if (mode === 'career') loadCareerLook();
+  if (mode === 'hardcore' && !lookPics.has('cat-face')) loadPic('cat-face'); // кіт прийде на пульт, а звідти міг не довантажитися
   if (mode === 'career' && state.day > 1) state.openingCount = 3;
   else spawnOpeningPassengers(3);
   updateHUD(true);
@@ -324,12 +334,13 @@ function describePassenger({ arch, fromFloor }) {
   return `${label === 'VIP' ? label : label.toLowerCase()}, ${fromFloor}-й поверх`;
 }
 
-// Дивимося на кінцевий рахунок: рекорд друга можна побити посеред зміни, а потім втратити очки
+// Дивимося на кінцевий рахунок: рекорд друга можна побити посеред зміни, а потім втратити очки.
+// У хардкорі хваляться й часом, тому хто протримався довше, але набрав менше, бачить і те, і те
 function getDuelResult(duel, score) {
-  const gap = duel.score - score;
-  return gap < 0 ? `Дуель виграно!\n${duel.nick}: ${formatNum(duel.score)}, твій рахунок: ${formatNum(score)}`
-    : gap > 0 ? `Дуель програно\n${duel.nick}: ${formatNum(duel.score)}, забракло ${formatNum(gap)} ${pointsWord(gap)}`
-    : `Нічия!\n${duel.nick}: ${formatNum(duel.score)}, у тебе стільки ж`;
+  const gap = duel.score - score, friend = `${duel.nick}: ${getDuelGoal(duel)}`;
+  return gap < 0 ? `Дуель виграно!\n${friend}, твій рахунок: ${formatNum(score)}`
+    : gap > 0 ? `${duel.outlived ? 'Довше, але очок менше' : 'Дуель програно'}\n${friend}, забракло ${formatNum(gap)} ${pointsWord(gap)}`
+    : `Нічия!\n${friend}, у тебе стільки ж`;
 }
 
 function endGame() {
@@ -369,10 +380,11 @@ function endGame() {
   document.getElementById('endGrade').textContent = grade;
   document.getElementById('endDelivered').textContent = state.delivered;
   document.getElementById('endLost').textContent = state.lost ?? '-';
-  // У хардкорі грошей немає, а ліфти однакові. Там важливо, скільки протримано і хто поклав зміні край
-  const isHardcore = state.mode === 'hardcore', heldTime = formatHeldTime(state.timeElapsed);
-  document.getElementById('endEarnedLabel').textContent = isHardcore ? 'Протримано' : 'Зароблено';
-  document.getElementById('endEarned').textContent = isHardcore ? heldTime : `${formatNum(state.totalEarned)} ₴`;
+  // У хардкорі грошей немає, а ліфти наприкінці однакові. Там важить, скільки протримано і чия скарга була останньою, і це вже є на картинці
+  const isHardcore = state.mode === 'hardcore', heldTime = isHardcore ? formatHeldTime(state.timeElapsed) : '';
+  document.getElementById('endHeld').textContent = isHardcore ? `Протримано ${heldTime}. ` : '';
+  document.getElementById('endEarnedLabel').textContent = 'Зароблено';
+  document.getElementById('endEarned').textContent = `${formatNum(state.totalEarned)} ₴`;
   document.getElementById('endComboClean').textContent = state.mode === 'career' && !state.won ? `Зірок ${sumStars(state.stars)}` : `Комбо ×${multStr} • Чисті рейси ${state.cleanTrips}`;
   const isSprint = state.mode === 'shift';
   document.getElementById('gameOverModal').classList.toggle('is-career', state.mode === 'career');
@@ -398,7 +410,9 @@ function endGame() {
     won: state.won,
     stars: [...state.stars],
     dailyDay: state.dailyDay,
-    heldTime: isHardcore ? heldTime : '',
+    heldTime, held: Math.floor(state.timeElapsed),
+    mischiefs: state.mischiefs.map(m => m.id),
+    lastLost: state.lastLost,
     streak: daily ? daily.streak : 0,
     nick: playerNickname,
     lost: state.lost,
@@ -418,7 +432,7 @@ function endGame() {
     mode: state.mode,
     seed: state.seed,
     score: endScoreSnapshot,
-    bestLift: bestTierBrand.name,
+    bestLift: heldTime || bestTierBrand.name, // у хардкорі на місці ліфта час, інших полів для нього база не має
     delivered: state.delivered,
     cleanTrips: state.cleanTrips,
     day: state.won ? LAST_CAREER_DAY + 1 : state.mode === 'career' ? Math.min(state.day, LAST_CAREER_DAY) : state.day // день після останнього означає, що кар'єру пройдено
@@ -482,6 +496,9 @@ function togglePause(withClick = true) {
   // Що сьогодні особливого: на екрані гри цього напису немає, щоб не відволікав
   const today = getDayCardLabel();
   document.getElementById('pauseNote').textContent = today ? `Сьогодні: ${today}` : '';
+  const list = document.getElementById('pauseMischiefs');
+  list.classList.toggle('is-many', state.mischiefs.length > 4);
+  list.innerHTML = state.mischiefs.map(m => `<li>${SVG_ICONS[m.iconKey]}<span><b>${m.name}</b> <i>${m.desc}</i></span></li>`).join('');
   overlay.classList.toggle('hidden', !willPause);
   if (willPause) hideToast();
   if (withClick) sfx.click();
@@ -526,13 +543,20 @@ function updateLbTabStyles() {
 }
 
 function buildChallengeText(s) {
-  const hash = `#${s.mode}=${s.seed}&beat=${encodeURIComponent(playerNickname)}:${s.score}`;
-  const url = getShareUrl(hash);
-  const modeName = s.dailyDay ? `Зміна дня, ${getDailyDate(s.dailyDay)}` : s.mode === 'career' ? (s.won ? "Кар'єру пройдено!" : `Кар'єра, ${formatCareerDay(s.day).toLowerCase()}`) : s.mode === 'hardcore' ? 'Хардкор 3:00' : 'Спринт 3:00';
+  const isHardcore = s.mode === 'hardcore';
+  const url = getShareUrl(`#${s.mode}=${s.seed}${getDuelHash({ nick: playerNickname, score: s.score, held: isHardcore && s.held })}`);
+  const modeName = s.dailyDay ? `Зміна дня, ${getDailyDate(s.dailyDay)}` : s.mode === 'career' ? (s.won ? "Кар'єру пройдено!" : `Кар'єра, ${formatCareerDay(s.day).toLowerCase()}`) : isHardcore ? 'Хардкор' : 'Спринт 3:00';
+  if (isHardcore) return [
+    `Година пік: ліфтер - ${modeName}`,
+    `Протримано ${s.heldTime} | Рахунок: ${formatNum(s.score)} | Ранг: ${s.grade}`,
+    `Пасажирів: ${s.delivered} | Капостей: ${s.mischiefs.length} з ${MISCHIEFS.length}`,
+    'Тут програють усі. Протримайся довше й набери більше в тій самій зміні:',
+    url
+  ].join('\n');
   return [
     `Година пік: ліфтер - ${modeName}`,
     `Ранг: ${s.grade} | Рахунок: ${formatNum(s.score)} | Пасажирів: ${s.delivered}`,
-    s.heldTime ? `Протримано ${s.heldTime}, три старі ліфти, три серця` : `Найкращий ліфт: ${s.bestLift}`,
+    `Найкращий ліфт: ${s.bestLift}`,
     ...(s.won ? [`Зірок: ${sumStars(s.stars)} із ${MAX_CAREER_STARS}`] : []),
     ...(s.streak > 1 ? [`Граю ${formatDays(s.streak)} поспіль`] : []),
     s.dailyDay ? 'Ця зміна однакова для всіх. Побий мій результат:' : 'Побий мій результат у тій самій зміні:',

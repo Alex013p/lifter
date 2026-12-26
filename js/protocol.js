@@ -12,28 +12,33 @@ const PROTOCOL_ANIM_MS = 1100, PROTOCOL_STAMP_MS = 260;
 
 // Рядки сітки: { label, cells }, у клітинці рівень 0-2 або null, якщо зміна до неї не дійшла
 function getTrackGrid() {
-  const isCareer = state.mode === 'career', { fromDay, marks } = state.track;
-  const firstDay = isCareer ? Math.max(fromDay, state.day - TRACK_ROWS + 1) : 1;
-  const last = Math.min(getTrackCell(), isCareer ? Infinity : TRACK_ROWS * TRACK_COLS - 1);
+  const { mode, day, mischiefs, track: { fromDay, marks } } = state, isCareer = mode === 'career', isHardcore = mode === 'hardcore';
+  // Номер першого рядка: у кар'єрі показуємо останні дні, у хардкорі - останні капості
+  const first = isCareer ? Math.max(fromDay, day - TRACK_ROWS + 1) - 1 : isHardcore ? Math.max(0, getWaveAt(state.timeElapsed) - TRACK_ROWS + 1) : 0;
+  const last = Math.min(getTrackCell(), isCareer || isHardcore ? Infinity : TRACK_ROWS * TRACK_COLS - 1);
   return Array.from({ length: TRACK_ROWS }, (_, row) => {
-    const start = (isCareer ? firstDay - 1 + row : row) * TRACK_COLS;
+    const n = first + row, start = n * TRACK_COLS;
     return {
-      label: isCareer && firstDay + row <= Math.max(state.day, LAST_CAREER_DAY) ? getWeekDayName(firstDay + row) : '',
+      label: isCareer && n < Math.max(day, LAST_CAREER_DAY) ? getWeekDayName(n + 1) : isHardcore && mischiefs[n] ? mischiefs[n].tag : '',
       cells: Array.from({ length: TRACK_COLS }, (_, col) => (start + col > last ? null : marks[start + col] || 0))
     };
   });
 }
 
 // Та сама гра завжди отримує ту саму репліку
-function pickProtocolQuote({ seed, score, delivered, lost, won }) {
+function pickProtocolQuote({ mode, seed, score, delivered, lost, won, mischiefs, lastLost }) {
   if (won) return { arch: 'osbbhead', text: WEEK_NOTES.at(-1), who: 'Лариса Петрівна, голова ОСББ' };
+  if (mode === 'hardcore') { // останнє слово за тим, чия скарга закінчила гру
+    const words = HARDCORE_QUOTES.filter(q => q.arch === lastLost.arch || mischiefs.includes(q.mischief)), who = describePassenger(lastLost);
+    return { arch: lastLost.arch, text: words[hashSeedStr(`${seed}-${score}`) % words.length].text, who: who[0].toUpperCase() + who.slice(1) };
+  }
   const group = lost === 0 && delivered > 0 ? 'clean' : lost * 8 >= delivered ? 'many' : 'few';
   const list = PROTOCOL_QUOTES[group], quote = list[hashSeedStr(`${seed}-${score}`) % list.length];
   return { ...quote, who: `${ARCHETYPES[quote.arch].label}, ${RESIDENTS.find(r => r.arch === quote.arch).floor}-й поверх` };
 }
 
 function getProtocolMode(s) {
-  return s.dailyDay ? 'Зміна дня' : s.won ? CAREER_POSTS.at(-1).name : s.mode === 'career' ? formatCareerDay(s.day) : s.mode === 'hardcore' ? `Хардкор ${s.heldTime}` : 'Спринт';
+  return s.dailyDay ? 'Зміна дня' : s.won ? CAREER_POSTS.at(-1).name : s.mode === 'career' ? formatCareerDay(s.day) : s.mode === 'hardcore' ? 'Хардкор' : 'Спринт';
 }
 
 // Якщо задано maxWidth, задовгий текст зменшується, доки не вміститься
@@ -183,12 +188,14 @@ function paintSheet(c, s) {
   else paintLift(c, s);
   c.textBaseline = 'alphabetic';
 
-  c.textAlign = 'left'; c.fillStyle = AMBER; setProtocolFont(c, s.won ? 800 : 700, s.won ? 54 : 38); c.fillText(s.won ? "Кар'єру пройдено!" : 'Протокол зміни', left, 98);
+  const boast = s.won ? "Кар'єру пройдено!" : s.heldTime ? `Протримано ${s.heldTime}` : ''; // те, заради чого цю картинку й надсилають
+  c.textAlign = 'left'; c.fillStyle = AMBER; setProtocolFont(c, boast ? 800 : 700, boast ? 54 : 38); c.fillText(boast || 'Протокол зміни', left, 98);
   c.fillStyle = PROTOCOL_SOFT; c.fillText(fitProtocolSub(c, getProtocolMode(s), s.nick), left, 152);
   c.textAlign = 'right'; setProtocolFont(c, 600, 38); c.fillText(s.date, right, 98); c.fillText('Ранг', right, 152);
 
   c.textAlign = 'left'; c.fillStyle = CREAM;
-  const people = formatCount(s.delivered, 'пасажир', 'пасажири', 'пасажирів') + (s.lost === null ? '' : s.lost ? `, втрачено ${s.lost}` : ', жодного втраченого');
+  const people = formatCount(s.delivered, 'пасажир', 'пасажири', 'пасажирів')
+    + (s.heldTime ? `, капостей ${s.mischiefs.length} з ${MISCHIEFS.length}` : s.lost === null ? '' : s.lost ? `, втрачено ${s.lost}` : ', жодного втраченого');
   setProtocolFont(c, 600, 42, PROTOCOL_TEXT_W, people); c.fillText(people, left, 412);
 
   if (!s.won) paintLegendAndQuote(c, s, left, right);
@@ -209,10 +216,11 @@ function paintLegendAndQuote(c, s, left, right) {
     x += 40 + c.measureText(text).width + 38;
   });
 
-  // Репліка мешканця на стіні біля ліфта
+  // Репліка мешканця на стіні біля ліфта. У хардкорі це той, чия скарга була останньою
   c.fillStyle = CREAM; setProtocolFont(c, 700, 42);
   const quoteX = getProtocolPic('report-lift') ? QUOTE.x : left, quoteW = right - quoteX; // без під'їзду репліка займає весь рядок
-  const lines = wrapProtocolText(c, `«${s.quote.text}»`, quoteW), quoteY = QUOTE.midY - (lines.length * 54 + 46) / 2 + 38;
+  const lines = wrapProtocolText(c, `«${s.quote.text}»`, quoteW), headH = s.heldTime ? 58 : 0, quoteY = QUOTE.midY - (lines.length * 54 + 46 + headH) / 2 + 38 + headH;
+  if (headH) { c.save(); c.fillStyle = AMBER; setProtocolFont(c, 700, 34); c.fillText('Остання скарга', quoteX, quoteY - headH); c.restore(); }
   lines.forEach((line, i) => c.fillText(line, quoteX, quoteY + i * 54));
   c.fillStyle = PROTOCOL_SOFT; setProtocolFont(c, 600, 32, quoteW, s.quote.who); c.fillText(s.quote.who, quoteX, quoteY + lines.length * 54);
 }
@@ -245,7 +253,7 @@ function paintResult(c, s, part, stamp) {
   c.save();
   paintScore(c, Math.round(s.score * (1 - Math.pow(1 - part, 3))));
   if (s.won) paintWeekStars(c, s.stars, part);
-  const labelW = s.mode === 'career' ? 168 : 0, cellW = (PROTOCOL_TEXT_W - labelW + GRID.gap) / TRACK_COLS - GRID.gap;
+  const labelW = s.mode === 'shift' ? 0 : 168, cellW = (PROTOCOL_TEXT_W - labelW + GRID.gap) / TRACK_COLS - GRID.gap;
   if (!s.won) s.grid.forEach(({ label, cells }, row) => {
     const y = GRID.y + row * (GRID.h + GRID.gap);
     if (label) { c.fillStyle = PROTOCOL_SOFT; setProtocolFont(c, 600, 32, labelW - 16, label); c.fillText(label, PROTOCOL_PAD, y + GRID.h / 2 + 11); }

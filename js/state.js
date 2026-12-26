@@ -46,6 +46,7 @@ function createShaft(index, brandId, locked = false) {
     brokenClicks: 0, brokenClicksNeeded: 4,
     shakeTimer: 0, arrivalPulse: 0,
     fullTimer: 0, // кабіна заповнилася: скільки ще чекати, доки всі зайдуть, і тоді «дзень»
+    catTimer: 0, // скільки ще видно кота, який щойно відправив цей ліфт не туди
     springOffset: 0, springVel: 0,
     travelAccum: 0,
     trail: [],
@@ -62,18 +63,21 @@ function getLiftTier(shaft) { return shaft.brandId ? BRAND_MAP[shaft.brandId].ti
 function createState(mode, { isDemo = false, seed = generateSeedCode(), duel = null, day = 1, careerSlot = 'main' } = {}) {
   const seedKey = `${mode}-${seed}`;
   const startsAt = (day - 1) * CAREER_DAY_DURATION;
-  const maxHearts = mode === 'hardcore' ? HARDCORE.hearts : 5;
+  const maxHearts = 5;
   const eventTimeline = createEventTimeline(mode, seedKey);
   const passengerTimeline = createPassengerTimeline(isDemo ? 'demo' : mode, seedKey, t => isDemo ? null : eventTimeline.at(t));
   passengerTimeline.takeUntil(startsAt); // продовження кар'єри: попередні дні вже минули
   return {
     mode, isDemo, seed,
-    duel: duel ? { ...duel, beaten: false } : null,
+    duel: duel ? { ...duel, beaten: false, outlived: false } : null, // outlived - у хардкорі протримано довше за друга
     careerSlot, eventTimeline, passengerTimeline,
+    mischiefPlan: mode === 'hardcore' ? getMischiefPlan(seedKey) : [], mischiefs: [], // капості хардкору: усі за порядком і ті, що вже діють
+    catAt: 0, catJumps: 0, // коли кіт стрибне на пульт і котрий це раз
+    complaintAt: 0, // раніше за цю мить наступної скарги не буде: люди дивляться, як міняють ліфт
     breakdownRngs: Array.from({ length: NUM_SHAFTS }, (_, i) => createMulberry32(`${seedKey}-breakdown-${i}`)),
     running: true, paused: false, gameOver: false,
     timeElapsed: startsAt,
-    timeLeft: mode === 'career' ? CAREER_DAY_DURATION : SHIFT_DURATION,
+    timeLeft: mode === 'career' ? CAREER_DAY_DURATION : mode === 'hardcore' ? Infinity : SHIFT_DURATION, // у хардкорі тримаються, доки зможуть
     day, hearts: maxHearts, maxHearts,
     card: null, cardOffer: null, shield: 0, // картка дня, три картки на вибір і невикористана страховка
     newResidents: [], // чиї картки з'явилися в альбомі за цю гру
@@ -205,8 +209,8 @@ function getShaftAt(x) {
 // Номер клітинки на картинці «Протокол зміни» для цієї миті. Спершу множимо, потім ділимо:
 // інакше через заокруглення початок дня потрапляє в останню клітинку попереднього
 function getTrackCell() {
-  const { mode, timeElapsed } = state;
-  return Math.floor(mode === 'career' ? timeElapsed * TRACK_COLS / CAREER_DAY_DURATION : timeElapsed * TRACK_ROWS * TRACK_COLS / SHIFT_DURATION);
+  const { mode, timeElapsed } = state, row = mode === 'career' ? CAREER_DAY_DURATION : mode === 'hardcore' ? HARDCORE.wave : 0;
+  return Math.floor(row ? timeElapsed * TRACK_COLS / row : timeElapsed * TRACK_ROWS * TRACK_COLS / SHIFT_DURATION);
 }
 // Запам'ятовує лише найгірше, що сталося за цей відрізок. На гру не впливає
 function noteTrouble(level) {
@@ -264,14 +268,16 @@ function updateInfoStrip() {
     if (fresh) { news.style.animation = 'none'; void news.offsetWidth; news.style.animation = ''; } // показати ще раз
   };
   if (!state || state.isDemo) { show('phase', ''); return; }
-  const ev = state.activeEvent, d = state.duel, isLastHeart = state.mode === 'hardcore' && state.hearts === 1;
-  if (ev) {
+  const ev = state.activeEvent, d = state.duel, news = state.mode === 'hardcore' && !state.gameOver ? getHardcoreNews() : null;
+  if (news) {
+    show('event', news.title, news);
+  } else if (ev) {
     show('event', ev.title, { sub: state.mode === 'career' ? '' : ev.sub, // у кар'єрі праворуч серця, місця на підпис немає
       icon: SVG_ICONS[ev.iconKey] || '', color: ev.color, right: `${Math.ceil(ev.timeLeft)} с` });
   } else if (d && !d.beaten) {
     const pct = Math.min(100, Math.round((state.score / Math.max(1, d.score)) * 100));
-    show('duel', isLastHeart ? `Останнє серце! Ціль ${formatNum(d.score)}` : `Ціль ${formatNum(d.score)}: ${d.nick}`, { right: `<span class="duel-bar"><span style="width:${pct}%"></span></span>` });
-  } else show('phase', isLastHeart ? 'Останнє серце!' : getCurrentPhase().name);
+    show('duel', `Ціль ${formatNum(d.score)}: ${d.nick}`, { right: `<span class="duel-bar"><span style="width:${pct}%"></span></span>` });
+  } else show('phase', getCurrentPhase().name);
 }
 
 function checkDuelBeaten() {
@@ -303,7 +309,7 @@ function startOsbbEvent(ev) {
   }
   state.activeEvent = { ...ev, timeLeft: ev.endsAt - state.timeElapsed, genShaftIdx };
   sfx.eventChime(ev.id);
-  if (ev.bonus && hasShop()) addBonusPopup(layout.w / 2, floorToY(5), ev.bonus);
+  if (ev.bonus) addBonusPopup(layout.w / 2, floorToY(5), ev.bonus);
   updateInfoStrip();
 }
 
@@ -329,7 +335,8 @@ function spawnPassenger(spec) {
   const waiting = state.waitingByFloor[spec.fromFloor];
   const { rare } = ARCHETYPES[spec.arch];
   if (waiting.length >= 6 && !rare) return; // рідкісний сусід приїздить раз на кілька днів, тому місце йому знайдеться завжди
-  const calm = state.mode === 'career' ? getCareerDifficulty(state.day).patience : 1; // у пізній кар'єрі мешканці нетерплячіші
+  // У пізній кар'єрі й у хардкорі мешканці що далі, то нетерплячіші
+  const calm = state.mode === 'career' ? getCareerDifficulty(state.day).patience : state.mode === 'hardcore' ? getHardcorePatience() : 1;
   const maxPatience = ARCHETYPES[spec.arch].patience * calm * (1 + state.upgrades.coffee * UPGRADE_FX.coffeePatience) * getCardFx('patience');
 
   const p = {
@@ -364,9 +371,9 @@ function addPopup(x, y, text, color = GOOD, shaftIdx = null) {
   state.popups.push({ x, y, text, color, shaftIdx, life: 1.25, maxLife: 1.25 });
 }
 // Множник: більший за решту, блимає й живе трохи довше
-function addBonusPopup(x, y, text, color = AMBER) {
+function addBonusPopup(x, y, text, color = AMBER, life = 1.6) {
   if (state.isDemo) return;
-  state.popups.push({ x, y, text, color, shaftIdx: null, bonus: true, life: 1.6, maxLife: 1.6 });
+  state.popups.push({ x, y, text, color, shaftIdx: null, bonus: true, life, maxLife: life });
 }
 // Кілька написів один над одним, перший найнижче. Під дахом стос опускається, щоб жоден напис не вилетів за край
 const POPUP_RISE = 28; // пікселів за секунду

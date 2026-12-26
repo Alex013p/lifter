@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Перевірка гри на рушії Safari (WebKit): головний шлях гравця, далі пів хвилини випадкових дотиків.
+"""Перевірка гри на рушії Safari (WebKit): головний шлях гравця, хардкор, далі пів хвилини випадкових дотиків.
 
 Один раз у хмарі:   apt-get update && apt-get install -y webkit2gtk-driver xvfb
 Запуск з кореня:    python3 .claude/skills/playtest/scripts/webkit.py [--shots ТЕКА] [--seconds 30]
@@ -21,7 +21,7 @@ WRONG = """const bad = [];
   if (![state.coins, state.score, state.timeElapsed].every(v => Number.isFinite(v) && v >= 0)) bad.push('числа');
   if (state.shafts.some(s => !hasLift(s) && s.passengers.length)) bad.push('люди в порожній шахті');
   if (state.shafts.some(s => s.y < 1 || s.y > NUM_FLOORS)) bad.push('ліфт поза будинком');
-  if (state.shafts.some(s => hasLift(s) && getShaftWeight(s) > BRAND_MAP[s.brandId].weightCap)) bad.push('кабіна понад міру');
+  if (hasShop() && state.shafts.some(s => hasLift(s) && getShaftWeight(s) > BRAND_MAP[s.brandId].weightCap)) bad.push('кабіна понад міру'); // у хардкорі ліфт міняють на менший разом із людьми
   const open = ['shopModal', 'pauseOverlay', 'cardsModal', 'tutorialOverlay'].some(id => !document.getElementById(id).classList.contains('hidden'));
   if (!state.isDemo && state.running && state.paused !== open) bad.push(open ? 'гра йде під вікном' : 'пауза без вікна');
   return bad;"""
@@ -104,6 +104,11 @@ def play(b, check, shot, url):
     b.click('[data-day-card]:not([disabled])'); check('Картку вибрано', b.get('Boolean(state.card) && !state.paused'))
     b.open(url); b.click('#btnStartCareer'); shot('career'); b.click('#btnModeGo'); check("Кар'єра продовжується після перезавантаження", b.get('state.day === 2 && Boolean(state.cardOffer)'))
     b.click('#btnMenuFromCards'); b.click('#btnStartAlbum'); shot('album'); b.click('#btnCloseAlbum')
+    b.click('#btnStartShift'); b.click('#modeKinds [data-kind=hardcore]'); shot('mode-hardcore'); b.click('#btnModeGo')
+    check('Хардкор починається з найкращих ліфтів', b.get("state.mode === 'hardcore' && state.shafts.map(s => s.brandId).join() === HARDCORE.lifts.join()"))
+    b.js('state.mischiefPlan = MISCHIEFS; state.timeElapsed = 225; state.shafts.forEach((s, i) => dispatchShaftToFloor(i, 8))'); check('Усі капості діють разом', b.wait('state.mischiefs.length === MISCHIEFS.length && state.catJumps > 0')); shot('hardcore')
+    b.js("state.shafts.forEach(s => { s.brandId = 'sovlift'; }); state.waitingByFloor.forEach(q => q.forEach(p => { p.patience = 0.01; }))")
+    check('Остання скарга закінчує хардкор', b.wait('state.gameOver && Boolean(lastEndSummary.picture)')); time.sleep(1.5); shot('hardcore-report'); b.click('#btnEndMenu')
 
 
 def poke(b, check, seconds):

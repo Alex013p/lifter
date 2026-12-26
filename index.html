@@ -97,6 +97,8 @@
     <div id="pauseOverlay" class="hidden window !absolute !z-30">
       <div class="metal console">
         <div class="pause-head"><h2 class="panel-title">Пауза</h2><span id="pauseNote" class="truncate"></span></div>
+        <!-- Капості хардкору, що вже діють: на екрані гри від них лишаються самі значки -->
+        <ul id="pauseMischiefs"></ul>
         <div class="flex flex-col gap-2.5">
           <button id="btnResume" class="key key-main key-big">Продовжити</button>
           <button id="btnRestartFromPause" class="key">↺ Почати спочатку</button>
@@ -317,7 +319,7 @@
         <canvas id="endPicture" aria-hidden="true"></canvas>
         <div class="sr-only">
           <h2>Протокол зміни</h2>
-          <p>Рахунок: <span id="endScoreAnim">0</span>, ранг <span id="endGrade"></span>. Перевезено: <span id="endDelivered">0</span>, втрачено: <span id="endLost">0</span>.</p>
+          <p><span id="endHeld"></span>Рахунок: <span id="endScoreAnim">0</span>, ранг <span id="endGrade"></span>. Перевезено: <span id="endDelivered">0</span>, втрачено: <span id="endLost">0</span>.</p>
           <p id="endQuote"></p>
         </div>
         <div class="report-bar"><div id="endRankFill"></div></div>
@@ -393,6 +395,7 @@
   <script src="js/stats.js?v=7.38.0"></script>
   <script src="js/state.js?v=7.38.0"></script>
   <script src="js/cards.js?v=7.38.0"></script>
+  <script src="js/hardcore.js?v=7.38.0"></script>
   <script src="js/engine.js?v=7.38.0"></script>
   <script src="js/newyear.js?v=7.38.0"></script>
   <script src="js/scene.js?v=7.38.0"></script>

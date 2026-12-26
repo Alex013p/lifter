@@ -8,7 +8,8 @@ const MUSIC_LEVEL = 0.85;       // загальна гучність музик�
 const MUSIC_AHEAD = 0.15;       // на скільки секунд наперед ставимо ноти
 const FINAL_SECONDS = 10;       // останні секунди спринту: пульс і біг угору
 const FINAL_RATE = 8;           // нот на секунду у фіналі, перша з кожних восьми збігається з ударом пульсу
-const MUSIC_BPM = { shift: [96, 148], hardcore: [108, 158], career: [96, 124] }; // темп на початку й наприкінці зміни або дня
+const MUSIC_BPM = { shift: [96, 148], hardcore: [108, 164], career: [96, 124] }; // темп на початку й наприкінці зміни або дня
+const HARDCORE_HEAT_TIME = 150; // у хардкорі кінця не видно: музика розганяється стільки секунд і далі не сповільнюється
 
 const MUSIC_NOTES = { C: 0, D: 2, E: 4, F: 5, G: 7, A: 9, B: 11 };
 function noteHz(name) { return 440 * Math.pow(2, (MUSIC_NOTES[name[0]] - 9) / 12 + Number(name[1]) - 4); }
@@ -135,11 +136,11 @@ class MusicBox {
   }
   schedule(now) {
     if (this.nextAt < now) this.nextAt = now + 0.02; // телефон пригальмував: пропущене не наздоганяємо
-    const total = state.mode === 'career' ? CAREER_DAY_DURATION : SHIFT_DURATION;
+    const total = state.mode === 'career' ? CAREER_DAY_DURATION : SHIFT_DURATION, isHardcore = state.mode === 'hardcore';
     const [slow, fast] = MUSIC_BPM[state.mode];
     while (this.nextAt < now + MUSIC_AHEAD) {
       const left = state.timeLeft - (this.nextAt - now); // скільки часу зміни лишиться, коли нота прозвучить
-      const heat = clamp01(1 - left / total);
+      const heat = clamp01(isHardcore ? state.timeElapsed / HARDCORE_HEAT_TIME : 1 - left / total);
       const eighth = 30 / (slow + (fast - slow) * Math.pow(heat, 1.3));
       if (state.mode !== 'career' && left <= FINAL_SECONDS + eighth * 0.7) {
         const k = Math.max(this.finalNote + 1, Math.round((FINAL_SECONDS - left) * FINAL_RATE));
@@ -228,12 +229,13 @@ function cycleSound() {
 }
 
 // Останні 10 секунд спринту й зміни дня: щосекунди удар серця, поштовх телефона, червоний час і краї екрана.
+// Те саме в хардкорі, коли наступна скарга закінчить гру, скільки б гравець так не протримався.
 // У кар'єрі кінець дня нічим не загрожує, тому там лише прискорюється музика
 let finalSecond = 0; // яку секунду вже відбито, 0 - фіналу немає
 function updateFinale() {
   if (state && state.paused && !state.gameOver) return;
-  const on = state && !state.isDemo && state.mode !== 'career' && !state.gameOver && state.timeLeft <= FINAL_SECONDS;
-  const sec = on ? Math.ceil(state.timeLeft) : 0;
+  const isLive = state && !state.isDemo && !state.gameOver, isLast = isLive && isLastChance();
+  const sec = isLast ? Math.floor(state.timeElapsed) : isLive && state.mode !== 'career' && state.timeLeft <= FINAL_SECONDS ? Math.ceil(state.timeLeft) : 0;
   if (sec === finalSecond) return;
   const timeUp = !sec && state.gameOver && state.timeLeft <= 0;
   finalSecond = sec;
@@ -242,7 +244,7 @@ function updateFinale() {
   glow.classList.toggle('is-final', sec > 0);
   if (timeUp) sfx.timeUp();
   if (!sec) return;
-  sfx.heartbeat(sec);
+  sfx.heartbeat(isLast ? 4 : sec);
   if (reducedMotion.matches || !pill.animate) return;
   // Росте лише сам час: уся плашка на широкому екрані перекрила б гроші
   pill.querySelector('.hud-value').animate([{ transform: 'scale(1.18)' }, { transform: 'scale(1)' }], { duration: 420, easing: 'ease-out' });
