@@ -198,6 +198,7 @@ function startGame(mode, { seed = null, duel = null, save = null, careerSlot = '
   if (scoreAnimRaf) { cancelAnimationFrame(scoreAnimRaf); scoreAnimRaf = null; }
   flyingCoins = [];
   cameraShake = 0;
+  drags.clear(); // пальці, що лишилися на екрані, не керують новою грою
   sfx.init();
   const isOwnGame = !seed; // код друга завжди приходить у seed, власна кар'єра продовжується без нього
   const seedToUse = save ? save.seed : (seed || generateSeedCode());

@@ -205,6 +205,9 @@ def main():
           touch('pointermove', 1, 0, 7); touch('pointermove', 2, 1, 2); render(); touch('pointerup', 1, 0, 7); touch('pointerup', 2, 1, 2);
           return state.shafts.map(s => `${s.state} ${s.targetFloor}`).join() + ' ' + drags.size; }""")
         t.check('Дві кабіни тягнуться одночасно, навіть коли долоня зачепила коридор', both == 'moving 7,moving 2,idle null 0' and not page.errors, both)
+        left = page.evaluate("""() => { const r = canvas.getBoundingClientRect(), touch = (type, f) => canvas.dispatchEvent(new PointerEvent(type, { pointerId: 1, clientX: r.left + getCabCenter(0, 4).x, clientY: r.top + floorToY(f), bubbles: true, cancelable: true }));
+          state.shafts[0].state = 'idle'; state.shafts[0].y = 4; touch('pointerdown', 4); touch('pointermove', 7); startGame('hardcore'); touch('pointerup', 7); return state.shafts[0].state; }""")
+        t.check('Палець, що лишився від минулої гри, не керує новою', left == 'idle', left)
         run = page.evaluate("""() => { const s = state.shafts[0]; s.cleanRunDelivered = 2; s.cleanRunDir = 1; s.state = 'doors_open'; s.doorTimer = 1; s.y = 4;
           dispatchShaftToFloor(0, 4, true); updateGame(1 / 60); updateGame(1 / 60); return [s.state, s.cleanRunDelivered]; }""")
         t.check('Палець ковзнув по відчиненій кабіні: чистий рейс не згорає', run == ['doors_open', 2], str(run))
