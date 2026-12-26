@@ -347,9 +347,9 @@ const WEEK_STARS = [Infinity, 3, 0];
 // Посади: після скількох пройдених тижнів їх дають. id назавжди
 const CAREER_POSTS = [
   { id: 'trainee', weeks: 0, name: 'Стажер' },
-  { id: 'dispatcher', weeks: 3, name: 'Диспетчер' },
-  { id: 'senior', weeks: 6, name: 'Старший диспетчер' },
-  { id: 'chief', weeks: CAREER_WEEKS, name: 'Головний диспетчер' }
+  { id: 'dispatcher', weeks: 3, name: 'Диспетчер', goal: 'До диспетчера' },
+  { id: 'senior', weeks: 6, name: 'Старший диспетчер', goal: 'До старшого диспетчера' },
+  { id: 'chief', weeks: CAREER_WEEKS, name: 'Головний диспетчер', goal: 'До головного диспетчера' }
 ];
 // Що каже Лариса Петрівна, голова ОСББ, після кожного тижня. Остання записка - для того, хто пройшов кар'єру
 const WEEK_NOTES = [

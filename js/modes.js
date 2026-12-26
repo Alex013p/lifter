@@ -51,7 +51,7 @@ function renderModeInfo() {
 function getModeLed(save) {
   if (incomingChallenge && incomingChallenge.mode === shownMode) {
     const { duel } = incomingChallenge, goal = duel ? `Виклик: побий ${duel.score}` : 'Виклик друга';
-    return save ? `${goal}, ${formatCareerDay(save.day).toLowerCase()}` : goal;
+    return save ? `${goal}, тиждень ${getCareerWeek(save.day)}` : goal;
   }
   if (shownMode === 'career') return save ? `${formatCareerDay(save.day)}, ${save.coins} ₴, ${save.hearts} ♥` : 'Починаєш із першого тижня';
   const best = getOwnBest(shownMode, playerNickname);

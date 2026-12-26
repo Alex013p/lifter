@@ -457,6 +457,7 @@
 .report-bar { height: 6px; margin: 12px 0 6px; border-radius: 3px; overflow: hidden; background: rgba(255, 233, 207, 0.15); }
 #endRankFill { height: 100%; border-radius: 3px; background: var(--glow); transition: width 1s ease-out; }
 #endRankText { font-weight: 700; font-size: 15px; line-height: 1.35; }
+@media (max-width: 380px) { #endRankText { font-size: 14px; } } /* «До головного диспетчера забракло 17 днів» в один рядок */
 #endNewRecord { font-weight: 800; font-size: 14px; color: var(--glow); }
 #endBestText, #endDaily, #endLeague { font-weight: 600; font-size: 13px; line-height: 1.4; }
 #endDaily { white-space: pre-line; }

@@ -1200,7 +1200,7 @@ def main():
         # Програш: рекорд і посада, хто забрав останнє серце, а книжка лишається й нова кар'єра починається з нуля
         page.evaluate('() => { state.cardOffer = null; hideCardPicker(); state.paused = false; state.hearts = 1; }'); page.evaluate(lose)
         end = page.evaluate("[endRankText.textContent, endNewRecord.classList.contains('hidden'), endMvpLabel.textContent + ' ' + endMvpLift.textContent]")
-        t.check('Звіт програшу: скільки до посади, новий рекорд і хто забрав останнє серце', end == ['Старший диспетчер: забракло 15 днів', False, "Останнє серце: кур'єр, 5-й поверх"], str(end))
+        t.check('Звіт програшу: скільки до посади, новий рекорд і хто забрав останнє серце', end == ['До старшого диспетчера забракло 15 днів', False, "Останнє серце: кур'єр, 5-й поверх"], str(end))
         page.evaluate('returnToMenu()'); page.click('#btnStartCareer')
         fresh = page.evaluate('[state.day, state.coins, state.stars.length, state.bestDay]')
         t.check('Нова кар’єра починається з нуля, а книжка пам’ятає рекорд', fresh == [1, 0, 0, 16] and page.evaluate(book).startswith('[16,"2'), f'{fresh} {page.evaluate(book)}')
@@ -1208,7 +1208,7 @@ def main():
         t.check('У книжці лишаються найкращі зірки', page.evaluate('loadBook().stars[0] === 3 && loadBook().stars[2] === 3'), page.evaluate(book))
         page.evaluate('() => { state.cardOffer = null; hideCardPicker(); state.paused = false; state.hearts = 1; }'); page.evaluate(lose)
         end = page.evaluate('[endRankText.textContent, endBestText.textContent, endNewRecord.classList.contains("hidden")]')
-        t.check('Звіт гіршої спроби каже, скільки забракло до рекорду', end == ['До рекорду забракло 10 днів', 'Старший диспетчер: забракло 25 днів', True], str(end))
+        t.check('Звіт гіршої спроби каже, скільки забракло до рекорду', end == ['До рекорду забракло 10 днів', 'До старшого диспетчера забракло 25 днів', True], str(end))
         # Старі збереження: без зірок, посеред тижня й далі за 50-й день
         old = "day => { lsSet(LS_CAREER_SAVE, JSON.stringify({ seed: 'OLD2', day, hearts: 4, coins: 10, totalEarned: 10, score: 100, maxCombo: 1, delivered: 5, cleanTrips: 0, lost: 7, upgrades: { doors: 1 }, shafts: [{ brandId: 'kone', locked: false, totalCarried: 5 }] })); lsSet(LS_BOOK, ''); lsSet(LS_LB, '[]'); returnToMenu(); }"
         page.evaluate(old, 13); page.click('#btnStartCareer')
@@ -1218,6 +1218,14 @@ def main():
         t.check('Тиждень, початий до оновлення, дає одну зірку', page.evaluate('state.stars.join() === "1,1,1" && state.weekLost === 0'), page.evaluate('state.stars.join()'))
         page.evaluate(old, 57); page.click('#btnStartCareer'); beyond = page.evaluate('hudWeek.textContent + hudTimer.textContent'); page.evaluate(week_end, 57)
         t.check('Збереження після 50-го дня отримує фінал наприкінці цього дня', beyond == "Тиждень 10п'ятниця" and page.evaluate('state.won && state.gameOver && loadBook().wins === 1 && !lsGet(LS_CAREER_SAVE, "")') and page.is_visible('#gameOverModal'), beyond)
+        page.evaluate(old, 57); page.click('#btnStartCareer'); page.evaluate('() => { lsSet(LS_LB, "[]"); state.hearts = 1; }'); page.evaluate(lose)
+        got = page.evaluate('[endRankText.textContent, endRankFill.style.width, endNewRecord.classList.contains("hidden"), LeaderboardService.getLocal()[0].day]')
+        t.check('Програш після 50-го дня: до фіналу забракло дня, у таблиці це не перемога', got == ['До головного диспетчера забракло 1 день', '98%', True, 50], str(got))
+        page.evaluate(old, 57); page.click('#btnStartCareer'); page.evaluate('() => { lsSet(LS_BOOK, JSON.stringify({ day: 50, stars: [], wins: 1 })); state.hearts = 1; }'); page.evaluate(lose)
+        t.check('Хто вже пройшов кар’єру, тому звіт рахує до фіналу', page.inner_text('#endRankText') == 'До фіналу забракло 1 день', page.inner_text('#endRankText'))
+        page.evaluate(old, 8); page.click('#btnStartCareer'); page.evaluate("() => { commitCareerCheckpoint(); saveCareerProgress(); returnToMenu(); startGame('career', { seed: 'FRND', duel: { nick: 'Олег', score: 9 }, careerSlot: 'challenge' }); recordCareerDay(20); returnToMenu(); incomingChallenge = null; startCareer(); state.hearts = 1; }"); page.evaluate(lose)
+        got = page.evaluate('[state.day, state.careerSlot, endRankText.textContent, endNewRecord.classList.contains("hidden")]')
+        t.check('Рекорд з виклику друга власна кар’єра теж враховує', got == [8, 'main', 'До рекорду забракло 12 днів', True], str(got))
         # Фінал
         page.evaluate('() => { lsSet(LS_BOOK, ""); lsSet(LS_LB, "[]"); returnToMenu(); }'); page.click('#btnStartCareer'); page.evaluate(week_end, 49)
         t.check('Перед останнім днем гра каже, що він останній', 'Останній день' in page.inner_text('#cardsInfo') and page.inner_text('#cardsTitle') == "Тиждень 10, п'ятниця", page.inner_text('#cardsInfo'))
@@ -1240,12 +1248,16 @@ def main():
             bad = page.evaluate("""() => {
               const bad = [], cut = (where, sel) => document.querySelectorAll(sel).forEach(el => { const r = el.getBoundingClientRect(); if (r.width && (el.scrollWidth > el.clientWidth + 1 || r.left < 0 || r.right > innerWidth + 0.5)) bad.push(`${where}: ${el.className || el.id} ${el.textContent.trim().slice(0, 24)}`); });
               lsSet(LS_BOOK, JSON.stringify({ day: 34, stars: [3, 3, 3, 3, 3, 3, 0, 0, 0, 0], wins: 0 }));
+              incomingChallenge = { mode: 'career', seed: 'FRND', duel: { nick: 'Оля', score: 123456 } }; openModeInfo('career'); modeLed.textContent = getModeLed({ day: 46 }); cut('виклик', '#modeLed'); closeModeInfo(); incomingChallenge = null;
               openModeInfo('career'); cut('книжка', '#modeBook, #modeBook *'); const go = btnModeGo.getBoundingClientRect(); if (go.bottom > innerHeight) bad.push('«Їдемо» поза екраном'); closeModeInfo();
               startGame('career'); state.score = 333333;
               for (let d = 46; d <= 50; d++) { state.day = d; updateHUD(true); cut('час', '#hudTimePill *'); if (hudScorePill.getBoundingClientRect().left - hudTimePill.getBoundingClientRect().right < 4) bad.push(`${hudTimer.textContent} торкається рахунку`); }
               for (let w = 1; w < CAREER_WEEKS; w++) for (const lost of [0, 2, 12]) { state.day = w * 5 + 1; state.cardOffer = getCardOffer('career-X', state.day); showCardPicker({ healed: true, week: { week: w, lost, stars: getWeekStars(lost), post: CAREER_POSTS.find(p => p.weeks === w) || null } }); cut(`тиждень ${w}`, '#cardsWeek, #cardsWeek *, #cardsTitle'); }
               state.cardOffer = null; hideCardPicker(); state.day = 50; state.won = true; state.stars = [3, 3, 3, 3, 3, 2, 2, 2, 1, 1]; state.hearts = 5; endGame();
               cut('фінал', '#gameOverModal button, #gameOverModal [id^=end]:not(.sr-only *)');
+              startGame('career', { seed: 'ABCD', duel: { nick: 'Микола Довгонікий', score: 333333 }, careerSlot: 'challenge' }); state.cardOffer = null; state.score = 123456; state.day = 50; state.won = true; state.stars = [3, 3, 3, 3, 3, 2, 2, 2, 1, 1]; endGame();
+              if (!/Лариса Петрівна[^]*забракло/.test(endSubtitle.textContent)) bad.push('фінал у виклику: ' + endSubtitle.textContent);
+              cut('фінал у виклику', '#gameOverModal button, #gameOverModal [id^=end]:not(.sr-only *)');
               if (innerHeight > 600 && gameOverModal.scrollHeight > innerHeight) bad.push(`фінал: висота ${gameOverModal.scrollHeight}`);
               // Програш: хто забрав останнє серце, видно з будь-яким мешканцем
               gameOverModal.classList.add('hidden'); startGame('career'); state.cardOffer = null; hideCardPicker(); state.day = 34; state.stars = [3, 3, 3, 3, 3, 3]; state.hearts = 0; state.score = 333333; state.newResidents = ['grandma', 'vip'];
@@ -1422,7 +1434,7 @@ def main():
             ('рекорд повторено', ['shift', 'CCCC', 3000, 0], 'До рангу A забракло 3000 очок | Власний рекорд 3000 повторено |  | 0'),
             ('новий рекорд', ['shift', 'CCCC', 8500, 0], 'Найвищий ранг! | Попередній рекорд: 3000 | рекорд | 0'),
             ('за крок до рангу', ['shift', 'DDDD', 8499, 0], 'До рангу S забракло 1 очка | До власного рекорду 8500 забракло 1 очка |  | 0'),
-            ('кар’єра рахує дні до посади', ['career', 'AAAA', 0, 5], 'Диспетчер: забракло 15 днів |  |  | 5')):
+            ('кар’єра рахує дні до посади', ['career', 'AAAA', 0, 5], 'До диспетчера забракло 15 днів |  |  | 5')):
             page.evaluate('() => { LeaderboardService.isRealistic = () => true; }')
             got = page.evaluate(report, args)
             t.check(f'Звіт: {name}', got == want, got)

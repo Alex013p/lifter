@@ -217,7 +217,9 @@ function startGame(mode, { seed = null, duel = null, save = null, careerSlot = '
   state.isFromLink = isFromLink;
 
   if (mode === 'career') {
-    state.bestDay = save && Number.isFinite(save.bestDay) ? save.bestDay : loadBook().day;
+    // Книжка за цей час могла вирости від іншої кар'єри, власної чи з виклику
+    const bookDay = loadBook().day;
+    state.bestDay = save && Number.isFinite(save.bestDay) ? Math.max(save.bestDay, bookDay > save.day ? bookDay : 0) : bookDay;
     recordCareerDay(state.day);
   }
   if (save) {
@@ -230,7 +232,7 @@ function startGame(mode, { seed = null, duel = null, save = null, careerSlot = '
     state.cleanTrips = save.cleanTrips;
     state.lost = save.lost ?? null;
     state.weekLost = save.weekLost ?? null;
-    state.stars = save.stars ? [...save.stars] : createWeekStars(state.day).filter(Boolean);
+    state.stars = Array.isArray(save.stars) ? [...save.stars] : createWeekStars(state.day).filter(Boolean);
     if (save.track) state.track = { fromDay: save.track.fromDay, marks: { ...save.track.marks } }; // у старих збереженнях сітка починається з нинішнього дня
     state.upgrades = { ...state.upgrades, ...save.upgrades }; // новий апгрейд у старому збереженні має рівень 0
     save.shafts.forEach((sv, idx) => {
@@ -348,8 +350,10 @@ function endGame() {
   const multStr = getScoreMult(state.maxCombo).toFixed(2).replace(/\.00$/, '.0').replace(/(\.\d)0$/, '$1');
   const subtitleEl = document.getElementById('endSubtitle');
   subtitleEl.classList.toggle('hidden', !state.duel && !state.won);
-  if (state.duel) subtitleEl.textContent = getDuelResult(state.duel, state.score);
-  else if (state.won) subtitleEl.textContent = `Лариса Петрівна, голова ОСББ:\n«${WEEK_NOTES.at(-1)}»`;
+  subtitleEl.textContent = [
+    state.won && `Лариса Петрівна, голова ОСББ:\n«${WEEK_NOTES.at(-1)}»`,
+    state.duel && getDuelResult(state.duel, state.score)
+  ].filter(Boolean).join('\n');
   // Без сердець власна кар'єра закінчується, тож і «Переграти», і «Нова зміна» були б тим самим першим днем
   const isOwnCareer = state.mode === 'career' && state.careerSlot === 'main';
   document.getElementById('gameOverModal').classList.toggle('is-own-career', isOwnCareer);
@@ -409,7 +413,7 @@ function endGame() {
     bestLift: bestTierBrand.name,
     delivered: state.delivered,
     cleanTrips: state.cleanTrips,
-    day: state.day + (state.won ? 1 : 0) // день після останнього означає, що кар'єру пройдено
+    day: state.won ? LAST_CAREER_DAY + 1 : state.mode === 'career' ? Math.min(state.day, LAST_CAREER_DAY) : state.day // день після останнього означає, що кар'єру пройдено
   });
 
   document.getElementById('shopModal').classList.add('hidden');
@@ -447,7 +451,7 @@ function confirmRestart() {
   restartAskedAt = now;
   if (asked) return now - asked > 500;
   const btn = document.getElementById('btnRestartFromPause');
-  btn.textContent = state.mode === 'career' ? 'Стерти прогрес і почати з дня 1?' : 'Почати спочатку? Тисни ще раз';
+  btn.textContent = state.mode === 'career' ? 'Стерти прогрес і почати з першого тижня?' : 'Почати спочатку? Тисни ще раз';
   btn.classList.add('key-danger');
   return false;
 }
