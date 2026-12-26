@@ -73,7 +73,7 @@ function renderCard(id) {
     <button data-day-card="${id}" ${state.coins < price ? 'disabled' : ''} class="day-card">
       <div class="day-card-head">
         <span class="paper-title">${card.name}</span>
-        ${price ? `<span class="day-card-price">${price} ₴</span>` : `<span class="day-card-kind kind-${kind}">${label}</span>`}
+        ${price ? `<span class="day-card-price">${formatNum(price)} ₴</span>` : `<span class="day-card-kind kind-${kind}">${label}</span>`}
       </div>
       <div class="good">▲ ${card.plus}</div>
       ${card.minus ? `<div class="bad">▼ ${card.minus}</div>` : ''}
@@ -113,7 +113,7 @@ function showCardPicker(finished) {
   document.getElementById('cardsInfo').classList.toggle('hidden', !info);
   renderWeekNote(finished && finished.week);
   if (state.day >= LAST_CAREER_DAY) loadHousePics(); // спільне фото для переможця
-  document.getElementById('cardsCoins').textContent = state.coins;
+  document.getElementById('cardsCoins').textContent = formatNum(state.coins);
   document.getElementById('cardsHearts').textContent = state.hearts;
   const list = document.getElementById('cardsList');
   list.innerHTML = state.cardOffer.map(renderCard).join('');

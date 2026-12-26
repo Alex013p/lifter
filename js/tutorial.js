@@ -265,14 +265,14 @@ function drawCoachTarget(c) {
 
   c.save();
   if (lobby) {
-    c.strokeStyle = `rgba(251, 191, 36, ${0.35 + pulse * 0.4})`;
+    c.strokeStyle = `rgba(255, 183, 94, ${0.35 + pulse * 0.4})`;
     c.lineWidth = 2;
     c.beginPath(); c.roundRect(3, y, layout.lobbyW - 6, h, 8); c.stroke();
   }
   if (shaftIdx !== undefined) {
     const x = getShaftX(shaftIdx) + 4, w = Math.max(0, getShaftW(shaftIdx) - 8);
-    c.fillStyle = `rgba(251, 191, 36, ${0.12 + pulse * 0.16})`;
-    c.strokeStyle = '#fbbf24';
+    c.fillStyle = `rgba(255, 183, 94, ${0.12 + pulse * 0.16})`;
+    c.strokeStyle = AMBER;
     c.lineWidth = 2.5 + pulse * 1.5;
     c.beginPath(); c.roundRect(x, y, w, h, 8); c.fill(); c.stroke();
     // Кола від дотику

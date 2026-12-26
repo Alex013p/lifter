@@ -62,7 +62,7 @@ function drawPassenger(c, x, floor, p, { walkPhase = 0, jumpH = 0, alpha = 1, fl
 // img/look/<хто>-face.webp: голова й плечі, три настрої в ряд. Під обличчям - смужка терпіння й номер поверху
 const FACE_CELL_W = 96, FACE_CELL_H = 100, FACE_CENTER = 0.44, FACE_CHIN = 0.72; // де на кадрі середина голови й підборіддя
 const FACE_BACKS = ['#f3e6d6', '#ffdf9f', '#ffb0a3'];
-const TILE_INK = '#1a1930', TILE_ANGRY = '#c5301f', TILE_VIP = '#ffcf4a';
+const TILE_INK = '#1a1930', TILE_ANGRY = '#c5301f', TILE_VIP = AMBER;
 
 // Нерухома частина портрета: тло за настроєм, обличчя, поле для номера
 function queueTileSprite(p, mood, w, h, side) {
@@ -107,14 +107,14 @@ function drawPassengerTag(c, x, y, p, tile) {
   if (p.isVip || info.rare) {
     const cx = !tile.tight ? (x + right) / 2 : info.weight > 1 && x > 14 ? x + 3 : right - 4, points = p.isVip ? [[-6, 0], [-7, -7], [-3, -4], [0, -8.5], [3, -4], [7, -7], [6, 0]]
       : Array.from({ length: 10 }, (_, i) => { const a = -Math.PI / 2 + i * Math.PI / 5, r = i % 2 ? 2.6 : 6; return [Math.cos(a) * r, Math.sin(a) * r - 3.5]; });
-    c.fillStyle = '#ffcf4a'; c.strokeStyle = '#5a3a00'; c.lineWidth = 0.9; c.lineJoin = 'round';
+    c.fillStyle = AMBER; c.strokeStyle = AMBER_INK; c.lineWidth = 0.9; c.lineJoin = 'round';
     c.beginPath(); points.forEach(([dx, dy]) => c.lineTo(cx + dx * 0.85, y + 2.5 + dy * 0.85)); c.closePath(); c.fill(); c.stroke();
   }
   const tag = info.weight > 1 ? `×${info.weight}` : p.arch === 'courier' && hasShop() ? '₴' : '';
   if (!tag) return;
   const tw = tag.length > 1 ? 12 : 10, tx = right - tw + (tile.tight ? 5 : 3); // у тісній черзі не закриває номера поверху
-  fillRound(c, tx - 0.8, y - 5.8, tw + 1.6, 12.6, 4.6, '#3d2300'); fillRound(c, tx, y - 5, tw, 11, 4, '#ffcf4a');
-  c.fillStyle = '#3d2300'; c.font = gameFont(8.5, 800); c.fillText(tag, tx + tw / 2, y + 1);
+  fillRound(c, tx - 0.8, y - 5.8, tw + 1.6, 12.6, 4.6, AMBER_INK); fillRound(c, tx, y - 5, tw, 11, 4, AMBER);
+  c.fillStyle = AMBER_INK; c.font = gameFont(8.5, 800); c.fillText(tag, tx + tw / 2, y + 1);
 }
 
 // ---------- Люди в кабіні ----------
@@ -262,7 +262,7 @@ function drawElevatorCab(c, brandId, cx, cy, w, h, opts) {
   // Табло: поверх і напрямок
   c.textAlign = 'center'; c.textBaseline = 'middle'; c.font = gameFont(12.5, 800);
   fillRound(c, signX - 18, signY, 36, 15, 5, '#0d0e18');
-  c.fillStyle = power > 0.5 ? '#ffc06a' : '#7d88a6';
+  c.fillStyle = power > 0.5 ? AMBER : '#7d88a6';
   c.fillText(String(floorNum), signX + (dir ? 5 : 0), signY + 8.2);
   if (dir) { const ax = signX - 7, ay = signY + 7.6; c.beginPath(); c.moveTo(ax, ay - 3.6 * dir); c.lineTo(ax - 4, ay + 2.8 * dir); c.lineTo(ax + 4, ay + 2.8 * dir); c.fill(); }
 
@@ -270,12 +270,12 @@ function drawElevatorCab(c, brandId, cx, cy, w, h, opts) {
 
   // Місця: риски під кабіною, зайняті світлі. Коли зайнято всі, риски бурштинові
   const barW = low ? w - 42 : w - 6, seat = barW / Math.max(1, capacity), barX = low ? x + 40 : x + 3, barY = low ? y + h - 1.5 : y + h + 2.2;
-  for (let i = 0; i < capacity; i++) fillRound(c, barX + i * seat + 0.8, barY, seat - 1.6, 2.6, 1.3, i >= load ? 'rgba(255,233,207,0.24)' : load >= capacity ? '#ffb02e' : '#fff6ea');
+  for (let i = 0; i < capacity; i++) fillRound(c, barX + i * seat + 0.8, barY, seat - 1.6, 2.6, 1.3, i >= load ? 'rgba(255,233,207,0.24)' : load >= capacity ? AMBER : '#fff6ea');
 
   if (blackoutPaused) {
     const pauseX = low ? x + 25 : cx, pauseY = low ? cy - 1.5 : y + 3; // пауза закриває табло, а не обличчя: стоячий ліфт і так видно де
     fillRound(c, pauseX - 25, pauseY - 7, 50, 17, 6, AMBER);
-    c.fillStyle = AMBER_INK; c.font = gameFont(11, 800); c.fillText('ПАУЗА', pauseX, pauseY + 2);
+    c.fillStyle = AMBER_INK; c.font = gameFont(11, 800); c.fillText('Пауза', pauseX, pauseY + 2);
   }
   c.restore();
 }

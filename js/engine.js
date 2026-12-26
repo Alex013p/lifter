@@ -23,11 +23,11 @@ function unlockShaft(shaftIdx, fromShop = false) {
 
   const label = `Шахту ${num} відкрито!`;
   if (fromShop) {
-    pendingInstallFx.push({ shaftIdx, color: '#34d399', label });
+    pendingInstallFx.push({ shaftIdx, color: GOOD, label });
   } else {
     const pos = getCabCenter(shaftIdx, 4.5);
-    spawnSparks(pos.x, pos.y, 26, '#34d399');
-    addPopup(pos.x, pos.y, label, '#34d399', shaftIdx);
+    spawnSparks(pos.x, pos.y, 26, GOOD);
+    addPopup(pos.x, pos.y, label, GOOD, shaftIdx);
   }
   sfx.fanfare('shaft');
   sfx.vibrate(25);
@@ -130,7 +130,7 @@ function repairShaftClick(shaftIdx) {
   sfx.wrench(prog, shaftIdx);
 
   const pos = getCabCenter(shaftIdx, shaft.y);
-  spawnSparks(pos.x, pos.y, 7, '#38bdf8');
+  spawnSparks(pos.x, pos.y, 7, CALM);
 
   if (shaft.brokenClicks >= shaft.brokenClicksNeeded) {
     const brand = BRAND_MAP[shaft.brandId];
@@ -143,7 +143,7 @@ function repairShaftClick(shaftIdx) {
     shaft.brokenClicks = 0;
     state.score += 20;
     checkDuelBeaten();
-    addPopup(pos.x, pos.y - 20, actualFee > 0 ? `Ремонт -${actualFee} ₴` : 'Ремонт +20!', '#38bdf8');
+    addPopup(pos.x, pos.y - 20, actualFee > 0 ? `Ремонт -${actualFee} ₴` : 'Ремонт +20!', CALM);
     updateHUD();
   }
 }
@@ -164,8 +164,8 @@ function triggerBreakdown(shaft) {
   cameraShake = 0.25;
   sfx.breakdown(shaft.index);
   const pos = getCabCenter(shaft.index, shaft.y);
-  spawnSparks(pos.x, pos.y, 20, '#fb7185');
-  addPopup(pos.x, pos.y - 22, 'Поломка!', '#fb7185');
+  spawnSparks(pos.x, pos.y, 20, BAD);
+  addPopup(pos.x, pos.y - 22, 'Поломка!', BAD);
 }
 
 const FULL_CAB_KICK = 11; // як сильно повна кабіна осідає під вагою, лише вигляд
@@ -241,11 +241,11 @@ function arriveAtFloor(shaft, floor) {
     state.totalEarned += floorTips;
     sfx.deliveryCombo(state.combo, shaft.index, hadVip);
     launchFlyingCoins(pos.x, pos.y - 8, floorTips);
-    spawnSparks(pos.x, pos.y, hadVip ? 18 : 8, '#fde047');
+    spawnSparks(pos.x, pos.y, hadVip ? 18 : 8, AMBER);
     // Множники спливають тут, біля ліфта, а вгорі лише рахунок
-    const news = [{ text: `+${floorScore}${floorTips ? `  +${floorTips} ₴` : ''}`, color: hadVip ? '#fbbf24' : '#34d399' }];
-    if (hadFast && state.combo > 1) news.push({ text: `Комбо ×${getScoreMult(state.combo)}`, color: AMBER, bonus: true });
-    if (hadVip) news.push({ text: 'VIP ×2', color: '#fde047', bonus: true });
+    const news = [{ text: `+${floorScore}${floorTips ? `  +${floorTips} ₴` : ''}`, color: hadVip ? AMBER : GOOD }];
+    if (hadFast && state.combo > 1) news.push({ text: `Комбо ×${formatNum(getScoreMult(state.combo))}`, color: AMBER, bonus: true });
+    if (hadVip) news.push({ text: 'VIP ×2', color: AMBER, bonus: true });
 
     if (shaft.cleanRunDelivered >= 3) {
       shaft.cleanRunDelivered = 0;
@@ -306,7 +306,7 @@ function arriveAtFloor(shaft, floor) {
 
   if (overloaded && !state.isDemo) {
     if (!justFull) sfx.overload(shaft.index); // повна кабіна дзенькне сама
-    addPopup(pos.x, pos.y + 18, 'Перевантаження!', '#fbbf24');
+    addPopup(pos.x, pos.y + 18, 'Перевантаження!', AMBER);
   }
   if (unloaded === 0 && !boardedAny) {
     shaft.cleanRunDelivered = 0;
@@ -327,17 +327,17 @@ function handleLostPassenger(x, y, passenger) {
   sfx.vibrate(35);
   if (state.mode === 'shift') {
     state.score = Math.max(0, state.score - 50);
-    addPopup(x, y, '-50', '#fb7185');
+    addPopup(x, y, '-50', BAD);
   } else if (state.shield > 0) {
     state.shield--;
     saveCareerLoss();
-    addPopup(x, y, 'Страховка', '#fbbf24');
+    addPopup(x, y, 'Страховка', AMBER);
     updateInfoStrip();
   } else {
     const loss = getCardFx('heartLoss');
     state.hearts = Math.max(0, state.hearts - loss);
     saveCareerLoss(); // до кінця гри: збереження без сердець не відкриється, навіть якщо гру тут же закрили
-    addPopup(x, y, loss > 1 ? `-${loss} серця` : '-1 серце', '#fb7185');
+    addPopup(x, y, loss > 1 ? `-${loss} серця` : '-1 серце', BAD);
     if (state.hearts <= 0) endGame();
   }
 }

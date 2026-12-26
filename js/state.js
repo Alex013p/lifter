@@ -263,10 +263,10 @@ function updateInfoStrip() {
   const ev = state.activeEvent, d = state.duel, isLastHeart = state.mode === 'hardcore' && state.hearts === 1;
   if (ev) {
     show('event', ev.title, { sub: state.mode === 'career' ? '' : ev.sub, // у кар'єрі праворуч серця, місця на підпис немає
-      icon: SVG_ICONS[ev.iconKey] || '', color: ev.color, right: `${Math.ceil(ev.timeLeft)}с` });
+      icon: SVG_ICONS[ev.iconKey] || '', color: ev.color, right: `${Math.ceil(ev.timeLeft)} с` });
   } else if (d && !d.beaten) {
     const pct = Math.min(100, Math.round((state.score / Math.max(1, d.score)) * 100));
-    show('duel', isLastHeart ? `Останнє серце! Ціль ${d.score}` : `Ціль ${d.score}: ${d.nick}`, { right: `<span class="duel-bar"><span style="width:${pct}%"></span></span>` });
+    show('duel', isLastHeart ? `Останнє серце! Ціль ${formatNum(d.score)}` : `Ціль ${formatNum(d.score)}: ${d.nick}`, { right: `<span class="duel-bar"><span style="width:${pct}%"></span></span>` });
   } else show('phase', isLastHeart ? 'Останнє серце!' : getCurrentPhase().name);
 }
 
@@ -276,8 +276,8 @@ function checkDuelBeaten() {
     state.duel.beaten = true;
     sfx.fanfare('duel');
     sfx.vibrate([30, 40, 60]);
-    spawnSparks(layout.w * 0.5, layout.h * 0.35, 34, '#fde047');
-    showToast(`Рекорд побито! ${state.duel.nick}: ${state.duel.score}`);
+    spawnSparks(layout.w * 0.5, layout.h * 0.35, 34, AMBER);
+    showToast(`Рекорд побито! ${state.duel.nick}: ${formatNum(state.duel.score)}`);
     updateInfoStrip();
   }
 }
@@ -355,7 +355,7 @@ function spawnOpeningPassengers(count) {
 }
 
 // shaftIdx - напис тримається над цією шахтою, навіть коли вона зсувається
-function addPopup(x, y, text, color = '#34d399', shaftIdx = null) {
+function addPopup(x, y, text, color = GOOD, shaftIdx = null) {
   if (state.isDemo) return;
   state.popups.push({ x, y, text, color, shaftIdx, life: 1.25, maxLife: 1.25 });
 }
@@ -372,7 +372,7 @@ function addPopupStack(x, y, items) {
   for (const { text, color, bonus, up } of lines) (bonus ? addBonusPopup : addPopup)(x, bottom - up, text, color);
 }
 
-function spawnSparks(x, y, count = 12, color = '#fbbf24') {
+function spawnSparks(x, y, count = 12, color = AMBER) {
   for (let i = 0; i < count; i++) {
     const a = Math.random() * Math.PI * 2;
     const sp = 45 + Math.random() * 130;

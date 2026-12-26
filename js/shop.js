@@ -29,7 +29,7 @@ function closeShop() {
 }
 
 function renderShop() {
-  document.getElementById('shopCoinsDisplay').textContent = state.coins;
+  document.getElementById('shopCoinsDisplay').textContent = formatNum(state.coins);
   const tLifts = document.getElementById('shopTabLifts');
   const tUpg = document.getElementById('shopTabUpgrades');
   const banner = document.getElementById('shopUnlockBanner');
@@ -57,7 +57,7 @@ function renderShop() {
             <div class="plate-name">Відкрити ${shaftIdx === 1 ? '2-гу' : '3-тю'} шахту</div>
             <div class="plate-text">Ще один ліфт одразу</div>
           </div>
-          <button id="btnBannerUnlock" ${can ? '' : 'disabled'} class="key key-main">${cost} ₴</button>
+          <button id="btnBannerUnlock" ${can ? '' : 'disabled'} class="key key-main">${formatNum(cost)} ₴</button>
         </div>
       `;
       const bBtn = document.getElementById('btnBannerUnlock');
@@ -82,12 +82,12 @@ function renderShop() {
     const tradeIn = getTradeIn(curBrand, state.mode);
 
     // Показуємо лише те, що стоїть зараз, і те, на що можна замінити: нижчий клас купити не можна
-    const note = tradeIn > 0 && curBrand !== ELEVATOR_BRANDS[ELEVATOR_BRANDS.length - 1] ? `<p class="plate-text text-center">Ціни вже зменшено на ${tradeIn} ₴ за старий ліфт</p>` : '';
+    const note = tradeIn > 0 && curBrand !== ELEVATOR_BRANDS[ELEVATOR_BRANDS.length - 1] ? `<p class="plate-text text-center">Ціни вже зменшено на ${formatNum(tradeIn)} ₴ за старий ліфт</p>` : '';
     body.innerHTML = ELEVATOR_BRANDS.filter(b => b.tier >= curBrand.tier).map(b => {
       const isInst = b.id === curBrand.id;
       const cost = getLiftPrice(curBrand, b, state.mode);
       const action = isInst ? '<div class="plate-state">Стоїть зараз</div>'
-        : `<button data-buy-lift="${b.id}" ${state.coins >= cost ? '' : 'disabled'} class="key key-main">${cost} ₴</button>`;
+        : `<button data-buy-lift="${b.id}" ${state.coins >= cost ? '' : 'disabled'} class="key key-main">${formatNum(cost)} ₴</button>`;
       const stat = (label, pct) => `<div class="stat"><span>${label}</span><i><i style="width:${pct}%"></i></i></div>`;
       return `
         <div class="plate ${isInst ? 'is-here' : ''}">
@@ -97,7 +97,7 @@ function renderShop() {
               <div class="plate-name">${b.name}</div>
               ${stat('Швидкість', b.speedPct)}${stat(`Місць: ${b.weightCap}`, b.capPct)}${stat('Надійність', b.relPct)}
             </div>
-            <div class="plate-side">${action}Чайові ×${b.tipMult}</div>
+            <div class="plate-side">${action}Чайові ×${formatNum(b.tipMult)}</div>
           </div>
           ${b.tier === curBrand.tier + 1 ? `<p class="plate-text mt-1.5">${b.desc}</p>` : ''}
         </div>
@@ -130,7 +130,7 @@ function renderShop() {
       const cost = isMax ? 0 : getUpgradeCost(up, lvl, state.mode);
       const can = !isMax && state.coins >= cost;
       const action = isMax ? '<div class="plate-state">Найвищий рівень</div>'
-        : `<button data-buy-upg="${up.id}" ${can ? '' : 'disabled'} class="key key-main">${cost} ₴</button>`;
+        : `<button data-buy-upg="${up.id}" ${can ? '' : 'disabled'} class="key key-main">${formatNum(cost)} ₴</button>`;
       const lamps = Array.from({ length: up.maxLvl }, (_, i) => `<i class="${i < lvl ? 'is-on' : ''}"></i>`).join('');
 
       return `
