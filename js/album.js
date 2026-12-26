@@ -87,10 +87,10 @@ function formatRides(n) {
 // Другий дотик подвійного влучив би вже у відкрите вікно (альбом, ліга): у кнопку гри чи в чужу картку. Перші миті його не рахуємо
 const WINDOW_TAP_GUARD_MS = 400;
 let windowTapAt = -Infinity;
+function isWindowFresh() { return performance.now() - windowTapAt < WINDOW_TAP_GUARD_MS; }
 function takeWindowTap() {
-  const now = performance.now();
-  if (now - windowTapAt < WINDOW_TAP_GUARD_MS) return false;
-  windowTapAt = now;
+  if (isWindowFresh()) return false;
+  windowTapAt = performance.now();
   sfx.click();
   return true;
 }

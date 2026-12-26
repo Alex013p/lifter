@@ -4,10 +4,15 @@
 // Дотик до «Спринту» чи «Кар'єри» в меню лише пояснює режим. Гру починає тільки «Їдемо» в цьому вікні.
 // Тексти - MODE_INFO у js/config.js
 let shownMode = null; // режим, який пояснює відкрите вікно: ключ з MODE_INFO
+let sprintKind = 'shift'; // спринт буває звичайний і хардкор: що гравець вибрав востаннє
+
+// Режим виклику вже вибрав друг, а новачкові досить одного спринту
+function getSprintChallenge() { return incomingChallenge && incomingChallenge.mode !== 'career' ? incomingChallenge.mode : null; }
+function canPickSprintKind() { return !getSprintChallenge() && !isNewcomer(); }
 
 function openModeInfo(mode) {
   if (!takeNickname()) return; // про нікнейм нагадує меню, тому вікно його не закриває
-  shownMode = mode;
+  shownMode = mode === 'career' ? mode : getSprintChallenge() || (canPickSprintKind() ? sprintKind : 'shift');
   renderModeInfo();
   windowTapAt = performance.now(); // другий дотик подвійного не має одразу почати гру
   document.getElementById('modeModal').classList.remove('hidden');
@@ -18,10 +23,23 @@ function closeModeInfo() {
   document.getElementById('modeModal').classList.add('hidden');
 }
 
+function pickSprintKind(kind) {
+  if (isWindowFresh()) return; // на телефоні боком вкладки лежать просто під «Спринтом» із меню
+  sfx.click();
+  sprintKind = shownMode = kind;
+  renderModeInfo();
+}
+
 function renderModeInfo() {
-  const save = shownMode === 'career' ? getCareerStartPlan().save : null;
-  document.getElementById('modeTitle').textContent = MODE_INFO[shownMode].title;
-  document.getElementById('modeLines').innerHTML = MODE_INFO[shownMode].lines.map(line => `<li>${line}</li>`).join('');
+  const save = shownMode === 'career' ? getCareerStartPlan().save : null, withKinds = shownMode !== 'career' && canPickSprintKind();
+  document.getElementById('modeTitle').textContent = MODE_INFO[withKinds ? 'shift' : shownMode].title;
+  document.getElementById('modeKinds').classList.toggle('hidden', !withKinds);
+  for (const btn of document.querySelectorAll('#modeKinds button')) {
+    btn.classList.toggle('is-on', btn.dataset.kind === shownMode);
+    btn.setAttribute('aria-pressed', String(btn.dataset.kind === shownMode));
+  }
+  document.getElementById('modeLines').innerHTML = (withKinds ? ['shift', 'hardcore'] : [shownMode]).map(mode =>
+    `<ul class="${mode === shownMode ? 'is-on' : ''}">${MODE_INFO[mode].lines.map(line => `<li>${line}</li>`).join('')}</ul>`).join('');
   document.getElementById('modeLed').textContent = getModeLed(save);
   document.getElementById('btnModeGo').textContent = save ? `Їдемо, день ${save.day}` : 'Їдемо';
   resetCareerAsk(!save);
