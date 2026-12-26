@@ -483,6 +483,14 @@ class SoundEngine {
     this.note(150, 0.18, 0.16, { wave: 'warm', to: 48 });
     this.puff(500, 0.08, 0.1);
   }
+  // Штамп «Звільнено»: важкий удар, стіл здригнувся, а далі чотири ноти розчарування вниз
+  fired() {
+    if (!this.muted) this.vibrate([90, 40, 40]);
+    this.note(170, 0.4, 0.26, { wave: 'warm', to: 45, echo: 0.4 });
+    this.note(330, 0.1, 0.12, { wave: 'wood', to: 150 });
+    this.puff(650, 0.12, 0.2, { to: 260 });
+    [[4, 0.55, 0.2], [3, 0.8, 0.2], [2, 1.05, 0.2], [0, 1.3, 0.9]].forEach(([n, delay, dur]) => this.note(scaleHz(n), dur, 0.07, { wave: 'warm', to: scaleHz(n) * 0.96, attack: 0.02, delay }));
+  }
 }
 const sfx = new SoundEngine();
 
