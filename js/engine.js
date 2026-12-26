@@ -217,7 +217,7 @@ function arriveAtFloor(shaft, floor) {
         floorScore += Math.round((fast ? 30 : 15) * vipScoreMult * scoreMult * getCardFx('score'));
 
         const comboTipMult = 1 + (state.combo - 1) * 0.10;
-        const modeBoost = state.mode === 'shift' ? 1.25 : 1.0;
+        const modeBoost = !hasShop() ? 0 : state.mode === 'shift' ? 1.25 : 1.0;
         const baseTip = (fast ? 18 : 11) * spec.tipMult * modeBoost * evTipMult * getCardFx('tips');
         floorTips += Math.round(baseTip * comboTipMult * brand.tipMult);
       }
@@ -242,7 +242,7 @@ function arriveAtFloor(shaft, floor) {
     launchFlyingCoins(pos.x, pos.y - 8, floorTips);
     spawnSparks(pos.x, pos.y, hadVip ? 18 : 8, '#fde047');
     // Множники спливають тут, біля ліфта, а вгорі лише рахунок
-    const news = [{ text: `+${floorScore}  +${floorTips} ₴`, color: hadVip ? '#fbbf24' : '#34d399' }];
+    const news = [{ text: `+${floorScore}${floorTips ? `  +${floorTips} ₴` : ''}`, color: hadVip ? '#fbbf24' : '#34d399' }];
     if (hadFast && state.combo > 1) news.push({ text: `Комбо ×${getScoreMult(state.combo)}`, color: AMBER, bonus: true });
     if (hadVip) news.push({ text: 'VIP ×2', color: '#fde047', bonus: true });
 
@@ -314,11 +314,11 @@ function arriveAtFloor(shaft, floor) {
 
 }
 
-function handleLostPassenger(x, y, p) {
+function handleLostPassenger(x, y, passenger) {
   if (state.isDemo) return;
   if (state.lost !== null) state.lost++;
   if (state.weekLost !== null) state.weekLost++;
-  state.lastLost = { arch: p.arch, floor: p.fromFloor };
+  state.lastLost = passenger; // хто забрав останнє серце, каже звіт
   noteTrouble(TRACK_LOST);
   state.combo = 1;
   state.comboTimer = 0;
@@ -401,7 +401,7 @@ function updateGame(dt) {
     syncOsbbEvent();
 
     if (state.timeLeft <= 0) {
-      if (state.mode === 'shift') {
+      if (state.mode !== 'career') {
         state.timeLeft = 0;
         endGame();
         return;

@@ -58,6 +58,7 @@ function createShaft(index, brandId, locked = false) {
 function createState(mode, { isDemo = false, seed = generateSeedCode(), duel = null, day = 1, careerSlot = 'main' } = {}) {
   const seedKey = `${mode}-${seed}`;
   const startsAt = (day - 1) * CAREER_DAY_DURATION;
+  const maxHearts = mode === 'hardcore' ? HARDCORE.hearts : 5;
   const eventTimeline = createEventTimeline(mode, seedKey);
   const passengerTimeline = createPassengerTimeline(isDemo ? 'demo' : mode, seedKey, t => isDemo ? null : eventTimeline.at(t));
   passengerTimeline.takeUntil(startsAt); // продовження кар'єри: попередні дні вже минули
@@ -69,7 +70,7 @@ function createState(mode, { isDemo = false, seed = generateSeedCode(), duel = n
     running: true, paused: false, gameOver: false,
     timeElapsed: startsAt,
     timeLeft: mode === 'career' ? CAREER_DAY_DURATION : SHIFT_DURATION,
-    day, hearts: 5, maxHearts: 5,
+    day, hearts: maxHearts, maxHearts,
     card: null, cardOffer: null, shield: 0, // картка дня, три картки на вибір і невикористана страховка
     newResidents: [], // чиї картки з'явилися в альбомі за цю гру
     dayRides: { day: 0, rides: {} }, // кого з мешканців альбому довезено за цю спробу дня, див. countDayRide
@@ -83,7 +84,6 @@ function createState(mode, { isDemo = false, seed = generateSeedCode(), duel = n
     stars: [], // зірки за пройдені тижні цієї кар'єри
     bestDay: 0, // найдальший день у трудовій книжці до цієї кар'єри: з ним порівнює звіт
     won: false, // кар'єру пройдено до кінця
-    lastLost: null, // останній, хто не дочекався ліфта: { arch, floor }
     passengerIdSeq: 1,
     upgrades: { doors: 0, coffee: 0, toolkit: 0 },
     waitingByFloor: Array.from({ length: NUM_FLOORS + 1 }, () => []),
@@ -91,7 +91,7 @@ function createState(mode, { isDemo = false, seed = generateSeedCode(), duel = n
     walkingIds: new Set(),
     shafts: isDemo
       ? ['otis', 'schindler', 'kone'].map((brandId, i) => ({ ...createShaft(i, brandId), y: 5 + i }))
-      : [createShaft(0, 'sovlift', false), createShaft(1, null, true), createShaft(2, null, true)],
+      : (mode === 'hardcore' ? HARDCORE.lifts : ['sovlift', null, null]).map((brandId, i) => createShaft(i, brandId, !brandId)),
     activeEvent: null,
     particles: [], popups: []
   };
@@ -227,6 +227,9 @@ function getScoreMult(combo) {
   return 1 + (combo - 1) * 0.25;
 }
 
+// У хардкорі магазин зачинено: ні чайових, ні купівель
+function hasShop() { return state.mode !== 'hardcore'; }
+
 function getShaftWeight(shaft) {
   let w = 0;
   for (const p of shaft.passengers) w += ARCHETYPES[p.arch].weight;
@@ -253,14 +256,14 @@ function updateInfoStrip() {
     if (fresh) { news.style.animation = 'none'; void news.offsetWidth; news.style.animation = ''; } // показати ще раз
   };
   if (!state || state.isDemo) { show('phase', ''); return; }
-  const ev = state.activeEvent, d = state.duel;
+  const ev = state.activeEvent, d = state.duel, isLastHeart = state.mode === 'hardcore' && state.hearts === 1;
   if (ev) {
     show('event', ev.title, { sub: state.mode === 'career' ? '' : ev.sub, // у кар'єрі праворуч серця, місця на підпис немає
       icon: SVG_ICONS[ev.iconKey] || '', color: ev.color, right: `${Math.ceil(ev.timeLeft)}с` });
   } else if (d && !d.beaten) {
     const pct = Math.min(100, Math.round((state.score / Math.max(1, d.score)) * 100));
-    show('duel', `Ціль ${d.score}: ${d.nick}`, { right: `<span class="duel-bar"><span style="width:${pct}%"></span></span>` });
-  } else show('phase', getCurrentPhase().name);
+    show('duel', isLastHeart ? `Останнє серце! Ціль ${d.score}` : `Ціль ${d.score}: ${d.nick}`, { right: `<span class="duel-bar"><span style="width:${pct}%"></span></span>` });
+  } else show('phase', isLastHeart ? 'Останнє серце!' : getCurrentPhase().name);
 }
 
 function checkDuelBeaten() {
@@ -292,7 +295,7 @@ function startOsbbEvent(ev) {
   }
   state.activeEvent = { ...ev, timeLeft: ev.endsAt - state.timeElapsed, genShaftIdx };
   sfx.eventChime(ev.id);
-  if (ev.bonus) addBonusPopup(layout.w / 2, floorToY(5), ev.bonus);
+  if (ev.bonus && hasShop()) addBonusPopup(layout.w / 2, floorToY(5), ev.bonus);
   updateInfoStrip();
 }
 

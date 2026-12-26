@@ -6,6 +6,13 @@ function getNextUpgradeCost() {
   return Math.min(...BUILDING_UPGRADES.map(u => state.upgrades[u.id] < u.maxLvl ? getUpgradeCost(u, state.upgrades[u.id], state.mode) : Infinity));
 }
 
+// Серце в хардкорі - третина життя, а очі гравця на будинку, не на панелі: краї поля на мить червоніють
+function flashHeartLoss() {
+  const glow = document.getElementById('finalGlow');
+  if (!reducedMotion.matches && glow.animate) glow.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 800, easing: 'ease-out' });
+  updateInfoStrip();
+}
+
 function updateHUD(force = false) {
   if (!state || state.isDemo) return;
   if (force) hudCache = {};
@@ -41,11 +48,12 @@ function updateHUD(force = false) {
     updateInfoStrip();
   }
 
-  const heartsKey = state.mode === 'career' ? `c_${state.hearts}_${state.shield}` : 'hidden';
+  const heartsKey = state.mode === 'shift' ? 'hidden' : `${state.mode}_${state.hearts}_${state.shield}`;
   if (hudCache.heartsKey !== heartsKey) {
     hudCache.heartsKey = heartsKey;
     const hp = document.getElementById('hudHeartsPill');
-    if (state.mode === 'career') {
+    if (state.mode === 'hardcore' && state.hearts < state.maxHearts) flashHeartLoss();
+    if (state.mode !== 'shift') {
       hp.classList.remove('hidden');
       hp.innerHTML = Array.from({ length: state.maxHearts }, (_, i) =>
         i < state.hearts ? SVG_ICONS.heartFull : SVG_ICONS.heartEmpty
@@ -55,6 +63,7 @@ function updateHUD(force = false) {
     }
   }
 
+  if (!hasShop()) return;
   updateLiftBar();
 
   const minCost = getNextUpgradeCost(), canAfford = state.coins >= minCost;

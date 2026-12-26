@@ -31,7 +31,7 @@ function pickProtocolQuote({ seed, score, delivered, lost }) {
 }
 
 function getProtocolMode(s) {
-  return s.dailyDay ? 'Зміна дня' : s.mode === 'career' ? `Кар'єра, день ${s.day}` : 'Спринт';
+  return s.dailyDay ? 'Зміна дня' : s.mode === 'career' ? `Кар'єра, день ${s.day}` : s.mode === 'hardcore' ? `Хардкор ${s.heldTime}` : 'Спринт';
 }
 
 function setProtocolFont(c, weight, size, family, maxWidth = 0, text = '') {

@@ -1,9 +1,10 @@
 // =========================================================================
 // 12. UI EVENT LISTENERS & MAIN ANIMATION LOOP
 // =========================================================================
-function startSprint() {
-  const challenge = incomingChallenge && incomingChallenge.mode === 'shift' ? incomingChallenge : null;
-  startGame('shift', challenge ? { seed: challenge.seed, duel: challenge.duel } : {});
+// Спринт буває звичайний ('shift') і хардкор ('hardcore')
+function startSprint(mode = 'shift') {
+  const challenge = incomingChallenge && incomingChallenge.mode === mode ? incomingChallenge : null;
+  startGame(mode, challenge ? { seed: challenge.seed, duel: challenge.duel } : {});
 }
 function startCareer() {
   const { careerSlot, challenge, save } = getCareerStartPlan();
@@ -17,7 +18,7 @@ document.getElementById('btnStartShift').addEventListener('click', () => { sfx.i
 document.getElementById('btnStartCareer').addEventListener('click', () => { sfx.init(); sfx.click(); openModeInfo('career'); });
 document.getElementById('btnStartDaily').addEventListener('click', () => {
   sfx.init(); sfx.click();
-  ({ daily: startDailyShift, shift: startSprint, career: startCareer, league: startLeagueInvite })[getMainStart()]();
+  ({ daily: startDailyShift, shift: startSprint, hardcore: () => startSprint('hardcore'), career: startCareer, league: startLeagueInvite })[getMainStart()]();
 });
 setInterval(() => { if (state.isDemo) { menuLedStep++; showMenuLed(); } }, 3500);
 // Гру могли лишити відкритою до наступного дня
@@ -42,8 +43,9 @@ document.getElementById('btnModeGo').addEventListener('click', () => {
   if (!takeWindowTap()) return;
   const mode = shownMode;
   closeModeInfo();
-  if (mode === 'career') startCareer(); else startSprint();
+  if (mode === 'career') startCareer(); else startSprint(mode);
 });
+for (const btn of document.querySelectorAll('#modeKinds button')) btn.addEventListener('click', () => pickSprintKind(btn.dataset.kind));
 
 document.getElementById('btnClearSeed').addEventListener('click', () => {
   sfx.click();
@@ -93,8 +95,9 @@ document.getElementById('btnCloseAlbum').addEventListener('click', () => { if (t
 document.getElementById('residentView').addEventListener('click', () => { if (takeWindowTap()) closeResident(); });
 document.getElementById('btnAlbumCareer').addEventListener('click', () => { if (takeWindowTap()) { closeAlbum(); openModeInfo('career'); } });
 document.getElementById('btnCloseLeaderboard').addEventListener('click', () => { sfx.click(); closeLeaderboard(); });
-document.getElementById('lbTabShift').addEventListener('click', () => { sfx.click(); currentLbTab = 'shift'; updateLbTabStyles(); renderLeaderboardModal(); });
-document.getElementById('lbTabCareer').addEventListener('click', () => { sfx.click(); currentLbTab = 'career'; updateLbTabStyles(); renderLeaderboardModal(); });
+for (const [id, mode] of Object.entries({ lbTabShift: 'shift', lbTabHardcore: 'hardcore', lbTabCareer: 'career' })) {
+  document.getElementById(id).addEventListener('click', () => { sfx.click(); currentLbTab = mode; updateLbTabStyles(); renderLeaderboardModal(); });
+}
 document.getElementById('lbScopeGlobal').addEventListener('click', () => { sfx.click(); currentLbScope = 'global'; updateLbTabStyles(); renderLeaderboardModal(); });
 document.getElementById('lbScopeSeed').addEventListener('click', () => { sfx.click(); currentLbScope = 'seed'; updateLbTabStyles(); renderLeaderboardModal(); });
 document.getElementById('btnCopyShareLb').addEventListener('click', () => {

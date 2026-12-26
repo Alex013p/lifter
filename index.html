@@ -16,9 +16,9 @@
   <meta name="twitter:card" content="summary_large_image" />
   <link rel="preload" href="fonts/unbounded-cyrillic.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="preload" href="fonts/manrope-cyrillic.woff2" as="font" type="font/woff2" crossorigin>
-  <link rel="stylesheet" href="css/style.css?v=7.25.0">
-  <link rel="stylesheet" href="css/tailwind.css?v=7.25.0">
-  <link rel="stylesheet" href="css/panel.css?v=7.25.0">
+  <link rel="stylesheet" href="css/style.css?v=7.26.0">
+  <link rel="stylesheet" href="css/tailwind.css?v=7.26.0">
+  <link rel="stylesheet" href="css/panel.css?v=7.26.0">
 </head>
 <body class="in-menu flex flex-col h-[100dvh] w-screen overflow-hidden select-none">
 
@@ -178,10 +178,10 @@
           <button id="btnStartDaily" class="ride ride-daily is-lit"><span>Їдемо</span><small id="mainStartLabel"></small></button>
         </div>
         <div class="dial-side">
-          <button id="btnStartShift" class="ride ride-shift"><i class="ride-person"><img src="img/look/courier-menu.webp?v=7.25.0" alt="" draggable="false"></i><span>Спринт</span></button>
+          <button id="btnStartShift" class="ride ride-shift"><i class="ride-person"><img src="img/look/courier-menu.webp?v=7.26.0" alt="" draggable="false"></i><span>Спринт</span></button>
         </div>
         <div class="dial-side">
-          <button id="btnStartCareer" class="ride ride-career"><i class="ride-person"><img src="img/look/builder-menu.webp?v=7.25.0" alt="" draggable="false"></i><span>Кар'єра</span></button>
+          <button id="btnStartCareer" class="ride ride-career"><i class="ride-person"><img src="img/look/builder-menu.webp?v=7.26.0" alt="" draggable="false"></i><span>Кар'єра</span></button>
         </div>
       </div>
       <p id="nicknameError" role="alert" class="hidden">Щоб почати гру, потрібен нікнейм</p>
@@ -207,7 +207,12 @@
         <div class="led led-line"><span id="modeLed" class="flex-1 truncate text-center"></span></div>
         <button id="btnModeClose" class="key key-close" aria-label="Назад до меню">✕</button>
       </div>
-      <ul id="modeLines" class="paper mode-lines"></ul>
+      <!-- Спринт буває звичайний і хардкор. За викликом друга й для новачка вибору немає -->
+      <div id="modeKinds" class="hidden grid grid-cols-2 gap-2 mode-kinds">
+        <button data-kind="shift" class="key key-tab">Звичайний</button>
+        <button data-kind="hardcore" class="key key-tab">Хардкор</button>
+      </div>
+      <div id="modeLines" class="paper mode-lines"></div>
       <button id="btnModeGo" class="key key-main key-big w-full"></button>
       <button id="btnResetCareerSave" class="hidden link"></button>
     </div>
@@ -238,9 +243,12 @@
         <h2 class="panel-title flex-1">Таблиця лідерів</h2>
         <button id="btnCloseLeaderboard" class="key key-close" aria-label="Закрити таблицю">✕</button>
       </div>
-      <div class="grid grid-cols-2 gap-2 mb-2 shrink-0">
+      <div class="grid grid-cols-3 gap-2 mb-2 shrink-0">
         <button id="lbTabShift" class="key key-tab">Спринт</button>
+        <button id="lbTabHardcore" class="key key-tab">Хардкор</button>
         <button id="lbTabCareer" class="key key-tab">Кар'єра</button>
+      </div>
+      <div class="grid grid-cols-2 gap-2 mb-2 shrink-0">
         <button id="lbScopeGlobal" class="key key-tab">Зал слави</button>
         <button id="lbScopeSeed" class="key key-tab">Ця зміна</button>
       </div>
@@ -306,8 +314,8 @@
         <div id="endDaily" class="hidden"></div>
         <div id="endLeague" class="hidden truncate"></div>
         <div id="endStats">
-          <div class="truncate">Зароблено <span id="endEarned">0</span> • <span id="endComboClean"></span></div>
-          <div class="truncate">Найбільше перевіз <span id="endMvpLift">-</span></div>
+          <div class="truncate"><span id="endEarnedLabel"></span> <span id="endEarned">0</span> • <span id="endComboClean"></span></div>
+          <div class="truncate"><span id="endMvpLabel"></span> <span id="endMvpLift">-</span></div>
         </div>
         <!-- Альбом, лише в кар'єрі: нові фото або той, кому до фото лишилося найменше -->
         <button id="btnEndAlbum" class="end-album hidden">
@@ -352,33 +360,33 @@
   <!-- TOAST -->
   <div id="toastContainer" class="fixed bottom-24 left-1/2 -translate-x-1/2 z-[70] pointer-events-none"></div>
 
-  <script src="js/config.js?v=7.25.0"></script>
-  <script src="js/timeline.js?v=7.25.0"></script>
-  <script src="js/audio.js?v=7.25.0"></script>
-  <script src="js/music.js?v=7.25.0"></script>
-  <script src="js/leaderboard.js?v=7.25.0"></script>
-  <script src="js/save.js?v=7.25.0"></script>
-  <script src="js/daily.js?v=7.25.0"></script>
-  <script src="js/league.js?v=7.25.0"></script>
-  <script src="js/album.js?v=7.25.0"></script>
-  <script src="js/career.js?v=7.25.0"></script>
-  <script src="js/stats.js?v=7.25.0"></script>
-  <script src="js/state.js?v=7.25.0"></script>
-  <script src="js/cards.js?v=7.25.0"></script>
-  <script src="js/engine.js?v=7.25.0"></script>
-  <script src="js/newyear.js?v=7.25.0"></script>
-  <script src="js/scene.js?v=7.25.0"></script>
-  <script src="js/actors.js?v=7.25.0"></script>
-  <script src="js/render.js?v=7.25.0"></script>
-  <script src="js/input.js?v=7.25.0"></script>
-  <script src="js/hud.js?v=7.25.0"></script>
-  <script src="js/liftbar.js?v=7.25.0"></script>
-  <script src="js/shop.js?v=7.25.0"></script>
-  <script src="js/tutorial.js?v=7.25.0"></script>
-  <script src="js/protocol.js?v=7.25.0"></script>
-  <script src="js/flow.js?v=7.25.0"></script>
-  <script src="js/modes.js?v=7.25.0"></script>
-  <script src="js/back.js?v=7.25.0"></script>
-  <script src="js/main.js?v=7.25.0"></script>
+  <script src="js/config.js?v=7.26.0"></script>
+  <script src="js/timeline.js?v=7.26.0"></script>
+  <script src="js/audio.js?v=7.26.0"></script>
+  <script src="js/music.js?v=7.26.0"></script>
+  <script src="js/leaderboard.js?v=7.26.0"></script>
+  <script src="js/save.js?v=7.26.0"></script>
+  <script src="js/daily.js?v=7.26.0"></script>
+  <script src="js/league.js?v=7.26.0"></script>
+  <script src="js/album.js?v=7.26.0"></script>
+  <script src="js/career.js?v=7.26.0"></script>
+  <script src="js/stats.js?v=7.26.0"></script>
+  <script src="js/state.js?v=7.26.0"></script>
+  <script src="js/cards.js?v=7.26.0"></script>
+  <script src="js/engine.js?v=7.26.0"></script>
+  <script src="js/newyear.js?v=7.26.0"></script>
+  <script src="js/scene.js?v=7.26.0"></script>
+  <script src="js/actors.js?v=7.26.0"></script>
+  <script src="js/render.js?v=7.26.0"></script>
+  <script src="js/input.js?v=7.26.0"></script>
+  <script src="js/hud.js?v=7.26.0"></script>
+  <script src="js/liftbar.js?v=7.26.0"></script>
+  <script src="js/shop.js?v=7.26.0"></script>
+  <script src="js/tutorial.js?v=7.26.0"></script>
+  <script src="js/protocol.js?v=7.26.0"></script>
+  <script src="js/flow.js?v=7.26.0"></script>
+  <script src="js/modes.js?v=7.26.0"></script>
+  <script src="js/back.js?v=7.26.0"></script>
+  <script src="js/main.js?v=7.26.0"></script>
 </body>
 </html>
