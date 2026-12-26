@@ -20,15 +20,16 @@ const HARDCORE_MARK = 'X';
 function isHeldTime(text) { return /^\d+:\d\d$/.test(text); }
 const SHIFT_MAX_DELIVERED = 200; // більше на запис спринту чи хардкору правила бази не приймають
 // Після скидання 26.12.2026 гра сама складає id і ставить у ньому позначку: на початку, а в хардкорі після рахунку.
-// Записи без неї - це результати до скидання або зі старої версії, яку хтось ще не закрив. Таблиця їх пропускає
-const SEASON_MARK = '_';
+// Від першого скидання до другого позначкою було саме «_», а дефіса в решті id немає. Записи без нинішньої позначки -
+// це результати до скидання або зі старої версії, яку хтось ще не закрив. Таблиця їх пропускає
+const SEASON_MARK = '_-';
 const ID_CHARS = '0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz';
 function makeRecordId(mode, score) {
   const head = (mode === 'hardcore' ? HARDCORE_MARK + String(Math.min(999999, score)).padStart(6, '0') : '') + SEASON_MARK;
   return head + Array.from({ length: 20 - head.length }, () => ID_CHARS[Math.floor(Math.random() * ID_CHARS.length)]).join('');
 }
 // Чи належить запис цій таблиці. Заразом відсіює записи ліги (id з літери L): це копії результатів зміни дня
-function isBoardId(id, isHardcore) { return isHardcore ? id[0] === HARDCORE_MARK && id[7] === SEASON_MARK : id[0] === SEASON_MARK; }
+function isBoardId(id, isHardcore) { return isHardcore ? id[0] === HARDCORE_MARK && id.startsWith(SEASON_MARK, 7) : id.startsWith(SEASON_MARK); }
 function readHardcoreScore(id) { return Number(id.slice(1, 7)); }
 
 function fetchWithTimeout(url, options = {}) {
