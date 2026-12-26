@@ -339,7 +339,7 @@ function endGame() {
 
   const grade = getRank(state.mode, state.score).id;
 
-  const activeShafts = state.shafts.filter(s => !s.locked && s.brandId);
+  const activeShafts = state.shafts.filter(hasLift);
   let mvpShaft = activeShafts[0] || state.shafts[0];
   let bestTierBrand = BRAND_MAP[mvpShaft.brandId] || ELEVATOR_BRANDS[0];
   for (const s of activeShafts) {

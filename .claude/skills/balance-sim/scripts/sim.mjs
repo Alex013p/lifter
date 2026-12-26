@@ -59,7 +59,9 @@ for (const skill of skills) for (const plan of plans) {
     row['усі 3 хвилини, %'] = share(rows, r => r.hearts > 0);
   } else {
     row['шахта 2'] = when('shaft2');
+    row['ліфт у ній'] = when('lift2');
     row['шахта 3'] = when('shaft3');
+    row['ліфт у третій'] = when('lift3');
     row['Сяйво Люкс'] = when('kone');
   }
   row[`ранги ${ranks.join('/')}, %`] = ranks.map(id => share(rows, r => getRank(mode, r.score).id === id)).join('/');

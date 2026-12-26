@@ -74,7 +74,7 @@ function isFrameNeeded(ts) {
   return true;
 }
 let sceneNow = 0; // на паузі цей час стоїть, тому ніщо не блимає ривками
-function isShaftLive(shaft) { return !shaft.locked && Boolean(shaft.brandId) && getShaftW(shaft.index) >= 12; }
+function isShaftLive(shaft) { return hasLift(shaft) && getShaftW(shaft.index) >= 12; }
 
 function render() {
   const { w, h } = layout;
@@ -105,7 +105,10 @@ function render() {
   drawRareFloor(now);
   for (let f = 1; f <= NUM_FLOORS; f++) drawWaiting(f, light, now);
   for (const shaft of live) drawShaftCab(shaft, now);
-  for (const shaft of state.shafts) if (shaft.locked && getShaftW(shaft.index) >= 12) drawShaftPeek(ctx, shaft.index, now);
+  for (const shaft of state.shafts) {
+    if (hasLift(shaft) || getShaftW(shaft.index) < 12) continue;
+    if (shaft.locked) drawShaftPeek(ctx, shaft.index, now); else drawEmptyShaft(shaft, now);
+  }
   drawWalkers(light, live);
   drawCatEyes(now);
   drawDragPreview();
@@ -277,6 +280,42 @@ function drawShaftCab(shaft, now) {
     blackoutPaused: shaft.blackoutPaused, power: cabPower[s], load: getShaftWeight(shaft), capacity: brand.weightCap, now,
     playTime: state.timeElapsed, targetFloor: shaft.targetFloor, arrivesIn: gap ? Math.abs(gap) / (brand.speed * getCardFx('speed')) : Infinity
   });
+}
+
+// Порожня шахта: троси з гаком і пунктирне місце для ліфта над кнопкою, яка його ставить. Вистачає грошей - місце світиться
+function drawEmptyShaft(shaft, now) {
+  const s = shaft.index, x = getShaftX(s), w = getShaftW(s), { roofH, floorH } = layout, can = state.coins >= getNextLiftOffer(s).cost;
+  const cabW = Math.max(20, Math.min(w - 11, layout.cabMax)), cabH = floorH - (floorH < 40 ? 9 : 11), { x: cx, y } = getCabCenter(s, shaft.y), cy = y - 2;
+  const still = reducedMotion.matches || isSceneStill();
+  ctx.save();
+  ctx.beginPath(); ctx.rect(x + 2.5, roofH, w - 5, NUM_FLOORS * floorH); ctx.clip();
+  drawHook(ctx, cx, roofH, floorH * 2.4, still ? 0 : Math.sin(now * 1.3) * 0.035);
+  if (can) {
+    ctx.globalCompositeOperation = 'lighter'; ctx.globalAlpha = 0.45 + (still ? 0 : 0.2 * Math.sin(now * 3.4));
+    ctx.drawImage(glowSprite(AMBER), cx - cabW, cy - cabH * 1.4, cabW * 2, cabH * 2.8);
+    ctx.globalCompositeOperation = 'source-over'; ctx.globalAlpha = 1;
+  }
+  fillRound(ctx, cx - cabW / 2, cy - cabH / 2, cabW, cabH, 7, 'rgba(14,16,32,0.72)');
+  ctx.strokeStyle = can ? AMBER : 'rgba(255,233,207,0.55)'; ctx.lineWidth = 2; ctx.setLineDash([7, 5]);
+  ctx.beginPath(); ctx.roundRect(cx - cabW / 2, cy - cabH / 2, cabW, cabH, 7); ctx.stroke(); ctx.setLineDash([]);
+  ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.font = gameFont(13); ctx.fillStyle = can ? AMBER : CREAM;
+  if (cabW >= 62) ctx.fillText('+ Ліфт', cx, cy + 0.8);
+  ctx.restore();
+}
+function drawHook(c, cx, top, length, angle) {
+  c.save();
+  c.translate(cx, top); c.rotate(angle);
+  c.fillStyle = 'rgba(214,218,230,0.5)'; c.fillRect(-3.9, 0, 1.3, length); c.fillRect(2.6, 0, 1.3, length);
+  c.fillStyle = '#d99a4a'; c.beginPath(); c.roundRect(-7, length - 1, 14, 8, 2.5); c.fill();
+  c.strokeStyle = '#d6dae6'; c.lineWidth = 2.6; c.lineCap = 'round';
+  c.beginPath(); c.moveTo(0, length + 7); c.lineTo(0, length + 11); c.arc(0, length + 16, 5, -Math.PI / 2, Math.PI * 0.8); c.stroke();
+  c.restore();
+}
+// Та сама порожня шахта для картки в магазині, 58 на 58
+function drawEmptyShaftPic(c) {
+  c.fillStyle = '#2a2d3c'; c.fillRect(9, 0, 40, 58);
+  c.fillStyle = 'rgba(6,8,20,0.45)'; c.fillRect(9, 0, 7, 58); c.fillRect(42, 0, 7, 58);
+  drawHook(c, 29, 0, 22, 0);
 }
 
 // Край наступної шахти з ціною. Коли грошей вистачає, табличка світиться золотом

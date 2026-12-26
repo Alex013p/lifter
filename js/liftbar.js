@@ -40,8 +40,12 @@ function isLiftJustBought(idx) { return performance.now() - (liftBoughtAt[idx] ?
 function tapLiftButton(idx, fromKeyboard) {
   if (!state || state.isDemo || !state.running || state.paused || state.gameOver) return;
   if ((lastTap && lastTap.deaf && !fromKeyboard) || isLiftJustBought(idx)) return;
+  buyNextLift(idx);
+}
+
+function buyNextLift(idx) {
   const offer = getNextLiftOffer(idx);
-  if (!offer || !installLift(idx, offer.brand.id)) return;
+  if (!offer || !installLift(idx, offer.brand.id)) return false;
   liftBoughtAt[idx] = performance.now();
   if (lastTap) lastTap.deaf = true;
   const shaft = state.shafts[idx], pos = getCabCenter(idx, shaft.y);
@@ -51,6 +55,17 @@ function tapLiftButton(idx, fromKeyboard) {
   sfx.fanfare('lift', offer.brand.id);
   sfx.vibrate(25);
   updateHUD();
+  return true;
+}
+
+// Порожня шахта: дотик до неї ставить найпростіший ліфт, як і кнопка під нею.
+// Дотики, що лишилися від купівлі самої шахти, ліфта не купують
+let shaftFilledAt = -Infinity, lastFilledShaft = -1;
+function tapEmptyShaft(idx) {
+  if (performance.now() - shaftUnlockedAt < SHAFT_UNLOCK_PAUSE_MS) return;
+  if (buyNextLift(idx)) { shaftFilledAt = performance.now(); lastFilledShaft = idx; return; }
+  const { brand, cost } = getNextLiftOffer(idx);
+  showToast(`На ${brand.short} бракує ${cost - state.coins} ₴`);
 }
 
 // Кнопки стоять рівно під своїми шахтами й зсуваються разом із ними
@@ -81,7 +96,7 @@ function updateLiftBar() {
     if (hudCache[`lift${i}`] === key) return;
     hudCache[`lift${i}`] = key;
     const [, name, price, goal] = btn.children;
-    const here = BRAND_MAP[shaft.brandId].short;
+    const here = shaft.brandId ? BRAND_MAP[shaft.brandId].short : '';
     name.textContent = offer && !fresh ? offer.brand.short : here;
     price.textContent = fresh ? 'Готово!' : offer ? `${formatNum(offer.cost)} ₴` : 'Найкращий';
     goal.firstElementChild.style.width = `${pct}%`;

@@ -25,6 +25,7 @@ function startCoach() {
     hints: loadHints(),
     clock: 0, shownNow: new Map(), // коли в цій грі востаннє показано кожну підказку
     idleMoney: 0, // скільки секунд поспіль вистачає на наступний ліфт
+    emptySeen: new Set(), // які шахти гравець бачив порожніми
     lockedAtStart: state.shafts.filter(s => s.locked).map(s => s.index)
   };
   if (!lessonPassed && !lsGet(LS_TUT, '')) startLesson();
@@ -51,7 +52,7 @@ function finishLesson(skipped) {
 }
 
 // ---------- Урок ----------
-function getActiveShafts() { return state.shafts.filter(s => !s.locked && !s.blackoutPaused); }
+function getActiveShafts() { return state.shafts.filter(s => hasLift(s) && !s.blackoutPaused); }
 function isHeadingTo(shaft, floor) {
   return (shaft.state === 'moving' && shaft.targetFloor === floor) || shaft.queue.includes(floor)
     || (shaft.state === 'doors_open' && Math.abs(shaft.y - floor) < 0.06);
@@ -100,10 +101,10 @@ function lessonHoldsTime() {
 }
 
 // ---------- Підказки ----------
-// Наступний клас для найслабшого ліфта або null
+function getEmptyShaft() { return state.shafts.find(s => !s.locked && !hasLift(s)); }
+// Наступний клас для найслабшого ліфта або null. Порожні шахти мають власну підказку
 function getLiftOffer() {
-  const open = state.shafts.filter(s => !s.locked);
-  const weakest = open.reduce((a, b) => (BRAND_MAP[b.brandId].tier < BRAND_MAP[a.brandId].tier ? b : a));
+  const weakest = state.shafts.filter(hasLift).reduce((a, b) => (getLiftTier(b) < getLiftTier(a) ? b : a));
   const offer = getNextLiftOffer(weakest.index);
   return offer && { shaftIdx: weakest.index, cost: offer.cost };
 }
@@ -122,9 +123,15 @@ function findHints() {
   const red = state.waitingByFloor.flat().find(p => p.patience / p.maxPatience < 0.25);
   if (red) out.push({ id: 'red', kind: 'red', target: { floor: red.fromFloor, lobby: true } });
 
+  const floorsWaiting = state.waitingByFloor.filter(q => q.length > 0).length;
+  const queue = floorsWaiting >= 2 && active.some(s => s.state === 'moving' && s.queue.length === 0) ? [{ id: 'queue', kind: 'queue' }] : [];
+  // Поки шахта порожня, інших покупок не радимо: спершу ліфт у неї
+  const empty = getEmptyShaft();
+  if (empty) return [...out, { id: 'empty', kind: 'empty', shaftIdx: empty.index }, ...queue];
+
   // Порядок купівель перевірено ботом-новачком: друга шахта, кращий ліфт, третя шахта, далі знову ліфти (docs/balance.md)
   const shaft = getNextShaftOffer(), lift = getLiftOffer();
-  const open = state.shafts.filter(s => !s.locked);
+  const open = state.shafts.filter(hasLift);
   const canLift = lift && state.coins >= lift.cost && open.length > 1;
   if (canLift) out.push({ id: 'lift', kind: 'lift', shaftIdx: lift.shaftIdx }); // кнопка під цією шахтою пульсує
   if (shaft && state.coins >= shaft.cost) {
@@ -132,17 +139,14 @@ function findHints() {
   }
   // Перший кращий ліфт уже є, а гроші знову назбиралися й лежать. Наприкінці спринту купувати вже пізно
   const isLate = state.mode === 'shift' && state.timeLeft < 25;
-  const hasBetter = open.some(s => BRAND_MAP[s.brandId].tier > 0);
+  const hasBetter = open.some(s => getLiftTier(s) > 0);
   if (canLift && hasBetter && !isLate && coach.idleMoney >= HINT_IDLE_MONEY) out.push({ id: 'spend', kind: 'spend', shaftIdx: lift.shaftIdx });
   // Без апгрейдів кар'єру не пройти, але спершу шахти й кращі ліфти
-  if (state.mode === 'career' && !shaft && open.every(s => BRAND_MAP[s.brandId].tier > 0)
+  if (state.mode === 'career' && !shaft && open.every(s => getLiftTier(s) > 0)
     && BUILDING_UPGRADES.some(u => state.upgrades[u.id] < u.maxLvl && state.coins >= getUpgradeCost(u, state.upgrades[u.id], state.mode))) {
     out.push({ id: 'upgrade', kind: 'upgrade' }); // пульсує кнопка з грошима
   }
-
-  const floorsWaiting = state.waitingByFloor.filter(q => q.length > 0).length;
-  if (floorsWaiting >= 2 && active.some(s => s.state === 'moving' && s.queue.length === 0)) out.push({ id: 'queue', kind: 'queue' });
-  return out;
+  return [...out, ...queue];
 }
 
 function learnHint(id) {
@@ -155,9 +159,13 @@ function learnHint(id) {
 // Гравець зробив щось сам - підказка про це вже не потрібна
 function learnFromPlay() {
   if (state.shafts.some(s => s.queue.length > 0)) learnHint('queue');
-  if (state.shafts.some(s => !s.locked && BRAND_MAP[s.brandId].tier > 0)) learnHint('lift');
-  if (state.shafts.some(s => !s.locked && BRAND_MAP[s.brandId].tier > 1)) learnHint('spend');
+  if (state.shafts.some(s => getLiftTier(s) > 0)) learnHint('lift');
+  if (state.shafts.some(s => getLiftTier(s) > 1)) learnHint('spend');
   if (BUILDING_UPGRADES.some(u => state.upgrades[u.id] > 0)) learnHint('upgrade');
+  for (const s of state.shafts) {
+    if (!s.locked && !hasLift(s)) coach.emptySeen.add(s.index);
+    else if (coach.emptySeen.has(s.index)) learnHint('empty');
+  }
   for (const i of coach.lockedAtStart) if (!state.shafts[i].locked) learnHint(`shaft${i}`);
 }
 

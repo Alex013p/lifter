@@ -14,23 +14,28 @@ const BOT_PLANS = {
   none: { label: 'без покупок', next: () => null },
   cheap: { label: 'найдешевше з доступного', next: () => cheapestGoal() },
   panel: { label: 'лише шахти й кнопки під ними', next: () => cheapestGoal(false) },
-  steady: { label: 'шахти, далі всі ліфти рівно', next: () => shaftGoal() || evenLiftGoal() || upgradeGoal() },
-  rush: { label: 'шахти, далі одразу Сяйво Люкс', next: () => shaftGoal() || liftGoal(0, 'kone') || liftGoal(1, 'kone') || liftGoal(2, 'kone') || upgradeGoal() },
-  otis: { label: 'шахти, три Вжух Про, далі Сяйво Люкс', next: () => shaftGoal() || [0, 1, 2].map(i => liftGoal(i, 'otis')).find(Boolean) || [0, 1, 2].map(i => liftGoal(i, 'kone')).find(Boolean) || upgradeGoal() }
+  steady: { label: 'шахти, далі всі ліфти рівно', next: () => emptyGoal() || shaftGoal() || evenLiftGoal() || upgradeGoal() },
+  rush: { label: 'шахти, далі одразу Сяйво Люкс', next: () => emptyGoal() || shaftGoal() || liftGoal(0, 'kone') || liftGoal(1, 'kone') || liftGoal(2, 'kone') || upgradeGoal() },
+  otis: { label: 'шахти, три Вжух Про, далі Сяйво Люкс', next: () => emptyGoal() || shaftGoal() || [0, 1, 2].map(i => liftGoal(i, 'otis')).find(Boolean) || [0, 1, 2].map(i => liftGoal(i, 'kone')).find(Boolean) || upgradeGoal() }
 };
 
+// Порожня шахта нікого не возить, тому найпростіший ліфт у неї йде поза чергою
+function emptyGoal() {
+  const s = state.shafts.find(q => !q.locked && !hasLift(q));
+  return s ? { ...liftGoal(s.index, ELEVATOR_BRANDS[0].id), id: `lift${s.index + 1}` } : null;
+}
 function shaftGoal() {
   const offer = getNextShaftOffer();
   return offer && { id: `shaft${offer.shaftIdx + 1}`, cost: offer.cost, buy: () => buyShaft(offer.shaftIdx) };
 }
 function liftGoal(idx, brandId) {
   const s = state.shafts[idx];
-  if (s.locked || BRAND_MAP[s.brandId].tier >= BRAND_MAP[brandId].tier) return null;
+  if (s.locked || getLiftTier(s) >= BRAND_MAP[brandId].tier) return null;
   return { id: brandId, cost: getLiftPrice(BRAND_MAP[s.brandId], BRAND_MAP[brandId], state.mode), buy: () => installLift(idx, brandId) };
 }
 function evenLiftGoal() {
-  const open = state.shafts.filter(s => !s.locked).sort((a, b) => BRAND_MAP[a.brandId].tier - BRAND_MAP[b.brandId].tier);
-  const next = ELEVATOR_BRANDS[BRAND_MAP[open[0].brandId].tier + 1];
+  const open = state.shafts.filter(hasLift).sort((a, b) => getLiftTier(a) - getLiftTier(b));
+  const next = ELEVATOR_BRANDS[getLiftTier(open[0]) + 1];
   return next ? liftGoal(open[0].index, next.id) : null;
 }
 function upgradeGoal() {
@@ -39,11 +44,11 @@ function upgradeGoal() {
   return goals.sort((a, b) => a.cost - b.cost)[0] || null;
 }
 function cheapestGoal(withUpgrades = true) {
-  const lifts = state.shafts.filter(s => !s.locked).map(s => {
-    const next = ELEVATOR_BRANDS[BRAND_MAP[s.brandId].tier + 1];
+  const lifts = state.shafts.filter(hasLift).map(s => {
+    const next = ELEVATOR_BRANDS[getLiftTier(s) + 1];
     return next ? liftGoal(s.index, next.id) : null;
   });
-  return [shaftGoal(), withUpgrades ? upgradeGoal() : null, ...lifts].filter(Boolean).sort((a, b) => a.cost - b.cost)[0] || null;
+  return emptyGoal() || [shaftGoal(), withUpgrades ? upgradeGoal() : null, ...lifts].filter(Boolean).sort((a, b) => a.cost - b.cost)[0] || null;
 }
 
 // Стратегії вибору картки дня. pick отримує картки груп: { risk, calm, paid }
@@ -125,7 +130,7 @@ function playGame({ mode, seed, skill, plan, maxDays, cards = 'mixed', live = 0 
     think -= dt;
     if (think > 0 || (broken && tap < cfg.repairTap)) continue; // поки ремонтує, іншими ліфтами не керує
     for (const s of state.shafts) {
-      if (s.locked || s.blackoutPaused || s.state !== 'idle' || s.queue.length) continue;
+      if (!hasLift(s) || s.blackoutPaused || s.state !== 'idle' || s.queue.length) continue;
       const floors = rankFloors(s);
       if (!floors.length) continue;
       dispatchShaftToFloor(s.index, luck() < cfg.miss ? floors[Math.floor(luck() * floors.length)] : floors[0]);

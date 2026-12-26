@@ -55,6 +55,10 @@ function createShaft(index, brandId, locked = false) {
   };
 }
 
+// Відкрита шахта може бути порожньою: ліфт у неї купують окремо
+function hasLift(shaft) { return !shaft.locked && Boolean(shaft.brandId); }
+function getLiftTier(shaft) { return shaft.brandId ? BRAND_MAP[shaft.brandId].tier : -1; }
+
 function createState(mode, { isDemo = false, seed = generateSeedCode(), duel = null, day = 1, careerSlot = 'main' } = {}) {
   const seedKey = `${mode}-${seed}`;
   const startsAt = (day - 1) * CAREER_DAY_DURATION;
@@ -287,8 +291,8 @@ function startOsbbEvent(ev) {
   if (ev.id === 'blackout') {
     let bestTier = -1;
     for (const s of state.shafts) {
-      if (!s.locked && s.brandId) {
-        const t = BRAND_MAP[s.brandId].tier;
+      if (hasLift(s)) {
+        const t = getLiftTier(s);
         if (t > bestTier) { bestTier = t; genShaftIdx = s.index; }
       }
     }

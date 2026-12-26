@@ -4,7 +4,7 @@
 // Поверх, куди вигідно відправити ліфт. style - манера гри: ваги, випадковість, на скільки секунд дивитися вперед
 function searchPickFloor(shaft, style, rnd, coming) {
   const brand = BRAND_MAP[shaft.brandId], room = brand.weightCap - getShaftWeight(shaft);
-  const others = state.shafts.filter(s => s !== shaft && !s.locked && !s.blackoutPaused);
+  const others = state.shafts.filter(s => s !== shaft && hasLift(s) && !s.blackoutPaused);
   let best = 0, bestScore = 0;
   for (let f = 1; f <= NUM_FLOORS; f++) {
     const eta = Math.abs(f - shaft.y) / brand.speed;
@@ -71,7 +71,7 @@ function searchTry({ mode, seed, fromDay, days, park, upgrades, gap }, style, rn
     for (let goal = strategy && strategy.next(); goal && state.coins >= goal.cost; goal = strategy.next()) goal.buy();
     if ((pause -= dt) > 0) continue;
     for (const s of state.shafts) {
-      if (s.locked || s.blackoutPaused) continue;
+      if (!hasLift(s) || s.blackoutPaused) continue;
       if (s.state === 'broken') { repairShaftClick(s.index); if (gap) { pause = 0.18; break; } continue; }
       if (s.state !== 'idle' || s.queue.length) continue;
       const floor = searchPickFloor(s, style, rnd, coming);
