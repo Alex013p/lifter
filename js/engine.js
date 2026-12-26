@@ -29,7 +29,7 @@ function unlockShaft(shaftIdx, fromShop = false) {
     spawnSparks(pos.x, pos.y, 26, '#34d399');
     addPopup(pos.x, pos.y, label, '#34d399', shaftIdx);
   }
-  sfx.fanfare();
+  sfx.fanfare('shaft');
   sfx.vibrate(25);
   showToast(`${num === 2 ? '2-гу' : '3-тю'} шахту відкрито! Встановлено СовЛіфт-79.`);
   updateHUD();
@@ -147,11 +147,11 @@ function repairShaftClick(shaftIdx) {
   }
 }
 
-// Шанс поломки на поверх. У пізній кар'єрі зношуються всі ліфти, навіть найкращі
+// Шанс поломки на поверх. На початку кар'єри він менший, у пізній зношуються всі ліфти, навіть найкращі
 function getBreakdownRate(brand) {
-  const wear = state.mode === 'career' ? getLateDays(state.day) * CAREER_LATE.wearPerDay : 0;
+  const wear = state.mode === 'career' ? getCareerDifficulty(state.day).wear : 0;
   const care = 1 - state.upgrades.toolkit * UPGRADE_FX.toolkitBreakdown;
-  return (brand.breakdownRate + wear + getCardFx('wear')) * getCardFx('breakdown') * care;
+  return Math.max(0, brand.breakdownRate + wear + getCardFx('wear')) * getCardFx('breakdown') * care;
 }
 
 function triggerBreakdown(shaft) {
@@ -181,7 +181,7 @@ function arriveAtFloor(shaft, floor) {
 
   const pos = getCabCenter(shaft.index, floor);
   if (!state.isDemo) {
-    sfx.brandChime(shaft.brandId, shaft.index);
+    sfx.brandChime(shaft.brandId, shaft.index, floor);
     sfx.doorOpen(shaft.index);
     if (brand.speed >= 2.0) spawnSparks(pos.x, pos.y - layout.floorH * 0.35, 5, brand.accent);
   }
@@ -217,7 +217,7 @@ function arriveAtFloor(shaft, floor) {
         floorScore += Math.round((fast ? 30 : 15) * vipScoreMult * scoreMult * getCardFx('score'));
 
         const comboTipMult = 1 + (state.combo - 1) * 0.10;
-        const modeBoost = state.mode === 'shift' ? 1.25 : 1.0;
+        const modeBoost = !hasShop() ? 0 : state.mode === 'shift' ? 1.25 : 1.0;
         const baseTip = (fast ? 18 : 11) * spec.tipMult * modeBoost * evTipMult * getCardFx('tips');
         floorTips += Math.round(baseTip * comboTipMult * brand.tipMult);
       }
@@ -238,11 +238,11 @@ function arriveAtFloor(shaft, floor) {
     state.score += floorScore;
     state.coins += floorTips;
     state.totalEarned += floorTips;
-    sfx.deliveryCombo(state.combo, shaft.index);
+    sfx.deliveryCombo(state.combo, shaft.index, hadVip);
     launchFlyingCoins(pos.x, pos.y - 8, floorTips);
     spawnSparks(pos.x, pos.y, hadVip ? 18 : 8, '#fde047');
     // Множники спливають тут, біля ліфта, а вгорі лише рахунок
-    const news = [{ text: `+${floorScore}  +${floorTips} ₴`, color: hadVip ? '#fbbf24' : '#34d399' }];
+    const news = [{ text: `+${floorScore}${floorTips ? `  +${floorTips} ₴` : ''}`, color: hadVip ? '#fbbf24' : '#34d399' }];
     if (hadFast && state.combo > 1) news.push({ text: `Комбо ×${getScoreMult(state.combo)}`, color: AMBER, bonus: true });
     if (hadVip) news.push({ text: 'VIP ×2', color: '#fde047', bonus: true });
 
@@ -250,7 +250,7 @@ function arriveAtFloor(shaft, floor) {
       shaft.cleanRunDelivered = 0;
       state.cleanTrips++;
       state.score += 60;
-      sfx.fanfare();
+      sfx.fanfare('clean');
       news.push({ text: 'ЧИСТИЙ РЕЙС +60!', color: '#7fd4ff' });
     }
     addPopupStack(pos.x, pos.y - 16, news);
@@ -314,9 +314,10 @@ function arriveAtFloor(shaft, floor) {
 
 }
 
-function handleLostPassenger(x, y) {
+function handleLostPassenger(x, y, passenger) {
   if (state.isDemo) return;
   if (state.lost !== null) state.lost++;
+  state.lastLost = passenger; // хто забрав останнє серце, каже звіт хардкору
   noteTrouble(TRACK_LOST);
   state.combo = 1;
   state.comboTimer = 0;
@@ -399,7 +400,7 @@ function updateGame(dt) {
     syncOsbbEvent();
 
     if (state.timeLeft <= 0) {
-      if (state.mode === 'shift') {
+      if (state.mode !== 'career') {
         state.timeLeft = 0;
         endGame();
         return;
@@ -414,7 +415,7 @@ function updateGame(dt) {
         saveCareerProgress();
         countShiftEnd();
         hasPlayed = true; // повне меню відкрито, див. isNewcomer
-        sfx.fanfare();
+        sfx.fanfare('day');
         offerDayCards({ day: state.day - 1, healed });
         return;
       }
@@ -440,7 +441,7 @@ function updateGame(dt) {
       if (p.patience <= 0) {
         list.splice(i, 1);
         state.walkingIds.delete(p.id);
-        handleLostPassenger(layout.lobbyW * 0.55, floorToY(f));
+        handleLostPassenger(layout.lobbyW * 0.55, floorToY(f), p);
         if (state.gameOver) return;
       }
     }
@@ -497,7 +498,7 @@ function updateGame(dt) {
           shaft.passengers.splice(i, 1);
           state.walkingIds.delete(p.id);
           const pos = getCabCenter(shaft.index, shaft.y);
-          handleLostPassenger(pos.x, pos.y);
+          handleLostPassenger(pos.x, pos.y, p);
           if (state.gameOver) return;
         }
       }

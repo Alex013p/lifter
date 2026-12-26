@@ -10,9 +10,17 @@ const EVENT_GAP_MIN = 46;
 const EVENT_GAP_SPREAD = 10;
 
 function getCareerDayAt(t) { return Math.floor(t / CAREER_DAY_DURATION) + 1; }
-// Скільки днів будинок уже «старіє»: 0 до дня CAREER_LATE.afterDay включно
+// Скільки вже триває важка частина кар'єри, у днях: 0 до дня CAREER_LATE.afterDay включно
 function getLateDays(day) {
   return Math.max(0, day - CAREER_LATE.afterDay);
+}
+// Складність цього дня кар'єри: { interval, patience, wear } між сусідніми рядками CAREER_DAYS
+function getCareerDifficulty(day) {
+  const i = CAREER_DAYS.findIndex(row => row.day >= day);
+  if (i <= 0) return CAREER_DAYS[i < 0 ? CAREER_DAYS.length - 1 : 0];
+  const a = CAREER_DAYS[i - 1], b = CAREER_DAYS[i], part = (day - a.day) / (b.day - a.day);
+  const mix = key => a[key] + (b[key] - a[key]) * part;
+  return { interval: mix('interval'), patience: mix('patience'), wear: mix('wear') };
 }
 
 // Фаза за ігровим часом t (секунди від початку зміни або від дня 1 кар'єри)
@@ -24,35 +32,44 @@ function getPhaseAt(mode, t) {
     const day = getCareerDayAt(t);
     const prog = (t % CAREER_DAY_DURATION) / CAREER_DAY_DURATION;
     const isPause = prog > 0.46 && prog < 0.54;
-    const early = Math.max(0, CAREER_RAMP.fullDay - day) / (CAREER_RAMP.fullDay - 1); // 1 у перший день, 0 від fullDay
-    const baseInt = Math.max(CAREER_LATE.intervalMin,
-      CAREER_RAMP.full + (CAREER_RAMP.firstDay - CAREER_RAMP.full) * early - getLateDays(day) * CAREER_LATE.intervalStep);
     const bias = prog < 0.46 ? 'morning' : prog > 0.54 ? 'evening' : 'mixed';
     const name = isPause ? 'Перерва' : bias === 'morning' ? 'Ранковий виїзд' : 'Вечірній наплив';
-    return { name, interval: isPause ? 5.5 : baseInt, bias, vip: Math.min(0.35, 0.12 + (day - 1) * 0.045), sky: prog };
+    return { name, interval: isPause ? 5.5 : getCareerDifficulty(day).interval, bias, vip: Math.min(0.35, 0.12 + (day - 1) * 0.045), sky: prog };
   }
-  const ph = SHIFT_PHASES.find(p => t < p.end) || SHIFT_PHASES[SHIFT_PHASES.length - 1];
+  const phases = mode === 'hardcore' ? HARDCORE.phases : SHIFT_PHASES;
+  const ph = phases.find(p => t < p.end) || phases[phases.length - 1];
   return { ...ph, sky: Math.min(1, t / SHIFT_DURATION) };
 }
 
 function createEventTimeline(mode, seedKey) {
   const rng = createMulberry32(`${seedKey}-events`);
   const list = [];
-  let nextAt = FIRST_EVENT_AT;
+  const plan = mode === 'hardcore' ? getHardcoreEvents(rng) : null;
+  let nextAt = plan ? HARDCORE.firstEventAt : FIRST_EVENT_AT;
+  const getGap = () => {
+    if (plan) return HARDCORE.eventGapMin + rng() * HARDCORE.eventGapSpread;
+    const late = mode === 'career' && getLateDays(getCareerDayAt(nextAt)) > 0;
+    return late ? CAREER_LATE.eventGapMin + rng() * CAREER_LATE.eventGapSpread : EVENT_GAP_MIN + rng() * EVENT_GAP_SPREAD;
+  };
   return {
     // Подія, яка триває в момент t, або null
     at(t) {
       while (nextAt <= t) {
-        const ev = OSBB_EVENTS[Math.floor(rng() * OSBB_EVENTS.length)];
+        const ev = plan ? plan[list.length % plan.length] : OSBB_EVENTS[Math.floor(rng() * OSBB_EVENTS.length)];
         list.push({ ...ev, startsAt: nextAt, endsAt: nextAt + ev.dur });
-        const late = mode === 'career' && getLateDays(getCareerDayAt(nextAt)) > 0;
-        nextAt += ev.dur + (late
-          ? CAREER_LATE.eventGapMin + rng() * CAREER_LATE.eventGapSpread
-          : EVENT_GAP_MIN + rng() * EVENT_GAP_SPREAD);
+        nextAt += ev.dur + getGap();
       }
       return list.find(ev => t >= ev.startsAt && t < ev.endsAt) || null;
     }
   };
+}
+
+// У хардкорі кожна подія трапляється по разу, тому жоден код зміни не легший за інші. Порядок вирішує код,
+// але блекаут останнім не буває: у фіналі мають працювати всі три ліфти
+function getHardcoreEvents(rng) {
+  const plan = OSBB_EVENTS.map(ev => ({ ev, r: rng() })).sort((a, b) => a.r - b.r).map(x => x.ev), last = plan.length - 1;
+  if (plan[last].id === 'blackout') plan.splice(Math.floor(rng() * last), 0, plan.pop());
+  return plan;
 }
 
 // Рідкісний сусід залежить лише від коду кар'єри й номера дня, тому повтор дня привезе того самого.

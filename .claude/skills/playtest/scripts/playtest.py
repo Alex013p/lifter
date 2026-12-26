@@ -77,8 +77,9 @@ RUN = """({seconds, fps, active, card = 0}) => {
 COVERED = """(mode) => {
   state.coins = 12400; state.score = 12400; state.combo = 5; state.comboTimer = 6; updateHUD(true);
   startOsbbEvent({ ...OSBB_EVENTS[2], startsAt: state.timeElapsed, endsAt: state.timeElapsed + 15 });
-  const ids = ['hudCashPill', 'hudScorePill', 'hudTimePill', 'btnPause', 'infoStripTitle', 'infoStripRight'];
-  if (mode === 'Career') ids.push('hudHeartsPill');
+  const ids = ['hudScorePill', 'hudTimePill', 'btnPause', 'infoStripTitle', 'infoStripRight'];
+  if (hasShop()) ids.push('hudCashPill');
+  if (mode !== 'Shift') ids.push('hudHeartsPill');
   const box = ids.map(id => [id, document.getElementById(id).getBoundingClientRect()]);
   const bad = [];
   box.forEach(([id, r], i) => {
@@ -146,6 +147,12 @@ def main():
             page.goto(url + hash_, wait_until='load')
             page.evaluate("lsSet(LS_TUT, '1')")
             if not page.evaluate("lsGet(LS_NICK, '')"): page.fill('#nicknameInput', 'Гравець')
+
+        def start(page, mode):
+            """Почати гру: Shift, Career чи Hardcore. Хардкор вибирають вкладкою у вікні спринту."""
+            if mode != 'Hardcore': return page.click(f'#btnStart{mode}')
+            page.tap('#btnStartShift'); page.evaluate('() => { windowTapAt = -Infinity; }')
+            page.click('#modeKinds [data-kind=hardcore]'); page.click('#btnModeGo')
 
         # --- Запуск
         stale = stale_styles()
@@ -233,11 +240,54 @@ def main():
           const slowEnd = notes.filter(Array.isArray).map(e => e[0]);
           if (slowEnd.length < 70 || slowEnd.some((k, i) => i && k <= slowEnd[i - 1])) bad.push(`слабкий телефон: ноти фіналу повторюються або губляться, ${slowEnd.length}`);
           if (run(60, 'career', CAREER_DAY_DURATION).some(Array.isArray)) bad.push("фінал у кар'єрі");
+          const usual = run(60).filter(Number.isFinite).length, hard = run(60, 'hardcore'), quick = hard.filter(Number.isFinite).length;
+          if (hard.filter(Array.isArray).length !== 80 || quick <= usual) bad.push(`хардкор: ${quick} нот проти ${usual} у спринті, у фіналі ${hard.length - quick}`);
           music.playStep = step; music.playFinal = final;
           returnToMenu(); if (plays()) bad.push('грає в меню');
           return bad;
         }""")
         t.check('Музика грає лише під час зміни й прискорюється до фіналу', not bad and not page.errors, ', '.join(bad + page.errors))
+        page.context.close()
+
+        # --- Лад і міра: монети дзенькають раз на жменю, наспів не фальшивить з акордом, кожна подія й радість мають свій звук
+        page = new_page(); open_game(page); page.click('#btnStartShift')
+        page.wait_for_function("sfx.ctx && sfx.ctx.state === 'running'")
+        bad = page.evaluate("""async () => {
+          const bad = [], heard = []; let notes = [];
+          const note = sfx.note, puff = sfx.puff;
+          sfx.note = function (...a) { notes.push(a); return note.apply(this, a); };
+          sfx.puff = function (...a) { notes.push(a); return puff.apply(this, a); };
+          const listen = f => { notes = []; f(); return JSON.stringify(notes.map(a => a.slice(0, 2))); };
+          const once = JSON.parse(listen(() => sfx.coinClink())).length, pile = JSON.parse(listen(() => { for (let i = 0; i < 12; i++) sfx.coinClink(); })).length;
+          if (!once || pile) bad.push(`монети: ${once} і ще ${pile}`);
+          const tell = (name, f) => { const s = listen(f); if (s === '[]') bad.push(`${name}: тиша`); if (heard.includes(s)) bad.push(`${name}: як інший`); heard.push(s); };
+          for (const e of [...OSBB_EVENTS.map(e => e.id), 'rare']) tell(e, () => sfx.eventChime(e));
+          for (const k of Object.keys(FANFARES)) tell(k, () => sfx.fanfare(k));
+          for (const b of ELEVATOR_BRANDS) {
+            const at = [1, 2, 3, 4, 5, 6, 7, 8].map(f => listen(() => sfx.brandChime(b.id, 1, f)));
+            if (new Set(at).size < 8) bad.push(`${b.id}: поверхи звучать однаково`);
+            tell(b.id, () => sfx.brandChime(b.id, 1, 1));
+          }
+          MUSIC_SONGS.forEach((s, n) => {
+            if (s.chords.length !== 16 || s.tune.length !== 128 || s.chords.some(c => c.length !== 5)) bad.push(`мелодія ${n + 1}: неповна`);
+            s.tune.forEach((hz, i) => { if (hz && s.chords[i >> 3].some(c => Math.round(12 * Math.log2(hz / c)) % 12 === 1)) bad.push(`мелодія ${n + 1}, такт ${(i >> 3) + 1}: фальшива нота`); });
+          });
+          const song = () => Math.floor(music.step / SONG_STEPS) % MUSIC_SONGS.length, seen = [];
+          for (let d = 1; d <= 3; d++) { state.day = d; music.update(); seen.push(song()); }
+          let starts = 0; const go = MOTOR_SOUNDS.sovlift.go, sh = state.shafts[0];
+          MOTOR_SOUNDS.sovlift.go = () => { starts++; };
+          updateMotorSounds(); sh.state = 'moving'; sh.targetFloor = 8; updateMotorSounds();
+          state.paused = true; updateMotorSounds(); state.paused = false; updateMotorSounds();
+          if (starts !== 1 || !sfx.motors[0]) bad.push(`після паузи ліфт рушає вдруге: ${starts}`);
+          MOTOR_SOUNDS.sovlift.go = go;
+          music.off = true; cycleSound(); await new Promise(r => setTimeout(r, 400));
+          if (!sfx.muted || sfx.master.gain.value > 0.01) bad.push('без звуку ще чути відлуння');
+          cycleSound(); await new Promise(r => setTimeout(r, 400));
+          if (sfx.muted || sfx.master.gain.value < SOUND_LEVEL * 0.95) bad.push('звук не повернувся');
+          if (new Set(seen).size < 3) bad.push(`дні кар'єри починаються з мелодій ${seen}`);
+          return bad;
+        }""")
+        t.check('Звук у міру: монети жменею, без фальшивих нот, у кожної події свій', not bad and not page.errors, ', '.join(bad + page.errors))
         page.context.close()
 
         # --- Фінал: десять ударів, червоний час, один сигнал кінця. У кар'єрі й на паузі тихо
@@ -251,8 +301,8 @@ def main():
           state.paused = true; const had = beats.length; play(2); const held = beats.length === had; state.paused = false;
           play(8); return { beats: beats.join(), ends: ends.length, early, during, held, after: red() };
         }"""
-        for mode, want in (('Shift', '10,9,8,7,6,5,4,3,2,1'), ('Career', '')):
-            page = new_page(); open_game(page); page.click(f'#btnStart{mode}')
+        for mode, want in (('Shift', '10,9,8,7,6,5,4,3,2,1'), ('Hardcore', '10,9,8,7,6,5,4,3,2,1'), ('Career', '')):
+            page = new_page(); open_game(page); start(page, mode)
             got = page.evaluate(FINALE, mode.lower())
             t.check(f'Останні 10 секунд: пульс, червоний час і сигнал кінця ({mode})' if want else "Кінець дня кар'єри без пульсу",
                     got == {'beats': want, 'ends': 1 if want else 0, 'early': False, 'during': bool(want), 'held': True, 'after': False} and not page.errors, str(got))
@@ -575,8 +625,8 @@ def main():
             if daily and page.evaluate("btnStartLeague.getBoundingClientRect().bottom > document.querySelector('.menu-console').getBoundingClientRect().top + 1"): bad.append('табличка ліги лежить на пульті')
             bad += page.evaluate('''() => ['Є лікарняний на один день', 'Новий лікарняний у понеділок', 'Зіграй зміну дня сьогодні'].filter(s => { menuLed.textContent = s; return menuLed.scrollWidth > menuLed.clientWidth; }).map(s => `табло обрізає «${s}»`)''')
             if page.evaluate('menuLed.scrollWidth > menuLed.clientWidth'): bad.append('табло обрізає напис')
-            for mode in ('shift', 'career'):
-                page.evaluate('m => openModeInfo(m)', mode); bad += page.evaluate(small, 'modeModal')
+            for mode in ('hardcore', 'shift', 'career'):
+                page.evaluate("m => { openModeInfo(m === 'career' ? m : 'shift'); if (m !== 'career') pickSprintKind(m); }", mode); bad += page.evaluate(small, 'modeModal')
                 if page.evaluate('modeLed.scrollWidth > modeLed.clientWidth'): bad.append(f'табло обрізає напис у вікні {mode}')
                 if shots: page.wait_for_timeout(300); page.screenshot(path=str(shots / f'1-mode-{mode}-{vp["width"]}.png'))
             page.evaluate('closeModeInfo()')
@@ -587,7 +637,7 @@ def main():
             page.evaluate('() => { startLesson(); updateCoach(0); }'); bad += page.evaluate(small, 'coachCard')
             bad += page.evaluate(small, 'liftBar'); page.click('#btnShop'); bad += page.evaluate(small, 'shopModal'); page.click('#shopTabLifts'); bad += page.evaluate(small, 'shopModal'); page.click('#btnCloseShop')
             page.click('#btnPause'); bad += page.evaluate(small, 'pauseOverlay'); page.click('#btnHelp'); bad += page.evaluate(small, 'tutorialOverlay'); page.click('#btnHelpClose')
-            page.evaluate("() => { startGame('career'); state.day = 9; offerDayCards({ day: 8, healed: true }); }"); bad += page.evaluate(small, 'cardsModal')
+            page.evaluate("() => { startGame('career'); state.day = 11; offerDayCards({ day: 10, healed: true }); }"); bad += page.evaluate(small, 'cardsModal')
             page.evaluate('() => { state.cardOffer = null; hideCardPicker(); endGame(); }'); page.wait_for_timeout(500); bad += page.evaluate(small, 'gameOverModal')
             t.check(f'Кнопки великі, текст не дрібний, усе на екрані ({vp["width"]}×{vp["height"]}{", зі зміною дня" if daily else ""})', not bad and not page.errors, ', '.join(bad[:8] + page.errors))
             page.context.close()
@@ -608,8 +658,9 @@ def main():
               }
               return bad; }''')
             if h != 380: # 380 - це відкрита клавіатура, вікно режиму тоді не відкрити
-                page.evaluate("openModeInfo('career')")
-                if not page.evaluate("[btnModeClose, btnModeGo, btnResetCareerSave].every(el => { const r = el.getBoundingClientRect(); return r.top >= 0 && r.bottom <= innerHeight && el.contains(document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2)); })"): bad.append('вікно режиму')
+                for mode, last in (('career', 'btnResetCareerSave'), ('shift', 'modeKinds')):
+                    page.evaluate('m => { if (m === "shift") setIncomingChallenge(null); openModeInfo(m); }', mode)
+                    if not page.evaluate("last => [btnModeClose, btnModeGo, document.getElementById(last)].every(el => { const r = el.getBoundingClientRect(); return r.height && r.top >= 0 && r.bottom <= innerHeight && el.contains(document.elementFromPoint(r.left + r.width / 3, r.top + r.height / 2)); })", last): bad.append(f'вікно режиму {mode}')
             t.check(f'Меню вміщується на низькому екрані ({w}×{h})', not bad, ', '.join(bad))
             if shots: page.screenshot(path=str(shots / f'8-menu-{w}x{h}.png'))
             page.context.close()
@@ -617,18 +668,19 @@ def main():
         # --- Технічні підписи: коди режимів, позначки розробника, зайва англійська
         page = new_page(); open_game(page, '#shift=ABCD')
         seen = [page.inner_text('body')]
-        for mode in ('Shift', 'Career'):
-            page.tap(f'#btnStart{mode}'); seen.append(page.inner_text('#modeModal')); page.evaluate('closeModeInfo()')
-            page.click(f'#btnStart{mode}'); seen.append(page.inner_text('body'))
-            page.click('#btnPause'); seen.append(page.inner_text('#pauseOverlay')); page.click('#btnResume')
-            page.evaluate('() => { state.coins = 99999; installLift(0, "otis"); }')
-            page.click('#btnShop'); seen.append(page.inner_text('#shopModal'))
-            page.click('#shopTabUpgrades'); seen.append(page.inner_text('#shopModal')); page.click('#btnCloseShop')
-            page.evaluate('() => { state.score = 900; endGame(); }'); seen.append(page.inner_text('#gameOverModal'))
+        for mode in ('Shift', 'Hardcore', 'Career'):
+            page.tap(f'#btnStart{mode.replace("Hardcore", "Shift")}'); seen.append(page.inner_text('#modeModal')); page.evaluate('closeModeInfo()')
+            start(page, mode); seen.append(page.inner_text('body'))
+            page.click('#btnPause'); seen.append(page.inner_text('#pauseOverlay')); page.click('#btnHelp'); seen.append(page.inner_text('#tutorialOverlay')); page.click('#btnHelpClose'); page.click('#btnResume')
+            if mode != 'Hardcore':
+                page.evaluate('() => { state.coins = 99999; installLift(0, "otis"); }')
+                page.click('#btnShop'); seen.append(page.inner_text('#shopModal'))
+                page.click('#shopTabUpgrades'); seen.append(page.inner_text('#shopModal')); page.click('#btnCloseShop')
+            page.evaluate('() => { state.score = 900; endGame(); }'); seen.append(page.inner_text('#gameOverModal')); seen.append(page.evaluate('buildChallengeText(lastEndSummary)').split('\n', 1)[0])
             page.evaluate('openAlbum()'); seen.append(page.inner_text('#albumModal')); page.evaluate('closeAlbum()')
             page.click('#btnEndLb'); page.wait_for_selector('#leaderboardList .truncate'); seen.append(page.inner_text('#leaderboardModal'))
             page.evaluate('() => { closeLeaderboard(); returnToMenu(); }')
-        tech = sorted(set(re.findall(r'#(?:shift|blitz|career|[A-Z0-9]{4})\S*|2\.5D|Trade\S*|\bLED\b|\bMVP\b|\bMAX\b|eView|Локально|Хмара|Демо\S*|undefined|NaN|\bnull\b', '\n'.join(seen))))
+        tech = sorted(set(re.findall(r'#(?:shift|blitz|hardcore|career|[A-Z0-9]{4})\S*|2\.5D|Trade\S*|\bLED\b|\bMVP\b|\bMAX\b|eView|Локально|Хмара|Демо\S*|undefined|NaN|\bnull\b', '\n'.join(seen))))
         t.check('На екранах немає технічних підписів', not tech, ', '.join(tech))
         # Справжніх торгових марок гравець не бачить ніде, зокрема в тексті виклику й у старих записах рейтингу
         page.evaluate("() => { state.shafts[0].brandId = 'kone'; lsSet('liftrush_safe_v6', '1'); endGame(); }"); seen.append(page.evaluate('buildChallengeText(lastEndSummary)'))
@@ -679,7 +731,7 @@ def main():
         t.check('Зайві дотики одразу після ремонту не відправляють ліфт', page.evaluate('state.shafts[0].state === "idle" && !state.shafts[0].queue.length'))
         page.wait_for_timeout(700); page.touchscreen.tap(*cab)
         t.check('Дотик до кабіни, що застрягла між поверхами, рушає її', page.evaluate('state.shafts[0].queue[0] === 4'), str(page.evaluate('[state.shafts[0].state, state.shafts[0].queue]')))
-        page.click('#btnPause'); page.click('#btnRestartFromPause')
+        page.click('#btnPause'); page.click('#btnRestartFromPause'); page.wait_for_timeout(600); page.click('#btnRestartFromPause')
         t.check('Нова зміна починається без старої підказки', not page.is_visible('#coachCard'))
         page = new_page(); open_game(page); page.click('#btnStartShift')
         page.evaluate('() => { for (let i = 0; i < 1200; i++) window.__frame((window.__ts = (window.__ts || performance.now()) + 1000 / 60)); }')
@@ -776,8 +828,9 @@ def main():
         page = new_page(); open_game(page); page.click('#btnStartCareer')
         page.evaluate('() => { state.day = 6; state.timeElapsed = 5 * CAREER_DAY_DURATION; commitCareerCheckpoint(); saveCareerProgress(); }')
         saved_day = 'JSON.parse(localStorage.getItem(LS_CAREER_SAVE)).day'
-        page.click('#btnPause'); page.dblclick('#btnRestartFromPause')
-        t.check('«Почати спочатку» в кар’єрі перепитує, подвійний дотик не стирає прогрес', page.evaluate(f'{saved_day} === 6 && state.day === 6'))
+        page.click('#btnPause')
+        for _ in range(6): page.click('#btnRestartFromPause'); page.wait_for_timeout(120)  # разом довше за пів секунди
+        t.check('«Почати спочатку» в кар’єрі перепитує, швидка серія дотиків не стирає прогрес', page.evaluate(f'{saved_day} === 6 && state.day === 6'))
         page.click('#btnResume'); page.click('#btnPause')
         t.check('Після повернення в гру запитання скидається', page.inner_text('#btnRestartFromPause') == '↺ Почати спочатку')
         page.click('#btnRestartFromPause'); page.wait_for_timeout(600); page.click('#btnRestartFromPause')
@@ -788,13 +841,54 @@ def main():
         page.reload(wait_until='load')
         t.check('Завершена власна кар’єра після перезавантаження не вважається викликом', not page.is_visible('#seedChallengeBanner'))
 
+        # --- «Назад» закриває вікно або ставить паузу, з меню виходить із гри. Згорнута гра чекає на паузі
+        page = new_page(); open_game(page); bad = []
+        def go_back(): page.evaluate('() => { setTimeout(() => history.back()); }'); page.wait_for_timeout(200)
+        def want(name, ok):
+            if not ok: bad.append(f"{name}: {page.evaluate('JSON.stringify([history.state, history.length, location.hash, state.isDemo, state.paused])')}")
+        for button, modal in (('#btnStartShift', '#modeModal'), ('#btnStartLb', '#leaderboardModal'), ('#btnStartAlbum', '#albumModal')):
+            page.wait_for_timeout(450); page.tap(button); opened = page.is_visible(modal); page.wait_for_timeout(50); go_back()
+            want(modal, opened and not page.is_visible(modal) and page.evaluate("history.state.backDepth === 0"))
+        entries = page.evaluate('history.length')
+        for _ in range(3):
+            page.wait_for_timeout(450); page.click('#btnStartShift'); go_back(); want('пауза', page.is_visible('#pauseOverlay') and page.evaluate('state.paused'))
+            page.click('#btnHelp'); go_back(); want('шпаргалка', not page.is_visible('#tutorialOverlay') and page.is_visible('#pauseOverlay'))
+            go_back(); want('знову гра', not page.is_visible('#pauseOverlay') and not page.evaluate('state.paused'))
+            page.click('#btnPause'); page.click('#btnMenuFromPause'); page.wait_for_timeout(200)
+            want('меню', page.evaluate("history.state.backDepth === 0 && !incomingChallenge") and page.evaluate('history.length') == entries)
+        # Chrome пропускає записи історії, додані без дотику, тож «Назад» сам нічого не додає
+        page.wait_for_timeout(450); page.click('#btnStartShift'); page.wait_for_timeout(50)
+        page.evaluate('() => { window.__pushes = 0; const push = history.pushState; history.pushState = function (...a) { window.__pushes++; return push.apply(this, a); }; }')
+        for paused in (True, False, True): go_back(); want('«Назад» поспіль', page.is_visible('#pauseOverlay') == paused and page.evaluate('window.__pushes === 0'))
+        page.evaluate("() => { togglePause(); canvas.dispatchEvent(new PointerEvent('pointerup', { bubbles: true, pointerId: 1 })); }"); page.wait_for_timeout(50)
+        want('перетягування повертає запас', page.evaluate('history.state.backDepth === BACK_DEPTH'))
+        page.click('#btnPause'); page.click('#btnMenuFromPause'); page.wait_for_timeout(200)
+        t.check('«Назад» закриває вікно або ставить паузу, а в меню зайвих кроків не лишається', not bad, '; '.join(bad)); bad = []
+        page.wait_for_timeout(450); page.click('#btnStartShift'); page.evaluate('() => { endGame(); }'); go_back(); page.wait_for_timeout(200)
+        want('звіт', page.evaluate('state.isDemo') and not page.is_visible('#gameOverModal') and not page.is_visible('#seedChallengeBanner'))
+        go_back(); t.check('«Назад» зі звіту веде в меню, а з меню - геть із гри', not bad and page.url == 'about:blank', '; '.join(bad) or page.url)
+        page = new_page(); open_game(page, '#shift=ABCD&beat=Олег:900'); page.click('#btnStartShift')
+        page.evaluate('''() => { window.__hide = on => { Object.defineProperty(document, 'hidden', { value: on, configurable: true }); document.dispatchEvent(new Event('visibilitychange')); }; __hide(true); __hide(false); }''')
+        paused = page.is_visible('#pauseOverlay') and page.evaluate('state.paused'); page.evaluate('() => { __hide(true); __hide(false); }')
+        t.check('Згорнута гра чекає на паузі', paused and page.is_visible('#pauseOverlay') and page.evaluate('state.paused'))
+        page.click('#btnMenuFromPause'); page.wait_for_timeout(200)
+        t.check('Недограний виклик друга у спринті лишається в меню', page.is_visible('#seedChallengeBanner') and page.evaluate('incomingChallenge.duel.score === 900'))
+        page.evaluate('() => { __hide(true); __hide(false); }'); t.check('У меню згортання паузи не вмикає', not page.is_visible('#pauseOverlay'))
+        page.evaluate("location.hash = '#shift=QWER'"); page.wait_for_timeout(450); page.click('#btnStartShift')
+        page.click('#btnPause'); page.click('#btnRestartFromPause'); page.wait_for_timeout(600); page.click('#btnRestartFromPause')
+        page.click('#btnPause'); page.click('#btnMenuFromPause'); page.wait_for_timeout(200)
+        t.check('Зміна з посилання без рахунку теж лишається в меню', page.evaluate("incomingChallenge && incomingChallenge.seed === 'QWER'"))
+        page.click('#btnClearSeed'); page.click('#btnStartCareer'); page.evaluate('() => { state.day = 3; offerDayCards(); }'); page.wait_for_timeout(700)
+        page.click('#cardsList button'); page.evaluate('() => { __hide(true); }'); page.wait_for_timeout(700); page.evaluate('() => { __hide(false); }')
+        t.check('Гру згорнули одразу після вибору картки: вона теж чекає на паузі', page.is_visible('#pauseOverlay') and not page.evaluate('Boolean(state.cardOffer)'))
+
         # --- Чесність дуелей
-        for mode, seconds in (('shift', 179), ('career', 300)):
+        for mode, seconds in (('shift', 179), ('hardcore', 179), ('career', 300)):
             runs = []
             for card, (fps, active) in enumerate(((60, False), (60, True), (30, True), (120, False))):
                 page = new_page(); open_game(page, f'#{mode}=DUEL')
-                page.click('#btnStartShift' if mode == 'shift' else '#btnStartCareer')
-                if mode == 'career': page.evaluate('() => { state.hearts = state.maxHearts = 9999; }')
+                page.click('#btnStartCareer' if mode == 'career' else '#btnStartShift')
+                if mode != 'shift': page.evaluate('() => { state.hearts = 9999; }')
                 runs.append(page.evaluate(RUN, {'seconds': seconds, 'fps': fps, 'active': active, 'card': card % 3}))
                 page.context.close()
             same = all(r == runs[0] for r in runs)
@@ -1033,33 +1127,44 @@ def main():
         t.check('Альбом: пошкоджене чи чуже збереження не ламає гри', not broken and not page.errors, ', '.join(broken + page.errors))
         page.context.close()
 
-        # --- Пізня кар'єра: після дня 8 складність росте далі, а перші дні лишаються як були
+        # --- Складність кар'єри: рядки CAREER_DAYS діють у свої дні, між ними все міняється рівним кроком
         page = new_page(); open_game(page)
-        late = page.evaluate("""() => {
-          const D = CAREER_DAY_DURATION, days = [8, 9, 15, 25, 40];
+        curve = page.evaluate("""() => {
+          const D = CAREER_DAY_DURATION, days = Array.from({ length: 60 }, (_, i) => i + 1);
           const ev = createEventTimeline('career', 'career-LATE'), starts = new Set();
-          for (let t = 0; t < 40 * D; t += 0.5) { const e = ev.at(t); if (e) starts.add(e.startsAt); }
+          for (let t = 0; t < 50 * D; t += 0.5) { const e = ev.at(t); if (e) starts.add(e.startsAt); }
           const perDay = (a, b) => [...starts].filter(s => s >= (a - 1) * D && s < b * D).length / (b - a + 1);
-          state = createState('career', { seed: 'LATE' });
-          return {
-            interval: days.map(d => getPhaseAt('career', (d - 1) * D + 1).interval),
-            wear: days.map(d => { state.day = d; return getBreakdownRate(BRAND_MAP.kone); }),
-            early: perDay(1, 8), late: perDay(10, 40)
+          const patience = (mode, day) => {
+            state = createState(mode, { seed: 'LATE' }); state.day = day; spawnPassenger({ fromFloor: 3, toFloor: 1, arch: 'manager', bobPhase: 0 });
+            return state.waitingByFloor[3][0].maxPatience / ARCHETYPES.manager.patience;
           };
+          const wear = brand => days.map(d => { state = createState('career', { seed: 'LATE', day: d }); return getBreakdownRate(BRAND_MAP[brand]); });
+          const got = { interval: days.map(d => getPhaseAt('career', (d - 1) * D + 1).interval), patience: days.map(d => patience('career', d)), wear: wear('sovlift') };
+          const off = CAREER_DAYS.filter(r => Math.abs(got.interval[r.day - 1] - r.interval) + Math.abs(got.patience[r.day - 1] - r.patience) + Math.abs(got.wear[r.day - 1] - BRAND_MAP.sovlift.breakdownRate - r.wear) > 1e-9);
+          return { ...got, best: wear('kone'), off: off.map(r => r.day), shift: [1, 30, 50].map(d => patience('shift', d)), early: perDay(1, 10), late: perDay(12, 50) };
         }""")
-        t.check('Перші 8 днів кар’єри без додаткового зносу', late['interval'][0] == 1.15 and late['wear'][0] == 0.0005, str(late))
-        ramp = page.evaluate("Array.from({ length: 8 }, (_, i) => getPhaseAt('career', i * CAREER_DAY_DURATION + 1).interval)")
-        steps = [a - b for a, b in zip(ramp, ramp[1:])]
-        t.check('Перші 8 днів кар’єри важчають рівним кроком, без стрибка на 2-й день',
-                ramp[0] == 3.8 and ramp[7] == 1.15 and min(steps) > 0 and max(steps) - min(steps) < 0.01, str(ramp))
-        t.check('Після дня 8 поломок щодня більше', late['wear'] == sorted(set(late['wear'])), str(late['wear']))
-        t.check('Після дня 8 пасажири йдуть частіше, але не частіше за межу',
-                late['interval'][1] < 1.15 and late['interval'] == sorted(late['interval'], reverse=True) and late['interval'][-1] == 1, str(late['interval']))
-        t.check('Після дня 8 близько двох подій за день', 1.8 <= late['late'] <= 2.2 and late['early'] < 1.5, f"{late['early']:.2f} / {late['late']:.2f}")
+        harder = {'interval': -1, 'patience': -1, 'wear': 1}
+        steps = {k: [(b - a) * way for a, b in zip(curve[k], curve[k][1:])] for k, way in harder.items()}
+        t.check('Складність кар’єри: кожен рядок таблиці діє у свій день', not curve['off'], str(curve['off']))
+        t.check('Кар’єра не легшає з дня на день і не стрибає', all(min(s) > -1e-9 for s in steps.values()) and max(steps['interval']) < 0.25 and max(steps['patience']) < 0.06 and max(steps['wear']) < 0.004,
+                str({k: (round(min(s), 4), round(max(s), 4)) for k, s in steps.items()}))
+        t.check('Пасажири в кар’єрі не частіше ніж раз на 1.15 с, а після 50-го дня важче вже не стає', min(curve['interval']) >= 1.15 and all(curve[k][49] == curve[k][59] for k in harder), str(curve['interval'][-1]))
+        t.check('Шанс поломки ніколи не від’ємний, навіть у найкращого ліфта на початку кар’єри', min(curve['best']) == 0 and curve['best'][-1] > 0, str(min(curve['best'])))
+        t.check('Перші 11 днів терпіння звичайне, а спринту таблиця кар’єри не чіпає', all(abs(x - 1) < 1e-9 for x in curve['patience'][:11] + curve['shift']) and curve['patience'][11] < 1, str(curve['shift']))
+        t.check('У перші десять днів близько однієї події за день, далі дві', curve['early'] < 1.5 and 1.8 <= curve['late'] <= 2.2, f"{curve['early']:.2f} / {curve['late']:.2f}")
+        warn = page.evaluate("""() => [10, 11, 12].map(day => {
+          state = createState('career', { seed: 'LATE', day }); state.running = true; state.cardOffer = getCardOffer('career-LATE', day); showCardPicker({ day: day - 1, healed: true });
+          const info = document.getElementById('cardsInfo').textContent; showCardPicker(null); // null - повернення після перерви
+          const back = document.getElementById('cardsInfo').textContent; state.cardOffer = null; hideCardPicker();
+          return [info.includes('Далі важче'), back.includes('нетерплячіші')];
+        })""")
+        t.check('Гра попереджає перед 11-м днем, що далі важче, і нагадує про це після перерви', warn == [[False, False], [True, True], [False, True]], str(warn))
+        t.check('Складність кар’єри без помилок у консолі', not page.errors, '; '.join(page.errors))
+        page.context.close()
         runs = []
         for fps, active in ((60, False), (30, True)):
             page = new_page(); open_game(page, '#career=DUEL'); page.click('#btnStartCareer')
-            page.evaluate('() => { state.day = 10; state.timeElapsed = 9 * CAREER_DAY_DURATION; commitCareerCheckpoint(); saveCareerProgress(); }')
+            page.evaluate('() => { state.day = 30; state.timeElapsed = 29 * CAREER_DAY_DURATION; commitCareerCheckpoint(); saveCareerProgress(); }')
             page.reload(wait_until='load'); page.click('#btnStartCareer')
             page.evaluate('() => { state.hearts = state.maxHearts = 9999; }')
             runs.append(page.evaluate(RUN, {'seconds': 150, 'fps': fps, 'active': active, 'card': int(active)}))
@@ -1165,7 +1270,7 @@ def main():
           { nickname: 'Оля', mode: 'blitz', seed: 'AB23', score: 9900, bestLift: 'Вжух Про', delivered: 20, cleanTrips: 2, day: 1, ts: 1 },
           { nickname: 'Оля', mode: 'shift', seed: 'AB23', score: 700, bestLift: 'Вжух Про', delivered: 20, cleanTrips: 2, day: 1, ts: 2 }])); refreshMenu(); }""")
         led = page.evaluate('getMenuLedLines().join()'); tables = []
-        for tab in ('shift', 'career'):
+        for tab in ('shift', 'hardcore', 'career'):
             for scope in ('global', 'seed'):
                 page.evaluate('([tab, scope]) => openLeaderboard(tab, scope)', [tab, scope]); page.wait_for_function("!leaderboardList.textContent.includes('Завантаження')", polling=50)
                 tables.append(page.inner_text('#leaderboardList'))
@@ -1176,7 +1281,7 @@ def main():
         page = new_page(daily=True); open_game(page); page.evaluate("async () => { startDailyShift(); openLeaderboard('career', 'seed'); }")
         t.check('«Зміна дня» в таблиці - лише про спринт', page.inner_text('#lbScopeSeed') == 'Ця зміна', page.inner_text('#lbScopeSeed'))
         page = new_page(); open_game(page)
-        t.check('Бліцу немає ні в меню, ні в таблиці', 'Бліц' not in page.content() and page.evaluate("document.querySelectorAll('#leaderboardModal .key-tab').length") == 4)
+        t.check('Бліцу немає ні в меню, ні в таблиці', 'Бліц' not in page.content() and page.evaluate("[...document.querySelectorAll('#leaderboardModal .key-tab')].map(b => b.id).join()") == 'lbTabShift,lbTabHardcore,lbTabCareer,lbScopeGlobal,lbScopeSeed')
 
         # --- Посилання
         page = new_page(); open_game(page, '#shift=ABCD&beat=100%:500')
@@ -1233,7 +1338,7 @@ def main():
             ('рекорд повторено', ['shift', 'CCCC', 3000, 0], 'До рангу A забракло 3000 очок | Власний рекорд 3000 повторено |  | 0'),
             ('новий рекорд', ['shift', 'CCCC', 8500, 0], 'Найвищий ранг! | Попередній рекорд: 3000 | рекорд | 0'),
             ('за крок до рангу', ['shift', 'DDDD', 8499, 0], 'До рангу S забракло 1 очка | До власного рекорду 8500 забракло 1 очка |  | 0'),
-            ('кар’єра рахує рекорд окремо', ['career', 'AAAA', 0, 5], 'До рангу B забракло 5000 очок |  |  | 5')):
+            ('кар’єра рахує рекорд окремо', ['career', 'AAAA', 0, 5], 'До рангу B забракло 15000 очок |  |  | 5')):
             page.evaluate('() => { LeaderboardService.isRealistic = () => true; }')
             got = page.evaluate(report, args)
             t.check(f'Звіт: {name}', got == want, got)
@@ -1387,6 +1492,150 @@ def main():
         t.check('Спільний рейтинг: найкращий результат, зіграний до запуску, теж потрапляє в хмару',
                 [r['score'] for r in cloud['shift'].values() if r['nickname'] == 'Богдан'] == [2000], str(cloud['shift']))
 
+        # --- Хардкор: живе у вікні спринту, має свої правила, рекорд, посилання й таблицю
+        page = new_page(); open_game(page); page.tap('#btnStartShift')
+        t.check('Другий дотик подвійного по «Спринту» не вибирає хардкор', page.evaluate("(document.querySelector('#modeKinds [data-kind=hardcore]').click(), shownMode)") == 'shift'); page.wait_for_timeout(450)
+        view = "[Math.round(modeKinds.getBoundingClientRect().top), modeTitle.textContent, modeLines.innerText, [...document.querySelectorAll('#modeKinds .is-on')].map(b => b.textContent).join()]"
+        usual = page.evaluate(view); page.tap('#modeKinds [data-kind=hardcore]'); hard = page.evaluate(view); waits = page.evaluate('state.isDemo'); page.tap('#btnModeGo')
+        begun = page.evaluate("[state.mode, state.hearts, state.shafts.map(s => s.brandId + s.locked).join(), location.hash === '#hardcore=' + state.seed, isNewcomer()]")
+        t.check('Хардкор вибирають у вікні спринту: вкладки стоять на місці, текст міняється, гру починає «Їдемо»', usual[0] == hard[0] and usual[1] == hard[1] == 'Спринт' and (usual[3], hard[3]) == ('Звичайний', 'Хардкор')
+                and '50 очок' in usual[2] and 'три серця' in hard[2] and '50 очок' not in hard[2] and waits and begun == ['hardcore', 3, ','.join(['sovliftfalse'] * 3), True, False], str([usual, hard, waits, begun]))
+        # Магазину немає: ні кнопок, ні чайових, ні слова про гроші
+        page.evaluate("() => { openShop('lifts', 0); window.__popups = []; const add = addPopup; addPopup = (x, y, text, color) => { window.__popups.push(text); add(x, y, text, color); }; }"); page.keyboard.press('b')
+        ride = page.evaluate("""() => { const s = state.shafts[0]; s.passengers = [{ id: 9001, arch: 'vip', isVip: true, fromFloor: 1, toFloor: 1, patience: 20, maxPatience: 20, bobPhase: 0 }]; arriveAtFloor(s, 1);
+          return [state.delivered, state.score > 0, state.coins, state.totalEarned, window.__popups.join().includes('₴')]; }""")
+        page.click('#btnPause'); page.click('#btnHelp'); help_ = page.inner_text('#helpRows'); page.click('#btnHelpClose'); page.click('#btnResume')
+        t.check('У хардкорі магазин зачинено: чайових немає, а шпаргалка каже про серця', ride == [1, True, 0, 0, False] and not page.is_visible('#liftBar') and not page.is_visible('#shopModal') and not page.evaluate('state.paused')
+                and not re.search(r'(?i)чайов|магазин|платить|грош|апгрейд', help_) and 'серце' in help_, str([ride, help_]))
+        # Кур'єр у спринті має позначку ₴, бо платить більше. У хардкорі не платить ніхто
+        marks = page.evaluate("""() => ['shift', 'hardcore'].map(mode => { startGame(mode, { seed: 'ABCD' }); spawnPassenger({ arch: 'courier', fromFloor: 5, toFloor: 1, bobPhase: 0 });
+          const proto = CanvasRenderingContext2D.prototype, write = proto.fillText, seen = []; proto.fillText = function (text, ...at) { seen.push(text); return write.call(this, text, ...at); };
+          render(); proto.fillText = write; return [seen.length > 0, seen.includes('₴')]; })""")
+        t.check('Позначку ₴ на кур’єрі видно лише там, де є чайові', marks == [[True, True], [True, False]], str(marks))
+        marks = page.evaluate("""() => ['shift', 'hardcore'].map(mode => { startGame(mode, { seed: 'ABCD' });
+          for (const ev of OSBB_EVENTS) { startOsbbEvent({ ...ev, endsAt: 15 }); clearActiveEvent(); } return state.popups.filter(p => /чайов/i.test(p.text)).length; })""")
+        t.check('Подія обіцяє чайові лише там, де вони є', marks[0] > 0 and marks[1] == 0, str(marks))
+        # Справжня втрата: терпіння скінчилося. Третє серце закінчує зміну
+        LEAVE = """([arch, floor]) => { state.timeElapsed = Math.max(state.timeElapsed, 35); state.waitingByFloor[floor] = [{ id: 9100 + state.lost, arch, isVip: arch === 'vip', fromFloor: floor, toFloor: 1, patience: 0.001, maxPatience: 20, bobPhase: 0 }];
+          updateGame(1 / 60); return [state.hearts, state.gameOver, document.querySelectorAll('#hudHeartsPill .text-rose-500').length, infoStripTitle.textContent]; }"""
+        page.evaluate('() => { state.passengerTimeline.takeUntil(SHIFT_DURATION); state.waitingByFloor.forEach(q => q.splice(0)); state.score = 2500; }')
+        steps = [page.evaluate(LEAVE, who) for who in (['grandma', 6], ['vip', 3], ['courier', 5])]
+        stats_ = page.inner_text('#endStats'); text = page.evaluate('buildChallengeText(lastEndSummary)')
+        t.check('Хардкор: кожна втрата забирає серце, третя закінчує зміну', [s[:3] for s in steps] == [[2, False, 2], [1, False, 1], [0, True, 0]] and steps[1][3] == 'Останнє серце!' and page.is_visible('#gameOverModal'), str(steps))
+        t.check('Звіт хардкору каже, скільки протримано і хто забрав останнє серце', 'Протримано 0:35' in stats_ and "Останнє серце забирає кур'єр, 5-й поверх" in stats_ and '₴' not in stats_
+                and page.inner_text('#endRankText') == 'До рангу A забракло 2000 очок' and page.evaluate('getProtocolMode(lastEndSummary)') == 'Хардкор 0:35', stats_)
+        t.check('Виклик із хардкору веде в хардкор', 'Хардкор 3:00' in text and 'Протримано 0:35' in text and '#hardcore=' in text and '&beat=' in text and 'Найкращий ліфт' not in text and '—' not in text, text)
+        page.wait_for_function('() => !document.getElementById("gameOverModal").style.pointerEvents', polling=100); code = page.evaluate('state.seed')
+        page.click('#btnReplaySameSeed'); again = page.evaluate('[state.mode, state.seed, state.hearts]'); page.evaluate('() => { state.hearts = 2; state.timeElapsed = SHIFT_DURATION - 0.01; updateGame(0.05); }')
+        survived = page.inner_text('#endStats'); page.wait_for_function('() => !document.getElementById("gameOverModal").style.pointerEvents', polling=100); page.click('#btnPlayNewSeed')
+        fresh = page.evaluate('[state.mode, state.hearts]'); page.click('#btnPause'); page.click('#btnMenuFromPause'); page.wait_for_timeout(450); page.tap('#btnStartShift'); kept = page.evaluate(view)[3]
+        page.wait_for_timeout(450); page.tap('#modeKinds [data-kind=shift]'); page.tap('#btnModeGo'); usual = page.evaluate('[state.mode, state.shafts.map(s => s.locked).join()]')
+        t.check('Хардкор: хто витримав, той бачить, скільки сердець лишилося. Повтор і нова зміна теж у хардкорі', again == ['hardcore', code, 3] and 'Протримано 3:00' in survived and 'Сердець лишилося: 2' in survived and fresh == ['hardcore', 3], str([again, survived, fresh]))
+        t.check('Гра пам’ятає вибраний спринт, а звичайний після хардкору такий, як був', kept == 'Хардкор' and usual == ['shift', 'false,true,true'] and page.is_visible('#liftBar') and not page.errors, str([kept, usual, page.errors]))
+        page.click('#btnPause'); page.click('#btnHelp'); t.check('У спринті шпаргалка, як і раніше, розповідає про чайові', 'чайові' in page.inner_text('#helpRows'))
+        # Виклик друга зберігає режим, а вибору за викликом і для новачка немає
+        bad = []
+        for newcomer in (True, False):
+            for hash_, want, title in (('#hardcore=abcdef&beat=Олег:900', ['hardcore', 'ABCDE', 900], 'Хардкор'), ('#hardcore=ABCD', ['hardcore', 'ABCD', 0], 'Хардкор'), ('#shift=ABCD&beat=Олег:900', ['shift', 'ABCD', 900], 'Спринт'), ('', ['shift', '', 0], 'Спринт')):
+                page = new_page(newcomer=newcomer); page.goto(url + hash_, wait_until='load')
+                if hash_ and page.evaluate("[btnStartShift, btnStartCareer].map(b => b.classList.contains('is-lit'))") != [True, False]: bad.append(f'{hash_}: світиться не «Спринт»')
+                if 'hardcore' in hash_ and 'хардкор' not in page.inner_text('#seedChallengeText'): bad.append(page.inner_text('#seedChallengeText'))
+                page.tap('#btnStartShift'); page.wait_for_timeout(450)
+                if page.is_visible('#modeKinds') != (not newcomer and not hash_): bad.append(f'{hash_ or "без виклику"}, новачок {newcomer}: вкладки')
+                if page.inner_text('#modeTitle') != title: bad.append(f'{hash_}: вікно «{page.inner_text("#modeTitle")}»')
+                page.tap('#btnModeGo'); got = page.evaluate('[state.mode, state.seed, state.duel ? state.duel.score : 0]')
+                if got != (want if hash_ else ['shift', got[1], 0]) or page.errors: bad.append(f'{hash_}: {got} {page.errors}')
+                page.context.close()
+        t.check('Виклик друга зберігає режим: хардкор починає хардкор, спринт - спринт', not bad, '; '.join(bad))
+        page = new_page(); open_game(page, '#hardcore=ABCD&beat=Олег:900'); page.click('#btnStartShift'); page.wait_for_timeout(50); go_back()
+        stops = [page.is_visible('#pauseOverlay') and page.evaluate("state.paused && state.mode === 'hardcore'")]; go_back(); stops.append(not page.evaluate('state.paused'))
+        page.evaluate("() => { Object.defineProperty(document, 'hidden', { value: true, configurable: true }); document.dispatchEvent(new Event('visibilitychange')); }"); stops.append(page.evaluate('state.paused'))
+        page.click('#btnRestartFromPause'); stops.append(page.evaluate("state.paused && btnRestartFromPause.textContent !== RESTART_LABEL"))
+        page.click('#btnMenuFromPause'); page.wait_for_timeout(450); left = page.evaluate('[incomingChallenge.mode, incomingChallenge.seed, incomingChallenge.duel.score, seedChallengeText.textContent]')
+        page.click('#btnClearSeed'); page.tap('#btnStartShift'); page.wait_for_timeout(450); page.tap('#modeKinds [data-kind=hardcore]'); go_back(); stops.append(not page.is_visible('#modeModal') and page.evaluate('state.isDemo'))
+        t.check('«Назад» і згорнута гра діють у хардкорі так само, а недограний виклик лишається хардкором', all(stops) and left[:3] == ['hardcore', 'ABCD', 900] and 'у хардкорі' in left[3] and not page.errors, str([stops, left, page.errors]))
+        page = new_page(newcomer=True); page.goto(url + '#hardcore=ABCD', wait_until='load'); page.click('#btnStartShift')
+        page.evaluate("() => { window.play = sec => { for (let i = 0; i < sec * 60; i++) window.__frame((window.__ts = (window.__ts || performance.now()) + 1000 / 60)); }; state.breakdownRngs = state.breakdownRngs.map(() => () => 1); play(1); }"); said = []
+        for _ in range(60):
+            if page.evaluate('!coach.lesson'): break
+            if page.evaluate('Boolean(coach.target)'): page.touchscreen.tap(*page.evaluate('() => { const g = coach.target, r = canvas.getBoundingClientRect(), c = getCabCenter(g.shaftIdx, g.floor); return [r.left + c.x, r.top + c.y]; }'))
+            page.evaluate('play(0.5)'); said.append(page.inner_text('#coachCard'))
+        page.evaluate('play(0.2)'); said.append(page.inner_text('#coachCard'))
+        t.check('Урок у хардкорі не обіцяє ні чайових, ні магазину', 'Перший доїхав!' in said[-1] and not re.search(r'(?i)чайов|купуй|шахти', ' '.join(said)) and not page.errors, str([said[-1], page.errors]))
+        # Кожна зміна має всі три події, а у фіналі працюють усі ліфти
+        plan = page.evaluate("""() => { const seen = new Set(), bad = [];
+          for (let i = 0; i < 400; i++) { const events = createEventTimeline('hardcore', `hardcore-T${i}`), list = [];
+            for (let t = 0; t < SHIFT_DURATION; t += 0.25) { const ev = events.at(t); if (ev && !list.includes(ev)) list.push(ev); }
+            const ids = list.map(ev => ev.id); seen.add(ids.join());
+            if (ids.length !== 3 || new Set(ids).size !== 3 || ids[2] === 'blackout' || list[2].endsAt > SHIFT_DURATION) bad.push(`T${i}: ${ids}`); }
+          return [bad, seen.size]; }""")
+        t.check('У хардкорі кожна подія трапляється по разу, а блекаут не останній', plan == [[], 4], str(plan)[:200])
+        # Рекорди й таблиці окремі. База має нинішні правила: лише спринт і кар'єра, 20 знаків id, переписати запис не можна
+        hard_db, hard_puts, refused = {}, [], []
+        def hard_cloud(route):
+            req = route.request; u = urlparse(req.url); head = {**cors, 'Access-Control-Allow-Methods': '*', 'Access-Control-Allow-Headers': '*'}
+            if req.method == 'OPTIONS': return route.fulfill(status=200, headers=head)
+            branch, rec_id = (u.path.replace('.json', '').split('/')[2:] + [f'-O{len(hard_db):018d}'])[:2]
+            if req.method in ('PUT', 'POST'):
+                rec = json.loads(req.post_data)
+                if branch not in ('shift', 'career') or rec['mode'] != branch or not re.fullmatch(r'[-\w]{20}', rec_id, re.A) or not re.fullmatch(r'[A-Z0-9]{1,6}', rec['seed']) or rec_id in hard_db:
+                    refused.append([branch, rec_id, rec]); return route.fulfill(status=401, json={'error': 'Permission denied'}, headers=head)
+                if req.method == 'PUT': hard_puts.append(rec_id)
+                hard_db[rec_id] = {**rec, 'ts': 1}; return route.fulfill(json=rec, headers=head)
+            q = {k: json.loads(v[0]) for k, v in parse_qs(u.query).items()}; key = (lambda i, r: i) if q['orderBy'] == '$key' else (lambda i, r: r[q['orderBy']])
+            rows = sorted(((key(i, r), i) for i, r in hard_db.items() if r['mode'] == branch and all(op(key(i, r), q[name]) for name, op in (('equalTo', str.__eq__), ('startAt', str.__ge__), ('endAt', str.__le__)) if name in q)))[-q['limitToLast']:]
+            route.fulfill(content_type='application/json', body=json.dumps({i: hard_db[i] for _, i in rows} or None), headers=head)
+        finish_ = """([mode, score]) => { startGame(mode, { seed: 'ABCD' }); state.delivered = 90; state.score = score; endGame();
+          return [endRankText.textContent, endBestText.classList.contains('hidden') ? '' : endBestText.textContent, !endNewRecord.classList.contains('hidden')]; }"""
+        def table(page, tab, scope='global'):
+            page.evaluate('([tab, scope]) => openLeaderboard(tab, scope)', [tab, scope]); page.wait_for_function("!leaderboardList.textContent.includes('Завантаження')", polling=50)
+            return re.sub(r'\s+', ' ', page.inner_text('#leaderboardList')).strip()
+        olia, ihor = cloud_page(hard_cloud), cloud_page(hard_cloud); olia.fill('#nicknameInput', 'Оля'); ihor.fill('#nicknameInput', 'Ігор')
+        reports = [olia.evaluate(finish_, args) for args in (['shift', 5000], ['hardcore', 3000], ['hardcore', 2500], ['shift', 4000])]; olia.evaluate('async () => { await LeaderboardService.flushPending(); }')
+        t.check('Рекорди спринту й хардкору не змішуються у звіті', reports == [['До рангу A забракло 1000 очок', '', True], ['До рангу A забракло 1500 очок', '', True],
+                ['До рангу A забракло 2000 очок', 'До власного рекорду 3000 забракло 500 очок', False], ['До рангу A забракло 2000 очок', 'До власного рекорду 5000 забракло 1000 очок', False]], str(reports))
+        olia.evaluate('returnToMenu()'); led = olia.evaluate('getMenuLedLines().join()'); olia.tap('#btnStartShift'); leds = [olia.inner_text('#modeLed')]; olia.wait_for_timeout(450); olia.tap('#modeKinds [data-kind=hardcore]'); leds.append(olia.inner_text('#modeLed')); olia.evaluate('closeModeInfo()')
+        t.check('Меню й вікно спринту показують обидва рекорди окремо', 'Рекорд спринту 5000' in led and 'Рекорд хардкору 3000' in led and '5000' in leds[0] and '3000' in leds[1], str([led, leds]))
+        ihor.evaluate(finish_, ['hardcore', 7100]); ihor.evaluate('async () => { await LeaderboardService.flushPending(); }')
+        tables = [table(ihor, 'shift'), table(ihor, 'hardcore'), table(ihor, 'shift', 'seed'), table(ihor, 'hardcore', 'seed')]
+        t.check('Спільний рейтинг: хардкор має свою таблицю, у спринті його записів немає', tables[0] == tables[2] == '1 Оля СовЛіфт-79, пасажирів: 90 5000' and tables[1] == tables[3] == '1 Ігор (ти) Пасажирів: 90 7100 2 Оля Пасажирів: 90 3000', str(tables))
+        t.check('Спільний рейтинг: записи хардкору проходять нинішні правила бази', len(hard_puts) == 2 and all(re.fullmatch(r'H00(?:3000|7100)[0-9A-Za-z]{13}', i) and (hard_db[i]['seed'], hard_db[i]['score']) == ('HABCD', 0) for i in hard_puts) and not refused and not olia.errors + ihor.errors, str([hard_puts, refused, olia.errors, ihor.errors]))
+        ihor.unroute('https://lifter.test/**'); ihor.route('https://lifter.test/**', lambda r: r.abort()); ihor.evaluate(finish_, ['hardcore', 7600]); alone = table(ihor, 'hardcore')
+        ihor.unroute('https://lifter.test/**'); ihor.route('https://lifter.test/**', hard_cloud); back = [table(ihor, 'hardcore') for _ in range(2)][-1]
+        t.check("Спільний рейтинг: хардкор, зіграний без зв'язку, надсилається потім і лише раз", 'недоступний' in alone and '7600' in alone and back.startswith('1 Ігор (ти) Пасажирів: 90 7600') and len(hard_puts) == 3 and not refused, str([alone, back, hard_puts]))
+        hard_db.update({f'H{7601 + i:06d}{i:013d}': {**hard_db[hard_puts[0]], 'nickname': f'Гравець {i}'} for i in range(250)}); crowd = [table(ihor, 'shift'), table(ihor, 'hardcore')]
+        t.check('Спільний рейтинг: 250 сильних хардкорів не витісняють спринт із таблиці', crowd[0] == tables[0] and crowd[1].startswith('1 Гравець 249 Пасажирів: 90 7850 2 Гравець 248'), str(crowd)[:300])
+        # Поруч із серцями рядок новин коротший: подія, ціль друга й останнє серце мають вміститися й на малому телефоні, зокрема боком
+        page = new_page(); open_game(page); page.evaluate("startGame('hardcore', { seed: 'ABCD' })"); page.evaluate('document.fonts.ready'); bad = []
+        for w, h in ((320, 568), (360, 640), (390, 844), (640, 360), (667, 375), (740, 360), (844, 390)):
+            page.set_viewport_size({'width': w, 'height': h}); page.wait_for_timeout(60)
+            bad += [f'{w}×{h} {x}' for x in page.evaluate("""() => { const bad = [], cut = name => { for (const el of [infoStripTitle, infoStripSub]) if (el.getClientRects().length && el.scrollWidth > el.clientWidth) bad.push(`${name}: обрізано «${el.textContent}»`);
+                if (infoStripNews.getBoundingClientRect().right > hudHeartsPill.getBoundingClientRect().left) bad.push(`${name}: на серцях`); };
+              state.duel = null; state.hearts = 3; for (const ev of OSBB_EVENTS) { state.activeEvent = { ...ev, timeLeft: 15 }; updateInfoStrip(); cut(ev.id); }
+              state.activeEvent = null; state.hearts = 1; updateInfoStrip(); cut('останнє серце'); if (infoStripTitle.textContent !== 'Останнє серце!') bad.push(infoStripTitle.textContent);
+              state.duel = { nick: 'Олександр', score: 9000 }; updateInfoStrip(); cut('дуель'); if (infoStripTitle.textContent !== 'Останнє серце! Ціль 9000') bad.push(infoStripTitle.textContent);
+              return bad; }""")]
+        t.check('Рядок новин у хардкорі вміщується поруч із серцями й попереджає про останнє серце, також у дуелі', not bad and not page.errors, '; '.join(bad + page.errors))
+        page.context.close()
+        # Новачок за викликом друга зіграв хардкор під готовим нікнеймом, а потім вписав свій
+        hard_db.clear(); hard_puts.clear(); ready = cloud_page(hard_cloud); ready.fill('#nicknameInput', 'Диспетчер 4721'); ready.locator('#nicknameInput').blur()
+        ready.evaluate(finish_, ['hardcore', 5200]); ready.evaluate('async () => { await LeaderboardService.flushPending(); returnToMenu(); }'); ready.wait_for_timeout(450)
+        ready.fill('#nicknameInput', 'Соломія'); ready.locator('#nicknameInput').blur(); ready.evaluate('async () => { await LeaderboardService.flushPending(); }')
+        moved = [table(ready, 'hardcore'), table(cloud_page(hard_cloud), 'hardcore'), table(ready, 'shift')]
+        t.check('Рекорд хардкору теж переходить на вписаний нікнейм', moved[0] == '1 Соломія (ти) Пасажирів: 90 5200' and moved[1] == '1 Соломія Пасажирів: 90 5200' and 'Записів ще немає' in moved[2] and len(hard_puts) == 2 and not refused and not ready.errors, str([moved, hard_puts, refused, ready.errors]))
+        for vp in (SMALL, {'width': 390, 'height': 664}, {'width': 360, 'height': 740}, PHONE, {'width': 412, 'height': 915}):
+            page = new_page(viewport=vp); open_game(page); page.evaluate('document.fonts.ready')
+            bad = page.evaluate("""() => { startGame('hardcore', { seed: 'ABCD', duel: { nick: 'Олександр', score: 9000 } });
+              const bad = [], canvasBox = canvas.getBoundingClientRect(); if (canvasBox.bottom > innerHeight + 0.5 || layout.baseH < 4) bad.push('низ будинку');
+              Object.assign(state, { timeElapsed: 161, maxCombo: 6, cleanTrips: 14, delivered: 88, score: 5400, lost: 3, hearts: 0, lastLost: { arch: 'builder', fromFloor: 8 }, newResidents: ['grandma', 'vip'] }); endGame();
+              if (gameOverModal.scrollHeight > innerHeight) bad.push(`висота ${gameOverModal.scrollHeight}`);
+              if (!endMvpLift.getClientRects().length) bad.push('не видно, хто забрав останнє серце');
+              for (const el of gameOverModal.querySelectorAll('button, .truncate')) if (!el.closest('.sr-only') && el.clientWidth && el.scrollWidth > el.clientWidth + 1) bad.push(el.textContent.trim().slice(0, 50));
+              return bad; }""")
+            t.check(f'Звіт хардкору вміщується ({vp["width"]}×{vp["height"]})', not bad and not page.errors, ', '.join(bad + page.errors))
+            if shots: page.wait_for_timeout(1500); page.screenshot(path=str(shots / f'7-report-hardcore-{vp["width"]}-{vp["height"]}.png'))
+            page.context.close()
+
         # --- Новачок вписав нікнейм після першої гри: рекорд і місце в рейтингу переходять на нове ім'я
         fresh = cloud_page(fake_firebase)
         fresh.fill('#nicknameInput', 'Диспетчер 4721'); fresh.click('#btnStartShift')
@@ -1473,6 +1722,8 @@ def main():
         for _ in range(4): press(0); page.wait_for_timeout(200)
         give(5000); press(0)
         t.check('Нетерплячі дотики до того, як вистачить грошей, купівлі не заважають', page.evaluate('state.shafts[0].brandId') == 'otis', page.evaluate(brands))
+        # Далі важать частки секунди: сторінки попередніх перевірок закриваємо, бо вони забирають час у цієї
+        for old_ctx in browser.contexts: old_ctx.close()
         for vp in (SMALL, {'width': 844, 'height': 390}, {'width': 640, 'height': 360}):
             page = new_page(viewport=vp); open_game(page); page.click('#btnStartShift')
             page.evaluate('() => { state.coins = 9000; for (const s of [1, 2]) { shaftUnlockedAt = -Infinity; unlockShaft(s); } for (let i = 0; i < 90; i++) updateGame(1 / 60); }')
@@ -1829,11 +2080,10 @@ def main():
             page = new_page(viewport=vp); open_game(page); page.click('#btnStartCareer'); page.evaluate('document.fonts.ready')
             bad = page.evaluate("""() => {
               const bad = [], groups = CARD_GROUPS.map(g => g.cards.map(c => c.id));
-              state.day = 20; state.coins = 123456;
               for (let i = 0; i < 5; i++) {
                 state.cardOffer = groups.map(g => g[i % g.length]);
-                for (const coins of [123456, 0]) {
-                  state.coins = coins; showCardPicker({ day: 8, healed: true });
+                for (const [day, coins] of [[20, 123456], [20, 0], [11, 0]]) { // перед 11-м днем найдовше пояснення
+                  state.day = day; state.coins = coins; showCardPicker({ day: day - 1, healed: true });
                   for (const el of document.querySelectorAll('#cardsModal button, #cardsTitle')) {
                     const r = el.getBoundingClientRect();
                     if (r.left < 0 || r.right > innerWidth || r.top < 0 || r.bottom > innerHeight || el.scrollWidth > el.clientWidth + 1) bad.push(`${el.dataset.dayCard || el.id} ${Math.round(r.top)}-${Math.round(r.bottom)}`);
@@ -1854,13 +2104,18 @@ def main():
                 if (title.scrollWidth > title.clientWidth + 1) bad.push(`подія: ${title.textContent}`);
                 clearActiveEvent();
               }
+              for (const id of Object.keys(CARD_MAP)) { // табло паузи: картка дня
+                state.card = id; togglePause(); const note = document.getElementById('pauseNote');
+                if (!note.textContent.includes('Сьогодні') || note.scrollWidth > note.clientWidth + 1) bad.push(`пауза: ${note.textContent}`);
+                togglePause();
+              }
               if (document.getElementById('hudScorePill').getBoundingClientRect().left - document.getElementById('hudTimePill').getBoundingClientRect().right < 6) bad.push('день торкається рахунку');
               state.shield = 0; state.score = 0; state.day = 1; state.popups = []; updateHUD(true);
               return bad;
             }""")
             t.check(f'Картки дня, ціль виклику й серця видно повністю ({vp["width"]}×{vp["height"]})', not bad, ', '.join(bad))
             if shots:
-                page.evaluate("() => { state.day = 8; state.coins = 2400; state.hearts = 3; state.timeElapsed = 8 * CAREER_DAY_DURATION - 0.01; state.paused = false; state.card = null; state.shield = 0; updateGame(0.05); }")
+                page.evaluate("() => { state.day = 10; state.coins = 2400; state.hearts = 3; state.timeElapsed = 10 * CAREER_DAY_DURATION - 0.01; state.paused = false; state.card = null; state.shield = 0; updateGame(0.05); }")
                 page.wait_for_timeout(300); page.screenshot(path=str(shots / f'5-cards-{vp["width"]}.png'))
                 page.evaluate("() => { pickDayCard(state.cardOffer[1]); state.duel = { nick: 'Оля', score: 12000 }; updateHUD(true); updateInfoStrip(); render(); }")
                 page.screenshot(path=str(shots / f'6-card-duel-{vp["width"]}.png'), clip={'x': 0, 'y': 0, 'width': vp['width'], 'height': 110})
@@ -1883,12 +2138,16 @@ def main():
             page.context.close()
         for vp in (SMALL, PHONE, {'width': 412, 'height': 915}, {'width': 1280, 'height': 720}):
             covered = []
-            for mode in ('Shift', 'Career'):
-                page = new_page(viewport=vp); open_game(page); page.click(f'#btnStart{mode}')
+            for mode in ('Shift', 'Hardcore', 'Career'):
+                page = new_page(viewport=vp); open_game(page); start(page, mode)
                 page.evaluate('document.fonts.ready'); page.wait_for_timeout(200)
                 covered += page.evaluate(COVERED, mode)
                 covered += page.evaluate('''() => { state.activeEvent = null; const el = document.getElementById('infoStripTitle');
                   return SHIFT_PHASES.filter(p => { state.timeElapsed = p.end - 1; updateInfoStrip(); return el.scrollWidth > el.clientWidth; }).map(p => 'назву обрізано: ' + p.name); }''')
+                if mode == 'Hardcore': covered += page.evaluate('''() => { const cut = () => ['infoStripTitle', 'infoStripSub'].map(id => document.getElementById(id)).filter(el => el.scrollWidth > el.clientWidth).map(el => `${mode}: обрізано «${el.textContent}»`), mode = state.mode, bad = [];
+                  for (state.hearts of [3, 1]) for (const p of HARDCORE.phases) { state.timeElapsed = p.end - 1; updateHUD(true); updateInfoStrip(); bad.push(...cut()); }
+                  for (const ev of OSBB_EVENTS) { state.activeEvent = { ...ev, timeLeft: 15 }; updateInfoStrip(); bad.push(...cut()); if (/чайов|₴/i.test(infoStripSub.textContent)) bad.push(infoStripSub.textContent); }
+                  return bad; }''')
                 page.context.close()
             t.check(f'Гроші, рахунок, час, серця й кнопки видно повністю ({vp["width"]}×{vp["height"]})', not covered, ', '.join(covered))
         browser.close()
