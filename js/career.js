@@ -74,6 +74,12 @@ function closeCareerDay() {
   return { week, lost, stars, post: CAREER_POSTS.find(p => p.weeks === week) || null };
 }
 
+// Що зроблено за день, який щойно закінчився. Відлік - від ранкового знімка, тому рахуємо до нового збереження
+function getDayResult() {
+  const morning = state.checkpoint || { delivered: 0, totalEarned: 0 };
+  return { day: state.day, delivered: state.delivered - morning.delivered, earned: state.totalEarned - morning.totalEarned, lost: state.dayLost };
+}
+
 // ---------- Вигляд зірок і книжки ----------
 const STAR_PATH = 'M12 1.8l3.1 6.6 7.2.9-5.3 5 1.4 7.1L12 17.9l-6.4 3.5L7 14.3l-5.3-5 7.2-.9z';
 // Рядок із трьох зірок, перші count світяться
@@ -89,6 +95,12 @@ function getStarsHint({ lost, stars }) {
   return lost === null ? '' : `Втрачено ${lost}. Для ${stars === 1 ? '★★' : '★★★'} - ${goal ? `не більше ${goal}` : 'жодного'}.`;
 }
 
+// Десять тижнів із зірками. current - тиждень, який гравець проходить зараз
+function renderBookWeeks(stars, current = 0) {
+  return `<div class="book-weeks">${Array.from({ length: CAREER_WEEKS }, (_, i) =>
+    `<div class="${i + 1 === current ? 'is-now' : ''}"><span>${i + 1}</span>${renderStars(stars[i] || 0)}</div>`).join('')}</div>`;
+}
+
 // Трудова книжка у вікні кар'єри. Новачкові показувати ще нічого
 function renderBook() {
   const book = loadBook(), el = document.getElementById('modeBook'), show = shownMode === 'career' && book.day > 1;
@@ -97,7 +109,7 @@ function renderBook() {
   const post = getPost(getWeeksDone(book.day, book.wins > 0));
   el.innerHTML = `
     <div class="book-head"><b>${post.name}</b><span>${sumStars(book.stars)} із ${MAX_CAREER_STARS} зірок</span></div>
-    <div class="book-weeks">${book.stars.map((n, i) => `<div><span>${i + 1}</span>${renderStars(n)}</div>`).join('')}</div>
+    ${renderBookWeeks(book.stars)}
     <p>${book.wins ? "Кар'єру пройдено." : `Найдалі: ${formatCareerDay(book.day).toLowerCase()}.`} <br>★ тиждень пройдено, ★★ не більше ${WEEK_STARS[1]} втрат, ★★★ жодної</p>`;
 }
 
