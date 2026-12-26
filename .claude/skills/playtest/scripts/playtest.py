@@ -400,6 +400,11 @@ def main():
         if seen != ['Звук є', 'Без музики', 'Без звуку', 'Звук є']: bad.append(str(seen))
         tell_nick(page, 'Оля')
         if scene() != 'menu': bad.append('мовчить у меню')
+        for size in (SMALL, PHONE):
+            page.set_viewport_size(size)
+            r = page.evaluate("() => { const b = btnMenuSound.getBoundingClientRect(), h = document.querySelector('.menu-title h1').getBoundingClientRect(); return [b.width, b.height, innerWidth - b.right, b.left - h.right, b.top]; }")
+            if min(r[:2]) < 44 or min(r[2:]) < 0: bad.append(f'кнопка звуку не на місці: {r}')
+        page.evaluate("showToast('Звук є')")
         bad += page.evaluate("""() => {
           const bad = [], heard = [], step = music.playStep;
           // Рівний ритм без пропусків, навіть коли кадр триває майже пів секунди
@@ -407,8 +412,9 @@ def main():
           for (let now = 100; now < 200; now += 0.4) music.scheduleMenu(now);
           if (heard.some(([n, at], i) => i && (n !== heard[i - 1][0] + 1 || Math.abs(at - heard[i - 1][1] - 30 / MENU_BPM) > 0.001))) bad.push('ритм збивається');
           music.playStep = step; music.setScene(null); music.update();
-          const old = music.bus; startGame('shift', { seed: 'ABCD' }); music.update();
-          if (music.scene !== 'game' || music.bus === old) bad.push('музика зміни грає через регулятор меню');
+          const old = music.bus, brush = music.brushTone; startGame('shift', { seed: 'ABCD' }); music.update();
+          if (document.querySelector('.toast')) bad.push('напис із меню висить у грі');
+          if (music.scene !== 'game' || music.bus === old || music.brushTone === brush) bad.push('музика зміни грає через регулятор меню');
           window.oldBus = old; return bad;
         }""")
         page.wait_for_timeout(500)
@@ -654,7 +660,7 @@ def main():
         t.check('Третя шахта відкривається дотиком до неї', page.evaluate('!state.shafts[2].locked && state.coins === 0'))
 
         # --- Нікнейм: доки його немає, видно лише панель ліфта із запитанням. Збережений удруге не питає
-        controls = '''() => [...document.querySelectorAll('#startModal button, #startModal input')].filter(el => el.offsetParent).map(el => el.id)'''
+        controls = '''() => [...document.querySelectorAll('#startModal button, #startModal input')].filter(el => el.offsetParent && el.id !== 'btnMenuSound').map(el => el.id)'''  # кнопка звуку є завжди, її перевіряє розділ про мелодію меню
         asks, let_in = ['nickAskInput', 'btnNickGo'], []
         for hash_ in ('', '#shift=ABCD&beat=Олег:900', '#hardcore=ABCD', '#career=ABCD'):
             page = new_page(newcomer=True, nick=None); page.goto(url + hash_, wait_until='load')

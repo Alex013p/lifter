@@ -224,6 +224,7 @@ function setNickname(nick) {
 
 function startGame(mode, { seed = null, duel = null, save = null, careerSlot = 'main' } = {}) {
   if (!takeNickname()) return;
+  hideToast(); // напис із меню не має висіти над першими пасажирами
   if (scoreAnimRaf) { cancelAnimationFrame(scoreAnimRaf); scoreAnimRaf = null; }
   flyingCoins = [];
   cameraShake = 0;

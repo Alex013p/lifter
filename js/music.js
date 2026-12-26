@@ -126,10 +126,6 @@ class MusicBox {
     echo.gain.value = 0.14;
     soft.connect(echo);
     echo.connect(sfx.echo);
-    this.brushTone = ctx.createBiquadFilter();
-    this.brushTone.type = 'bandpass';
-    this.brushTone.frequency.value = 2600;
-    this.brushTone.Q.value = 0.6;
   }
   get playing() { return this.scene !== null; }
   // Що має звучати цієї миті. На паузі, у магазині, у звіті, під трейлер і в згорнутій грі тихо
@@ -137,7 +133,7 @@ class MusicBox {
     if (this.off || sfx.muted || sfx.ctx.state !== 'running') return null;
     return isGameLive() ? 'game' : isMenuLive() ? 'menu' : null;
   }
-  // У кожного вмикання свій регулятор: старий стихає разом із нотами, які вже поставлено наперед, тому дві музики не накладаються
+  // У кожного вмикання свій регулятор і свій фільтр щіточок: старий стихає разом із нотами, які вже поставлено наперед, тому дві музики не накладаються
   setScene(scene) {
     const { ctx } = sfx;
     if (this.bus) { this.bus.gain.cancelScheduledValues(ctx.currentTime); this.bus.gain.setTargetAtTime(0, ctx.currentTime, 0.05); }
@@ -147,7 +143,10 @@ class MusicBox {
     this.bus.gain.value = 0;
     this.bus.gain.setTargetAtTime(MUSIC_LEVEL, ctx.currentTime, scene === 'menu' ? 0.5 : 0.03); // мелодія меню випливає з тиші
     this.bus.connect(this.soft);
-    this.brushTone.disconnect();
+    this.brushTone = ctx.createBiquadFilter();
+    this.brushTone.type = 'bandpass';
+    this.brushTone.frequency.value = 2600;
+    this.brushTone.Q.value = 0.6;
     this.brushTone.connect(this.bus);
     this.nextAt = ctx.currentTime + 0.06;
   }
