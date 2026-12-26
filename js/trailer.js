@@ -1,7 +1,7 @@
 // =========================================================================
-// 11b-1. ТРЕЙЛЕР: КАРТКА В МЕНЮ Й ВІКНО З ВІДЕО
+// 11b-1. ТРЕЙЛЕР: КАРТКА НА ПЕРШОМУ ЕКРАНІ Й ВІКНО З ВІДЕО
 // =========================================================================
-// У меню вантажиться лише один кадр. Саме відео телефон просить тільки після дотику, тому запуску гри воно не сповільнює.
+// Картка висить під панеллю нікнейма, на ній лише один кадр. Саме відео телефон просить тільки після дотику, тому запуску гри воно не сповільнює.
 // Який файл показати - TRAILER у js/config.js
 const trailerVideo = document.getElementById('trailerVideo');
 
@@ -38,10 +38,10 @@ function closeTrailer() {
   document.getElementById('trailerModal').classList.add('hidden');
   trailerVideo.pause();
   trailerVideo.removeAttribute('src'); trailerVideo.load(); // решту файла вже не качаємо
-  ignoreTaps('startModal'); // другий дотик подвійного по ✕ влучив би в кнопку меню під вікном
+  ignoreTaps('startModal'); // другий дотик подвійного по ✕ влучив би в кнопку під вікном
 }
 
-// Додивився - перед ним знову меню з кнопками гри
+// Додивився - перед ним знову панель нікнейма
 trailerVideo.addEventListener('ended', closeTrailer);
 trailerVideo.addEventListener('error', () => {
   if (isTrailerOpen() && trailerVideo.hasAttribute('src')) showTrailerError(true);
