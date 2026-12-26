@@ -587,7 +587,7 @@ function returnToMenu() {
   shopPreviews = [];
   flyingCoins = [];
   cameraShake = 0;
-  dragState = NO_DRAG;
+  drags.clear();
 
   stopCoach();
   state = createState('shift', { isDemo: true });

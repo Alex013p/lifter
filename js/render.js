@@ -7,7 +7,7 @@ function resizeCanvas() {
   // Новий розмір стирає полотно й змушує наново малювати тло, тому без потреби його не чіпаємо
   const fit = (cv, c, w, h) => {
     const pw = Math.floor(w * dpr), ph = Math.floor(h * dpr);
-    if (cv.width === pw && cv.height === ph) return false;
+    if (cv.width === pw && cv.height === ph && c.getTransform().a === dpr) return false; // масштаб браузера міняє dpr, а розмір може лишитися
     cv.width = pw; cv.height = ph;
     c.setTransform(dpr, 0, 0, dpr, 0, 0);
     return true;
@@ -321,14 +321,16 @@ function drawCatEyes(now) {
 
 // Кабіну тягнуть пальцем: підсвічуємо поверх і показуємо його номер збоку, щоб палець не закривав
 function drawDragPreview() {
-  if (!dragState.active || !dragState.dragging || dragState.targetFloor === null) return;
-  const s = dragState.shaftIdx, x = getShaftX(s), w = getShaftW(s), top = layout.roofH + (NUM_FLOORS - dragState.targetFloor) * layout.floorH, h = layout.floorH - SLAB_H;
+  for (const { dragging, shaftIdx, targetFloor } of drags.values()) if (dragging) drawDragTarget(shaftIdx, targetFloor);
+}
+function drawDragTarget(s, floor) {
+  const x = getShaftX(s), w = getShaftW(s), top = layout.roofH + (NUM_FLOORS - floor) * layout.floorH, h = layout.floorH - SLAB_H;
   fillRound(ctx, x + 6, top + 2, w - 12, h - 3, 10, 'rgba(255,183,94,0.22)');
   ctx.strokeStyle = AMBER; ctx.lineWidth = 2.5; ctx.beginPath(); ctx.roundRect(x + 6, top + 2, w - 12, h - 3, 10); ctx.stroke();
   const bx = s === 0 ? x + w + 20 : x - 20, by = top + h / 2;
   fillRound(ctx, clampNum(bx, 20, layout.w - 20) - 17, by - 16, 34, 32, 10, AMBER);
   ctx.fillStyle = AMBER_INK; ctx.font = gameFont(18, 800); ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-  ctx.fillText(String(dragState.targetFloor), clampNum(bx, 20, layout.w - 20), by + 1);
+  ctx.fillText(String(floor), clampNum(bx, 20, layout.w - 20), by + 1);
 }
 
 function drawEffects() {
