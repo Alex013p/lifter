@@ -16,7 +16,7 @@ const noop = new Proxy(function () {}, { get: (t, k) => (k === Symbol.toPrimitiv
 // Малювання та інтерфейс боту не потрібні
 const STUBS = `
   getCabCenter = () => ({ x: 0, y: 0 }); floorToY = () => 0;
-  updateHUD = showToast = updateInfoStrip = updateEffects = launchFlyingCoins = spawnSparks = spawnSmoke = addPopup = flashLoss = saveCareerProgress = countShiftEnd = showCardPicker = hideCardPicker = () => {};
+  updateHUD = showToast = updateInfoStrip = updateEffects = launchFlyingCoins = spawnSparks = spawnSmoke = addPopup = flashLoss = saveCareerProgress = loadRareLook = countShiftEnd = showCardPicker = showEvening = hideCardPicker = () => {};
   recordCareerDay = recordCareerWeek = () => {}; // трудову книжку бот не веде
   endGame = () => { state.gameOver = true; };
   meetResident = p => botHooks.met(p);

@@ -30,9 +30,9 @@
   </style>
   <link rel="preload" href="fonts/golos-cyrillic.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="preload" href="fonts/golos-latin.woff2" as="font" type="font/woff2" crossorigin>
-  <link rel="stylesheet" href="css/style.css?v=7.41.0">
-  <link rel="stylesheet" href="css/tailwind.css?v=7.41.0">
-  <link rel="stylesheet" href="css/panel.css?v=7.41.0">
+  <link rel="stylesheet" href="css/style.css?v=7.45.0">
+  <link rel="stylesheet" href="css/tailwind.css?v=7.45.0">
+  <link rel="stylesheet" href="css/panel.css?v=7.45.0">
 </head>
 <body class="in-menu is-loading flex flex-col h-[100dvh] w-screen overflow-hidden select-none">
 
@@ -134,6 +134,24 @@
     </div>
   </div>
 
+  <!-- Вечір після дня кар'єри: підсумок, зірки й альбом. Гра чекає, доки гравець не піде далі (js/cards.js) -->
+  <div id="eveningModal" class="hidden window window-center !z-40">
+    <div class="metal sheet p-4">
+      <div class="cards-head">
+        <h2 id="eveningTitle"></h2>
+        <p id="eveningInfo"></p>
+      </div>
+      <!-- Підсумок тижня з запискою від Лариси Петрівни, лише після п'ятниці -->
+      <div id="eveningWeek" class="hidden week-note"></div>
+      <div id="eveningDays"></div>
+      <div id="eveningStats"></div>
+      <div id="eveningBook" class="book"></div>
+      <button id="btnEveningAlbum" class="mode-album"></button>
+      <button id="btnNextDay" class="key key-main key-big w-full"></button>
+      <button id="btnMenuFromEvening" class="link w-full">До меню</button>
+    </div>
+  </div>
+
   <!-- Картки дня -->
   <div id="cardsModal" class="hidden window window-center !z-40">
     <div class="metal sheet p-4">
@@ -141,8 +159,6 @@
         <h2 id="cardsTitle"></h2>
         <p id="cardsInfo"></p>
       </div>
-      <!-- Підсумок тижня з запискою від Лариси Петрівни, лише після п'ятниці (js/cards.js) -->
-      <div id="cardsWeek" class="hidden week-note"></div>
       <div class="cards-pick">
         <span>Вибери картку на день</span>
         <div class="cards-stats"><span><span id="cardsCoins">0</span> ₴</span><span class="led-red"><span id="cardsHearts">5</span> ♥</span></div>
@@ -400,35 +416,35 @@
     <button onclick="location.reload()">Спробувати ще раз</button>
   </div>
 
-  <script src="js/config.js?v=7.41.0"></script>
-  <script src="js/timeline.js?v=7.41.0"></script>
-  <script src="js/audio.js?v=7.41.0"></script>
-  <script src="js/music.js?v=7.41.0"></script>
-  <script src="js/leaderboard.js?v=7.41.0"></script>
-  <script src="js/save.js?v=7.41.0"></script>
-  <script src="js/daily.js?v=7.41.0"></script>
-  <script src="js/league.js?v=7.41.0"></script>
-  <script src="js/album.js?v=7.41.0"></script>
-  <script src="js/career.js?v=7.41.0"></script>
-  <script src="js/stats.js?v=7.41.0"></script>
-  <script src="js/state.js?v=7.41.0"></script>
-  <script src="js/cards.js?v=7.41.0"></script>
-  <script src="js/hardcore.js?v=7.41.0"></script>
-  <script src="js/engine.js?v=7.41.0"></script>
-  <script src="js/newyear.js?v=7.41.0"></script>
-  <script src="js/scene.js?v=7.41.0"></script>
-  <script src="js/actors.js?v=7.41.0"></script>
-  <script src="js/render.js?v=7.41.0"></script>
-  <script src="js/input.js?v=7.41.0"></script>
-  <script src="js/hud.js?v=7.41.0"></script>
-  <script src="js/liftbar.js?v=7.41.0"></script>
-  <script src="js/shop.js?v=7.41.0"></script>
-  <script src="js/tutorial.js?v=7.41.0"></script>
-  <script src="js/protocol.js?v=7.41.0"></script>
-  <script src="js/flow.js?v=7.41.0"></script>
-  <script src="js/modes.js?v=7.41.0"></script>
-  <script src="js/trailer.js?v=7.41.0"></script>
-  <script src="js/back.js?v=7.41.0"></script>
-  <script src="js/main.js?v=7.41.0"></script>
+  <script src="js/config.js?v=7.45.0"></script>
+  <script src="js/timeline.js?v=7.45.0"></script>
+  <script src="js/audio.js?v=7.45.0"></script>
+  <script src="js/music.js?v=7.45.0"></script>
+  <script src="js/leaderboard.js?v=7.45.0"></script>
+  <script src="js/save.js?v=7.45.0"></script>
+  <script src="js/daily.js?v=7.45.0"></script>
+  <script src="js/league.js?v=7.45.0"></script>
+  <script src="js/album.js?v=7.45.0"></script>
+  <script src="js/career.js?v=7.45.0"></script>
+  <script src="js/stats.js?v=7.45.0"></script>
+  <script src="js/state.js?v=7.45.0"></script>
+  <script src="js/cards.js?v=7.45.0"></script>
+  <script src="js/hardcore.js?v=7.45.0"></script>
+  <script src="js/engine.js?v=7.45.0"></script>
+  <script src="js/newyear.js?v=7.45.0"></script>
+  <script src="js/scene.js?v=7.45.0"></script>
+  <script src="js/actors.js?v=7.45.0"></script>
+  <script src="js/render.js?v=7.45.0"></script>
+  <script src="js/input.js?v=7.45.0"></script>
+  <script src="js/hud.js?v=7.45.0"></script>
+  <script src="js/liftbar.js?v=7.45.0"></script>
+  <script src="js/shop.js?v=7.45.0"></script>
+  <script src="js/tutorial.js?v=7.45.0"></script>
+  <script src="js/protocol.js?v=7.45.0"></script>
+  <script src="js/flow.js?v=7.45.0"></script>
+  <script src="js/modes.js?v=7.45.0"></script>
+  <script src="js/trailer.js?v=7.45.0"></script>
+  <script src="js/back.js?v=7.45.0"></script>
+  <script src="js/main.js?v=7.45.0"></script>
 </body>
 </html>

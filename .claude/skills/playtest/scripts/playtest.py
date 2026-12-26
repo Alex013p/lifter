@@ -809,7 +809,8 @@ def main():
             page.evaluate('() => { startLesson(); updateCoach(0); }'); bad += page.evaluate(small, 'coachCard')
             bad += page.evaluate(small, 'liftBar'); page.click('#btnShop'); bad += page.evaluate(small, 'shopModal'); page.click('#shopTabLifts'); bad += page.evaluate(small, 'shopModal'); page.click('#btnCloseShop')
             page.click('#btnPause'); bad += page.evaluate(small, 'pauseOverlay'); page.click('#btnHelp'); bad += page.evaluate(small, 'tutorialOverlay'); page.click('#btnHelpClose')
-            page.evaluate("() => { startGame('career'); state.day = 11; offerDayCards({ day: 10, healed: true }); }"); bad += page.evaluate(small, 'cardsModal')
+            page.evaluate("() => { startGame('career'); state.day = 11; offerDayCards({ today: { day: 10, delivered: 41, earned: 12345, lost: 2 }, healed: true, week: { week: 2, lost: 2, stars: 2, post: null } }); }"); bad += page.evaluate(small, 'eveningModal')
+            page.evaluate('() => { eveningModal.classList.add("hidden"); showCardPicker(true); }'); bad += page.evaluate(small, 'cardsModal')
             page.evaluate('() => { state.cardOffer = null; hideCardPicker(); endGame(); }'); page.wait_for_timeout(500); bad += page.evaluate(small, 'gameOverModal')
             page.evaluate("() => { startGame('hardcore', { seed: 'ABCD' }); state.mischiefPlan = MISCHIEFS; state.timeElapsed = 235; updateGame(1 / 60); updateHUD(true); }"); bad += page.evaluate(small, 'hudPanel'); page.click('#btnPause'); bad += page.evaluate(small, 'pauseOverlay')
             page.evaluate("() => { togglePause(); state.lastLost = { arch: 'builder', fromFloor: 8 }; endGame(); }"); page.wait_for_timeout(500); bad += page.evaluate(small, 'gameOverModal')
@@ -1455,8 +1456,8 @@ def main():
         t.check('Перші 11 днів терпіння звичайне, а спринту таблиця кар’єри не чіпає', all(abs(x - 1) < 1e-9 for x in curve['patience'][:11] + curve['shift']) and curve['patience'][11] < 1, str(curve['shift']))
         t.check('У перші десять днів близько однієї події за день, далі дві', curve['early'] < 1.5 and 1.8 <= curve['late'] <= 2.2, f"{curve['early']:.2f} / {curve['late']:.2f}")
         warn = page.evaluate("""() => [10, 11, 12].map(day => {
-          state = createState('career', { seed: 'LATE', day }); state.running = true; state.cardOffer = getCardOffer('career-LATE', day); showCardPicker({ healed: true, week: day === 11 ? { week: 2, lost: 0, stars: 3, post: null } : null });
-          const info = document.getElementById('cardsModal').innerText; showCardPicker(null); // null - повернення після перерви
+          state = createState('career', { seed: 'LATE', day }); state.running = true; state.cardOffer = getCardOffer('career-LATE', day); showEvening({ today: { day: day - 1, delivered: 1, earned: 1, lost: 0 }, healed: true, week: day === 11 ? { week: 2, lost: 0, stars: 3, post: null } : null });
+          const info = document.getElementById('eveningModal').innerText; showCardPicker(true); // true - повернення після перерви
           const back = document.getElementById('cardsInfo').textContent; state.cardOffer = null; hideCardPicker();
           return [info.includes('Далі мешканці щодня нетерплячіші'), back.includes('нетерплячіші')];
         })""")
@@ -1487,18 +1488,18 @@ def main():
         book = "JSON.stringify([loadBook().day, loadBook().stars.join(''), loadBook().wins])"
         lose = "() => handleLostPassenger(0, 0, { arch: 'courier', fromFloor: 5 })"
         page.click('#btnStartCareer'); page.evaluate(week_end, 4)
-        t.check('Посеред тижня підсумку немає', not page.is_visible('#cardsWeek') and page.evaluate('state.stars.length === 0 && state.day === 5'))
+        t.check('Посеред тижня підсумку немає', not page.is_visible('#eveningWeek') and page.evaluate('state.stars.length === 0 && state.day === 5'))
         page.evaluate(lose); page.evaluate('returnToMenu()'); page.reload(wait_until='load'); page.click('#btnStartCareer')
         t.check('Втрата цього тижня переживає вихід і перезавантаження', page.evaluate('state.weekLost === 1 && state.day === 5'), page.evaluate('String(state.weekLost)'))
-        page.evaluate(week_end, 5); text = page.inner_text('#cardsWeek')
+        page.evaluate(week_end, 5); text = page.inner_text('#eveningWeek')
         t.check('Після п’ятниці видно підсумок: тиждень, зірки, чого забракло, записка голови ОСББ',
-                'Тиждень 1 пройдено' in text and 'Втрачено 1' in text and page.locator('#cardsWeek .stars .is-on').count() == 2 and page.evaluate('cardsWeek.textContent.includes(WEEK_NOTES[0])')
+                'Тиждень 1 пройдено' in text and 'Втрачено 1' in text and page.locator('#eveningWeek .stars .is-on').count() == 2 and page.evaluate('eveningWeek.textContent.includes(WEEK_NOTES[0])')
                 and page.evaluate('state.weekLost === 0 && state.day === 6') and page.evaluate(book) == '[6,"2000000000",0]', f'{text} {page.evaluate(book)}')
         if shots: page.wait_for_timeout(300); page.screenshot(path=str(shots / '5-week-390.png'))
         page.reload(wait_until='load'); page.click('#btnStartCareer')
-        t.check('Зірки кар’єри лишаються у збереженні, а підсумок удруге не з’являється', page.evaluate("state.stars.join() === '2'") and not page.is_visible('#cardsWeek'))
+        t.check('Зірки кар’єри лишаються у збереженні, а підсумок удруге не з’являється', page.evaluate("state.stars.join() === '2'") and not page.is_visible('#eveningWeek'))
         page.evaluate(week_end, 15)
-        t.check('Після 3-го тижня гравець стає диспетчером', 'Нова посада: диспетчер' in page.inner_text('#cardsWeek'), page.inner_text('#cardsWeek'))
+        t.check('Після 3-го тижня гравець стає диспетчером', 'Нова посада: диспетчер' in page.inner_text('#eveningWeek'), page.inner_text('#eveningWeek'))
         # Програш: рекорд і посада, хто забрав останнє серце, а книжка лишається й нова кар'єра починається з нуля
         page.evaluate('() => { state.cardOffer = null; hideCardPicker(); state.paused = false; state.hearts = 1; }'); page.evaluate(lose)
         end = page.evaluate("[endRankText.textContent, endNewRecord.classList.contains('hidden'), endMvpLabel.textContent + ' ' + endMvpLift.textContent]")
@@ -1529,7 +1530,7 @@ def main():
         got = page.evaluate('[state.day, state.careerSlot, endRankText.textContent, endNewRecord.classList.contains("hidden")]')
         t.check('Рекорд з виклику друга власна кар’єра теж враховує', got == [8, 'main', 'До рекорду забракло 12 днів', True], str(got))
         # Фінал
-        page.evaluate('() => { lsSet(LS_BOOK, ""); lsSet(LS_LB, "[]"); returnToMenu(); }'); page.click('#btnStartCareer'); page.evaluate(week_end, 49)
+        page.evaluate('() => { lsSet(LS_BOOK, ""); lsSet(LS_LB, "[]"); returnToMenu(); }'); page.click('#btnStartCareer'); page.evaluate(week_end, 49); page.evaluate('() => { eveningModal.classList.add("hidden"); showCardPicker(); }')
         t.check('Перед останнім днем гра каже, що він останній', 'Останній день' in page.inner_text('#cardsInfo') and page.inner_text('#cardsTitle') == "Тиждень 10, п'ятниця", page.inner_text('#cardsInfo'))
         page.evaluate(week_end, 50)
         won = page.evaluate("""async () => { await lastEndSummary.ready; return [state.won, state.day, endSubtitle.textContent.includes(WEEK_NOTES.at(-1)), endRankText.textContent, btnPlayNewSeed.textContent, LeaderboardService.getLocal()[0].day,
@@ -1554,7 +1555,8 @@ def main():
               openModeInfo('career'); cut('книжка', '#modeBook, #modeBook *'); const go = btnModeGo.getBoundingClientRect(); if (go.bottom > innerHeight) bad.push('«Їдемо» поза екраном'); closeModeInfo();
               startGame('career'); state.score = 333333;
               for (let d = 46; d <= 50; d++) { state.day = d; updateHUD(true); cut('час', '#hudTimePill *'); if (hudScorePill.getBoundingClientRect().left - hudTimePill.getBoundingClientRect().right < 4) bad.push(`${hudTimer.textContent} торкається рахунку`); }
-              for (let w = 1; w < CAREER_WEEKS; w++) for (const lost of [0, 2, 12]) { state.day = w * 5 + 1; state.cardOffer = getCardOffer('career-X', state.day); showCardPicker({ healed: true, week: { week: w, lost, stars: getWeekStars(lost), post: CAREER_POSTS.find(p => p.weeks === w) || null } }); cut(`тиждень ${w}`, '#cardsWeek, #cardsWeek *, #cardsTitle'); }
+              for (let w = 1; w < CAREER_WEEKS; w++) for (const lost of [0, 2, 12]) { state.day = w * 5 + 1; state.cardOffer = getCardOffer('career-X', state.day); state.stars = Array(w).fill(3); state.delivered = 4321; state.totalEarned = 1234567; showEvening({ today: { day: w * 5, delivered: 88, earned: 23456, lost: 12 }, healed: true, week: { week: w, lost, stars: getWeekStars(lost), post: CAREER_POSTS.find(p => p.weeks === w) || null } }); cut(`тиждень ${w}`, '#eveningModal .sheet *');
+                state.weekLost = lost; showEvening({ today: { day: w * 5 - 2, delivered: 88, earned: 23456, lost: 12 }, healed: true, week: null }); cut(`середа ${w}`, '#eveningModal .sheet *'); }
               state.cardOffer = null; hideCardPicker(); state.day = 50; state.won = true; state.stars = [3, 3, 3, 3, 3, 2, 2, 2, 1, 1]; state.hearts = 5; endGame();
               cut('фінал', '#gameOverModal button, #gameOverModal [id^=end]:not(.sr-only *)');
               startGame('career', { seed: 'ABCD', duel: { nick: 'Микола Довгонікий', score: 333333 }, careerSlot: 'challenge' }); state.cardOffer = null; state.score = 123456; state.day = 50; state.won = true; state.stars = [3, 3, 3, 3, 3, 2, 2, 2, 1, 1]; endGame();
@@ -1569,12 +1571,49 @@ def main():
             t.check(f'Тижні, книжку й фінал видно повністю ({vp["width"]}×{vp["height"]})', not bad and not page.errors, ', '.join(bad[:8] + page.errors))
             page.context.close()
 
+        # --- Вечір після дня кар'єри
+        page = new_page(); open_game(page, '#career=EVE'); page.click('#btnStartCareer')
+        lose_one = "handleLostPassenger(0, 0, { arch: 'courier', fromFloor: 5 })"
+        day_end = '() => { state.card = null; state.shield = 0; state.timeElapsed = state.day * CAREER_DAY_DURATION - 0.01; updateGame(0.05); }'
+        page.evaluate("() => { state.delivered = 7; state.totalEarned = 90; %s; }" % lose_one); page.evaluate(day_end); text = page.inner_text('#eveningModal')
+        nums = "[...document.querySelectorAll('#eveningStats b')].map(e => e.textContent).join('|')"
+        t.check('Вечір показує день, скільки довезено, зароблено й утрачено', 'Тиждень 1, понеділок' in text and page.evaluate(nums) == '7|90 ₴|1' and 'усього' not in text, f'{text} {page.evaluate(nums)}')
+        t.check('Увечері видно дні тижня й зірки, на які він іде', page.locator('#eveningDays .is-done').count() == 1 and page.locator('#eveningDays .stars .is-on').count() == 2 and 'Втрачено 1 з дозволених 3' in text, text)
+        page.wait_for_timeout(650); page.click('#btnEveningAlbum'); label = page.inner_text('#btnAlbumCareer'); page.wait_for_timeout(450); page.click('#btnAlbumCareer')
+        t.check('З вечора можна зайти в альбом і повернутися', label == 'Назад' and page.is_visible('#eveningModal') and not page.is_visible('#albumModal') and not page.is_visible('#modeModal') and page.evaluate('state.day === 2'), label)
+        page.evaluate("document.getElementById('btnNextDay').click()")
+        t.check('Подвійний дотик, що закрив альбом, не починає нового дня', page.is_visible('#eveningModal'))
+        page.evaluate("() => { const a = loadAlbum(); a.photos.push('grandma'); saveAlbum(a); renderEveningAlbum(); }"); fresh = page.inner_text('#btnEveningAlbum')
+        page.wait_for_timeout(450); page.click('#btnEveningAlbum'); page.wait_for_timeout(450); page.click('#btnCloseAlbum')
+        t.check('Нове фото видно ввечері, доки його не переглянули', 'Нове фото' in fresh and 'Нове фото' not in page.inner_text('#btnEveningAlbum'), fresh)
+        page.wait_for_timeout(450); page.click('#btnNextDay')
+        t.check('«Наступний день» веде до карток', page.is_visible('#cardsModal') and not page.is_visible('#eveningModal') and page.inner_text('#cardsTitle') == 'Тиждень 1, вівторок')
+        page.wait_for_timeout(650); page.click('#cardsList button'); page.wait_for_selector('#cardsModal', state='hidden')
+        # Втрата до перерви лишається втратою цього дня
+        page.evaluate("() => { state.card = null; state.shield = 0; %s; returnToMenu(); }" % lose_one); page.evaluate("() => { startCareer(); pickDayCard(state.cardOffer[1]); state.delivered += 4; }"); page.evaluate(day_end)
+        t.check('Другий вечір рахує лише свій день, а втрати до перерви не губить', page.evaluate(nums) == '4|0 ₴|1' and 'усього 11' in page.inner_text('#eveningStats') and 'усього 2' in page.inner_text('#eveningStats'), page.inner_text('#eveningStats'))
+        page.evaluate("() => { state.cardOffer = null; hideCardPicker(); state.paused = false; state.day = 5; }"); page.evaluate(day_end)
+        t.check("Після п'ятниці - підсумок тижня й зірки цієї кар'єри", page.inner_text('#btnNextDay') == 'Наступний тиждень' and page.is_visible('#eveningWeek') and not page.is_visible('#eveningDays') and '2 із 30 зірок' in page.inner_text('#eveningBook'), page.inner_text('#eveningModal'))
+        page.wait_for_timeout(650); page.click('#btnMenuFromEvening'); page.wait_for_selector('#eveningModal', state='hidden')
+        t.check('З вечора можна вийти в меню, а продовження починається з карток', page.is_visible('#startModal') and page.evaluate("() => { startCareer(); return !cardsModal.classList.contains('hidden') && !isEveningOpen() && state.day === 6; }") and not page.errors, '; '.join(page.errors))
+        page.evaluate("() => { const s = JSON.parse(lsGet(LS_CAREER_SAVE, '') || lsGet(LS_CAREER_CHALLENGE_SAVE, '')); delete s.dayLost; returnToMenu(); startGame('career', { seed: s.seed, save: s }); }")
+        t.check('Збереження без лічильника втрат за день відкривається', page.evaluate('state.dayLost === 0 && state.day === 6') and not page.errors)
+        page.context.close()
+        for vp in ({'width': 360, 'height': 560}, {'width': 320, 'height': 568}, {'width': 740, 'height': 360}):
+            page = new_page(viewport=vp); open_game(page); page.click('#btnStartCareer'); page.evaluate('() => { state.day = 15; }'); page.evaluate(day_end)
+            low = page.evaluate('[btnNextDay.getBoundingClientRect().bottom, innerHeight]')
+            t.check(f'Кнопку наступного дня видно без прокручування ({vp["width"]}×{vp["height"]})', low[0] <= low[1], str(low)); page.context.close()
+
         # --- Картка дня
         DAY_END = '() => { state.timeElapsed = state.day * CAREER_DAY_DURATION - 0.01; updateGame(0.05); }'
         page = new_page(); open_game(page, '#career=CARD'); page.click('#btnStartCareer')
         t.check('Перший день кар’єри починається без карток', page.evaluate('!state.cardOffer && !state.paused') and not page.is_visible('#cardsModal'))
         page.evaluate('() => { state.coins = 5000; }'); page.evaluate(DAY_END)
         offer = page.evaluate('state.cardOffer')
+        t.check('Після дня настає вечір: гра чекає, картки ще попереду', page.is_visible('#eveningModal') and not page.is_visible('#cardsModal') and page.evaluate('state.paused && Boolean(state.cardOffer)'))
+        page.evaluate("document.getElementById('btnNextDay').click()")
+        t.check('Дотик, призначений ліфту, не закриває вечора', page.is_visible('#eveningModal'))
+        page.keyboard.press('Escape'); page.keyboard.press('b'); page.wait_for_timeout(650); page.click('#btnNextDay')
         t.check('Після дня гра чекає на вибір однієї з трьох карток', page.evaluate('state.day === 2 && state.paused') and page.locator('[data-day-card]:visible').count() == 3)
         page.click(f'[data-day-card="{offer[0]}"]')
         t.check('Дотик, призначений ліфту, не вибирає картку', page.evaluate('state.card === null'))
@@ -1598,7 +1637,7 @@ def main():
         opening = page.evaluate('() => { const s = state, before = s.waitingByFloor.flat().length; pickDayCard(s.cardOffer[1]); return [before, s.waitingByFloor.flat().length]; }')
         t.check('Перші пасажири продовженої кар’єри приходять після вибору картки', opening == [0, 3], str(opening))
         page.reload(wait_until='load'); page.click('#btnStartCareer')
-        page.evaluate('() => { state.coins = 0; showCardPicker(null); }')
+        page.evaluate('() => { state.coins = 0; showCardPicker(); }')
         t.check('Без грошей платна картка недоступна, безкоштовні лишаються',
                 page.is_disabled(f'[data-day-card="{offer[2]}"]') and page.is_enabled(f'[data-day-card="{offer[0]}"]') and not page.evaluate('id => pickDayCard(id)', offer[2]))
         page.wait_for_timeout(650); page.click('#btnMenuFromCards'); page.wait_for_selector('#cardsModal', state='hidden')
@@ -2235,7 +2274,7 @@ def main():
         t.check('Кольори гри й вікон ті самі', not same, ', '.join(same))
         page.context.close()
 
-        # --- Зручність: написи не закривають вікон, вкладки не стрибають, підсумок тижня видно разом із картками
+        # --- Зручність: написи не закривають вікон, вкладки не стрибають, підсумок тижня видно повністю
         page = new_page(SMALL); open_game(page); page.click('#btnStartCareer'); bad = []
         for name, call in (('пауза', 'togglePause()'), ('магазин', "openShop('lifts')"), ('картки дня', 'state.day = 2; offerDayCards()')):
             page.evaluate(f"() => {{ showToast('Рідкісний сусід'); {call}; }}")
@@ -2262,9 +2301,9 @@ def main():
             page.evaluate("() => { getCardOffer = () => ['inspection', 'polite', 'insurance']; }")
             for day, lost in [(week * 5, 2) for week in range(1, 10)]:
                 page.evaluate("([day, lost]) => { state.cardOffer = null; hideCardPicker(); state.gameOver = false; state.paused = false; state.day = day; state.weekLost = lost; state.coins = 900; state.hearts = 4; state.timeElapsed = day * CAREER_DAY_DURATION - 0.01; updateGame(0.02); }", [day, lost])
-                over = page.evaluate("cardsModal.scrollHeight - cardsModal.clientHeight")
+                over = page.evaluate("eveningModal.scrollHeight - eveningModal.clientHeight")
                 if over > 0: fits.append(f"{vp['width']}: тиждень {day // 5} +{over}")
-        t.check('Підсумок тижня разом із картками вміщується без прокручування', not fits, ', '.join(fits))
+        t.check('Підсумок тижня вміщується без прокручування', not fits, ', '.join(fits))
         page.evaluate("() => { state.cardOffer = null; hideCardPicker(); returnToMenu(); }"); page.wait_for_timeout(450); page.click('#btnStartLb'); page.wait_for_timeout(100)
         tabs = [page.evaluate(top, 'lbTabShift')]; page.click('#lbTabCareer'); page.wait_for_timeout(100); tabs.append(page.evaluate(top, 'lbTabShift')); invite = page.is_visible('#btnInviteFriend')
         page.evaluate("() => { navigator.share = undefined; window.__copied = ''; copyTextToClipboard = text => { window.__copied = text; }; }"); page.click('#btnInviteFriend'); page.wait_for_timeout(50); text = page.evaluate('window.__copied')
@@ -2685,7 +2724,7 @@ def main():
               for (let i = 0; i < 5; i++) {
                 state.cardOffer = groups.map(g => g[i % g.length]);
                 for (const [day, coins] of [[20, 123456], [20, 0], [11, 0]]) { // перед 11-м днем найдовше пояснення
-                  state.day = day; state.coins = coins; showCardPicker({ day: day - 1, healed: true });
+                  state.day = day; state.coins = coins; showCardPicker(true);
                   for (const el of document.querySelectorAll('#cardsModal button, #cardsTitle')) {
                     const r = el.getBoundingClientRect();
                     if (r.left < 0 || r.right > innerWidth || r.top < 0 || r.bottom > innerHeight || el.scrollWidth > el.clientWidth + 1) bad.push(`${el.dataset.dayCard || el.id} ${Math.round(r.top)}-${Math.round(r.bottom)}`);
@@ -2718,7 +2757,8 @@ def main():
             t.check(f'Картки дня, ціль виклику й серця видно повністю ({vp["width"]}×{vp["height"]})', not bad, ', '.join(bad))
             if shots:
                 page.evaluate("() => { state.day = 10; state.coins = 2400; state.hearts = 3; state.timeElapsed = 10 * CAREER_DAY_DURATION - 0.01; state.paused = false; state.card = null; state.shield = 0; updateGame(0.05); }")
-                page.wait_for_timeout(300); page.screenshot(path=str(shots / f'5-cards-{vp["width"]}.png'))
+                page.wait_for_timeout(300); page.screenshot(path=str(shots / f'5-evening-{vp["width"]}.png'))
+                page.wait_for_timeout(400); page.click('#btnNextDay'); page.wait_for_timeout(300); page.screenshot(path=str(shots / f'5-cards-{vp["width"]}.png'))
                 page.evaluate("() => { pickDayCard(state.cardOffer[1]); state.duel = { nick: 'Оля', score: 12000 }; updateHUD(true); updateInfoStrip(); render(); }")
                 page.screenshot(path=str(shots / f'6-card-duel-{vp["width"]}.png'), clip={'x': 0, 'y': 0, 'width': vp['width'], 'height': 110})
             page.context.close()

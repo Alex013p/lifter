@@ -28,6 +28,7 @@ function commitCareerCheckpoint() {
     cleanTrips: state.cleanTrips,
     lost: state.lost,
     weekLost: state.weekLost,
+    dayLost: state.dayLost,
     stars: [...state.stars],
     bestDay: state.bestDay,
     track: { fromDay: state.track.fromDay, marks: { ...state.track.marks } },
@@ -47,6 +48,7 @@ function saveCareerLoss() {
   state.checkpoint.hearts = state.hearts;
   state.checkpoint.lost = state.lost;
   state.checkpoint.weekLost = state.weekLost;
+  state.checkpoint.dayLost = state.dayLost;
   state.checkpoint.track.marks = { ...state.track.marks };
   saveCareerProgress();
 }

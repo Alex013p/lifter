@@ -22,7 +22,7 @@ WRONG = """const bad = [];
   if (state.shafts.some(s => !hasLift(s) && s.passengers.length)) bad.push('люди в порожній шахті');
   if (state.shafts.some(s => s.y < 1 || s.y > NUM_FLOORS)) bad.push('ліфт поза будинком');
   if (hasShop() && state.shafts.some(s => hasLift(s) && getShaftWeight(s) > BRAND_MAP[s.brandId].weightCap)) bad.push('кабіна понад міру'); // у хардкорі ліфт міняють на менший разом із людьми
-  const open = ['shopModal', 'pauseOverlay', 'cardsModal', 'tutorialOverlay'].some(id => !document.getElementById(id).classList.contains('hidden'));
+  const open = ['shopModal', 'pauseOverlay', 'eveningModal', 'cardsModal', 'tutorialOverlay'].some(id => !document.getElementById(id).classList.contains('hidden'));
   if (!state.isDemo && state.running && state.paused !== open) bad.push(open ? 'гра йде під вікном' : 'пауза без вікна');
   return bad;"""
 
@@ -95,7 +95,8 @@ def play(b, check, shot, url):
     check('Після магазину й паузи гра йде', not b.get('state.paused'))
     b.js('state.timeElapsed = SHIFT_DURATION - 1'); check('Звіт із картинкою', b.wait('state.gameOver && Boolean(lastEndSummary.picture)')); time.sleep(0.5); shot('report')
     b.click('#btnEndMenu'); b.click('#btnStartCareer'); b.click('#btnModeGo')
-    b.js('state.timeElapsed = CAREER_DAY_DURATION - 0.5'); check("День кар'єри закінчується картками", b.wait('Boolean(state.cardOffer)')); time.sleep(0.5); shot('cards')
+    b.js('state.timeElapsed = CAREER_DAY_DURATION - 0.5'); check("День кар'єри закінчується вечором", b.wait('Boolean(state.cardOffer) && isEveningOpen()')); time.sleep(0.8); shot('evening')
+    b.click('#btnNextDay'); check('Після вечора - картки', b.get("!document.getElementById('cardsModal').classList.contains('hidden')")); time.sleep(0.8); shot('cards')
     b.click('[data-day-card]:not([disabled])'); check('Картку вибрано', b.get('Boolean(state.card) && !state.paused'))
     b.open(url); b.click('#btnStartCareer'); shot('career'); b.click('#btnModeGo'); check("Кар'єра продовжується після перезавантаження", b.get('state.day === 2 && Boolean(state.cardOffer)'))
     b.click('#btnMenuFromCards'); b.click('#btnStartCareer'); b.click('#btnStartAlbum'); shot('album'); b.click('#btnCloseAlbum'); b.click('#btnModeClose')

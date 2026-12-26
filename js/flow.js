@@ -245,6 +245,7 @@ function startGame(mode, { seed = null, duel = null, save = null, careerSlot = '
     state.cleanTrips = save.cleanTrips;
     state.lost = save.lost ?? null;
     state.weekLost = save.weekLost ?? null;
+    state.dayLost = save.dayLost ?? 0;
     state.stars = Array.isArray(save.stars) ? [...save.stars] : createWeekStars(state.day).filter(Boolean);
     if (save.track) state.track = { fromDay: save.track.fromDay, marks: { ...save.track.marks } }; // у старих збереженнях сітка починається з нинішнього дня
     state.upgrades = { ...state.upgrades, ...save.upgrades }; // новий апгрейд у старому збереженні має рівень 0
