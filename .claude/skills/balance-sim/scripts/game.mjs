@@ -6,7 +6,7 @@ import { fileURLToPath } from 'node:url';
 
 const here = path.dirname(fileURLToPath(import.meta.url)), root = path.resolve(here, '../../../..');
 const FILES = [
-  ...['config', 'timeline', 'save', 'album', 'career', 'state', 'cards', 'engine'].map(f => path.join(root, 'js', `${f}.js`)),
+  ...['config', 'timeline', 'save', 'album', 'career', 'state', 'cards', 'hardcore', 'engine'].map(f => path.join(root, 'js', `${f}.js`)),
   path.join(here, 'bot.js'), path.join(here, 'search.js')
 ];
 
@@ -16,7 +16,7 @@ const noop = new Proxy(function () {}, { get: (t, k) => (k === Symbol.toPrimitiv
 // Малювання та інтерфейс боту не потрібні
 const STUBS = `
   getCabCenter = () => ({ x: 0, y: 0 }); floorToY = () => 0;
-  updateHUD = showToast = updateInfoStrip = updateEffects = launchFlyingCoins = spawnSparks = spawnSmoke = addPopup = saveCareerProgress = countShiftEnd = showCardPicker = hideCardPicker = () => {};
+  updateHUD = showToast = updateInfoStrip = updateEffects = launchFlyingCoins = spawnSparks = spawnSmoke = addPopup = flashLoss = saveCareerProgress = countShiftEnd = showCardPicker = hideCardPicker = () => {};
   recordCareerDay = recordCareerWeek = () => {}; // трудову книжку бот не веде
   endGame = () => { state.gameOver = true; };
   meetResident = p => botHooks.met(p);

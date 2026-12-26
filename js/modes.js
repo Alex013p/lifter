@@ -51,10 +51,11 @@ function renderModeInfo() {
 // Що гравець уже має в цьому режимі або що кинув виклик друг
 function getModeLed(save) {
   if (incomingChallenge && incomingChallenge.mode === shownMode) {
-    const { duel } = incomingChallenge, goal = duel ? `Виклик: побий ${formatNum(duel.score)}` : 'Виклик друга';
+    const { duel } = incomingChallenge, goal = duel ? `Виклик: побий ${getDuelGoal(duel)}` : 'Виклик друга';
     return save ? `${goal}, тиждень ${getCareerWeek(save.day)}` : goal;
   }
   if (shownMode === 'career') return save ? `${formatCareerDay(save.day)}, ${formatNum(save.coins)} ₴, ${save.hearts} ♥` : 'Починаєш із першого тижня';
-  const best = getOwnBest(shownMode, playerNickname);
-  return best ? `Твій рекорд ${formatNum(best)}` : isNewcomer() ? '' : 'Рекорду ще немає';
+  const record = getOwnRecord(shownMode, playerNickname);
+  if (!record) return isNewcomer() ? '' : 'Рекорду ще немає';
+  return `Твій рекорд ${shownMode === 'hardcore' ? `${record.bestLift} і ` : ''}${formatNum(record.score)}`; // у хардкорі на місці ліфта лежить час
 }

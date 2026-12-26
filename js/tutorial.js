@@ -83,7 +83,7 @@ function getLessonStep() {
     coach.lesson.targetId = p ? p.id : null;
   }
   if (!p) return null;
-  if (active.some(s => isHeadingTo(s, p.fromFloor))) return { text: LESSON_TEXTS.coming(), target: null };
+  if (active.some(s => isHeadingTo(s, p.fromFloor))) return { text: LESSON_TEXTS.coming(getMischief('dark')), target: null };
   const shaft = active[0];
   const isHere = shaft.state === 'idle' && Math.abs(shaft.y - p.fromFloor) < 0.06;
   return {
@@ -159,8 +159,8 @@ function learnHint(id) {
 // Гравець зробив щось сам - підказка про це вже не потрібна
 function learnFromPlay() {
   if (state.shafts.some(s => s.queue.length > 0)) learnHint('queue');
-  if (state.shafts.some(s => getLiftTier(s) > 0)) learnHint('lift');
-  if (state.shafts.some(s => getLiftTier(s) > 1)) learnHint('spend');
+  if (hasShop() && state.shafts.some(s => getLiftTier(s) > 0)) learnHint('lift'); // у хардкорі ліфти хороші одразу, купувати він не вчить
+  if (hasShop() && state.shafts.some(s => getLiftTier(s) > 1)) learnHint('spend');
   if (BUILDING_UPGRADES.some(u => state.upgrades[u.id] > 0)) learnHint('upgrade');
   for (const s of state.shafts) {
     if (!s.locked && !hasLift(s)) coach.emptySeen.add(s.index);
