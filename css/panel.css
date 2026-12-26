@@ -638,3 +638,41 @@ body:has(:is(#coachCard, #leaderboardModal):not(.hidden)) #toastContainer { top:
 }
 /* Книжка поступається місцем: правила, альбом і «Їдемо» мають бути на екрані всі */
 @media (max-height: 356px), (max-width: 559px) and (max-height: 500px), (max-width: 340px) and (max-height: 530px) { .book { display: none; } #modeLines.hidden ~ #btnStartAlbum { margin-top: 10px; } }
+
+/* ---------- «Звільнено»: наказ і штамп на весь екран, js/fired.js ---------- */
+/* Мить видно саму гру, потім падає наказ, по ньому б'є штамп (.is-stamped, .is-hit), і з'являється кнопка (.is-ready) */
+#firedScene { position: fixed; inset: 0; z-index: 65; display: flex; align-items: center; justify-content: center; padding: calc(10px + env(safe-area-inset-top)) 10px max(10px, var(--below)); overflow: hidden; background: rgba(9, 11, 24, 0.88); animation: firedDark 0.4s 0.35s ease-out backwards; }
+#firedScene:not(.hidden) ~ #gameOverModal { visibility: hidden; }
+.fired-paper { display: flex; flex-direction: column; width: 100%; max-width: 480px; height: 100%; max-height: 780px; padding: 20px 18px 16px; border-radius: var(--r-card); color: var(--ink); background: var(--paper); animation: firedDrop 0.42s 0.55s cubic-bezier(0.2, 0.9, 0.3, 1) backwards; }
+#firedSheet { flex: 1; min-height: 0; display: flex; flex-direction: column; justify-content: space-between; }
+.fired-head { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; padding-bottom: 10px; border-bottom: 2px solid var(--ink); font-weight: 600; font-size: 14px; color: var(--ink-soft); }
+.fired-head h2 { font-weight: 800; font-size: 24px; line-height: 1.2; color: var(--ink); }
+.fired-order { margin-top: 14px; font-weight: 500; font-size: 16px; line-height: 1.35; }
+.fired-order b { display: block; font-weight: 800; font-size: 24px; line-height: 1.2; overflow-wrap: anywhere; }
+.fired-mark { margin: 0 -12px; color: var(--alarm); }
+.fired-stamp { display: block; width: 100%; max-height: 40dvh; overflow: visible; font-family: 'Golos Text', 'Manrope', sans-serif; transform: rotate(-9deg); visibility: hidden; }
+.is-stamped .fired-stamp { visibility: visible; animation: firedStrike 0.13s ease-in; }
+.is-hit .fired-paper { animation: firedHit 0.45s ease-out; }
+.fired-why { text-align: center; font-weight: 500; font-size: 14px; line-height: 1.4; color: var(--ink-soft); }
+.fired-why b { display: block; font-weight: 800; font-size: 18px; line-height: 1.25; color: var(--ink); }
+.fired-hearts { display: flex; justify-content: center; gap: 6px; margin-bottom: 6px; }
+.fired-hearts .heart { width: 24px; height: 24px; color: var(--ink-soft); opacity: 0.55; }
+.fired-sign { display: flex; align-items: center; gap: 12px; margin: 12px 0; font-weight: 600; font-size: 14px; line-height: 1.35; }
+.fired-sign > .week-pic { align-self: stretch; min-height: 84px; border-radius: var(--r-key); overflow: hidden; background: var(--night-up); }
+.fired-sign img { top: -34px; height: 280px; transform: translateX(-52%); }
+.fired-sign > div { flex: 1; min-width: 0; }
+.fired-sign div span { display: block; margin-top: 3px; font-weight: 500; font-size: 12px; color: var(--ink-soft); }
+#btnFiredNext { flex: none; visibility: hidden; opacity: 0; transition: opacity 0.25s ease-out; }
+.is-ready #btnFiredNext { visibility: visible; opacity: 1; }
+/* Низький екран: підпис зникає, лишається головне - кого, за що й штамп */
+@media (max-height: 600px) { .fired-sign { display: none; } .fired-why { margin-bottom: 12px; } .fired-paper { padding: 14px 16px 12px; } .fired-order { margin-top: 10px; } .fired-stamp { max-height: 38dvh; } }
+@media (max-height: 480px) { .fired-hearts, .fired-why b br { display: none; } .fired-order { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 8px; margin-top: 6px; } .fired-order b { font-size: 18px; } .fired-why { margin: 4px 0 6px; } .fired-stamp { max-height: 31dvh; } }
+@media (max-height: 340px) { .fired-order { display: none; } .fired-stamp { max-height: 33dvh; } .fired-why span { display: none; } #btnFiredNext { min-height: 46px; } }
+@keyframes firedDark { from { background: rgba(9, 11, 24, 0); } }
+@keyframes firedDrop { from { transform: translateY(-115%) rotate(-5deg); } }
+@keyframes firedStrike { from { transform: rotate(-22deg) scale(3.4); opacity: 0; } 45% { opacity: 1; } }
+@keyframes firedHit {
+  0% { transform: scale(0.955) translate(0, 9px); } 18% { transform: translate(-9px, -5px) rotate(-0.9deg); } 36% { transform: translate(7px, 4px) rotate(0.6deg); }
+  56% { transform: translate(-4px, 2px) rotate(-0.3deg); } 78% { transform: translate(2px, -1px); } 100% { transform: none; }
+}
+@media (prefers-reduced-motion: reduce) { #firedScene, .fired-paper, .is-hit .fired-paper, .is-stamped .fired-stamp { animation: none; } }
