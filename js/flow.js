@@ -210,6 +210,7 @@ function lightNickFloors() {
 // «Відчинити двері» під запитанням про нікнейм
 function answerNickname() {
   const input = document.getElementById('nickAskInput'), nick = readNickname(input);
+  document.getElementById('nicknameError').textContent = isReadyNickname(input.value.trim()) ? "Це ім'я роздавала гра, впиши своє" : 'Щоб почати гру, впиши свій нікнейм';
   showNicknameError(!nick);
   if (!nick) { input.focus(); return; }
   document.getElementById('nicknameInput').value = nick;

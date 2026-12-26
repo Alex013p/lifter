@@ -242,7 +242,7 @@
    Після відповіді двері роз'їжджаються (is-opening), за ними будинок і пульт меню */
 .nick-ask { display: none; }
 #startModal:is(.no-nick, .is-opening)::before, #startModal:is(.no-nick, .is-opening)::after {
-  content: ''; position: absolute; z-index: -1; inset: 0 50% 0 0;
+  content: ''; position: fixed; z-index: -1; inset: 0 50% 0 0; /* екран може прокручуватися, двері - ні */
   background: linear-gradient(90deg, #20233f, #2b3054 55%, #232748 96%, #0e1020); box-shadow: 0 0 40px rgba(4, 7, 18, 0.7);
 }
 #startModal:is(.no-nick, .is-opening)::after { inset: 0 0 0 50%; transform: scaleX(-1); }
@@ -252,6 +252,7 @@
 @keyframes doorRight { from { transform: scaleX(-1); } to { transform: translateX(104%) scaleX(-1); } }
 .is-opening .menu-console { animation: consoleUp 0.5s ease-out; }
 @keyframes consoleUp { from { transform: translateY(60%); opacity: 0; } }
+#startModal.no-nick { overflow-y: auto; }
 #startModal.no-nick .menu-console { display: none; }
 .no-nick .menu-wall { display: grid; grid-template: minmax(min-content, 1fr) auto minmax(min-content, 1.4fr) / minmax(0, 1fr); row-gap: 14px; align-content: stretch; justify-items: center; padding: 0 16px max(14px, var(--below)); }
 .no-nick :is(.menu-album, .league-plate) { display: none; }
@@ -322,7 +323,7 @@
 }
 /* Низький екран чи відкрита клавіатура: лишається саме запитання */
 @media (max-height: 460px) {
-  #startModal.no-nick { display: flex; overflow-y: auto; }
+  #startModal.no-nick { display: flex; }
   .no-nick .menu-title { height: 56px; }
   .no-nick .menu-wall { grid-template-rows: auto auto; row-gap: 10px; align-content: center; flex: 1 0 auto; }
   .no-nick .nick-ask { padding: 12px 14px 14px; }

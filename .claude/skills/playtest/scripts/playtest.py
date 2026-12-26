@@ -626,6 +626,7 @@ def main():
                 page.evaluate("() => { for (const go of [() => openModeInfo('shift'), () => openModeInfo('career'), () => startGame('shift')]) go(); }")
                 if not (page.evaluate("state.isDemo && !shownMode && !playerNickname && startModal.classList.contains('no-nick') && document.activeElement === nickAskInput") and page.is_visible('#nicknameError')): let_in.append(f'{hash_ or "меню"} {nick!r}'); break
         t.check('Без нікнейма гра не починається, навіть за посиланням друга', not let_in, ', '.join(let_in))
+        t.check('Готове ім’я гра відхиляє з поясненням', page.inner_text('#nicknameError') == "Це ім'я роздавала гра, впиши своє", page.inner_text('#nicknameError'))
         t.check('Невдала спроба не губить виклик друга', page.is_visible('#seedChallengeBanner'))
         lights = []
         for text in ('О', 'Ол', 'Оля', 'Соломія Довга', 'Оля'):
@@ -653,7 +654,7 @@ def main():
         page.reload(wait_until='load'); asked = page.evaluate(controls); tell_nick(page, 'Оля'); page.click('#btnStartCareer')
         t.check('Хто грав як «Диспетчер 4721», вписує свій нікнейм, а рекорд і кар’єра лишаються', asked == [*asks, 'btnTrailer'] and page.evaluate("state.mode === 'career' && state.day === 6 && getOwnBest('shift', 'Оля') === 3000"), str(asked))
         bad = []
-        for w, h in ((320, 568), (360, 520), (360, 640), (390, 664), (412, 915), (390, 330), (740, 360), (1280, 800)):
+        for w, h in ((320, 461), (320, 568), (360, 520), (360, 640), (390, 664), (412, 915), (390, 330), (740, 360), (1280, 800)):
             for hash_ in ('', '#career=WXYZ&beat=' + 'Щ' * 16 + ':12900'):
                 page = new_page(viewport={'width': w, 'height': h}, newcomer=True, nick=None); page.goto(url + hash_, wait_until='load'); page.evaluate('document.fonts.ready')
                 for step in ('', 'підказка'):
@@ -661,6 +662,7 @@ def main():
                     wrong = page.evaluate("""([low, step]) => { const out = [], shown = [...document.querySelectorAll('.menu-title h1, #menuNotice, #nickAsk, #btnTrailer')].filter(el => el.offsetParent).map(el => [el.id || 'назва', el.getBoundingClientRect()]).sort((a, b) => a[1].top - b[1].top);
                       shown.forEach(([id, r], i) => { if (i && r.top < shown[i - 1][1].bottom - 1) out.push(`${id} на ${shown[i - 1][0]}`); if (r.left < 0 || r.right > innerWidth || (!low && r.bottom > innerHeight + 1)) out.push(`${id} за краєм`); });
                       const go = nickAsk.getBoundingClientRect(); if (!low && !step && Math.abs((go.top + go.bottom) / 2 - innerHeight / 2) > innerHeight * 0.13) out.push(`панель не посередині: ${Math.round((go.top + go.bottom) / 2)}`);
+                      startModal.scrollTop = 9999; const end = btnNickGo.getBoundingClientRect(); if (end.bottom > innerHeight) out.push('до кнопки не докрутити'); startModal.scrollTop = 0;
                       return out; }""", [h < 600 and bool(hash_) or h < 400, step])
                     if wrong: bad.append(f'{w}×{h} {hash_[:6]} {step}: {wrong}')
                     if shots: page.screenshot(path=str(shots / f'9-nick-{w}x{h}-{hash_[1:5] or "menu"}{"-error" if step else ""}.png'))
