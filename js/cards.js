@@ -1,5 +1,5 @@
 // =========================================================================
-// 6b. CAREER DAY CARDS: ONE OF THREE BEFORE EACH DAY
+// 6b. CAREER EVENING AND DAY CARDS: ONE OF THREE BEFORE EACH DAY
 // =========================================================================
 // Три картки на день залежать лише від коду кар'єри й номера дня, тому друзі з однаковим кодом
 // бачать той самий вибір, а перезавантаження його не змінює. Пасажирів і події картки не чіпають.
@@ -20,12 +20,17 @@ function getCardFx(key) {
 
 // Гра стоїть, доки гравець не вибере. Збережено вже ранковий стан, тому картка й гроші за неї
 // до збереження не потрапляють: хто вийде посеред дня, вранці вибиратиме знову.
+// Після дня спершу вечір із підсумком, картки - за кнопкою «Наступний день». finished - щойно пройдений день
+// { today, healed, week } (див. getDayResult і closeCareerDay) або null, якщо гравець продовжує збережену кар'єру: тоді одразу картки
 function offerDayCards(finished = null) {
   state.card = null;
   state.shield = 0;
   state.cardOffer = getCardOffer(`${state.mode}-${state.seed}`, state.day);
   state.paused = true;
-  showCardPicker(finished);
+  const guest = getCareerGuest(`${state.mode}-${state.seed}`, state.day);
+  if (guest) loadRareLook(guest.arch); // доки гравець відпочиває й вибирає картку, картинки встигнуть завантажитися
+  if (finished) showEvening(finished);
+  else showCardPicker(true);
 }
 
 function pickDayCard(id) {
@@ -52,8 +57,10 @@ let cardsShownAt = 0;
 let cardPickedAt = -Infinity;
 let cardClosing = false;
 
+function isCardTapEarly() { return cardClosing || isWindowFresh() || performance.now() - cardsShownAt < CARD_SHOW_GUARD; }
+
 function closeCardsWith(btn, action) {
-  if (cardClosing || performance.now() - cardsShownAt < CARD_SHOW_GUARD) return;
+  if (isCardTapEarly()) return;
   cardClosing = true;
   btn.classList.add('is-picked');
   sfx.click();
@@ -82,9 +89,67 @@ function renderCard(id) {
   `;
 }
 
-// Підсумок тижня стоїть над картками: зірки, чого забракло до наступної, нова посада й записка від голови ОСББ
+// ---------- Вечір після дня ----------
+// Гра стоїть, скільки гравець захоче: підсумок дня, тиждень, зірки цієї кар'єри й альбом. Після п'ятниці замість днів тижня - підсумок тижня.
+const WEEK_DAYS_SHORT = ['Пн', 'Вт', 'Ср', 'Чт', 'Пт'];
+
+function isEveningOpen() { return !document.getElementById('eveningModal').classList.contains('hidden'); }
+
+// На екрані лише головне: у будень - день і зірки тижня, після п'ятниці - підсумок тижня й зірки всієї кар'єри
+function showEvening({ today, healed, week }) {
+  cardsShownAt = performance.now();
+  hideToast();
+  document.getElementById('eveningDay').classList.toggle('hidden', Boolean(week));
+  document.getElementById('eveningBook').classList.toggle('hidden', !week);
+  renderWeekNote(week);
+  if (week) renderEveningBook(today.day); else renderEveningDay(today, healed);
+  renderEveningAlbum();
+  document.getElementById('btnNextDay').textContent = week ? 'Наступний тиждень' : 'Наступний день';
+  document.getElementById('eveningModal').classList.remove('hidden');
+  document.getElementById('eveningModal').scrollTop = 0;
+  updateHUD(true);
+}
+
+// Дні тижня, зірки, на які він іде зараз, і три числа за день
+function renderEveningDay({ day, delivered, earned, lost }, healed) {
+  const index = (day - 1) % WEEK_DAYS.length;
+  document.getElementById('eveningTitle').textContent = formatCareerDay(day);
+  document.getElementById('eveningInfo').textContent = `+250 очок${healed ? ', +1 ♥' : ''}`;
+  document.getElementById('eveningDays').innerHTML = `
+    <div class="evening-week">${WEEK_DAYS_SHORT.map((name, i) => `<span class="${i < index ? 'is-done' : i === index ? 'is-done is-now' : ''}">${name}</span>`).join('')}</div>
+    ${renderStars(getWeekStars(state.weekLost))}`;
+  document.getElementById('eveningStats').innerHTML = [['Довезено', formatNum(delivered)], ['Зароблено', `${formatNum(earned)} ₴`], ['Втрачено', formatNum(lost)]]
+    .map(([label, now]) => `<div><b>${now}</b><span>${label}</span></div>`).join('');
+}
+
+// Зірки й посада саме цієї кар'єри. Найкращі за всі спроби лежать у трудовій книжці
+function renderEveningBook(day) {
+  document.getElementById('eveningBook').innerHTML = `
+    <div class="book-head"><b>${getPost(getWeeksDone(day + 1)).name}</b><span>${sumStars(state.stars)} із ${MAX_CAREER_STARS} зірок</span></div>
+    ${renderBookWeeks(state.stars, getCareerWeek(day))}`;
+}
+
+// Рядок альбому: нове фото, якщо воно є
+function renderEveningAlbum() {
+  const album = loadAlbum(), fresh = RESIDENTS.filter(r => getNewResidents(album).includes(r.id));
+  const shown = fresh.at(-1) || RESIDENTS.find(r => album.photos.includes(r.id)) || RESIDENTS[0];
+  document.getElementById('btnEveningAlbum').innerHTML = `
+    ${residentPhoto(shown, RESIDENTS.indexOf(shown), !album.photos.includes(shown.id))}
+    <span class="mode-album-text"><b>${fresh.length > 1 ? `Нових фото: ${fresh.length}` : fresh.length ? `Нове фото: ${shown.title}` : 'Альбом мешканців'}</b></span>
+    <span class="end-album-go" aria-hidden="true">›</span>`;
+}
+
+document.getElementById('btnNextDay').addEventListener('click', () => {
+  if (isCardTapEarly() || !state.cardOffer) return;
+  sfx.click();
+  document.getElementById('eveningModal').classList.add('hidden');
+  showCardPicker();
+});
+document.getElementById('btnMenuFromEvening').addEventListener('click', e => closeCardsWith(e.currentTarget, returnToMenu));
+
+// Підсумок тижня: зірки, нова посада або чого забракло до наступної зірки й записка від голови ОСББ
 function renderWeekNote(week) {
-  const el = document.getElementById('cardsWeek');
+  const el = document.getElementById('eveningWeek');
   el.classList.toggle('hidden', !week);
   if (!week) return;
   el.innerHTML = `
@@ -92,27 +157,22 @@ function renderWeekNote(week) {
     <div>
       ${renderStars(week.stars)}
       <h3>Тиждень ${week.week} пройдено</h3>
-      <p>${week.post ? `<b class="accent">Нова посада: ${week.post.name.toLowerCase()}!</b> ` : ''}${getStarsHint(week)}</p>
+      <p>${week.post ? `<b class="accent">Нова посада: ${week.post.name.toLowerCase()}!</b>` : getStarsHint(week)}</p>
       <p class="week-quote">«${WEEK_NOTES[week.week - 1]}»</p>
       <p class="week-who">Лариса Петрівна, ОСББ</p>
     </div>`;
 }
 
-// finished - щойно пройдений день { healed, week } або null, якщо гравець продовжує збережену кар'єру. week - див. closeCareerDay
-function showCardPicker(finished) {
-  const guest = getCareerGuest(`${state.mode}-${state.seed}`, state.day);
-  if (guest) loadRareLook(guest.arch); // доки гравець вибирає картку, картинки встигнуть завантажитися
+// ---------- Ранок: вибір картки ----------
+// isBack - гравець повернувся до кар'єри після перерви
+function showCardPicker(isBack = false) {
   cardsShownAt = performance.now();
   hideToast();
   document.getElementById('cardsTitle').textContent = formatCareerDay(state.day);
-  const info = [
-    finished ? `День пройдено: +250 очок${finished.healed ? ', +1 ♥' : ''}.` : '',
-    // Про важку частину кар'єри кажемо щоразу, коли гравець повертається в неї після перерви. Перед першим її днем про це пише Лариса Петрівна
-    state.day >= LAST_CAREER_DAY ? "Останній день: витримай його, і кар'єру пройдено!" : !finished && getLateDays(state.day) ? 'Мешканці щодня нетерплячіші.' : ''
-  ].filter(Boolean).join(' ');
+  // Про важку частину кар'єри кажемо щоразу, коли гравець повертається в неї після перерви. Перед першим її днем про це пише Лариса Петрівна
+  const info = state.day >= LAST_CAREER_DAY ? "Останній день: витримай його, і кар'єру пройдено!" : isBack && getLateDays(state.day) ? 'Мешканці щодня нетерплячіші.' : '';
   document.getElementById('cardsInfo').textContent = info;
   document.getElementById('cardsInfo').classList.toggle('hidden', !info);
-  renderWeekNote(finished && finished.week);
   if (state.day >= LAST_CAREER_DAY) loadHousePics(); // спільне фото для переможця
   document.getElementById('cardsCoins').textContent = formatNum(state.coins);
   document.getElementById('cardsHearts').textContent = state.hearts;
@@ -122,12 +182,13 @@ function showCardPicker(finished) {
     closeCardsWith(btn, () => { pickDayCard(btn.dataset.dayCard); updateHUD(true); });
   }));
   document.getElementById('cardsModal').classList.remove('hidden');
-  document.getElementById('cardsModal').scrollTop = 0; // з підсумком тижня екран довший за малий телефон
+  document.getElementById('cardsModal').scrollTop = 0;
   updateHUD(true);
 }
 
 function hideCardPicker() {
   document.getElementById('cardsModal').classList.add('hidden');
+  document.getElementById('eveningModal').classList.add('hidden');
   updateInfoStrip();
 }
 

@@ -340,6 +340,7 @@ function arriveAtFloor(shaft, floor) {
 function handleLostPassenger(x, y, passenger, cab = null) {
   if (state.isDemo) return;
   if (state.lost !== null) state.lost++;
+  state.dayLost++;
   if (state.weekLost !== null) state.weekLost++;
   state.lastLost = passenger; // чия скарга була останньою і хто забрав останнє серце, каже звіт
   noteTrouble(TRACK_LOST);
@@ -433,7 +434,7 @@ function updateGame(dt) {
         endGame();
         return;
       } else {
-        const week = closeCareerDay();
+        const today = getDayResult(), week = closeCareerDay();
         state.score += 250;
         checkDuelBeaten();
         if (state.won) { // остання п'ятниця: далі днів немає
@@ -442,6 +443,7 @@ function updateGame(dt) {
           return;
         }
         state.day++;
+        state.dayLost = 0;
         state.timeLeft = state.day * CAREER_DAY_DURATION - state.timeElapsed;
         const healed = state.hearts < state.maxHearts;
         if (healed) state.hearts++;
@@ -451,7 +453,7 @@ function updateGame(dt) {
         countShiftEnd();
         hasPlayed = true; // повне меню відкрито, див. isNewcomer
         sfx.fanfare('day');
-        offerDayCards({ healed, week });
+        offerDayCards({ today, healed, week });
         return;
       }
     }

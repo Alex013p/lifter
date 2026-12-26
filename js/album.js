@@ -104,13 +104,17 @@ function openAlbum() {
   saveAlbum({ ...album, seen: [...album.seen, ...albumFresh] });
   renderAlbum(album);
   closeResident();
+  document.getElementById('btnAlbumCareer').textContent = isEveningOpen() ? 'Назад' : "Кар'єра"; // увечері гравець уже в кар'єрі
   document.getElementById('albumModal').classList.remove('hidden');
   document.getElementById('albumGrid').scrollTop = 0;
   windowTapAt = performance.now();
   refreshAlbumButton();
 }
 
-function closeAlbum() { document.getElementById('albumModal').classList.add('hidden'); }
+function closeAlbum() {
+  document.getElementById('albumModal').classList.add('hidden');
+  if (isEveningOpen()) renderEveningAlbum(); // нові фото вже побачено
+}
 
 // Дошка розкладена за тим, як важко когось зустріти
 const ALBUM_SECTIONS = [
