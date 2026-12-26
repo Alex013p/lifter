@@ -286,6 +286,10 @@ def main():
           const run = secs => { n = 0; for (let i = 0; i < secs * 60; i++) loop(ts += 1000 / 60); return n; };
           const live = run(1); togglePause(); const paused = run(10); togglePause(); const again = run(1); render = draw; return [live, paused < 150 && paused > 90, again]; }""")
         t.check('На паузі будинок перемальовується лише зрідка, у грі - щокадру', calm == [60, True, 60], str(calm))
+        rates = page.evaluate("""() => { const draw = render, album = document.getElementById('albumModal'); let n = 0, ts = performance.now() + 1e6; render = () => { n++; };
+          const run = hz => { n = 0; for (let i = 0; i < hz; i++) loop(ts += 1000 / hz); return n; };
+          const out = [60, 90, 120].map(run); album.classList.remove('hidden'); out.push(run(60)); album.classList.add('hidden'); render = draw; return out; }""")
+        t.check('Екран на 120 Гц не гріє телефон зайвими кадрами, а під альбомом будинок не малюється', rates == [60, 90, 60, 0], str(rates))
         sprites = page.evaluate("""() => { let hot = 0; for (let i = 0; i < 900; i++) { getSprite('hot', 1, 1, 1, () => { hot++; }); getSprite(`cold${i}`, 1, 1, 1, () => {}); } return [hot, spriteCache.size <= 401]; }""")
         t.check('Заготовлені картинки, які потрібні щокадру, не малюються вдруге', sprites == [1, True], str(sprites))
         strip = page.evaluate("""() => { const see = new MutationObserver(() => {}); see.observe(document.getElementById('infoStripNews').parentElement, { subtree: true, childList: true, characterData: true, attributes: true });
