@@ -1,7 +1,7 @@
 // =========================================================================
 // 0. CLOUD LEADERBOARD CONFIG (Optional Firebase Realtime DB REST URL)
 // =========================================================================
-const GAME_VERSION = '7.51.0';
+const GAME_VERSION = '7.52.0';
 // Відбиток усіх картинок з img/look. Поки вони ті самі, телефон не качає їх заново з кожною версією. Рахує bump.mjs
 const LOOK_VERSION = '8af99955';
 const PUBLIC_URL = 'https://alex013p.github.io/lifter/';
@@ -30,6 +30,7 @@ const TRAILER = { video: 'video/trailer.mp4', poster: 'video/trailer.webp', seco
 const LS_TUT = 'liftrush_tut_v8';
 const LS_HINTS = 'liftrush_hints_v8'; // які підказки вже показано. Немає ключа - гравець навчився ще до них
 const LS_NICK = 'liftrush_nick_v8';
+const LS_NICK_OWN = 'liftrush_nick_own_v8'; // які нікнейми зайняв цей телефон і його мітка (js/nick.js)
 const LS_LB = 'liftrush_lb_v8';
 const LS_CAREER_SAVE = 'liftrush_career_save_v8';
 const LS_CAREER_CHALLENGE_SAVE = 'liftrush_career_challenge_v8'; // кар'єра з виклику друга, окремо від власної

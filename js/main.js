@@ -165,9 +165,11 @@ document.getElementById('nickAskInput').addEventListener('input', e => { sfx.ini
 // Поле на пульті міняє нікнейм. Записуємо його, щойно гравець вийшов із поля, а стерте повертаємо.
 // Меню не перемальовуємо: подія приходить посеред дотику до кнопки, і він загубився б
 document.getElementById('nicknameInput').addEventListener('change', () => { if (takeNickname()) showMenuLed(); });
+document.getElementById('nicknameInput').addEventListener('focus', e => e.target.parentElement.classList.remove('nick-missing'));
 document.getElementById('nicknameInput').addEventListener('keydown', e => { if (e.key === 'Enter' && !e.isComposing) e.target.blur(); }); // «Готово» ховає клавіатуру
 
 // Boot
+NickService.load(); // до першої зміни нікнейма: наявний належить гравцеві
 LeaderboardService.claimReadyRecords(playerNickname); // хто змінив нікнейм ще у старій версії
 document.getElementById('nicknameInput').value = isReadyNickname(playerNickname) ? '' : playerNickname;
 updateMuteUI();
@@ -181,4 +183,6 @@ state = createState('shift', { isDemo: true });
 spawnOpeningPassengers(2);
 updateInfoStrip();
 requestAnimationFrame(loop);
+askNicknameAgain();
+NickService.confirm();
 document.body.classList.remove('is-loading'); // останній файл виконано: кнопки меню вже працюють

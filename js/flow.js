@@ -199,12 +199,47 @@ function takeNickname() {
   return false;
 }
 
-// «Відчинити двері» під запитанням про нікнейм
-function answerNickname() {
+function getTakenText(nick) { return `Нікнейм «${nick}» уже зайнято`; }
+
+// Доки не було зв'язку, нікнейм зайняв хтось інший, а попереднього в гравця немає: питаємо ще раз
+function askNicknameAgain() {
+  const { lost } = NickService.load();
+  if (!lost || (playerNickname && playerNickname !== lost)) return;
+  playerNickname = '';
+  lsSet(LS_NICK, '');
+  document.getElementById('nicknameInput').value = '';
+  closeModeInfo();
+  hideToast(); // те саме вже каже панель
+  document.getElementById('nickAskInput').value = lost;
+  document.getElementById('nicknameError').textContent = `${getTakenText(lost)}, впиши інший`;
+  showNicknameError(true);
+  refreshMenu();
+}
+
+function showNickCheck(on) {
+  document.getElementById('btnNickGo').disabled = on;
+  document.getElementById('nickGoText').textContent = on ? 'Перевіряю нікнейм...' : 'Відчинити двері';
+}
+
+// «Відчинити двері» під запитанням про нікнейм. Якщо база мовчить, двері відчиняються все одно
+async function answerNickname() {
+  if (document.getElementById('btnNickGo').disabled) return;
   const input = document.getElementById('nickAskInput'), nick = readNickname(input);
   document.getElementById('nicknameError').textContent = isReadyNickname(input.value.trim()) ? "Це ім'я роздавала гра, впиши своє" : 'Щоб почати гру, впиши свій нікнейм';
   showNicknameError(!nick);
   if (!nick) { input.focus(); return; }
+  if (!NickService.isMine(nick)) {
+    showNickCheck(true);
+    const answer = await Promise.race([NickService.check(nick), new Promise(done => setTimeout(done, NICK_WAIT_MS))]);
+    showNickCheck(false);
+    if (readNickname(input) !== nick) return; // за цей час вписали інше: чекаємо на новий дотик
+    if (answer === 'taken') {
+      document.getElementById('nicknameError').textContent = `${getTakenText(nick)}, впиши інший`;
+      showNicknameError(true);
+      input.focus();
+      return;
+    }
+  }
   document.getElementById('nicknameInput').value = nick;
   setNickname(nick);
   input.blur(); // ховає клавіатуру
@@ -219,7 +254,10 @@ function answerNickname() {
 function setNickname(nick) {
   playerNickname = nick;
   lsSet(LS_NICK, nick);
-  LeaderboardService.claimReadyRecords(nick);
+  const book = NickService.load(), { lost } = book;
+  if (lost) { book.lost = ''; NickService.save(); }
+  LeaderboardService.claimReadyRecords(nick, lost);
+  NickService.confirm();
 }
 
 function startGame(mode, { seed = null, duel = null, save = null, careerSlot = 'main' } = {}) {
@@ -529,12 +567,12 @@ function togglePause(withClick = true) {
 
 // Напис лежить на даху будинку: унизу він закрив би перший поверх або кнопки вікна.
 // Якщо там підказка чи заголовок таблиці лідерів, стає вниз (#toastContainer у css/panel.css)
-function showToast(msg) {
+function showToast(msg, ms = 2600) {
   const container = document.getElementById('toastContainer');
   if (!container) return;
   container.innerHTML = `<div class="led toast">${escapeHtml(msg)}</div>`;
   if (toastTimer) clearTimeout(toastTimer);
-  toastTimer = setTimeout(hideToast, 2600);
+  toastTimer = setTimeout(hideToast, ms);
 }
 // Вікно, відкрите поверх гри, починається з чистого екрана: напис про гру закривав би його заголовок
 function hideToast() { document.getElementById('toastContainer').innerHTML = ''; }
@@ -660,4 +698,5 @@ function returnToMenu() {
   updateInfoStrip();
   showMenu(true);
   setIncomingChallenge(unfinishedChallenge);
+  askNicknameAgain();
 }
