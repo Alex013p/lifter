@@ -2,7 +2,7 @@
    .metal - вікно чи панель, .key - кнопка, .led - число чи короткий рядок, .paper - світла записка, .window - затемнення під вікном */
 :root {
   --night: #0e1020; --panel: #191d36; --night-up: #20233f; --raised: #262b4e; --press: #333964; --line: rgba(255, 233, 207, 0.13);
-  --cream: #fff3e2; --soft: #c3bccb; --glow: #ffb75e; --glow-ink: #23130a;
+  --cream: #fff3e2; --soft: #c3bccb; --glow: #ffb75e; --glow-ink: #23130a; --silver: #cdd5e6; --bronze: #d9905c;
   --good: #9fe6b8; --bad: #ff9f97; --calm: #9ccbff; /* у коді - GOOD, BAD, CALM */
   --alarm: #c92a3b; --heart: #ff5c73; /* заливка небезпечної кнопки й останніх секунд, серця */
   --r-window: 28px; --r-card: 18px; --r-key: 14px; --r-tag: 9px; /* вікно, картка, кнопка, позначка. Інших заокруглень немає */
@@ -474,8 +474,15 @@
 .lb-row:last-child { border-bottom: 0; }
 .lb-row.is-me { background: rgba(255, 183, 94, 0.14); }
 .lb-place, .lb-score { flex: none; font-weight: 800; font-size: 18px; }
-.lb-place { width: 30px; color: var(--soft); }
-.lb-row:nth-child(-n + 3) .lb-place, .lb-score { color: var(--glow); }
+.lb-place { width: 34px; text-align: center; color: var(--soft); }
+#leagueList .lb-row:nth-child(-n + 3) .lb-place, .lb-score { color: var(--glow); }
+/* Корона й медалі трьох перших. Число стоїть поверх значка */
+.lb-award { position: relative; height: 34px; color: var(--glow); }
+.lb-award.is-silver { color: var(--silver); }
+.lb-award.is-bronze { color: var(--bronze); }
+.lb-award svg { position: absolute; left: 0; bottom: 0; width: 100%; }
+.lb-award b { position: absolute; left: 0; right: 0; bottom: 4px; font-size: 14px; line-height: 17px; color: var(--glow-ink); }
+.lb-rule { flex: none; margin: 4px 4px 10px; font-weight: 500; font-size: 13px; line-height: 1.3; color: var(--soft); }
 .lb-nick { font-weight: 700; font-size: 16px; }
 .lb-info { font-weight: 500; font-size: 13px; line-height: 1.3; color: var(--soft); }
 .lb-note { padding: 18px 14px; text-align: center; font-weight: 500; font-size: 14px; color: var(--soft); }

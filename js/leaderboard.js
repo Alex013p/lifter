@@ -4,10 +4,16 @@
 let playerNickname = lsGet(LS_NICK, '');
 let currentLbTab = 'shift';
 let currentLbScope = 'global';
+// За що дають місця. Стоїть під вкладками: у хардкорі в рядку є і час, і очки
+const LB_RULES = {
+  shift: 'Хто набрав найбільше очок за 3 хвилини',
+  hardcore: 'Хто набрав найбільше очок, доки тримався',
+  career: "Хто набрав найбільше очок за всю кар'єру"
+};
 let lbRenderId = 0; // щоб повільна відповідь для старої вкладки не затерла нову
 
 const LB_FETCH_LIMIT = 200;   // скільки найкращих записів тягнемо з бази. Рахунок гравця ліги лежить там двічі
-const LB_SEED_LIMIT = 200;    // скільки записів тягнемо для однієї зміни
+const LB_SEED_LIMIT = 200;    // скільки записів тягнемо для зміни дня
 const LB_SHOW_LIMIT = 30;     // скільки рядків показуємо
 const LB_SEND_LIMIT = 5;      // скільки ненадісланих результатів відправляємо за раз
 const LB_TIMEOUT_MS = 8000;
@@ -90,7 +96,7 @@ const LeaderboardService = {
     const isHardcore = mode === 'hardcore', text = s => encodeURIComponent(JSON.stringify(s));
     try {
       const q = seedFilter
-        ? `orderBy=${text('seed')}&equalTo=${text(isHardcore ? HARDCORE_MARK + seedFilter : seedFilter)}&limitToLast=${LB_SEED_LIMIT}`
+        ? `orderBy=${text('seed')}&equalTo=${text(seedFilter)}&limitToLast=${LB_SEED_LIMIT}`
         : isHardcore
           ? `orderBy=${text('$key')}&startAt=${text(HARDCORE_MARK)}&endAt=${text(`${HARDCORE_MARK}~`)}&limitToLast=${LB_FETCH_LIMIT}`
           : `orderBy=${text('score')}&limitToLast=${LB_FETCH_LIMIT}`;
@@ -234,30 +240,41 @@ function escapeHtml(s) {
   return String(s).replace(/[&<>"']/g, m => ({ '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;' }[m]));
 }
 
-// Чия таблиця «Ця зміна»: поточної гри, виклику друга, а в меню - зміни дня. null - у меню такої таблиці немає
+// Другий ряд вкладок має лише зміна дня, бо її код в усіх однаковий. Таблиці окремої звичайної зміни немає:
+// у ній майже завжди був би один гравець, а з викликом друга результат порівнює звіт
 function getLbSeed() {
-  if (state && !state.isDemo) return state.seed;
-  if (incomingChallenge) return incomingChallenge.seed;
-  return DAILY_ON && currentLbTab === 'shift' ? getDailyCode() : null;
+  if (!DAILY_ON || currentLbTab !== 'shift') return null;
+  return state && !state.isDemo && state.dailyDay ? state.seed : getDailyCode();
+}
+
+// Яку вкладку відкрити з меню: режим останньої гри, інакше режим, у який кличе друг
+function getLastPlayedMode() {
+  if (lastEndSummary) return lastEndSummary.mode;
+  if (incomingChallenge) return incomingChallenge.mode;
+  const last = LeaderboardService.getLocal().filter(r => LB_RULES[r.mode]).sort((a, b) => b.ts - a.ts)[0];
+  return last ? last.mode : 'shift';
+}
+
+// Три перші місця мають корону, срібну й бронзову медаль. Число лишається всюди: колір ніколи не говорить сам
+const LB_PLACES = [['is-gold', 'placeCrown'], ['is-silver', 'placeMedal'], ['is-bronze', 'placeMedal']];
+function renderLbPlace(i) {
+  const [look, icon] = LB_PLACES[i] || [];
+  return look ? `<span class="lb-place lb-award ${look}">${SVG_ICONS[icon]}<b>${i + 1}</b></span>` : `<span class="lb-place">${i + 1}</span>`;
 }
 
 async function renderLeaderboardModal() {
   const renderId = ++lbRenderId;
   const listEl = document.getElementById('leaderboardList');
 
-  const activeSeed = getLbSeed();
-  document.getElementById('lbScopeSeed').textContent = currentLbTab === 'shift' && isDailyCode(activeSeed) ? 'Зміна дня' : 'Ця зміна';
-  for (const id of ['lbScopeGlobal', 'lbScopeSeed']) document.getElementById(id).classList.toggle('hidden', !DAILY_ON && !activeSeed);
-
   listEl.innerHTML = '<div class="lb-note">Завантаження рейтингу...</div>';
-  const filtered = await LeaderboardService.fetchRecords(currentLbTab, currentLbScope === 'seed' ? activeSeed : null);
+  const filtered = await LeaderboardService.fetchRecords(currentLbTab, currentLbScope === 'seed' ? getLbSeed() : null);
   if (renderId !== lbRenderId) return;
   const isOffline = LeaderboardService.lastSource === 'offline';
   const myNick = (playerNickname || '').trim().toLowerCase();
 
   if (filtered.length === 0) {
     const emptyText = isOffline ? 'Спільний рейтинг зараз недоступний.'
-      : currentLbScope === 'seed' ? 'У цій зміні ще немає записів. Твій може бути першим!'
+      : currentLbScope === 'seed' && getLbSeed() ? 'У цій зміні ще немає записів. Твій може бути першим!'
       : 'Записів ще немає. Перше місце вільне!';
     listEl.innerHTML = `<div class="lb-note">${emptyText}</div>`;
     return;
@@ -267,12 +284,11 @@ async function renderLeaderboardModal() {
   const offlineNote = isOffline ? '<div class="lb-note">Спільний рейтинг зараз недоступний. Це результати з цього пристрою.</div>' : '';
   listEl.innerHTML = offlineNote + filtered.map((r, i) => {
     const isMe = myNick && r.nickname.toLowerCase() === myNick;
-    // Одного рядка досить: у кар'єрі важить, як далеко дійшли, у спринті - люди й ліфт
-    const people = formatCount(r.delivered, 'пасажир', 'пасажири', 'пасажирів');
-    const info = r.mode === 'career' ? (r.day === LAST_CAREER_DAY + 1 ? "Кар'єру пройдено" : formatCareerDay(r.day)) : r.mode === 'hardcore' ? `${r.bestLift} • ${people}` : `${people} • ${escapeHtml(getCurrentLiftName(r.bestLift))}`;
+    // Одного рядка досить: у кар'єрі важить, як далеко дійшли, у хардкорі - скільки протримано, у спринті - люди й ліфт
+    const info = r.mode === 'career' ? (r.day === LAST_CAREER_DAY + 1 ? "Кар'єру пройдено" : formatCareerDay(r.day)) : r.mode === 'hardcore' ? `Протримано ${r.bestLift}` : `${formatCount(r.delivered, 'пасажир', 'пасажири', 'пасажирів')} • ${escapeHtml(getCurrentLiftName(r.bestLift))}`;
     return `
       <div class="lb-row ${isMe ? 'is-me' : ''}">
-        <span class="lb-place">${i + 1}</span>
+        ${renderLbPlace(i)}
         <div class="min-w-0 flex-1">
           <div class="lb-nick truncate">${escapeHtml(r.nickname)}${isMe ? ' (ти)' : ''}</div>
           <div class="lb-info">${info}</div>

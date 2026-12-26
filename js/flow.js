@@ -567,7 +567,7 @@ function updateMuteUI() {
 function openLeaderboard(tab = null, scope = 'global') {
   const typedNick = readNickname();
   if (typedNick) setNickname(typedNick);
-  currentLbTab = tab || (state && !state.isDemo ? state.mode : 'shift');
+  currentLbTab = tab || (state && !state.isDemo ? state.mode : getLastPlayedMode());
   currentLbScope = scope;
   document.getElementById('btnInviteFriend').classList.toggle('hidden', !state.isDemo); // у звіті вже є «Поділитися з друзями»
   updateLbTabStyles();
@@ -582,6 +582,8 @@ function closeLeaderboard() {
 function updateLbTabStyles() {
   const on = { lbTabShift: currentLbTab === 'shift', lbTabHardcore: currentLbTab === 'hardcore', lbTabCareer: currentLbTab === 'career', lbScopeGlobal: currentLbScope === 'global', lbScopeSeed: currentLbScope === 'seed' };
   for (const [id, isOn] of Object.entries(on)) document.getElementById(id).classList.toggle('is-on', isOn);
+  document.getElementById('lbScopes').classList.toggle('hidden', !getLbSeed());
+  document.getElementById('lbRule').textContent = LB_RULES[currentLbTab];
 }
 
 // Коротке посилання: літера режиму, код зміни, рахунок і час хардкору в системі з основою 36, нікнейм.

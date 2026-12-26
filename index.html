@@ -316,10 +316,11 @@
         <button id="lbTabHardcore" class="key key-tab">Хардкор</button>
         <button id="lbTabCareer" class="key key-tab">Кар'єра</button>
       </div>
-      <div class="grid grid-cols-2 gap-2 mb-2 shrink-0">
-        <button id="lbScopeGlobal" class="key key-tab">Зал слави</button>
-        <button id="lbScopeSeed" class="key key-tab">Ця зміна</button>
+      <div id="lbScopes" class="hidden grid grid-cols-2 gap-2 mb-2 shrink-0">
+        <button id="lbScopeGlobal" class="key key-tab">За весь час</button>
+        <button id="lbScopeSeed" class="key key-tab">Зміна дня</button>
       </div>
+      <p id="lbRule" class="lb-rule"></p>
       <div id="leaderboardList" class="led scroll-area min-h-[210px]"></div>
       <button id="btnInviteFriend" class="key w-full mt-3 shrink-0">Покликати друга</button>
     </div>

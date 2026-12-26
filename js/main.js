@@ -87,11 +87,11 @@ document.getElementById('btnRestartFromPause').addEventListener('click', () => {
 });
 document.getElementById('btnMenuFromPause').addEventListener('click', () => { sfx.click(); returnToMenu(); });
 
-document.getElementById('btnStartLb').addEventListener('click', () => { sfx.init(); sfx.click(); openLeaderboard('shift', 'global'); });
+document.getElementById('btnStartLb').addEventListener('click', () => { sfx.init(); sfx.click(); openLeaderboard(); });
 document.getElementById('btnEndLb').addEventListener('click', () => {
   sfx.click();
   if (state && state.dailyDay && loadLeague()) openLeague();
-  else openLeaderboard(state ? state.mode : 'shift', state && state.dailyDay ? 'seed' : 'global');
+  else openLeaderboard(null, state && state.dailyDay ? 'seed' : 'global');
 });
 document.getElementById('btnStartLeague').addEventListener('click', () => { sfx.init(); sfx.click(); openLeague(); });
 document.getElementById('btnCloseLeague').addEventListener('click', () => { if (takeWindowTap()) closeLeague(); });
