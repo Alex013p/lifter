@@ -438,7 +438,7 @@ const CARD_GROUPS = [
     { id: 'insurance', name: 'Страховка ОСББ', short: 'Страховка', plus: 'Перші 2 втрати пробачено', price: 1.2, fx: { shield: 2 } },
     { id: 'turbo', name: 'Турборежим', short: 'Турбо', plus: 'Ліфти на 20% швидші', price: 1, fx: { speed: 1.2 } },
     { id: 'treat', name: 'Кава для всіх', short: 'Кава всім', plus: 'Терпіння +25%', price: 1, fx: { patience: 1.25 } },
-    { id: 'crew', name: 'Бригада на весь день', short: 'Бригада', plus: 'Жодної поломки', price: 1, fx: { breakdown: 0 } },
+    { id: 'crew', name: 'Бригада на день', short: 'Бригада', plus: 'Жодної поломки', price: 1, fx: { breakdown: 0 } },
     { id: 'party', name: 'Свято двору', short: 'Свято', plus: 'Очки за доставку +50%', price: 1.2, fx: { score: 1.5 } }
   ] }
 ];
