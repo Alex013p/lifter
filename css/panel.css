@@ -465,6 +465,8 @@
 .report-keys > :first-child, .is-own-career #btnPlayNewSeed { grid-column: 1 / 3; }
 .is-own-career #btnReplaySameSeed { display: none; }
 
+@media (max-width: 370px) { .report, .report-keys { padding-inline: 12px; } } /* рядок про останнє серце має вміститися */
+
 /* Невисокий телефон: картинка важливіша за дрібну статистику */
 @media (max-height: 700px) {
   #gameOverModal { padding: 8px 12px; }
