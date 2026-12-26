@@ -8,7 +8,11 @@ function getCanvasCoords(e) {
 
 // Ремонт - це серія швидких дотиків. Зайві після останнього удару не мають відправляти ліфт
 const REPAIR_TAP_GUARD_MS = 600;
-let lastRepairTapAt = -Infinity, lastRepairShaft = -1;
+let lastRepairTapAt = -Infinity, lastRepairShaft = -1, lastRepairFloor = 0;
+// Полагоджена кабіна їде з-під пальця, тому зайвий дотик може лягти і на кабіну, і поруч. Далекий поверх - це вже свідома команда
+function isRepairEcho(shaftIdx, floor) {
+  return shaftIdx === lastRepairShaft && Math.abs(floor - lastRepairFloor) <= 1 && performance.now() - lastRepairTapAt < REPAIR_TAP_GUARD_MS;
+}
 // Так само зайвий дотик після купівлі шахти не має відправляти щойно встановлений ліфт
 const NEW_LIFT_TAP_GUARD_MS = 500;
 // Запізнілий дотик після вибору картки дня не має купувати шахту. Ліфтами керувати можна одразу
@@ -47,7 +51,7 @@ canvas.addEventListener('pointerdown', (e) => {
   const next = state.shafts[shaftIdx + 1];
   if ((!next || next.locked) && performance.now() - shaftUnlockedAt < NEW_LIFT_TAP_GUARD_MS) return;
   // Лагодити можна й під час блекауту, тому поломка йде першою
-  if (shaft.state === 'broken') { lastRepairTapAt = performance.now(); lastRepairShaft = shaftIdx; repairShaftClick(shaftIdx); return; }
+  if (shaft.state === 'broken') { lastRepairTapAt = performance.now(); lastRepairShaft = shaftIdx; lastRepairFloor = floor; repairShaftClick(shaftIdx); return; }
   if (shaft.blackoutPaused) { showToast('Блекаут! Працює лише ліфт на генераторі.'); return; }
 
   selectedShaftIdx = shaftIdx;
@@ -56,8 +60,7 @@ canvas.addEventListener('pointerdown', (e) => {
   if (Math.abs(y - cabC.y) <= layout.floorH * 0.58) {
     drags.set(e.pointerId, { dragging: false, shaftIdx, startX: x, startY: y, targetFloor: floor });
     try { canvas.setPointerCapture(e.pointerId); } catch {}
-  } else if (lastRepairShaft !== shaftIdx || performance.now() - lastRepairTapAt > REPAIR_TAP_GUARD_MS) {
-    // Полагоджена кабіна вже поїхала з-під пальця: зайві дотики не мають додавати зупинку
+  } else if (!isRepairEcho(shaftIdx, floor)) {
     dispatchShaftToFloor(shaftIdx, floor, false);
   }
 });
@@ -83,12 +86,14 @@ function finishDrag(pointerId, commit) {
   drags.delete(pointerId);
   if (commit && dragging) {
     dispatchShaftToFloor(shaftIdx, targetFloor, true);
+  } else if (isRepairEcho(shaftIdx, targetFloor)) {
+    // нічого: це зайвий удар ключем
   } else if (commit && shaft && shaft.queue.includes(targetFloor)) {
     dispatchShaftToFloor(shaftIdx, targetFloor, false); // кабіна поруч, але торкнулися зупинки з черги: прибираємо її
   } else if (commit && shaft && shaft.state === 'idle') {
     // Простий дотик до кабіни, що стоїть: відчинити двері тим, хто чекає на цьому поверсі,
     // а якщо вона застрягла між поверхами - доїхати до того, якого торкнулися
-    if (performance.now() - lastRepairTapAt > REPAIR_TAP_GUARD_MS) dispatchShaftToFloor(shaftIdx, targetFloor, false);
+    dispatchShaftToFloor(shaftIdx, targetFloor, false);
   }
 }
 

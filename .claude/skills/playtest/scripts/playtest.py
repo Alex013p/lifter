@@ -211,7 +211,7 @@ def main():
         run = page.evaluate("""() => { const s = state.shafts[0]; s.cleanRunDelivered = 2; s.cleanRunDir = 1; s.state = 'doors_open'; s.doorTimer = 1; s.y = 4;
           dispatchShaftToFloor(0, 4, true); updateGame(1 / 60); updateGame(1 / 60); return [s.state, s.cleanRunDelivered]; }""")
         t.check('Палець ковзнув по відчиненій кабіні: чистий рейс не згорає', run == ['doors_open', 2], str(run))
-        lit = page.evaluate("""() => { const s = state.shafts[0]; s.passengers = []; s.queue = []; s.state = 'idle'; dispatchShaftToFloor(0, 8); updateGame(1 / 60);
+        lit = page.evaluate("""() => { const s = state.shafts[0]; state.breakdownRngs[0] = () => 1; s.passengers = []; s.queue = []; s.state = 'idle'; dispatchShaftToFloor(0, 8); updateGame(1 / 60);
           const seen = () => { let n = 0; const text = ctx.fillText; ctx.fillText = function (w, x, ...rest) { if (w === '8' && Math.abs(x - getCabCenter(0, 8).x) < 1) n++; text.call(ctx, w, x, ...rest); }; render(); delete ctx.fillText; return n; };
           const before = seen(); triggerBreakdown(s); while (s.state === 'broken') repairShaftClick(0); const after = seen(), going = `${s.state} ${s.targetFloor}`;
           for (let i = 0; i < 60 * 15 && s.targetFloor; i++) updateGame(1 / 60); return [before, after, going, s.y, s.targetFloor]; }""")
@@ -222,8 +222,8 @@ def main():
           return [...queue, s.state, s.targetFloor]; }""")
         t.check('Після ремонту черга зупинок ціла, а новий ліфт замість зламаного теж їде далі', kept == ['moving', 6, '3', 'moving', 6], str(kept))
         extra = page.evaluate("""() => { const s = state.shafts[0], r = canvas.getBoundingClientRect(), tap = f => ['pointerdown', 'pointerup'].forEach(k => canvas.dispatchEvent(new PointerEvent(k, { pointerId: 1, clientX: r.left + getCabCenter(0, f).x, clientY: r.top + floorToY(f), bubbles: true, cancelable: true })));
-          s.y = 2; s.state = 'moving'; s.targetFloor = 8; s.queue = []; triggerBreakdown(s); s.brokenClicks = s.brokenClicksNeeded - 1; tap(2); s.y = 4; tap(2); tap(2); const quick = s.queue.join(); lastRepairTapAt = -Infinity; tap(2); return [quick, s.queue.join()]; }""")
-        t.check('Зайві дотики після ремонту не додають зупинку, навіть коли кабіна вже поїхала', extra == ['', '2'], str(extra))
+          s.y = 2; s.state = 'moving'; s.targetFloor = 8; s.queue = []; triggerBreakdown(s); s.brokenClicks = s.brokenClicksNeeded - 1; tap(2); s.y = 4; tap(2); tap(2); const quick = s.queue.join(); tap(7); const far = s.queue.join(); s.queue = [2]; s.y = 2; tap(2); const stop = s.queue.join(); lastRepairTapAt = -Infinity; tap(2); return [quick, far, stop, s.queue.join()]; }""")
+        t.check('Зайві дотики після ремонту не додають і не знімають зупинок, а далекий поверх приймається одразу', extra == ['', '7', '2', ''], str(extra))
         coffee = page.evaluate("""() => { const near = (a, b) => Math.abs(a - b) < 1e-6; state.waitingByFloor.forEach(q => q.splice(0)); state.mode = 'shift'; state.coins = 99999; state.upgrades.coffee = 0;
           const make = () => { spawnPassenger({ arch: 'manager', fromFloor: 5, toFloor: 1, bobPhase: 0 }); return state.waitingByFloor[5].at(-1); }, waits = make(), rides = make(); state.waitingByFloor[5].pop(); state.shafts[1].passengers = [rides];
           const full = waits.maxPatience; waits.patience -= 7; rides.patience -= 7; const out = [];
