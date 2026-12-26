@@ -720,7 +720,7 @@ def main():
         t.check('Зайві дотики одразу після ремонту не відправляють ліфт', page.evaluate('state.shafts[0].state === "idle" && !state.shafts[0].queue.length'))
         page.wait_for_timeout(700); page.touchscreen.tap(*cab)
         t.check('Дотик до кабіни, що застрягла між поверхами, рушає її', page.evaluate('state.shafts[0].queue[0] === 4'), str(page.evaluate('[state.shafts[0].state, state.shafts[0].queue]')))
-        page.click('#btnPause'); page.click('#btnRestartFromPause')
+        page.click('#btnPause'); page.click('#btnRestartFromPause'); page.wait_for_timeout(600); page.click('#btnRestartFromPause')
         t.check('Нова зміна починається без старої підказки', not page.is_visible('#coachCard'))
         page = new_page(); open_game(page); page.click('#btnStartShift')
         page.evaluate('() => { for (let i = 0; i < 1200; i++) window.__frame((window.__ts = (window.__ts || performance.now()) + 1000 / 60)); }')
@@ -817,8 +817,9 @@ def main():
         page = new_page(); open_game(page); page.click('#btnStartCareer')
         page.evaluate('() => { state.day = 6; state.timeElapsed = 5 * CAREER_DAY_DURATION; commitCareerCheckpoint(); saveCareerProgress(); }')
         saved_day = 'JSON.parse(localStorage.getItem(LS_CAREER_SAVE)).day'
-        page.click('#btnPause'); page.dblclick('#btnRestartFromPause')
-        t.check('«Почати спочатку» в кар’єрі перепитує, подвійний дотик не стирає прогрес', page.evaluate(f'{saved_day} === 6 && state.day === 6'))
+        page.click('#btnPause')
+        for _ in range(6): page.click('#btnRestartFromPause'); page.wait_for_timeout(120)  # разом довше за пів секунди
+        t.check('«Почати спочатку» в кар’єрі перепитує, швидка серія дотиків не стирає прогрес', page.evaluate(f'{saved_day} === 6 && state.day === 6'))
         page.click('#btnResume'); page.click('#btnPause')
         t.check('Після повернення в гру запитання скидається', page.inner_text('#btnRestartFromPause') == '↺ Почати спочатку')
         page.click('#btnRestartFromPause'); page.wait_for_timeout(600); page.click('#btnRestartFromPause')
@@ -828,6 +829,47 @@ def main():
         page.click('#btnStartCareer'); page.evaluate('() => { state.hearts = 1; handleLostPassenger(0, 0); }')
         page.reload(wait_until='load')
         t.check('Завершена власна кар’єра після перезавантаження не вважається викликом', not page.is_visible('#seedChallengeBanner'))
+
+        # --- «Назад» закриває вікно або ставить паузу, з меню виходить із гри. Згорнута гра чекає на паузі
+        page = new_page(); open_game(page); bad = []
+        def go_back(): page.evaluate('() => { setTimeout(() => history.back()); }'); page.wait_for_timeout(200)
+        def want(name, ok):
+            if not ok: bad.append(f"{name}: {page.evaluate('JSON.stringify([history.state, history.length, location.hash, state.isDemo, state.paused])')}")
+        for button, modal in (('#btnStartShift', '#modeModal'), ('#btnStartLb', '#leaderboardModal'), ('#btnStartAlbum', '#albumModal')):
+            page.wait_for_timeout(450); page.tap(button); opened = page.is_visible(modal); page.wait_for_timeout(50); go_back()
+            want(modal, opened and not page.is_visible(modal) and page.evaluate("history.state.backDepth === 0"))
+        entries = page.evaluate('history.length')
+        for _ in range(3):
+            page.wait_for_timeout(450); page.click('#btnStartShift'); go_back(); want('пауза', page.is_visible('#pauseOverlay') and page.evaluate('state.paused'))
+            page.click('#btnHelp'); go_back(); want('шпаргалка', not page.is_visible('#tutorialOverlay') and page.is_visible('#pauseOverlay'))
+            go_back(); want('знову гра', not page.is_visible('#pauseOverlay') and not page.evaluate('state.paused'))
+            page.click('#btnPause'); page.click('#btnMenuFromPause'); page.wait_for_timeout(200)
+            want('меню', page.evaluate("history.state.backDepth === 0 && !incomingChallenge") and page.evaluate('history.length') == entries)
+        # Chrome пропускає записи історії, додані без дотику, тож «Назад» сам нічого не додає
+        page.wait_for_timeout(450); page.click('#btnStartShift'); page.wait_for_timeout(50)
+        page.evaluate('() => { window.__pushes = 0; const push = history.pushState; history.pushState = function (...a) { window.__pushes++; return push.apply(this, a); }; }')
+        for paused in (True, False, True): go_back(); want('«Назад» поспіль', page.is_visible('#pauseOverlay') == paused and page.evaluate('window.__pushes === 0'))
+        page.evaluate("() => { togglePause(); canvas.dispatchEvent(new PointerEvent('pointerup', { bubbles: true, pointerId: 1 })); }"); page.wait_for_timeout(50)
+        want('перетягування повертає запас', page.evaluate('history.state.backDepth === BACK_DEPTH'))
+        page.click('#btnPause'); page.click('#btnMenuFromPause'); page.wait_for_timeout(200)
+        t.check('«Назад» закриває вікно або ставить паузу, а в меню зайвих кроків не лишається', not bad, '; '.join(bad)); bad = []
+        page.wait_for_timeout(450); page.click('#btnStartShift'); page.evaluate('() => { endGame(); }'); go_back(); page.wait_for_timeout(200)
+        want('звіт', page.evaluate('state.isDemo') and not page.is_visible('#gameOverModal') and not page.is_visible('#seedChallengeBanner'))
+        go_back(); t.check('«Назад» зі звіту веде в меню, а з меню - геть із гри', not bad and page.url == 'about:blank', '; '.join(bad) or page.url)
+        page = new_page(); open_game(page, '#shift=ABCD&beat=Олег:900'); page.click('#btnStartShift')
+        page.evaluate('''() => { window.__hide = on => { Object.defineProperty(document, 'hidden', { value: on, configurable: true }); document.dispatchEvent(new Event('visibilitychange')); }; __hide(true); __hide(false); }''')
+        paused = page.is_visible('#pauseOverlay') and page.evaluate('state.paused'); page.evaluate('() => { __hide(true); __hide(false); }')
+        t.check('Згорнута гра чекає на паузі', paused and page.is_visible('#pauseOverlay') and page.evaluate('state.paused'))
+        page.click('#btnMenuFromPause'); page.wait_for_timeout(200)
+        t.check('Недограний виклик друга у спринті лишається в меню', page.is_visible('#seedChallengeBanner') and page.evaluate('incomingChallenge.duel.score === 900'))
+        page.evaluate('() => { __hide(true); __hide(false); }'); t.check('У меню згортання паузи не вмикає', not page.is_visible('#pauseOverlay'))
+        page.evaluate("location.hash = '#shift=QWER'"); page.wait_for_timeout(450); page.click('#btnStartShift')
+        page.click('#btnPause'); page.click('#btnRestartFromPause'); page.wait_for_timeout(600); page.click('#btnRestartFromPause')
+        page.click('#btnPause'); page.click('#btnMenuFromPause'); page.wait_for_timeout(200)
+        t.check('Зміна з посилання без рахунку теж лишається в меню', page.evaluate("incomingChallenge && incomingChallenge.seed === 'QWER'"))
+        page.click('#btnClearSeed'); page.click('#btnStartCareer'); page.evaluate('() => { state.day = 3; offerDayCards(); }'); page.wait_for_timeout(700)
+        page.click('#cardsList button'); page.evaluate('() => { __hide(true); }'); page.wait_for_timeout(700); page.evaluate('() => { __hide(false); }')
+        t.check('Гру згорнули одразу після вибору картки: вона теж чекає на паузі', page.is_visible('#pauseOverlay') and not page.evaluate('Boolean(state.cardOffer)'))
 
         # --- Чесність дуелей
         for mode, seconds in (('shift', 179), ('career', 300)):

@@ -42,7 +42,7 @@ function isOwnHash({ mode, seed, duel }, isBoot) {
 }
 
 function clearUrlHash() {
-  try { history.replaceState(null, '', window.location.pathname + window.location.search); } catch {}
+  setPageUrl(window.location.pathname + window.location.search);
 }
 
 function applyIncomingHash(isBoot = false) {
@@ -195,6 +195,8 @@ function startGame(mode, { seed = null, duel = null, save = null, careerSlot = '
   sfx.init();
   const isOwnGame = !seed; // код друга завжди приходить у seed, власна кар'єра продовжується без нього
   const seedToUse = save ? save.seed : (seed || generateSeedCode());
+  // Зміна з посилання друга, навіть якщо в ньому немає рахунку: недограною вона лишиться в меню
+  const isFromLink = Boolean(duel || (seed && [incomingChallenge, state.isFromLink && state].some(c => c && c.mode === mode && c.seed === seed)));
   setIncomingChallenge(null);
 
   // Зміною дня її робить сам код, тому працюють і картка в меню, і посилання друга, і повторна гра.
@@ -203,11 +205,12 @@ function startGame(mode, { seed = null, duel = null, save = null, careerSlot = '
   const dailyDay = DAILY_ON && mode === 'shift' && seedToUse === getDailyCode(today) ? today : null;
 
   const hashBase = `#${mode}=${seedToUse}`;
-  try { window.location.hash = duel ? `${hashBase}&beat=${encodeURIComponent(duel.nick)}:${duel.score}` : hashBase; } catch {}
+  setPageUrl(duel ? `${hashBase}&beat=${encodeURIComponent(duel.nick)}:${duel.score}` : hashBase);
   if (isOwnGame || (dailyDay && !duel)) lsSet(LS_OWN_HASH, hashBase);
 
   state = createState(mode, { seed: seedToUse, duel, day: save ? save.day : 1, careerSlot });
   state.dailyDay = dailyDay;
+  state.isFromLink = isFromLink;
 
   if (save) {
     state.hearts = save.hearts;
@@ -381,8 +384,7 @@ function endGame() {
   refreshMenu();
 }
 
-// «Почати спочатку» в кар'єрі стирає прогрес, тому просить другого натискання.
-// Випадковий подвійний дотик не рахується.
+// «Почати спочатку» перекреслює гру, а в кар'єрі ще й стирає прогрес, тому просить другого натискання
 const RESTART_LABEL = '↺ Почати спочатку';
 let restartAskedAt = 0;
 
@@ -394,16 +396,17 @@ function resetRestartConfirm() {
 }
 
 function confirmRestart() {
-  if (!state || state.mode !== 'career') return true;
-  if (restartAskedAt) return performance.now() - restartAskedAt > 500;
+  // Рахуємо від останнього дотику: швидка серія, хоч яка довга, нічого не стирає
+  const now = performance.now(), asked = restartAskedAt;
+  restartAskedAt = now;
+  if (asked) return now - asked > 500;
   const btn = document.getElementById('btnRestartFromPause');
-  restartAskedAt = performance.now();
-  btn.textContent = 'Стерти прогрес і почати з дня 1?';
+  btn.textContent = state.mode === 'career' ? 'Стерти прогрес і почати з дня 1?' : 'Почати спочатку? Тисни ще раз';
   btn.classList.add('key-danger');
   return false;
 }
 
-function togglePause() {
+function togglePause(withClick = true) {
   if (!document.getElementById('leaderboardModal').classList.contains('hidden')) {
     closeLeaderboard();
     return;
@@ -421,7 +424,7 @@ function togglePause() {
   const today = getDayCardLabel() || (state.mode === 'career' && getLateDays(state.day) > 0 ? 'знос росте' : '');
   document.getElementById('pauseNote').textContent = today ? `Сьогодні: ${today}` : 'Пасажири чекають';
   overlay.classList.toggle('hidden', !willPause);
-  sfx.click();
+  if (withClick) sfx.click();
 }
 
 // high - напис на даху будинку: унизу він закрив би чергу на першому поверсі. Якщо там уже підказка, лишаємо внизу
@@ -516,8 +519,9 @@ function returnToMenu() {
   }
   let unfinishedChallenge = null;
   // Недограний день не зберігаємо: у слоті вже лежить знімок початку цього дня з усіма втратами
-  if (state && !state.isDemo && state.mode === 'career' && !state.gameOver && state.hearts > 0) {
-    if (state.careerSlot === 'challenge') unfinishedChallenge = { mode: 'career', seed: state.seed, duel: state.duel };
+  if (state && !state.isDemo && !state.gameOver) {
+    const isChallenge = state.mode === 'career' ? state.careerSlot === 'challenge' && state.hearts > 0 : state.isFromLink;
+    if (isChallenge) unfinishedChallenge = { mode: state.mode, seed: state.seed, duel: state.duel };
   }
   document.getElementById('pauseOverlay').classList.add('hidden');
   document.getElementById('gameOverModal').classList.add('hidden');

@@ -61,6 +61,7 @@ function closeCardsWith(btn, action) {
     cardClosing = false;
     btn.classList.remove('is-picked');
     if (state === game && state.cardOffer) action();
+    pauseIfHidden(); // гру згорнули, доки картка ще відкріплювалася
   }, CARD_CLOSE_DELAY);
 }
 
