@@ -109,7 +109,7 @@ function paintLift(c, s) {
 // Рядки від заднього до переднього. Лариса Петрівна стоїть попереду посередині, ключі висять на її піднятому пальці
 const HOUSE_PICS = ['report-lift', ...RESIDENTS.map(r => `${r.arch}-photo`)];
 function loadHousePics() { return Promise.all(HOUSE_PICS.map(loadProtocolPic)); }
-const HOUSE_LOW = ['schoolgirl', 'grandma', 'runner', 'dogwalker'], HOUSE_BIG = ['sofa', 'bassist', 'ficus', 'cook', 'builder']; // хто губиться позаду і хто затуляє інших
+const HOUSE_LOW = ['schoolgirl', 'grandma', 'runner', 'dogwalker', 'cat'], HOUSE_BIG = ['sofa', 'bassist', 'ficus', 'cook', 'builder', 'newcomer', 'opera', 'knight', 'astronaut']; // хто губиться позаду і хто затуляє інших
 function getHouseRows() {
   const others = RESIDENTS.map(r => r.arch).filter(a => a !== 'osbbhead'), perRow = Math.ceil(others.length / 3);
   const back = others.filter(a => HOUSE_BIG.includes(a)), front = others.filter(a => HOUSE_LOW.includes(a));
@@ -133,12 +133,14 @@ function paintHouse(c, x, y, w, h) {
   getHouseRows().forEach((row, i) => {
     const personH = h * [0.6, 0.6, 0.61][i], personW = personH * PHOTO_W / PHOTO_H, footY = y + h * [0.73, 0.84, 0.95][i];
     const edge = personW * (i === 1 ? 0.62 : 0.34), step = (w - edge * 2) / Math.max(1, row.length - 1); // середній рядок зсунуто, щоб обличчя були між головами переднього
-    row.forEach((arch, n) => {
+    const drawPerson = (arch, n) => {
       const pic = getProtocolPic(`${arch}-photo`), px = x + edge + n * step - personW / 2;
       if (!pic) return;
       c.drawImage(pic, px, footY - personH, personW, personH);
       if (arch === 'osbbhead') drawKeyring(c, px + personW * 0.7, footY - personH * 0.77, personH * 0.16);
-    });
+    };
+    row.forEach(drawPerson);
+    if (i === 2) drawPerson('osbbhead', row.indexOf('osbbhead')); // ще раз, поверх сусідів: ключі має бути видно
     if (i < 2) { c.fillStyle = 'rgba(14,16,32,0.2)'; c.fillRect(x, y, w, h); } // задні рядки трохи в тіні
   });
   c.fillStyle = linGrad(c, 0, y + h * 0.8, 0, y + h, 'rgba(14,16,32,0)', 'rgba(14,16,32,0.92)'); c.fillRect(x, y + h * 0.8, w, h * 0.2);
