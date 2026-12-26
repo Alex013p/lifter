@@ -18,7 +18,7 @@ const TARGET = {
 const WEEKS = [1, 2, 3, 5, 7, 10], WEEK_DAYS = 5, LAST_WEEK = [46, 47, 48, 49, 50];
 const CLEAN_CODES = 12, CLEAN_TRIES = 300, CLEAN_SHARE = 0.9; // кодів на кожен день, спроб на код, яка частка має бути чистою
 // Що саме в CAREER_DAYS відповідає за тиждень. Більше число - легше
-const KNOB = week => week <= 2 ? 'interval у рядку «day: 11»' : `patience у рядку «day: ${week <= 5 ? 21 : week <= 7 ? 36 : 50}»`;
+const KNOB = week => week <= 3 ? `interval у рядку «day: ${week < 2 ? 1 : 11}»` : `patience у рядку «day: ${week <= 5 ? 21 : week <= 7 ? 36 : 50}»`;
 
 if (isMainThread) {
   const i = process.argv.indexOf('--games'), games = i < 0 ? 300 : Number(process.argv[i + 1]);

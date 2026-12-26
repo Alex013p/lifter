@@ -418,7 +418,7 @@ function togglePause() {
   resetRestartConfirm();
   state.paused = willPause;
   // Що сьогодні особливого: на екрані гри цього напису немає, щоб не відволікав
-  const today = getDayCardLabel() || (state.mode === 'career' && getLateDays(state.day) > 0 ? 'усі нетерплячі' : '');
+  const today = getDayCardLabel();
   document.getElementById('pauseNote').textContent = today ? `Сьогодні: ${today}` : 'Пасажири чекають';
   overlay.classList.toggle('hidden', !willPause);
   sfx.click();

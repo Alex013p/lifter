@@ -1046,11 +1046,11 @@ def main():
         t.check('У перші десять днів близько однієї події за день, далі дві', curve['early'] < 1.5 and 1.8 <= curve['late'] <= 2.2, f"{curve['early']:.2f} / {curve['late']:.2f}")
         warn = page.evaluate("""() => [10, 11, 12].map(day => {
           state = createState('career', { seed: 'LATE', day }); state.running = true; state.cardOffer = getCardOffer('career-LATE', day); showCardPicker({ day: day - 1, healed: true });
-          const info = document.getElementById('cardsInfo').textContent; state.cardOffer = null; hideCardPicker();
-          togglePause(); const note = document.getElementById('pauseNote').textContent; togglePause();
-          return [info.includes('Далі важче'), note.includes('нетерплячі')];
+          const info = document.getElementById('cardsInfo').textContent; showCardPicker(null); // null - повернення після перерви
+          const back = document.getElementById('cardsInfo').textContent; state.cardOffer = null; hideCardPicker();
+          return [info.includes('Далі важче'), back.includes('нетерплячіші')];
         })""")
-        t.check('Гра попереджає перед 11-м днем, що далі важче, а на паузі каже чому', warn == [[False, False], [True, True], [False, True]], str(warn))
+        t.check('Гра попереджає перед 11-м днем, що далі важче, і нагадує про це після перерви', warn == [[False, False], [True, True], [False, True]], str(warn))
         t.check('Складність кар’єри без помилок у консолі', not page.errors, '; '.join(page.errors))
         page.context.close()
         runs = []
@@ -1850,7 +1850,7 @@ def main():
                 if (title.scrollWidth > title.clientWidth + 1) bad.push(`подія: ${title.textContent}`);
                 clearActiveEvent();
               }
-              for (const id of [...Object.keys(CARD_MAP), null]) { // табло паузи: картка дня або що в пізні дні всі нетерплячі
+              for (const id of Object.keys(CARD_MAP)) { // табло паузи: картка дня
                 state.card = id; togglePause(); const note = document.getElementById('pauseNote');
                 if (!note.textContent.includes('Сьогодні') || note.scrollWidth > note.clientWidth + 1) bad.push(`пауза: ${note.textContent}`);
                 togglePause();

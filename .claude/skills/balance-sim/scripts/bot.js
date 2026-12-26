@@ -69,8 +69,8 @@ function rankFloors(shaft) {
   const room = brand.weightCap - getShaftWeight(shaft);
   const options = [];
   for (let f = 1; f <= NUM_FLOORS; f++) {
-    // На своєму поверсі двері варто відчиняти, лише коли хтось увійде. Після ремонту ліфт стоїть між поверхами, тоді найближчий теж годиться
-    if (Math.abs(f - shaft.y) < 0.06 && !state.waitingByFloor[f].some(p => ARCHETYPES[p.arch].weight <= room)) continue;
+    // На своєму поверсі двері варто відчиняти, лише коли хтось вийде чи увійде. Після ремонту ліфт стоїть між поверхами, тоді найближчий теж годиться
+    if (Math.abs(f - shaft.y) < 0.06 && !shaft.passengers.some(p => p.toFloor === f) && !state.waitingByFloor[f].some(p => ARCHETYPES[p.arch].weight <= room)) continue;
     let value = 0;
     for (const p of shaft.passengers) if (p.toFloor === f) value += 1.2 + (p.patience / p.maxPatience < 0.45 ? 1 : 0);
     const claimed = state.shafts.some(s => s !== shaft && !s.locked && s.targetFloor === f);

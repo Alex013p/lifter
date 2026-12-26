@@ -88,10 +88,11 @@ function showCardPicker(finished) {
   if (guest) loadRareLook(guest.arch); // доки гравець вибирає картку, картинки встигнуть завантажитися
   cardsShownAt = performance.now();
   document.getElementById('cardsTitle').textContent = `ДЕНЬ ${state.day}: ЯКИМ ВІН БУДЕ?`;
-  const harder = getLateDays(state.day) === 1 ? ' Далі важче: мешканці щодня нетерплячіші, поломок і подій більшає.' : '';
+  // Про важку частину кар'єри кажемо перед першим її днем і щоразу, коли гравець повертається в неї після перерви
+  const late = getLateDays(state.day);
   document.getElementById('cardsInfo').textContent = finished
-    ? `День ${finished.day} пройдено: +250 очок${finished.healed ? ' і +1 серце' : ''}.${harder}`
-    : 'Картка діє один день. Час стоїть.';
+    ? `День ${finished.day} пройдено: +250 очок${finished.healed ? ' і +1 серце' : ''}.${late === 1 ? ' Далі важче: мешканці щодня нетерплячіші.' : ''}`
+    : `Картка діє один день. ${late ? 'Мешканці щодня нетерплячіші.' : 'Час стоїть.'}`;
   document.getElementById('cardsCoins').textContent = state.coins;
   document.getElementById('cardsHearts').textContent = state.hearts;
   const list = document.getElementById('cardsList');
