@@ -244,6 +244,7 @@ function startGame(mode, { seed = null, duel = null, save = null, careerSlot = '
   updateInfoStrip();
 
   // Продовжена кар'єра починається з вибору картки: перші пасажири приходять після нього, щоб картка діяла й на них
+  if (mode === 'career') loadCareerLook();
   if (mode === 'career' && state.day > 1) state.openingCount = 3;
   else spawnOpeningPassengers(3);
   updateHUD(true);

@@ -39,7 +39,7 @@ function gameFont(size, weight = 700) { return `${weight} ${size}px 'Golos Text'
 const LOOK_BRANDS = ['sovlift', 'huinyan', 'otis', 'schindler', 'kone'];
 // Порядок - це черга завантаження: спершу те, без чого будинок порожній, світло наприкінці
 const LOOK_FLOORS = [1, 2, 3, 4, 5, 6, 7, 8];
-const LOOK_PEOPLE = Object.keys(ARCHETYPES).filter(a => !ARCHETYPES[a].rare); // рідкісного сусіда вантажить loadRareLook
+const LOOK_PEOPLE = Object.keys(ARCHETYPES).filter(a => !ARCHETYPES[a].rare && !ARCHETYPES[a].like); // решту вантажить loadRareLook, коли вони вже в дорозі
 const LOOK_NAMES = [
   ...LOOK_PEOPLE.map(a => `${a}-body`),
   ...LOOK_PEOPLE.map(a => `${a}-face`),
@@ -85,6 +85,9 @@ function loadRareLook(arch) {
   }
   loadCabLook([arch]);
 }
+
+// Сусіди, що їздять лише в кар'єрі: картинки починають вантажитися, щойно гравець відкрив її вікно
+function loadCareerLook() { Object.keys(CAREER_NEIGHBOURS).forEach(loadRareLook); }
 
 const reducedMotion = window.matchMedia ? window.matchMedia('(prefers-reduced-motion: reduce)') : { matches: false };
 

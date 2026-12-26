@@ -8,6 +8,7 @@ let shownMode = null; // режим, який пояснює відкрите в
 function openModeInfo(mode) {
   if (!takeNickname()) return; // про нікнейм нагадує меню, тому вікно його не закриває
   shownMode = mode;
+  if (mode === 'career') loadCareerLook(); // доки гравець читає, картинки встигнуть завантажитися
   renderModeInfo();
   windowTapAt = performance.now(); // другий дотик подвійного не має одразу почати гру
   document.getElementById('modeModal').classList.remove('hidden');

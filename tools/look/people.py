@@ -67,11 +67,24 @@ A={
  'fashionista': dict(t={**macro('female','young',weight='min'),**tall(.8)},skin='light',long=(.33,.19,.10),coat=(.74,.46,.50),short=1,pants=(.10,.09,.10),shoes=(.10,.08,.09),item='purse',h=.98),
  'builder': dict(t={**macro('male','mid',weight='max'),**belly(.8),**chubby(.9)},skin='tan',top=(.24,.27,.33),pants=(.28,.31,.38),shoes=(.35,.22,.12),vest=1,helmet=(.95,.72,.10),item='toolbox',h=1.02),
  'vip': dict(t={**macro('male','mid',muscle='max'),**strong(.5),**tall(.6)},skin='light',hair=(.28,.27,.27),top=(.055,.055,.065),pants=(.055,.055,.065),shoes=(.03,.03,.03),suit=1,tie=(.70,.55,.22),shades=1,h=.98),
- # рідкісні сусіди зі зміни дня
+ # звичайні мешканці кар'єри
+ 'schoolgirl': dict(t=macro('female','child'),skin='light',long=(.42,.24,.12),coat=(.17,.22,.42),short=2,updo=1,pants=(.93,.93,.92),shoes=(.10,.09,.12),pack=(.88,.30,.46),packk=1.1,props=('braids','white_collar'),bow=(.86,.16,.24)),
+ 'runner': dict(t={**macro('male','mid',weight='min',muscle='max'),**skinny(.45)},skin='tan',hair=(.34,.30,.27),top=(.93,.30,.16),tee=1,shorts=1,pants=(.10,.12,.18),shoes=(.55,.85,.20),bandcol=(.95,.95,.93),props=('headband',)),
+ 'gardener': dict(t={**macro('male','old'),**skinny(.4),**belly(.5)},skin='old',hair=(.80,.79,.77),top=(.34,.47,.30),pants=(.36,.30,.24),shoes=(.22,.26,.18),boots=1,stache=(.82,.81,.79),props=('straw_hat','bucket'),h=.95),
+ 'doctor': dict(t={**macro('female','mid',weight='min'),**tall(.8)},skin='light',long=(.72,.52,.28),coat=(.95,.96,.97),open=(.30,.62,.66),pants=(.30,.62,.66),shoes=(.95,.95,.95),props=('stethoscope','cup'),h=.98),
+ 'coder': dict(t={**macro('male','young',weight='max'),**belly(.45),**chubby(.75)},skin='light',hair=(.30,.17,.09),beard=(.32,.18,.10),beardlo=1.6,top=(.16,.17,.20),hood=1,shorts=1,pants=(.42,.44,.40),shoes=(.62,.42,.70),glasses=1,props=('beard','mug'),h=.97),
+ # рідкісні сусіди
  'osbbhead': dict(t={**macro('female','mid',weight='max'),**bust(1,'mid'),**chubby(.45)},skin='light',long=(.45,.17,.10),top=(.50,.13,.22),pants=(.15,.15,.19),shoes=(.08,.06,.07),suit=1,glasses=1,item='folder',h=.97),
  'sofa': dict(t={**macro('male','young',muscle='max'),**strong(1)},skin='tan',hair=(.17,.11,.08),top=(.80,.79,.74),pants=(.22,.31,.45),shoes=(.80,.80,.80),sofa=(.66,.20,.17),h=.97),
  'dogwalker': dict(t=macro('female','young',muscle='max'),skin='light',long=(.66,.47,.26),coat=(.84,.63,.16),short=1,pants=(.16,.20,.30),shoes=(.30,.18,.12),dog=(.50,.25,.12),h=.97),
  'plumber': dict(t={**macro('male','mid',weight='max',muscle='max'),**belly(1),**strong(.3)},skin='tan',top=(.70,.71,.70),pants=(.13,.29,.55),shoes=(.13,.11,.10),bib=1,cap=(.13,.29,.55),stache=(.20,.14,.10),item='plunger',h=.94),
+ 'dad': dict(t={**macro('male','young',muscle='max'),**strong(.35)},skin='light',hair=(.27,.17,.10),beard=(.28,.18,.11),beardlo=.2,top=(.36,.42,.40),pants=(.25,.29,.36),shoes=(.90,.90,.88),props=('beard','baby')),
+ 'ficus': dict(t=macro('female','mid',weight='min'),skin='light',long=(.16,.10,.08),updo=1,coat=(.80,.42,.20),short=1,pants=(.24,.20,.24),shoes=(.35,.20,.14),props=('bun','plant'),h=.90),
+ 'mushroomer': dict(t={**macro('male','old',weight='min'),**skinny(.8)},skin='old',hair=(.62,.60,.57),stache=(.55,.53,.50),coat=(.36,.40,.22),pants=(.28,.26,.20),shoes=(.13,.20,.14),boots=1,hatcol=(.30,.34,.20),props=('bucket_hat','mushrooms'),h=.97),
+ 'bassist': dict(t={**macro('male','mid',weight='min'),**skinny(.8),**tall(1.1)},skin='light',long=(.62,.61,.62),top=(.06,.06,.075),pants=(.06,.06,.075),shoes=(.03,.03,.03),suit=1,props=('bowtie','double_bass'),h=.95),
+ 'fisher': dict(t={**macro('male','mid',weight='max'),**belly(1.15),**chubby(.4)},skin='tan',hair=(.36,.28,.22),beard=(.40,.31,.24),beardlo=.6,top=(.70,.32,.22),vest=(.52,.49,.33),pants=(.33,.36,.28),shoes=(.16,.20,.15),boots=1,hatcol=(.58,.54,.36),props=('beard','bucket_hat','rod_back'),h=.96),
+ 'bride': dict(t={**macro('female','young',weight='min')},skin='light',long=(.34,.18,.09),updo=1,fit=.10,top=(.97,.96,.95),pants=(.95,.94,.93),shoes=(.95,.95,.95),props=('bun','veil','gown','bouquet'),h=.97),
+ 'cook': dict(t={**macro('male','mid',weight='max'),**belly(1.35),**chubby(1.3)},skin='light',hair=(.18,.12,.09),stache=(.18,.12,.09),top=(.95,.95,.94),apron=(.16,.24,.42),pants=(.18,.19,.22),shoes=(.10,.10,.11),props=('toque','apron','ladle'),h=.95),
  'robe': dict(t={**macro('male','mid'),**belly(1.1),**{k:v for k,v in chubby(.5).items() if k[:4]=='head' or k[:5]=='cheek'}},skin='light',hair=(.30,.24,.20),coat=(.34,.52,.60),robe=1,pants=(.86,.66,.55),shoes=(.62,.24,.20),item='trash'),
 }
 # face: вираз обличчя для портретів, {ціль моделі: сила}; brow - наскільки зведені брови
@@ -107,7 +120,7 @@ def build(arch,kind,face=None,brow=0,phone=False,moves=None):
     # тіло: голова, шия, кисті. Рук у кишенях не видно
     hide=hand&bool(W.get('nohands') and (kind[:4]=='walk' or kind=='sig') and not moves)
     showneck=(y>nky-(3.2 if a.get('robe') else .9))&~arm
-    mesh('head',B(0),sel(FACES['body'],showneck|(hand&~hide)),skin,2)
+    mesh('head',B(0),sel(FACES['body'],showneck|(hand&~hide)|((fore>.05)&bool(a.get('tee')))),skin,2)
     for s in 'lr':
         ex=FACES[f'helper-{s}-eye']; ey=B(0)
         mesh('eye'+s,ey,ex,mat('eye',(.90,.88,.85),.15),1)
@@ -119,26 +132,33 @@ def build(arch,kind,face=None,brow=0,phone=False,moves=None):
     # взуття
     shoe=mat('shoe',a['shoes'],.35 if sum(a['shoes'])<1 else .6)
     ft=(y<anky+.35); mesh('shoes',B(.10),sel(T,ft),shoe,2,solid=.006)
+    if a.get('boots'): mesh('boots',B(np.where(y<anky+.25,.12,.36)),sel(T,y<kneey-.9),shoe,2,solid=.010)
     # штани
     loose=np.where(y<kneey+1.5,.20+.10*np.clip((kneey+1.5-y)/4,0,1),.13)
-    pc=(y<waist)&(y>anky+.10)&~arm
+    pc=(y<waist)&(y>(kneey-1.7 if a.get('boots') else anky+.10))&~arm
     pants=mat('pants',a['pants'],.85,bump=1,scale=7,stretch=(1,1,.6),sheen=.1,vary=.12)
-    if a.get('robe'): mesh('legs',B(.0),sel(T,pc),skin,2)
+    if a.get('shorts'): mesh('pants',B(np.where(y>hipy+.2,loose-.06,loose+.10)),sel(T,pc&(y>kneey+.9)),pants,2,solid=.008,disp=.012,dscale=.10); mesh('legs',B(.0),sel(T,pc&(y<kneey+2)),skin,2)
+    elif a.get('robe'): mesh('legs',B(.0),sel(T,pc),skin,2)
     elif a.get('short'): mesh('tights',B(.02),sel(T,pc),mat('tight',a['pants'],.55),2)
     else: mesh('pants',B(loose),sel(T,pc),pants,2,disp=.012,dscale=.10)
     # верх
     def top(name,off,m,lo,sleeves=True,cut=None,sub=2,disp=.012,solid=.006,hi=None):
         c=(y>lo)&(y<(hi or nky+.45))
         c&= (~hand) if sleeves else ~(wt('upperarm','lowerarm','wrist','metacarpal','finger')>.35)
+        if a.get('tee'): c&=~(fore>.12)
         if cut is not None: c&=~cut
         return mesh(name,B(off*slim),sel(T,c),m,sub,solid=solid,disp=disp,dscale=.12)
     x0,z0=v0[:,0],v0[:,2]
+    chest=lambda yy,off: max([z0[i] for f in T for i in f if abs(x0[i])<.4 and abs(y[i]-yy)<.35 and not arm[i]] or [1])+off
+    def lapels(btn,k,col,off=.20):
+        for sx in(-1,1):
+            ys2=np.linspace(nky+.05,btn,6); inn=[bone('spine01',(sx*((yy-btn)*k+.02),yy,chest(yy,off))) for yy in ys2]; out=[bone('spine01',(sx*((yy-btn)*k+.02+w),yy-.05,chest(yy,off-.03)-w*.16)) for yy,w in zip(ys2,(.32,.52,.62,.50,.28,.05))]
+            vs=[list(p) for q in zip(inn,out) for p in q]; me=bpy.data.meshes.new('lap'); me.from_pydata(vs,[],[(2*i,2*i+1,2*i+3,2*i+2) for i in range(5)]); me.materials.append(mat('lapel',col,.65,sheen=.2)); o=link(bpy.data.objects.new('lap',me)); o.parent=ROOT; s=o.modifiers.new('s','SOLIDIFY'); s.thickness=.01; s.offset=0
     if a.get('suit'):
         top('shirt',.0 if any('maxcup' in t for t in a['t']) else .05,mat('shirt',(.93,.94,.96),.7),hipy,True,disp=0)
         btn=hipy+1.9; vv=(z0>0)&(y>btn)&(np.abs(x0)<(y-btn)*.22+.02)
         suit=mat('suit',a['top'],.75,bump=.8,scale=7,stretch=(1,1,.6),sheen=.15)
         o=top('jacket',.17,suit,crotch+.35,True,cut=vv,solid=.012,hi=nky+.15)
-        chest=lambda yy,off: max([z0[i] for f in T for i in f if abs(x0[i])<.4 and abs(y[i]-yy)<.35 and not arm[i]] or [1])+off
         # краватка
         if a.get('tie'):
           tie=mat('tie',a['tie'],.45,sheen=.3); ys=np.linspace(nky+.02,btn-.1,6); pts=[]
@@ -150,28 +170,30 @@ def build(arch,kind,face=None,brow=0,phone=False,moves=None):
             vs=[list(p) for q in zip(inn,out) for p in q]; me=bpy.data.meshes.new('lap'); me.from_pydata(vs,[],[(2*i,2*i+1,2*i+3,2*i+2) for i in range(5)]); me.materials.append(mat('lapel',[min(1,q*1.12+.01) for q in a['top']],.65,sheen=.2)); o=link(bpy.data.objects.new('lap',me)); o.parent=ROOT; s=o.modifiers.new('s','SOLIDIFY'); s.thickness=.01; s.offset=0
     elif a.get('coat'):
         cm=mat('coat',a['coat'],.9,bump=.9,scale=6,stretch=(1,1,.4),sheen=.3,vary=.08)
-        vv=(z0>0)&(y>waist+.9)&(np.abs(x0)<(y-waist-.9)*.24+.02) if a.get('robe') else None
+        vv=(z0>0)&(y>waist+.9)&(np.abs(x0)<(y-waist-.9)*.24+.02) if a.get('robe') or a.get('open') else None
+        if a.get('open'): top('scrub',.05,mat('scrub',a['open'],.85,bump=.6,scale=8),hipy+.2,False,disp=0,hi=nky-.25)
         top('coat',.20,cm,hipy+.2,True,cut=vv,solid=.012)
+        if a.get('open'): lapels(waist+.9,.24,a['coat'],.26)
         if a.get('robe'): # майка під халатом і світлий комір
             top('vest',.05,mat('shirt',(.93,.93,.90),.8),hipy+.5,False,disp=0,hi=shy-.55)
             for sx in(-1,1): tube([bone('spine01',(sx*((yy-waist-.9)*.24+.06),yy,max([z0[k] for f in T for k in f if abs(x0[k])<.6 and abs(y[k]-yy)<.35 and not arm[k]] or [.6])+.22)) for yy in np.linspace(waist+1.1,nky+.1,8)],.013,mat('trim',(.93,.90,.80),.9))
-        S=FACES['helper-skirt']; ylo=kneey+(1.35 if a.get('short') else -1.1)
+        S=FACES['helper-skirt']; ylo=kneey+(1.35 if a.get('short') else .3 if a.get('open') else -1.1)
         sy=np.interp(y0,[h0[b][1] for b in lv],[h[b][1] for b in lv]); mesh('skirt',B(.16),sel(S,sy>ylo),cm,2,solid=.012,disp=.02,dscale=.16)
         belt=mat('belt',(.93,.90,.80) if a.get('robe') else [q*.55 for q in a['coat']],.5); bc=(np.abs(y-(waist+.55))<(.26 if a.get('robe') else .32))&~arm
-        if a.get('short') or a.get('robe'): mesh('belt',B(.46 if a.get('robe') else .34),sel(T,bc),belt,1,solid=.008)
-        for i in range(0 if a.get('robe') else 4):
+        if a.get('short')==1 or a.get('robe'): mesh('belt',B(.46 if a.get('robe') else .34),sel(T,bc),belt,1,solid=.008)
+        for i in range(0 if a.get('robe') or a.get('open') else 4):
             yy=waist+2.2-i*1.0; zz=max([z0[k] for f in T for k in f if abs(x0[k])<.4 and abs(y[k]-yy)<.4 and not arm[k]] or [1])
             prim('uv_sphere',mat('btn',(.10,.08,.09),.3),bone('spine02' if i<2 else 'root',(.12,yy,zz+.33)),(.011,.006,.011))
     else:
         tm=mat('top',a['top'],.85,bump=1,scale=6,stretch=(1,1,.8),sheen=.2,vary=.10)
-        top('top',.22,tm,crotch+.55,True,solid=.012,disp=.02)
+        top('top',a.get('fit',.22),tm,waist-.2 if a.get('fit') else crotch+.55,True,solid=.012,disp=.02)
         if a.get('hood'):
             p=bone('spine01',(0,nky-.05,-.45)); prim('torus',tm,p,(1,1.05,1.25),(math.radians(18),0,0),major_radius=.085,minor_radius=.033)
             for sx in(-1,1): tube([bone('spine01',(sx*.32,nky-.35,1.12)),bone('spine01',(sx*.36,nky-1.0,1.32)),bone('spine01',(sx*.34,nky-1.5,1.42))],.004,mat('cord',(.9,.9,.9),.8))
         if a.get('vest'):
             c=(y>crotch+.75)&(y<nky+.05)&~(wt('upperarm','lowerarm','wrist','metacarpal','finger')>.25)&~((z0>0)&(np.abs(x0)<np.clip((y-shy+1.6)*.32,-1,9)))
-            mesh('vest',B(.36),sel(T,c),mat('vest',(.98,.50,.08),.7,bump=.4,scale=8,sheen=.2),2,solid=.008,disp=.012,dscale=.12)
-            for yy in(hipy+1.25,hipy+2.6): mesh('strip',B(.44),sel(T,c&(np.abs(y-yy)<.36)),mat('refl',(.90,.92,.90),.25,metal=.4),2,solid=.004)
+            mesh('vest',B(.36),sel(T,c),mat('vest',a['vest'] if a['vest']!=1 else (.98,.50,.08),.7,bump=.4,scale=8,sheen=.2),2,solid=.008,disp=.012,dscale=.12)
+            for yy in(hipy+1.25,hipy+2.6) if a['vest']==1 else (): mesh('strip',B(.44),sel(T,c&(np.abs(y-yy)<.36)),mat('refl',(.90,.92,.90),.25,metal=.4),2,solid=.004)
         if a.get('bib'):
             c=(y>crotch+.6)&(y<shy-1.0)&~(wt('upperarm','lowerarm','wrist','metacarpal','finger')>.25)&((np.abs(x0)<.95)|(y<waist+.6))
             mesh('bib',B(.34),sel(T,c),mat('bib',a['pants'],.85,bump=.8,scale=8,sheen=.1),2,solid=.008,disp=.01,dscale=.12)
@@ -194,7 +216,8 @@ def build(arch,kind,face=None,brow=0,phone=False,moves=None):
         hm=mat('hair',a['long'],.42,bump=1,scale=45,stretch=(1,1,.08),sheen=.2,vary=.25)
         face=(z0>midz+.1)&(y<ey_+.70+np.clip(np.abs(x0)-.3,0,1)*-.8)
         mesh('hairT',B(.13),sel(HB,~face&~ears&(y>ey_-.9)),hm,2,solid=.004,disp=.01,dscale=.04)
-        hh=v0[:,1]; mesh('hairL',B(.10),sel(FACES['helper-hair'],(hh>nky-1.2)&(hh<ey_+.9)&(v0[:,2]<midz+.35)),hm,2,solid=.03,disp=.015,dscale=.10)
+        hh=v0[:,1]
+        if not a.get('updo'): mesh('hairL',B(.10),sel(FACES['helper-hair'],(hh>nky-1.2)&(hh<ey_+.9)&(v0[:,2]<midz+.35)),hm,2,solid=.03,disp=.015,dscale=.10)
     if a.get('scarf'):
         sm=mat('scarf',a['scarf'],.75,bump=.5,scale=12,sheen=.3,vary=.25)
         face=(z0>midz+.35)&(y<ey_+.60)&(np.abs(x0)<.60)
@@ -273,7 +296,11 @@ def build(arch,kind,face=None,brow=0,phone=False,moves=None):
         c=np.array(bone('spine02',(0,shy-1.35,-3.0))); bx=mat('bx',a['box'],.7,bump=.25,scale=14,coat=.05); prim('cube',bx,c,(.19,.17,.225),bevel=.022)
         for zz in(-.16,.17): prim('cube',mat('bs',(.94,.95,.93),.25,.4),c+(0,0,zz),(.193,.173,.012),bevel=.004)
     if a.get('pack'):
-        c=np.array(bone('spine02',(0,shy-1.6,-1.95))); prim('cube',mat('pk',a['pack'],.8,bump=.5,scale=14),c,(.14,.085,.21),bevel=.06)
+        c=np.array(bone('spine02',(0,shy-1.6,-1.95))); prim('cube',mat('pk',a['pack'],.8,bump=.5,scale=14),c-np.array((0,0,.05 if a.get('packk') else 0)),np.array((.14,.085,.21))*a.get('packk',1),bevel=.06)
+    if a.get('props'):
+        import types, props
+        k=types.SimpleNamespace(**locals()); k.B,k.sel,k.bone,k.c=B,sel,bone,Body(v0); k.floor=to_blender(v)[ft][:,2].min()
+        for n in a['props']: getattr(props,n)(k)
     s=a.get('h',1); ROOT.scale=(s,s,s)
     # ступні на підлогу
     bpy.context.view_layer.update()
