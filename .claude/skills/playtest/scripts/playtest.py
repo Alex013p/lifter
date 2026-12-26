@@ -387,10 +387,54 @@ def main():
           run(60); run(60, 'career', CAREER_DAY_DURATION);
           if (alien) bad.push('музика хардкору й інших режимів переплутані');
           music.playStep = step; music.playFinal = final; music.playNerves = nervy; music.playLast = last;
-          returnToMenu(); if (plays()) bad.push('грає в меню');
+          state.gameOver = true; if (plays()) bad.push('грає у звіті');
           return bad;
         }""")
-        t.check('Музика грає лише під час зміни й прискорюється до фіналу', not bad and not page.errors, ', '.join(bad + page.errors))
+        t.check('Музика зміни мовчить на паузі й у звіті та прискорюється до фіналу', not bad and not page.errors, ', '.join(bad + page.errors))
+        page.context.close()
+
+        # --- Мелодія меню: вмикається від першого дотику вже на екрані з нікнеймом, мовчить під трейлер, без звуку й поступається музиці зміни
+        page = new_page(newcomer=True, nick=None); open_game(page); bad = []
+        scene = lambda: page.evaluate('() => { music.update(); return music.scene; }')
+        if page.evaluate('Boolean(sfx.ctx)'): bad.append('звук увімкнувся до дотику')
+        page.touchscreen.tap(200, 200) # повз кнопки
+        page.wait_for_function("sfx.ctx && sfx.ctx.state === 'running'")
+        if scene() != 'menu': bad.append('мовчить на екрані з нікнеймом')
+        page.evaluate('openTrailer()')
+        if scene(): bad.append('грає разом із трейлером')
+        page.evaluate('closeTrailer()')
+        if scene() != 'menu': bad.append('не повернулася після трейлера')
+        page.wait_for_timeout(1600); label = lambda: page.get_attribute('#btnMenuSound', 'aria-label'); seen = [label()]
+        for want in [None, None, 'menu']:
+            page.tap('#btnMenuSound'); page.wait_for_timeout(120); seen.append(label())
+            if scene() != want: bad.append(f'{seen[-1]}: {scene()}')
+        if seen != ['Звук є', 'Без музики', 'Без звуку', 'Звук є']: bad.append(str(seen))
+        tell_nick(page, 'Оля')
+        if scene() != 'menu': bad.append('мовчить у меню')
+        for size in (SMALL, PHONE):
+            page.set_viewport_size(size)
+            r = page.evaluate("() => { const b = btnMenuSound.getBoundingClientRect(), h = document.querySelector('.menu-title h1').getBoundingClientRect(); return [b.width, b.height, innerWidth - b.right, b.left - h.right, b.top]; }")
+            if min(r[:2]) < 44 or min(r[2:]) < 0: bad.append(f'кнопка звуку не на місці: {r}')
+        page.evaluate("showToast('Звук є')")
+        bad += page.evaluate("""() => {
+          const bad = [], heard = [], step = music.playStep;
+          // Рівний ритм без пропусків, навіть коли кадр триває майже пів секунди
+          music.playStep = (n, at) => heard.push([n, at]); music.nextAt = 0;
+          for (let now = 100; now < 200; now += 0.4) music.scheduleMenu(now);
+          if (heard.some(([n, at], i) => i && (n !== heard[i - 1][0] + 1 || Math.abs(at - heard[i - 1][1] - 30 / MENU_BPM) > 0.001))) bad.push('ритм збивається');
+          music.playStep = step; music.setScene(null); music.update();
+          const old = music.bus, brush = music.brushTone; startGame('shift', { seed: 'ABCD' }); music.update();
+          if (document.querySelector('.toast')) bad.push('напис із меню висить у грі');
+          if (music.scene !== 'game' || music.bus === old || music.brushTone === brush) bad.push('музика зміни грає через регулятор меню');
+          window.oldBus = old; return bad;
+        }""")
+        page.wait_for_timeout(500)
+        if page.evaluate('oldBus.gain.value') > 0.001: bad.append('мелодію меню ще чути у грі')
+        page.evaluate('returnToMenu()')
+        if scene() != 'menu' or page.evaluate('music.step') > 8: bad.append('після гри мелодія меню не почалася спочатку')
+        page.evaluate('cycleSound()'); page.reload(wait_until='load'); page.touchscreen.tap(200, 60); page.wait_for_timeout(150)
+        if scene() or page.evaluate('Boolean(sfx.ctx)') or label() != 'Без музики': bad.append('вимкнена музика повернулася після перезавантаження')
+        t.check('Мелодія меню: від першого дотику, не поверх трейлера й гри, вимикається кнопкою', not bad and not page.errors, ', '.join(bad + page.errors))
         page.context.close()
 
         # --- Музика хардкору: густішає з кожною капостю, нервує разом із чергою, чужі ноти лише там, де все завмирає
@@ -413,6 +457,9 @@ def main():
           if (calm > 0.01 || fresh > 0.01 || tense < 0.9 || relief > 0.05) bad.push(`нерви: ${[calm, fresh, tense, relief]}`);
           return bad;
         }""")
+        page.evaluate("() => { state.waitingByFloor[3] = []; music.update(); }"); page.wait_for_timeout(700); hard_tone = page.evaluate('music.soft.frequency.value')
+        page.evaluate("() => { returnToMenu(); music.update(); }"); page.wait_for_timeout(900); menu_tone = page.evaluate('music.scene === "menu" && music.soft.frequency.value')
+        if not hard_tone < 2700 or not abs(menu_tone - 3400) < 60: bad.append(f'після хардкору меню звучить глухіше: {hard_tone}, {menu_tone}')
         t.check('Музика хардкору густішає з кожною капостю й нервує разом із чергою', not bad and not page.errors, ', '.join(bad + page.errors))
         page.context.close()
 
@@ -435,7 +482,7 @@ def main():
             if (new Set(at).size < 8) bad.push(`${b.id}: поверхи звучать однаково`);
             tell(b.id, () => sfx.brandChime(b.id, 1, 1));
           }
-          MUSIC_SONGS.forEach((s, n) => {
+          [...MUSIC_SONGS, MENU_SONG].forEach((s, n) => {
             if (s.chords.length !== 16 || s.tune.length !== 128 || s.chords.some(c => c.length !== 5)) bad.push(`мелодія ${n + 1}: неповна`);
             s.tune.forEach((hz, i) => { if (hz && s.chords[i >> 3].some(c => Math.round(12 * Math.log2(hz / c)) % 12 === 1)) bad.push(`мелодія ${n + 1}, такт ${(i >> 3) + 1}: фальшива нота`); });
           });
@@ -650,7 +697,7 @@ def main():
         t.check('Третя шахта відкривається дотиком до неї', page.evaluate('!state.shafts[2].locked && state.coins === 0'))
 
         # --- Нікнейм: доки його немає, видно лише панель ліфта із запитанням. Збережений удруге не питає
-        controls = '''() => [...document.querySelectorAll('#startModal button, #startModal input')].filter(el => el.offsetParent).map(el => el.id)'''
+        controls = '''() => [...document.querySelectorAll('#startModal button, #startModal input')].filter(el => el.offsetParent && el.id !== 'btnMenuSound').map(el => el.id)'''  # кнопка звуку є завжди, її перевіряє розділ про мелодію меню
         asks, let_in = ['nickAskInput', 'btnNickGo'], []
         for hash_ in ('', '#shift=ABCD&beat=Олег:900', '#hardcore=ABCD', '#career=ABCD'):
             page = new_page(newcomer=True, nick=None); page.goto(url + hash_, wait_until='load')
