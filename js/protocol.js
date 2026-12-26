@@ -1,12 +1,13 @@
 // =========================================================================
 // 10b. КАРТИНКА «ПРОТОКОЛ ЗМІНИ» ДЛЯ ЗВІТУ Й КНОПКИ «ПОДІЛИТИСЯ»
 // =========================================================================
-// Аркуш малюється один раз без рахунку, сітки й печатки, а вони з'являються поверх нього, доки гравець дивиться.
+// Тло малюється один раз без рахунку, сітки й рангу, а вони з'являються поверх нього, доки гравець дивиться.
 // Файл для друзів готуємо одразу після зміни: iPhone відкриває «Поділитися» лише просто під час дотику.
 const PROTOCOL_W = 1080, PROTOCOL_H = 1350;
-const PROTOCOL_INK = '#1d1f24', PROTOCOL_SOFT = '#5d5a50', PROTOCOL_RED = '#c0271d', PROTOCOL_PAPER = '#fdf6e3';
-const PROTOCOL_CELLS = ['#2f9e62', '#f0a92e', '#d3352b']; // спокійно, хтось нервував, хтось пішов
-const PROTOCOL_CELL_EMPTY = '#e9dfc6'; // до цього часу зміна не дійшла
+const PROTOCOL_SOFT = '#c3bccb', PROTOCOL_BG = '#191d36';
+const PROTOCOL_CELLS = ['#4fb783', AMBER, '#ec4b56']; // спокійно, хтось нервував, хтось пішов
+const PROTOCOL_CELL_EMPTY = 'rgba(255,233,207,0.13)'; // до цього часу зміна не дійшла
+const PROTOCOL_PICS_WAIT_MS = 1500; // довше на картинки не чекаємо: без файлу «Поділитися» надіслало б самий текст
 const PROTOCOL_ANIM_MS = 1100, PROTOCOL_STAMP_MS = 260;
 
 // Рядки сітки: { label, cells }, у клітинці рівень 0-2 або null, якщо зміна до неї не дійшла
@@ -27,25 +28,26 @@ function getTrackGrid() {
 function pickProtocolQuote({ seed, score, delivered, lost }) {
   const group = lost === 0 && delivered > 0 ? 'clean' : lost * 8 >= delivered ? 'many' : 'few';
   const list = PROTOCOL_QUOTES[group], quote = list[hashSeedStr(`${seed}-${score}`) % list.length];
-  return { ...quote, frame: { clean: 0, few: 1, many: 2 }[group], who: `${ARCHETYPES[quote.arch].label}, ${RESIDENTS.find(r => r.arch === quote.arch).floor}-й поверх` };
+  return { ...quote, who: `${ARCHETYPES[quote.arch].label}, ${RESIDENTS.find(r => r.arch === quote.arch).floor}-й поверх` };
 }
 
 function getProtocolMode(s) {
   return s.dailyDay ? 'Зміна дня' : s.mode === 'career' ? `Кар'єра, день ${s.day}` : s.mode === 'hardcore' ? `Хардкор ${s.heldTime}` : 'Спринт';
 }
 
-function setProtocolFont(c, weight, size, family, maxWidth = 0, text = '') {
-  c.font = `${weight} ${size}px ${family}, sans-serif`;
+// Якщо задано maxWidth, задовгий текст зменшується, доки не вміститься
+function setProtocolFont(c, weight, size, maxWidth = 0, text = '') {
+  c.font = gameFont(size, weight);
   const width = maxWidth && c.measureText(text).width;
-  if (width > maxWidth) c.font = `${weight} ${Math.floor(size * maxWidth / width)}px ${family}, sans-serif`;
+  if (width > maxWidth) c.font = gameFont(Math.floor(size * maxWidth / width), weight);
 }
 
 // Режим і нікнейм одним рядком. Задовгий нікнейм обрізаємо, щоб рядок лишався читабельним
 function fitProtocolSub(c, mode, nick) {
-  const letters = Array.from(nick), maxWidth = 590;
+  const letters = Array.from(nick), maxWidth = 660;
   let text = `${mode} • ${nick}`;
-  for (let size = 34; size >= 30; size -= 2) {
-    setProtocolFont(c, 700, size, 'Manrope');
+  for (let size = 38; size >= 32; size -= 2) {
+    setProtocolFont(c, 600, size);
     if (c.measureText(text).width <= maxWidth) return text;
   }
   while (letters.length > 1 && c.measureText(text).width > maxWidth) { letters.pop(); text = `${mode} • ${letters.join('')}…`; }
@@ -62,74 +64,80 @@ function wrapProtocolText(c, text, maxWidth) {
   return lines;
 }
 
-// Аркуш трохи похилений. Усе на ньому малюємо в його власних координатах: 0,0 - верхній лівий кут тексту
-const SHEET = { x: 72, y: 58, w: 936, h: 1182, pad: 64, tilt: -0.016 };
-const SHEET_TEXT_W = SHEET.w - SHEET.pad * 2;
-const GRID = { y: 392, h: 62, gap: 13 };
+// Розкладка: угорі рахунок і ранг, посередині сітка зміни, унизу під'їзд із прочиненою кабіною
+const PROTOCOL_PAD = 64, PROTOCOL_TEXT_W = PROTOCOL_W - PROTOCOL_PAD * 2, SCORE_Y = 338, SCORE_W = 720;
+const GRID = { y: 452, h: 38, gap: 9 };
+const LIFT = { y: 660, h: 690, cabX: 254, footY: 1234, personH: 424 }; // cabX - середина кабіни, footY - де стоять ноги
+const QUOTE = { x: 556, midY: 1056 };
 
-function enterSheet(c) {
-  c.translate(PROTOCOL_W / 2, PROTOCOL_H / 2); c.rotate(SHEET.tilt);
-  c.translate(SHEET.x + SHEET.pad - PROTOCOL_W / 2, SHEET.y + SHEET.pad - PROTOCOL_H / 2);
-  c.textAlign = 'left'; c.textBaseline = 'alphabetic';
+// Під'їзд і світлина мешканця потрібні лише звіту, тож вантажаться не на старті. Без них картинка теж складеться
+const protocolPics = new Map();
+function loadProtocolPic(name) {
+  if (!protocolPics.has(name)) {
+    const img = new Image();
+    protocolPics.set(name, { img, ready: new Promise(done => { img.onload = () => done(true); img.onerror = () => { protocolPics.delete(name); done(false); }; }) });
+    img.src = `img/look/${name}.webp?v=${GAME_VERSION}`;
+  }
+  return protocolPics.get(name).ready;
+}
+function getProtocolPic(name) {
+  const pic = protocolPics.get(name);
+  return pic && pic.img.complete && pic.img.naturalWidth ? pic.img : null;
+}
+
+function paintLift(c, s) {
+  const lift = getProtocolPic('report-lift'), person = getProtocolPic(`${s.quote.arch}-photo`);
+  if (lift) c.drawImage(lift, 0, LIFT.y, PROTOCOL_W, LIFT.h);
+  c.fillStyle = linGrad(c, 0, LIFT.y, 0, LIFT.y + 190, PROTOCOL_BG, 'rgba(25,29,54,0)'); c.fillRect(0, LIFT.y, PROTOCOL_W, 190);
+  c.fillStyle = linGrad(c, 0, PROTOCOL_H - 130, 0, PROTOCOL_H, 'rgba(14,16,32,0)', 'rgba(14,16,32,0.85)'); c.fillRect(0, PROTOCOL_H - 130, PROTOCOL_W, 130);
+  if (!lift || !person) return;
+  const w = LIFT.personH * person.naturalWidth / person.naturalHeight, x = LIFT.cabX - w / 2;
+  const r = w * 0.34, shade = c.createRadialGradient(0, 0, r * 0.3, 0, 0, r); // тінь під ногами
+  shade.addColorStop(0, 'rgba(20,6,0,0.6)'); shade.addColorStop(1, 'rgba(20,6,0,0)');
+  c.save(); c.translate(LIFT.cabX, LIFT.footY - 14); c.scale(1, 0.16); fillDot(c, 0, 0, r, shade); c.restore();
+  // Лампа в кабіні тепла й світить згори
+  const lit = paintOffscreen(w, LIFT.personH, 1, p => {
+    p.imageSmoothingQuality = 'high'; p.drawImage(person, 0, 0, w, LIFT.personH);
+    p.globalCompositeOperation = 'source-atop';
+    p.fillStyle = linGrad(p, 0, 0, 0, LIFT.personH, 'rgba(255,150,60,0.16)', 'rgba(50,16,0,0.45)'); p.fillRect(0, 0, w, LIFT.personH);
+  });
+  c.drawImage(lit, x, LIFT.footY - LIFT.personH);
 }
 
 function paintSheet(c, s) {
-  c.fillStyle = linGrad(c, 0, 0, 0, PROTOCOL_H, '#33414f', '#222c37'); c.fillRect(0, 0, PROTOCOL_W, PROTOCOL_H);
-  c.save();
-  enterSheet(c);
-  const left = -SHEET.pad, top = -SHEET.pad;
-  c.save();
-  c.shadowColor = 'rgba(0,0,0,0.45)'; c.shadowBlur = 40; c.shadowOffsetY = 16;
-  c.fillStyle = PROTOCOL_PAPER; c.fillRect(left, top, SHEET.w, SHEET.h);
-  c.restore();
-  c.fillStyle = linGrad(c, left, top, left + SHEET.w, top + SHEET.h, 'rgba(255,255,255,0.4)', 'rgba(255,255,255,0)', 'rgba(120,90,30,0.10)');
-  c.fillRect(left, top, SHEET.w, SHEET.h);
-  c.save(); // клейка стрічка
-  c.translate(SHEET_TEXT_W / 2, top); c.rotate(-0.03);
-  c.fillStyle = 'rgba(226,208,150,0.82)'; c.fillRect(-80, -24, 160, 48);
-  c.restore();
+  const left = PROTOCOL_PAD, right = PROTOCOL_W - PROTOCOL_PAD;
+  c.fillStyle = PROTOCOL_BG; c.fillRect(0, 0, PROTOCOL_W, PROTOCOL_H);
+  paintLift(c, s);
+  c.textBaseline = 'alphabetic';
 
-  c.fillStyle = PROTOCOL_SOFT; setProtocolFont(c, 800, 34, 'Unbounded'); c.fillText('ПРОТОКОЛ ЗМІНИ', 0, 26);
-  c.fillStyle = PROTOCOL_INK; setProtocolFont(c, 800, 62, 'Unbounded'); c.fillText(s.date, 0, 102);
-  c.fillStyle = PROTOCOL_SOFT;
-  c.fillText(fitProtocolSub(c, getProtocolMode(s), s.nick), 0, 154);
-  c.fillStyle = PROTOCOL_INK;
+  c.textAlign = 'left'; c.fillStyle = AMBER; setProtocolFont(c, 700, 38); c.fillText('Протокол зміни', left, 98);
+  c.fillStyle = PROTOCOL_SOFT; c.fillText(fitProtocolSub(c, getProtocolMode(s), s.nick), left, 152);
+  c.textAlign = 'right'; setProtocolFont(c, 600, 38); c.fillText(s.date, right, 98); c.fillText('Ранг', right, 152);
+
+  c.textAlign = 'left'; c.fillStyle = CREAM;
   const people = formatCount(s.delivered, 'пасажир', 'пасажири', 'пасажирів') + (s.lost === null ? '' : s.lost ? `, втрачено ${s.lost}` : ', жодного втраченого');
-  setProtocolFont(c, 700, 38, 'Manrope', 590, people); c.fillText(people, 0, 344);
+  setProtocolFont(c, 600, 42, PROTOCOL_TEXT_W, people); c.fillText(people, left, 412);
 
-  // Під сіткою: що де, що означають кольори
-  const gridEnd = GRID.y + TRACK_ROWS * (GRID.h + GRID.gap) - GRID.gap;
-  const legend = ['спокійно', 'хтось нервував', 'хтось пішов'];
-  setProtocolFont(c, 700, 30, 'Manrope');
-  const widths = legend.map(t => 40 + c.measureText(t).width), gap = 36;
-  let x = 0;
+  // Під сіткою: що означають кольори
+  const legendY = GRID.y + TRACK_ROWS * (GRID.h + GRID.gap) + 14, legend = ['спокійно', 'хтось нервував', 'хтось пішов'];
+  setProtocolFont(c, 600, 32);
+  let x = left;
   legend.forEach((text, level) => {
-    drawTrackCell(c, x, gridEnd + 26, 28, 28, level);
-    c.fillStyle = PROTOCOL_SOFT; c.fillText(text, x + 40, gridEnd + 51);
-    x += widths[level] + gap;
+    drawTrackCell(c, x, legendY, 28, 28, level);
+    c.fillStyle = PROTOCOL_SOFT; c.fillText(text, x + 40, legendY + 25);
+    x += 40 + c.measureText(text).width + 38;
   });
 
-  c.strokeStyle = '#b9ae94'; c.lineWidth = 3; c.setLineDash([14, 12]);
-  c.beginPath(); c.moveTo(0, gridEnd + 90); c.lineTo(SHEET_TEXT_W, gridEnd + 90); c.stroke(); c.setLineDash([]);
-
-  // Мешканець і його репліка
-  const personTop = gridEnd + 96, personH = 250, pic = lookPics.get(`${s.quote.arch}-body`);
-  if (pic) {
-    c.imageSmoothingQuality = 'high';
-    c.drawImage(pic, s.quote.frame * PERSON_CELL_W, 0, PERSON_CELL_W, PERSON_CELL_H, -12, personTop, personH * PERSON_CELL_W / PERSON_CELL_H, personH);
-  }
-  const quoteX = 176;
-  c.fillStyle = PROTOCOL_INK; setProtocolFont(c, 700, 42, 'Manrope');
-  const lines = wrapProtocolText(c, `«${s.quote.text}»`, SHEET_TEXT_W - quoteX);
-  const quoteY = personTop + 125 - (lines.length * 54 + 40) / 2 + 40;
+  // Репліка мешканця на стіні біля ліфта
+  c.fillStyle = CREAM; setProtocolFont(c, 700, 42);
+  const quoteX = getProtocolPic('report-lift') ? QUOTE.x : left, quoteW = right - quoteX; // без під'їзду репліка займає весь рядок
+  const lines = wrapProtocolText(c, `«${s.quote.text}»`, quoteW), quoteY = QUOTE.midY - (lines.length * 54 + 46) / 2 + 38;
   lines.forEach((line, i) => c.fillText(line, quoteX, quoteY + i * 54));
-  c.fillStyle = PROTOCOL_SOFT; setProtocolFont(c, 700, 32, 'Manrope'); c.fillText(s.quote.who, quoteX, quoteY + lines.length * 54 - 2);
-  c.restore();
+  c.fillStyle = PROTOCOL_SOFT; setProtocolFont(c, 600, 32, quoteW, s.quote.who); c.fillText(s.quote.who, quoteX, quoteY + lines.length * 54);
 
   // Адреса внизу: якщо посилання загубиться, гру все одно знайдуть
-  c.textBaseline = 'alphabetic';
-  c.fillStyle = '#ffffff'; setProtocolFont(c, 800, 28, 'Unbounded'); c.textAlign = 'left'; c.fillText('Година пік: ліфтер', 84, PROTOCOL_H - 36);
-  c.fillStyle = '#fcd34d'; setProtocolFont(c, 800, 34, 'Manrope'); c.textAlign = 'right'; c.fillText(PUBLIC_URL.replace(/^https:\/\/|\/$/g, ''), PROTOCOL_W - 72, PROTOCOL_H - 36);
+  c.fillStyle = CREAM; setProtocolFont(c, 700, 34); c.fillText('Година пік: ліфтер', left, PROTOCOL_H - 34);
+  c.textAlign = 'right'; c.fillStyle = AMBER; c.fillText(PUBLIC_URL.replace(/^https:\/\/|\/$/g, ''), right, PROTOCOL_H - 34);
 }
 
 // Не лише колір: на жовтій клітинці риска, на червоній хрестик
@@ -137,43 +145,42 @@ function drawTrackCell(c, x, y, w, h, level) {
   const r = Math.min(w, h) * 0.2, cx = x + w / 2, cy = y + h / 2, k = Math.min(w, h) * 0.18;
   fillRound(c, x, y, w, h, r, level === null ? PROTOCOL_CELL_EMPTY : PROTOCOL_CELLS[level]);
   if (!level) return;
-  c.strokeStyle = level === TRACK_LOST ? '#ffffff' : '#6b4300'; c.lineWidth = k * 0.62; c.lineCap = 'round';
+  c.strokeStyle = level === TRACK_LOST ? '#ffffff' : AMBER_INK; c.lineWidth = k * 0.62; c.lineCap = 'round';
   c.beginPath();
   c.moveTo(cx - k, level === TRACK_LOST ? cy - k : cy); c.lineTo(cx + k, level === TRACK_LOST ? cy + k : cy);
   if (level === TRACK_LOST) { c.moveTo(cx + k, cy - k); c.lineTo(cx - k, cy + k); }
   c.stroke();
 }
 
-// Тисячі відділяємо вузьким проміжком: звичайний пробіл у цьому шрифті завширшки з цифру
+// Тисячі відділяємо вузьким проміжком: звичайний пробіл завеликий
 function paintScore(c, score) {
   const groups = String(score).replace(/\B(?=(\d{3})+$)/g, ' ').split(' ');
-  let size = 132;
-  const width = () => { c.font = `800 ${size}px "JetBrains Mono", monospace`; return groups.reduce((sum, g) => sum + c.measureText(g).width + size * 0.22, -size * 0.22); };
-  while (width() > 590) size -= 6;
-  c.fillStyle = PROTOCOL_INK;
-  let x = -4;
-  for (const g of groups) { c.fillText(g, x, 286); x += c.measureText(g).width + size * 0.22; }
+  let size = 200;
+  const width = () => { c.font = gameFont(size, 800); return groups.reduce((sum, g) => sum + c.measureText(g).width + size * 0.12, -size * 0.12); };
+  while (width() > SCORE_W) size -= 6;
+  c.fillStyle = CREAM; c.textAlign = 'left'; c.textBaseline = 'alphabetic';
+  let x = PROTOCOL_PAD - size * 0.03;
+  for (const g of groups) { c.fillText(g, x, SCORE_Y); x += c.measureText(g).width + size * 0.12; }
 }
 
-// part: 0-1 - яку частину сітки й рахунку вже видно, stamp: 0-1 - як низько опустилася печатка
+// part: 0-1 - яку частину сітки й рахунку вже видно, stamp: 0-1 - наскільки з'явився ранг
 function paintResult(c, s, part, stamp) {
   c.save();
-  enterSheet(c);
   paintScore(c, Math.round(s.score * (1 - Math.pow(1 - part, 3))));
-  const labelW = s.mode === 'career' ? 168 : 0, cellW = (SHEET_TEXT_W - labelW + GRID.gap) / TRACK_COLS - GRID.gap;
+  const labelW = s.mode === 'career' ? 168 : 0, cellW = (PROTOCOL_TEXT_W - labelW + GRID.gap) / TRACK_COLS - GRID.gap;
   s.grid.forEach(({ label, cells }, row) => {
     const y = GRID.y + row * (GRID.h + GRID.gap);
-    if (label) { c.fillStyle = PROTOCOL_SOFT; setProtocolFont(c, 700, 32, 'Manrope', labelW - 16, label); c.fillText(label, 0, y + GRID.h / 2 + 11); }
+    if (label) { c.fillStyle = PROTOCOL_SOFT; setProtocolFont(c, 600, 32, labelW - 16, label); c.fillText(label, PROTOCOL_PAD, y + GRID.h / 2 + 11); }
     cells.forEach((level, col) => {
       const shown = (row * TRACK_COLS + col) / (TRACK_ROWS * TRACK_COLS) < part;
-      drawTrackCell(c, labelW + col * (cellW + GRID.gap), y, cellW, GRID.h, shown ? level : null);
+      drawTrackCell(c, PROTOCOL_PAD + labelW + col * (cellW + GRID.gap), y, cellW, GRID.h, shown ? level : null);
     });
   });
   if (stamp > 0) {
-    c.translate(SHEET_TEXT_W - 100, 232); c.rotate(0.14); c.scale(2.2 - 1.2 * stamp, 2.2 - 1.2 * stamp);
-    c.globalAlpha = stamp;
-    c.strokeStyle = PROTOCOL_RED; c.lineWidth = 11; c.beginPath(); c.roundRect(-90, -90, 180, 180, 32); c.stroke();
-    c.fillStyle = PROTOCOL_RED; setProtocolFont(c, 800, 112, 'Unbounded'); c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText(s.grade, 0, 8);
+    c.font = gameFont(200, 800); c.textAlign = 'center';
+    const half = c.measureText(s.grade).width / 2;
+    c.translate(PROTOCOL_W - PROTOCOL_PAD - half, SCORE_Y - 72); c.scale(1.7 - 0.7 * stamp, 1.7 - 0.7 * stamp);
+    c.globalAlpha = stamp; c.fillStyle = AMBER; c.fillText(s.grade, 0, 72);
   }
   c.restore();
 }
@@ -201,13 +208,14 @@ function showProtocol(s) {
   if (reducedMotion.matches) { draw(1, 1); sfx.stamp(); }
   else { draw(0, 0); scoreAnimRaf = requestAnimationFrame(step); }
 
-  // Шрифти могли ще не завантажитися: тоді аркуш малюємо знову, і лише потім робимо файл
-  const fonts = ['800 40px Unbounded', '700 40px Manrope', '800 40px "JetBrains Mono"'], sample = 'Їжак 1';
-  const hadFonts = fonts.every(f => document.fonts.check(f, sample));
-  s.ready = Promise.all(fonts.map(f => document.fonts.load(f, sample)))
-    .catch(() => {})
+  // Шрифти й картинки могли ще не завантажитися: тоді тло малюємо знову, і лише потім робимо файл
+  const fonts = [600, 700, 800].map(w => `${w} 40px "Golos Text"`), sample = 'Їжак 1';
+  const pics = ['report-lift', `${s.quote.arch}-photo`];
+  const isWhole = fonts.every(f => document.fonts.check(f, sample)) && pics.every(getProtocolPic);
+  const loading = Promise.all([...fonts.map(f => document.fonts.load(f, sample).catch(() => {})), ...pics.map(loadProtocolPic)]);
+  s.ready = Promise.race([loading, new Promise(done => setTimeout(done, PROTOCOL_PICS_WAIT_MS))])
     .then(() => {
-      if (!hadFonts) {
+      if (!isWhole) {
         sheet = makeSheet();
         if (lastEndSummary === s && !scoreAnimRaf) draw(1, 1);
       }

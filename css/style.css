@@ -87,7 +87,7 @@ html, body {
   padding-bottom: env(safe-area-inset-bottom);
   background: var(--sky-top, #0c1330);
   color: #f8fafc;
-  font-family: 'Manrope', system-ui, -apple-system, sans-serif;
+  font-family: 'Golos Text', 'Manrope', system-ui, -apple-system, sans-serif;
 }
 .font-display { font-family: 'Unbounded', sans-serif; }
 .font-mono-led {
