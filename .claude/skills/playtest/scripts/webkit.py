@@ -69,6 +69,11 @@ class Browser:
         self.ask('/actions', {'actions': [{'type': 'pointer', 'id': 'finger', 'actions': [
             {'type': 'pointerMove', 'duration': 0, 'x': int(x), 'y': int(y)}, {'type': 'pointerDown', 'button': 0}, {'type': 'pause', 'duration': 30}, {'type': 'pointerUp', 'button': 0}]}]})
 
+    def type(self, text):
+        """Друкує там, де стоїть курсор. \ue007 - «Готово» на клавіатурі."""
+        self.ask('/actions', {'actions': [{'type': 'key', 'id': 'keys', 'actions': [{'type': t, 'value': c} for c in text for t in ('keyDown', 'keyUp')]}]})
+        time.sleep(0.4)
+
     def click(self, sel):
         """Дотик як у гравця. Щойно відкриті вікна дотиків не чують, тому спершу чекаємо."""
         time.sleep(0.8)
@@ -77,8 +82,10 @@ class Browser:
 
 
 def play(b, check, shot, url):
-    b.open(url); check('Меню відкривається', b.get('state.isDemo')); shot('menu')
+    b.open(url); check('Гра відкривається', b.get('state.isDemo')); shot('nickname')
     b.click('#btnTrailer'); check('Трейлер грає', b.wait('trailerVideo.currentTime > 1')); shot('trailer'); b.click('#btnCloseTrailer'); check('Трейлер закрито', b.get('!isTrailerOpen() && trailerVideo.paused'))
+    b.click('#btnNickGo'); check('Без нікнейма двері зачинено, курсор на табло', b.get("startModal.classList.contains('no-nick') && document.activeElement === nickAskInput"))
+    b.type('Оля'); shot('nickname-typed'); b.type('\ue007'); check('Нікнейм відчиняє двері до меню', b.get("!startModal.classList.contains('no-nick') && playerNickname === 'Оля'")); shot('menu')
     b.click('#btnStartShift'); check('«Спринт» пояснює режим', b.get("shownMode === 'shift'"))
     b.click('#btnModeGo'); check('Гра починається', b.get("state.mode === 'shift' && !state.isDemo"))
     check('Звук увімкнувся від дотику', b.wait("sfx.ctx && sfx.ctx.state === 'running'"))

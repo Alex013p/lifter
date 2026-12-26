@@ -10,7 +10,7 @@ let sprintKind = 'shift'; // спринт буває звичайний і ха�
 function getSprintChallenge() { return incomingChallenge && incomingChallenge.mode !== 'career' ? incomingChallenge.mode : null; }
 
 function openModeInfo(mode) {
-  if (!takeNickname()) return; // про нікнейм нагадує меню, тому вікно його не закриває
+  if (!takeNickname()) return; // нікнейм питає меню, тому вікно його не закриває
   shownMode = mode === 'career' ? mode : getSprintChallenge() || sprintKind;
   if (mode === 'career') loadCareerLook(); // доки гравець читає, картинки встигнуть завантажитися
   renderModeInfo();
