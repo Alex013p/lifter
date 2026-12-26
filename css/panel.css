@@ -185,6 +185,10 @@
   font-weight: 800; font-size: clamp(32px, 10.4vw, 50px); letter-spacing: -0.02em; line-height: 1; text-align: center; white-space: nowrap;
   color: var(--cream); text-shadow: 0 2px 14px rgba(4, 7, 18, 0.55);
 }
+/* Мелодію меню має бути чим вимкнути одразу. Кнопка в кутку, щоб не сперечалася зі «Спринтом» і «Кар'єрою» */
+.menu-title { position: relative; }
+.menu-sound { position: absolute; top: 10px; right: max(10px, env(safe-area-inset-right)); }
+.menu-sound:not([data-sound=all]) .sound-all, .menu-sound:not([data-sound=effects]) .sound-effects, .menu-sound:not([data-sound=none]) .sound-none { display: none; }
 .menu-title span { display: block; margin-top: 5px; font-weight: 700; font-size: 0.42em; letter-spacing: 0; color: var(--glow); }
 .menu-wall { flex: 1; display: grid; grid-template-columns: minmax(0, 1fr); align-content: start; align-items: start; min-height: 0; width: 100%; max-width: 73.5rem; margin: 0 auto; padding: 62px 12px 10px; }
 .menu-notice { justify-self: center; width: 100%; max-width: 290px; padding: 14px 13px 11px; font-size: 14px; font-weight: 600; line-height: 1.35; overflow-wrap: anywhere; }

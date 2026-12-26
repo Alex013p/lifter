@@ -68,6 +68,17 @@ document.getElementById('btnMute').addEventListener('click', () => {
   if (!sfx.muted) sfx.click();
 });
 
+// На кнопці в меню лише значок, тому стан ще й пишемо словами
+document.getElementById('btnMenuSound').addEventListener('click', () => {
+  sfx.init();
+  cycleSound();
+  updateMuteUI();
+  showToast(getSoundLabel());
+  if (!sfx.muted) sfx.click();
+});
+// Браузер не дає звуку до першого дотику, тож мелодія меню вмикається від будь-якого, навіть повз кнопки
+for (const type of ['pointerup', 'touchend', 'keydown']) document.addEventListener(type, () => { if (isMenuLive() && !sfx.muted && !music.off) sfx.init(); }, true);
+
 document.getElementById('btnPause').addEventListener('click', () => togglePause());
 document.getElementById('btnResume').addEventListener('click', () => togglePause());
 document.getElementById('btnRestartFromPause').addEventListener('click', () => {

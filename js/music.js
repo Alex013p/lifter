@@ -6,6 +6,9 @@
 // Ноти ставимо трохи наперед за годинником звуку, щоб ритм не залежав від частоти кадрів.
 const MUSIC_LEVEL = 0.85;       // загальна гучність музики
 const MUSIC_AHEAD = 0.15;       // на скільки секунд наперед ставимо ноти
+const MENU_BPM = 88;
+const MENU_HEAT = 0.2;          // скільки інструментів у меню, як heat у playStep: бас, акорди, наспів і щіточки
+const MENU_AHEAD = 0.5;         // у меню гра ще складає звуки ліфтів, і кадри затримуються. Із цим запасом мелодія не спотикається
 const FINAL_SECONDS = 10;       // останні секунди спринту: пульс і біг угору
 const FINAL_RATE = 8;           // нот на секунду у фіналі, перша з кожних восьми збігається з ударом пульсу
 const MUSIC_BPM = { shift: [96, 148], hardcore: [108, 164], career: [96, 124] }; // темп на початку й наприкінці зміни або дня
@@ -14,6 +17,7 @@ const HARDCORE_HEAT_TIME = 150; // у хардкорі кінця не видн�
 const MUSIC_NOTES = { C: 0, D: 2, E: 4, F: 5, G: 7, A: 9, B: 11 };
 function noteHz(name) { return 440 * Math.pow(2, (MUSIC_NOTES[name[0]] - 9) / 12 + Number(name[1]) - 4); }
 const parseNotes = text => text.split(' ').map(n => (n === '.' ? 0 : noteHz(n)));
+const parseSong = s => ({ ...s, chords: s.chords.map(parseNotes), tune: s.tune.flatMap(parseNotes) });
 
 // Усе в до мажорі без дієзів, щоб музика не сперечалася з дзвінками й шурхотом ліфтів.
 // chords - 16 тактів: бас (основа й п'ятий ступінь) та акорд. tune - наспів, вісім восьмих на такт, крапка - пауза.
@@ -68,7 +72,24 @@ const MUSIC_SONGS = [
       'F5 . A5 . . F5 . .', 'G5 . B5 . . G5 . .', 'A5 . C6 . . A5 . .', 'G5 . . . D5 . . .'
     ]
   }
-].map(s => ({ ...s, chords: s.chords.map(parseNotes), tune: s.tune.flatMap(parseNotes) }));
+].map(parseSong);
+// Мелодія меню й екрана з нікнеймом. Наспів виростає з «дінь-дон», яким ліфт кличе на поверсі
+const MENU_SONG = parseSong({
+  lead: ['bell', 'flute'], swing: 0.08, comp: [0, 6, 10], compLen: 4,
+  bass: [[0, 0, 3.6], [4, 1, 3]], brush: [2, 6], conga: [],
+  chords: [
+    'C3 G3 E4 G4 D5', 'E3 B3 D4 G4 B4', 'F3 C4 E4 A4 C5', 'G2 D3 D4 G4 B4',
+    'A2 E3 E4 G4 C5', 'E3 B3 D4 G4 B4', 'D3 A3 F4 A4 C5', 'G2 D3 D4 G4 B4',
+    'F3 C4 E4 A4 C5', 'G2 D3 D4 G4 B4', 'E3 B3 D4 G4 B4', 'A2 E3 E4 G4 C5',
+    'D3 A3 F4 A4 C5', 'G2 D3 D4 G4 B4', 'C3 G3 E4 G4 C5', 'G2 D3 D4 A4 B4'
+  ],
+  tune: [
+    'G5 . E5 . . . . .', 'G5 . D5 . . . E5 .', 'A5 . E5 . . . C5 .', 'B4 . . D5 . . . .',
+    'C6 . G5 . . . E5 .', 'B5 . G5 . . . D5 .', 'A5 . F5 . . . E5 .', 'D5 . . . . . . .',
+    'A5 . . G5 A5 . C6 .', 'B5 . . A5 G5 . . .', 'G5 . . E5 G5 . B5 .', 'A5 . . G5 E5 . . .',
+    'F5 . . E5 F5 . A5 .', 'G5 . . F5 D5 . . .', 'E5 . G5 . E5 . . .', 'D5 . . . . . . .'
+  ]
+});
 // Частини мелодії по 8 тактів: [яка половина, чи є наспів]. У третій наспів відпочиває, лише акорди розсипаються
 const MUSIC_FORM = [[0, 1], [1, 1], [0, 0], [1, 1]];
 const SONG_STEPS = MUSIC_FORM.length * 64;
@@ -87,7 +108,7 @@ class MusicBox {
     this.off = lsGet(LS_MUSIC, '1') === '0';
     this.game = null;     // для якої гри грає: нова гра починає мелодію спочатку
     this.day = 0;
-    this.playing = false;
+    this.scene = null;    // що грає: 'game' - музика зміни, 'menu' - мелодія меню, null - тиша
     this.step = 0;        // номер восьмої. Кожні SONG_STEPS - наступна мелодія
     this.intro = 0;       // з якої восьмої починається наспів
     this.finalNote = -1;  // остання зіграна нота фіналу
@@ -99,9 +120,7 @@ class MusicBox {
     soft.type = 'lowpass';
     soft.frequency.value = 3400;
     soft.Q.value = 0.5;
-    this.bus = ctx.createGain();
-    this.bus.gain.value = 0;
-    this.bus.connect(soft);
+    this.soft = soft;
     soft.connect(sfx.bed);
     const echo = ctx.createGain();
     echo.gain.value = 0.14;
@@ -111,20 +130,36 @@ class MusicBox {
     this.brushTone.type = 'bandpass';
     this.brushTone.frequency.value = 2600;
     this.brushTone.Q.value = 0.6;
-    this.brushTone.connect(this.bus);
   }
-  // Щокадру. Грає лише тоді, коли йде зміна: на паузі, у магазині, у меню й у згорнутій грі тихо
+  get playing() { return this.scene !== null; }
+  // Що має звучати цієї миті. На паузі, у магазині, у звіті, під трейлер і в згорнутій грі тихо
+  pickScene() {
+    if (this.off || sfx.muted || sfx.ctx.state !== 'running') return null;
+    return isGameLive() ? 'game' : isMenuLive() ? 'menu' : null;
+  }
+  // У кожного вмикання свій регулятор: старий стихає разом із нотами, які вже поставлено наперед, тому дві музики не накладаються
+  setScene(scene) {
+    const { ctx } = sfx;
+    if (this.bus) { this.bus.gain.cancelScheduledValues(ctx.currentTime); this.bus.gain.setTargetAtTime(0, ctx.currentTime, 0.05); }
+    this.scene = scene;
+    if (!scene) return;
+    this.bus = ctx.createGain();
+    this.bus.gain.value = 0;
+    this.bus.gain.setTargetAtTime(MUSIC_LEVEL, ctx.currentTime, scene === 'menu' ? 0.5 : 0.03); // мелодія меню випливає з тиші
+    this.bus.connect(this.soft);
+    this.brushTone.disconnect();
+    this.brushTone.connect(this.bus);
+    this.nextAt = ctx.currentTime + 0.06;
+  }
+  // Щокадру
   update() {
     const { ctx } = sfx;
     if (!ctx || !sfx.master) return;
-    const live = isGameLive() && !this.off && !sfx.muted && ctx.state === 'running';
-    if (live && !this.bus) this.setup();
-    if (live !== this.playing) {
-      this.playing = live;
-      this.bus.gain.setTargetAtTime(live ? MUSIC_LEVEL : 0, ctx.currentTime, live ? 0.03 : 0.05);
-      this.nextAt = ctx.currentTime + 0.06;
-    }
-    if (!live) return;
+    const scene = this.pickScene();
+    if (scene && !this.soft) this.setup();
+    if (scene !== this.scene) this.setScene(scene);
+    if (!scene) return;
+    if (scene === 'menu') { this.scheduleMenu(ctx.currentTime); return; }
     // Нова гра й новий день починають свою мелодію. Яка перша, вирішує код зміни, далі вони йдуть по черзі
     if (this.game !== state || this.day !== state.day) {
       this.game = state;
@@ -133,6 +168,12 @@ class MusicBox {
       this.intro = this.step + 32; // перші чотири такти - вступ
     }
     this.schedule(ctx.currentTime);
+  }
+  // Повернувся з гри - мелодія меню з початку, закрив трейлер - із того самого місця
+  scheduleMenu(now) {
+    if (this.game !== state) { this.game = state; this.step = 0; this.intro = 0; }
+    if (this.nextAt < now) this.nextAt = now + 0.02;
+    for (const eighth = 30 / MENU_BPM; this.nextAt < now + MENU_AHEAD; this.nextAt += eighth) this.playStep(this.step++, this.nextAt, eighth, MENU_HEAT, MENU_SONG);
   }
   schedule(now) {
     if (this.nextAt < now) this.nextAt = now + 0.02; // телефон пригальмував: пропущене не наздоганяємо
@@ -162,8 +203,7 @@ class MusicBox {
     }
   }
   // Що ближче до кінця, то більше інструментів: спершу бас і акорди, далі наспів, щіточки, барабанчики
-  playStep(step, at, eighth, heat) {
-    const song = MUSIC_SONGS[Math.floor(step / SONG_STEPS) % MUSIC_SONGS.length];
+  playStep(step, at, eighth, heat, song = MUSIC_SONGS[Math.floor(step / SONG_STEPS) % MUSIC_SONGS.length]) {
     const part = Math.floor(step / 64) % MUSIC_FORM.length, [half, sings] = MUSIC_FORM[part];
     const beat = step % 8, place = half * 64 + step % 64, power = 0.85 + 0.35 * heat;
     const [root, fifth, ...chord] = song.chords[place >> 3];
@@ -219,7 +259,7 @@ class MusicBox {
 }
 const music = new MusicBox();
 
-// Кнопка звуку на паузі ходить по колу: звук є - без музики - без звуку
+// Кнопка звуку, та сама в меню й на паузі, ходить по колу: звук є - без музики - без звуку
 function cycleSound() {
   if (sfx.muted) { sfx.setMuted(false); music.off = false; }
   else if (!music.off) music.off = true;
