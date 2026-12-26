@@ -14,8 +14,22 @@ function getLiftSeats(shaft) {
 // Скільки терпіння має той, хто приходить зараз: з кожним відрізком менше
 function getHardcorePatience() { return Math.pow(HARDCORE.patienceStep, getWaveAt(state.timeElapsed)); }
 
-// Гіршати вже нікуди: наступна скарга закінчує гру
+// Остання мить: гіршати вже нікуди, і наступна скарга закінчує гру
 function isLastChance() { return state.mode === 'hardcore' && state.shafts.every(s => getLiftTier(s) === 0); }
+
+// Усі, хто чекає або їде, терплять ще щонайменше стільки секунд. maxPatience теж росте: більше за нього терпіння не буває
+function calmEveryone(seconds) {
+  for (const p of getEveryone()) {
+    p.maxPatience = Math.max(p.maxPatience, seconds);
+    p.patience = Math.max(p.patience, seconds);
+  }
+}
+// В останню мить кожен довезений додає терпіння решті. Повертає, скільки секунд виграно
+function winTime(delivered) {
+  const seconds = delivered * HARDCORE.lastGain;
+  for (const p of getEveryone()) p.patience = Math.min(p.maxPatience, p.patience + seconds);
+  return seconds;
+}
 
 function updateMischiefs() {
   const { duel } = state;
@@ -62,6 +76,7 @@ function fileComplaint(passenger, cab) {
   const brand = ELEVATOR_BRANDS[getLiftTier(shaft) - 1];
   shaft.brandId = brand.id;
   if (shaft.state === 'broken') resumeTrip(shaft); // гірший, зате справний
+  if (isLastChance()) calmEveryone(HARDCORE.lastCalm);
   shaft.shakeTimer = 0.5;
   shaft.arrivalPulse = 1;
   cameraShake = 0.3;
@@ -76,7 +91,7 @@ function fileComplaint(passenger, cab) {
 // Що каже рядок угорі: коли всі ліфти вже найгірші - про останню скаргу, а доти - про нову капость. null - нічого особливого.
 // wide - рядок займає все місце, і капості праворуч на цей час ховаються
 function getHardcoreNews() {
-  if (isLastChance()) return { title: 'Ще скарга - і кінець!', color: BAD, wide: true };
+  if (isLastChance()) return { title: 'Ще скарга - і кінець!', sub: 'кожен довезений +1 с', color: BAD, wide: true };
   const wave = getWaveAt(state.timeElapsed), fresh = state.mischiefs.length > 0 && state.timeElapsed - wave * HARDCORE.wave < HARDCORE.newsTime;
   if (!fresh) return null;
   if (wave >= MISCHIEFS.length) return { title: 'Усі капості вже тут', sub: 'далі лише люди', color: AMBER, wide: true };

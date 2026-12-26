@@ -205,15 +205,18 @@ const LeaderboardService = {
   }
 };
 
-// Власний рекорд гравця в режимі або null
-function getOwnBest(mode, nickname) {
+// Найкращий власний запис гравця в режимі або null
+function getOwnRecord(mode, nickname) {
   try {
     const nick = nickname.trim().slice(0, 16).toLowerCase();
-    const scores = LeaderboardService.getLocal()
+    return LeaderboardService.getLocal()
       .filter(r => r.score > 0 && r.mode === mode && r.nickname.toLowerCase() === nick)
-      .map(r => r.score);
-    return scores.length ? Math.max(...scores) : null;
+      .sort((a, b) => b.score - a.score)[0] || null;
   } catch { return null; } // пошкоджена таблиця в пам'яті не має ховати звіт
+}
+function getOwnBest(mode, nickname) {
+  const record = getOwnRecord(mode, nickname);
+  return record && record.score;
 }
 
 function escapeHtml(s) {

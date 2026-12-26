@@ -335,7 +335,7 @@ function describePassenger({ arch, fromFloor }) {
 function getDuelResult(duel, score) {
   const gap = duel.score - score, friend = `${duel.nick}: ${getDuelGoal(duel)}`;
   return gap < 0 ? `Дуель виграно!\n${friend}, твій рахунок: ${formatNum(score)}`
-    : gap > 0 ? `${duel.outlived ? 'Протримано довше, але очок менше' : 'Дуель програно'}\n${friend}, забракло ${formatNum(gap)} ${pointsWord(gap)}`
+    : gap > 0 ? `${duel.outlived ? 'Довше, але очок менше' : 'Дуель програно'}\n${friend}, забракло ${formatNum(gap)} ${pointsWord(gap)}`
     : `Нічия!\n${friend}, у тебе стільки ж`;
 }
 

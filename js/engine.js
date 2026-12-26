@@ -80,10 +80,13 @@ function buyUpgrade(id) {
   return true;
 }
 
+// Усі, хто чекає на поверхах або їде в кабінах
+function getEveryone() { return [...state.waitingByFloor.flat(), ...state.shafts.flatMap(s => s.passengers)]; }
+
 // Кава дістається і тим, хто вже чекає або їде: терпіння в них стає стільки, ніби автомат стояв тут завжди
 function treatEveryone() {
   const { coffeePatience } = UPGRADE_FX, before = 1 + (state.upgrades.coffee - 1) * coffeePatience;
-  for (const p of [...state.waitingByFloor.flat(), ...state.shafts.flatMap(s => s.passengers)]) {
+  for (const p of getEveryone()) {
     const extra = p.maxPatience / before * coffeePatience;
     p.maxPatience += extra;
     p.patience += extra;
@@ -259,6 +262,7 @@ function arriveAtFloor(shaft, floor) {
     spawnSparks(pos.x, pos.y, hadVip ? 18 : 8, AMBER);
     // Множники спливають тут, біля ліфта, а вгорі лише рахунок
     const news = [{ text: `+${floorScore}${floorTips ? `  +${floorTips} ₴` : ''}`, color: hadVip ? AMBER : GOOD }];
+    if (isLastChance()) news.push({ text: `+${winTime(unloaded)} с`, color: '#ffffff', bonus: true });
     if (hadFast && state.combo > 1) news.push({ text: `Комбо ×${formatNum(getScoreMult(state.combo))}`, color: AMBER, bonus: true });
     if (hadVip) news.push({ text: 'VIP ×2', color: AMBER, bonus: true });
 
