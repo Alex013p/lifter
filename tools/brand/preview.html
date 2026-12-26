@@ -1,0 +1,22 @@
+<!DOCTYPE html>
+<!-- Картинка для посилання в чатах, 1200x630. Знімає її tools/brand/preview.py, правила вигляду - docs/brandbook.md -->
+<html lang="uk">
+<head>
+  <meta charset="UTF-8">
+  <link rel="stylesheet" href="../../css/style.css">
+  <link rel="stylesheet" href="../../css/panel.css">
+  <style>
+    body { width: 1200px; height: 630px; overflow: hidden; background: var(--night); }
+    #shot { position: absolute; right: 0; top: 0; width: 740px; height: 630px; background: url(game.png) right top / 100% auto no-repeat; }
+    #shade { position: absolute; inset: 0; background: linear-gradient(90deg, var(--night) 39%, rgba(14, 16, 32, 0) 50%); }
+    #text { position: absolute; left: 64px; top: 0; height: 100%; display: flex; flex-direction: column; justify-content: center; }
+    h1 { margin: 0; font-weight: 800; font-size: 92px; line-height: 1; letter-spacing: -0.02em; color: var(--cream); }
+    h2 { margin: 10px 0 34px; font-weight: 800; font-size: 60px; line-height: 1.05; letter-spacing: -0.01em; color: var(--glow); }
+    p { margin: 0; font-weight: 600; font-size: 30px; line-height: 1.35; color: var(--cream); }
+  </style>
+</head>
+<body>
+  <div id="shot"></div><div id="shade"></div>
+  <div id="text"><h1>Година<br>пік</h1><h2>Ліфтер</h2><p>Три ліфти, вісім поверхів<br>і нетерплячі сусіди.<br>Встигнеш за 3 хвилини?</p></div>
+</body>
+</html>

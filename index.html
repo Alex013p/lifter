@@ -3,22 +3,23 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
-  <title>ГОДИНА ПІК: ЛІФТЕР</title>
+  <title>Година пік: ліфтер</title>
   <meta name="description" content="Керуй трьома ліфтами в годину пік: вози пасажирів, купуй нові кабіни й побий рекорд друга." />
   <meta property="og:type" content="website" />
   <meta property="og:locale" content="uk_UA" />
   <meta property="og:url" content="https://alex013p.github.io/lifter/" />
-  <meta property="og:title" content="ГОДИНА ПІК: ЛІФТЕР" />
+  <meta property="og:title" content="Година пік: ліфтер" />
   <meta property="og:description" content="Три ліфти, вісім поверхів і нетерплячі сусіди. Встигнеш за 3 хвилини?" />
-  <meta property="og:image" content="https://alex013p.github.io/lifter/img/preview.jpg" />
+  <meta property="og:image" content="https://alex013p.github.io/lifter/img/preview.jpg?v=2" />
   <meta property="og:image:width" content="1200" />
   <meta property="og:image:height" content="630" />
   <meta name="twitter:card" content="summary_large_image" />
+  <meta name="theme-color" content="#0e1020" />
   <link rel="preload" href="fonts/golos-cyrillic.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="preload" href="fonts/golos-latin.woff2" as="font" type="font/woff2" crossorigin>
-  <link rel="stylesheet" href="css/style.css?v=7.34.0">
-  <link rel="stylesheet" href="css/tailwind.css?v=7.34.0">
-  <link rel="stylesheet" href="css/panel.css?v=7.34.0">
+  <link rel="stylesheet" href="css/style.css?v=7.35.0">
+  <link rel="stylesheet" href="css/tailwind.css?v=7.35.0">
+  <link rel="stylesheet" href="css/panel.css?v=7.35.0">
 </head>
 <body class="in-menu flex flex-col h-[100dvh] w-screen overflow-hidden select-none">
 
@@ -190,7 +191,7 @@
           <span>Твій нікнейм</span>
           <input id="nicknameInput" type="text" maxlength="16" autocomplete="nickname" aria-describedby="nicknameError" placeholder="Впиши нікнейм" />
         </label>
-        <button id="btnStartLb" class="ride ride-small">
+        <button id="btnStartLb" class="key">
           <svg class="w-5 h-5 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9H4.5a2.5 2.5 0 0 1 0-5H6"/><path d="M18 9h1.5a2.5 2.5 0 0 0 0-5H18"/><path d="M4 22h16"/><path d="M10 14.66V17c0 .55-.47.98-.97 1.21C7.85 18.75 7 20.24 7 22"/><path d="M14 14.66V17c0 .55.47.98.97 1.21C16.15 18.75 17 20.24 17 22"/><path d="M18 2H6v7a6 6 0 0 0 12 0V2Z"/></svg>
           <span>Лідери</span>
         </button>
@@ -349,8 +350,8 @@
       </div>
       <div id="albumGrid" class="album-grid"></div>
       <div class="album-foot">
-        <button id="btnAlbumCareer" class="key key-round is-lit album-go">Кар'єра</button>
         <p id="albumHint"></p>
+        <button id="btnAlbumCareer" class="key key-main">Кар'єра</button>
       </div>
       <div id="residentView" class="resident-view hidden"><div id="residentCard" class="resident-card"></div></div>
     </div>
@@ -359,33 +360,33 @@
   <!-- TOAST -->
   <div id="toastContainer"></div>
 
-  <script src="js/config.js?v=7.34.0"></script>
-  <script src="js/timeline.js?v=7.34.0"></script>
-  <script src="js/audio.js?v=7.34.0"></script>
-  <script src="js/music.js?v=7.34.0"></script>
-  <script src="js/leaderboard.js?v=7.34.0"></script>
-  <script src="js/save.js?v=7.34.0"></script>
-  <script src="js/daily.js?v=7.34.0"></script>
-  <script src="js/league.js?v=7.34.0"></script>
-  <script src="js/album.js?v=7.34.0"></script>
-  <script src="js/career.js?v=7.34.0"></script>
-  <script src="js/stats.js?v=7.34.0"></script>
-  <script src="js/state.js?v=7.34.0"></script>
-  <script src="js/cards.js?v=7.34.0"></script>
-  <script src="js/engine.js?v=7.34.0"></script>
-  <script src="js/newyear.js?v=7.34.0"></script>
-  <script src="js/scene.js?v=7.34.0"></script>
-  <script src="js/actors.js?v=7.34.0"></script>
-  <script src="js/render.js?v=7.34.0"></script>
-  <script src="js/input.js?v=7.34.0"></script>
-  <script src="js/hud.js?v=7.34.0"></script>
-  <script src="js/liftbar.js?v=7.34.0"></script>
-  <script src="js/shop.js?v=7.34.0"></script>
-  <script src="js/tutorial.js?v=7.34.0"></script>
-  <script src="js/protocol.js?v=7.34.0"></script>
-  <script src="js/flow.js?v=7.34.0"></script>
-  <script src="js/modes.js?v=7.34.0"></script>
-  <script src="js/back.js?v=7.34.0"></script>
-  <script src="js/main.js?v=7.34.0"></script>
+  <script src="js/config.js?v=7.35.0"></script>
+  <script src="js/timeline.js?v=7.35.0"></script>
+  <script src="js/audio.js?v=7.35.0"></script>
+  <script src="js/music.js?v=7.35.0"></script>
+  <script src="js/leaderboard.js?v=7.35.0"></script>
+  <script src="js/save.js?v=7.35.0"></script>
+  <script src="js/daily.js?v=7.35.0"></script>
+  <script src="js/league.js?v=7.35.0"></script>
+  <script src="js/album.js?v=7.35.0"></script>
+  <script src="js/career.js?v=7.35.0"></script>
+  <script src="js/stats.js?v=7.35.0"></script>
+  <script src="js/state.js?v=7.35.0"></script>
+  <script src="js/cards.js?v=7.35.0"></script>
+  <script src="js/engine.js?v=7.35.0"></script>
+  <script src="js/newyear.js?v=7.35.0"></script>
+  <script src="js/scene.js?v=7.35.0"></script>
+  <script src="js/actors.js?v=7.35.0"></script>
+  <script src="js/render.js?v=7.35.0"></script>
+  <script src="js/input.js?v=7.35.0"></script>
+  <script src="js/hud.js?v=7.35.0"></script>
+  <script src="js/liftbar.js?v=7.35.0"></script>
+  <script src="js/shop.js?v=7.35.0"></script>
+  <script src="js/tutorial.js?v=7.35.0"></script>
+  <script src="js/protocol.js?v=7.35.0"></script>
+  <script src="js/flow.js?v=7.35.0"></script>
+  <script src="js/modes.js?v=7.35.0"></script>
+  <script src="js/back.js?v=7.35.0"></script>
+  <script src="js/main.js?v=7.35.0"></script>
 </body>
 </html>

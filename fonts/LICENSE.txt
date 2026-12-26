@@ -1,8 +1,6 @@
-Шрифти гри: Unbounded, Manrope, JetBrains Mono, Golos Text. Файли взято з Google Fonts без змін, а в Golos Text лишено тільки потрібні грі літери й товщини.
+Шрифти гри: Golos Text і запасний Manrope. Файли взято з Google Fonts без змін, а в Golos Text лишено тільки потрібні грі літери й товщини.
 
-Copyright 2022 The Unbounded Project Authors (https://github.com/googlefonts/unbounded)
 Copyright 2019 The Manrope Project Authors (https://github.com/googlefonts/manrope)
-Copyright 2020 The JetBrains Mono Project Authors (https://github.com/JetBrains/JetBrainsMono)
 Copyright 2019 The Golos Text Project Authors (https://github.com/googlefonts/golos-text)
 
 This Font Software is licensed under the SIL Open Font License, Version 1.1.

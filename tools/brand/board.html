@@ -1,0 +1,98 @@
+<!DOCTYPE html>
+<!-- Усі частини брендбуку на одній сторінці. Стилі справжні, з css/panel.css, тому тут видно, як вони виглядають зараз. Правила - docs/brandbook.md -->
+<html lang="uk">
+<head>
+  <meta charset="UTF-8">
+  <title>Брендбук</title>
+  <link rel="stylesheet" href="../../css/style.css">
+  <link rel="stylesheet" href="../../css/tailwind.css">
+  <link rel="stylesheet" href="../../css/panel.css">
+  <style>
+    html, body { height: auto; overflow: visible; background: var(--night); color: var(--cream); }
+    body { width: 780px; padding: 32px; }
+    h1 { font-weight: 800; font-size: 54px; line-height: 1; letter-spacing: -0.02em; }
+    h1 + p { margin: 6px 0 0; font-weight: 800; font-size: 30px; color: var(--glow); }
+    h2 { margin: 34px 0 12px; font-weight: 800; font-size: 24px; }
+    .colors { display: grid; grid-template-columns: repeat(5, 1fr); gap: 10px; }
+    .colors div { height: 92px; padding: 10px 12px; border-radius: var(--r-card); display: flex; flex-direction: column; justify-content: flex-end; font-weight: 700; font-size: 14px; line-height: 1.25; }
+    .colors small { font-weight: 500; font-size: 12px; }
+    .dark { color: var(--glow-ink); }
+    .edge { box-shadow: inset 0 0 0 1px var(--line); }
+    .two { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; align-items: start; }
+    .stack { display: grid; gap: 10px; }
+    .note { margin: 0; font-size: 13px; line-height: 1.4; color: var(--soft); }
+    .type p { margin: 0 0 8px; line-height: 1.25; }
+    .forms { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; }
+    .forms div { height: 84px; display: flex; align-items: center; justify-content: center; text-align: center; background: var(--raised); font-weight: 700; font-size: 14px; line-height: 1.3; }
+    .box { padding: 16px; }
+    .row { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+  </style>
+</head>
+<body>
+  <h1>Година пік</h1><p>Ліфтер</p>
+
+  <h2>Кольори</h2>
+  <div class="colors">
+    <div class="edge" style="background: var(--night)">Ніч<small>каркас, табло</small></div>
+    <div style="background: var(--panel)">Панель<small>вікна</small></div>
+    <div style="background: var(--raised)">Підняте<small>кнопки, картки</small></div>
+    <div class="dark" style="background: var(--cream)">Крем<small>текст, вибране</small></div>
+    <div class="dark" style="background: var(--soft)">М'який<small>другорядне</small></div>
+    <div class="dark" style="background: var(--glow)">Бурштин<small>головне, гроші</small></div>
+    <div class="dark" style="background: var(--good)">Добре<small>користь</small></div>
+    <div class="dark" style="background: var(--bad)">Погано<small>шкода</small></div>
+    <div class="dark" style="background: var(--calm)">Спокій<small>довідка</small></div>
+    <div style="background: var(--alarm)">Тривога<small>небезпечна дія</small></div>
+  </div>
+
+  <div class="two">
+    <div class="type">
+      <h2>Шрифт Golos Text</h2>
+      <p style="font-weight: 800; font-size: 24px">Назва вікна, 24</p>
+      <p style="font-weight: 800; font-size: 18px">Назва картки, 18</p>
+      <p style="font-weight: 700; font-size: 16px">Кнопка, 16</p>
+      <p style="font-weight: 500; font-size: 14px">Звичайний текст, 14</p>
+      <p style="font-weight: 500; font-size: 13px">Пояснення в картці, 13</p>
+      <p style="font-weight: 500; font-size: 12px; color: var(--soft)">Примітка, 12. Дрібніших літер немає</p>
+    </div>
+    <div>
+      <h2>Числа</h2>
+      <div class="stack">
+        <div class="metal box stack" style="border-radius: var(--r-card)"><div class="led led-line">48 200 ₴</div><div class="led led-line">Рекорд спринту 7420</div></div>
+        <p class="note">Тисячі відділяємо від 10 000, дріб через кому, між числом і одиницею проміжок: ×1,5, 14 с, 120 ₴.</p>
+      </div>
+    </div>
+  </div>
+
+  <h2>Заокруглення</h2>
+  <div class="forms">
+    <div style="border-radius: var(--r-window)">Вікно<br>28</div><div style="border-radius: var(--r-card)">Картка<br>18</div>
+    <div style="border-radius: var(--r-key)">Кнопка<br>14</div><div style="border-radius: var(--r-tag)">Позначка<br>9</div>
+  </div>
+
+  <div class="two">
+    <div>
+      <h2>Кнопки</h2>
+      <div class="stack">
+        <button class="key key-main key-big">Головна дія, одна на екрані</button>
+        <button class="key">Інша дія</button>
+        <button class="key key-danger">Небезпечна: перепитує</button>
+        <button class="key" disabled>Недоступна</button>
+        <div class="row"><button class="key key-tab is-on">Вибрано</button><button class="key key-tab">Вкладка</button></div>
+        <button class="link">Дрібна дія</button>
+      </div>
+    </div>
+    <div>
+      <h2>Вікно</h2>
+      <div class="metal sheet box">
+        <div class="window-head"><h3 class="panel-title" style="flex: 1">Назва вікна</h3><button class="key key-close" aria-label="Закрити">✕</button></div>
+        <div class="stack">
+          <button class="day-card"><div class="day-card-head"><span class="paper-title">Усі спізнюються</span><span class="day-card-kind kind-risk">Ризик</span></div><div class="good">▲ Чайові +30%</div><div class="bad">▼ Терпіння -15%</div></button>
+          <button class="key key-main key-big">Їдемо</button>
+        </div>
+      </div>
+      <div class="paper box" style="margin-top: 14px; font-size: 14px"><b>Світла записка</b><br>Лише підказка уроку й оголошення в меню.</div>
+    </div>
+  </div>
+</body>
+</html>

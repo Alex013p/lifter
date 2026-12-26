@@ -51,10 +51,10 @@ function renderModeInfo() {
 // Що гравець уже має в цьому режимі або що кинув виклик друг
 function getModeLed(save) {
   if (incomingChallenge && incomingChallenge.mode === shownMode) {
-    const { duel } = incomingChallenge, goal = duel ? `Виклик: побий ${duel.score}` : 'Виклик друга';
+    const { duel } = incomingChallenge, goal = duel ? `Виклик: побий ${formatNum(duel.score)}` : 'Виклик друга';
     return save ? `${goal}, тиждень ${getCareerWeek(save.day)}` : goal;
   }
-  if (shownMode === 'career') return save ? `${formatCareerDay(save.day)}, ${save.coins} ₴, ${save.hearts} ♥` : 'Починаєш із першого тижня';
+  if (shownMode === 'career') return save ? `${formatCareerDay(save.day)}, ${formatNum(save.coins)} ₴, ${save.hearts} ♥` : 'Починаєш із першого тижня';
   const best = getOwnBest(shownMode, playerNickname);
-  return best ? `Твій рекорд ${best}` : isNewcomer() ? '' : 'Рекорду ще немає';
+  return best ? `Твій рекорд ${formatNum(best)}` : isNewcomer() ? '' : 'Рекорду ще немає';
 }
