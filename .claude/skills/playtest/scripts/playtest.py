@@ -1939,7 +1939,7 @@ def main():
             rust: +both('rust', () => getBreakdownRate(BRAND_MAP.kone)).reduce((a, b) => b - a).toFixed(2),
             boxes: both('boxes', () => ELEVATOR_BRANDS.map(b => getLiftSeats({ brandId: b.id })).join()),
             crowd: +((spread(id => id === 'crowd') / crowds) / (spread(id => id !== 'crowd') / (300 - crowds))).toFixed(1),
-            dark: both('dark', () => { const empty = seen7(); spawnPassenger({ arch: 'manager', fromFloor: 3, toFloor: 7, bobPhase: 0 }); const asks = texts().includes('?'), hall = seen7() - empty; park(1, 1, 1); s.passengers = [state.waitingByFloor[3].pop()]; return [asks, hall, seen7() - empty > 0]; }) }; }""")
+            dark: both('dark', () => { render(); const empty = seen7(); /* перший кадр міг щойно перемалювати стіни з номерами поверхів */ spawnPassenger({ arch: 'manager', fromFloor: 3, toFloor: 7, bobPhase: 0 }); const asks = texts().includes('?'), hall = seen7() - empty; park(1, 1, 1); s.passengers = [state.waitingByFloor[3].pop()]; return [asks, hall, seen7() - empty > 0]; }) }; }""")
         caps = page.evaluate('ELEVATOR_BRANDS.map(b => b.weightCap)')
         t.check('Кожна капость робить саме те, що каже', fx == {'doors': 3.5, 'slow': fx['slow'], 'rush': 0.82, 'rust': 0.09, 'boxes': [','.join(map(str, caps)), ','.join(str(min(c, max(3, c - 2))) for c in caps)], 'crowd': 1.2, 'dark': [[False, 1, True], [True, 0, True]]}
                 and 1.8 <= fx['slow'] <= 2.1, str(fx))
@@ -1997,12 +1997,14 @@ def main():
                 if 'hardcore' in hash_ and 'хардкор' not in page.inner_text('#seedChallengeText'): bad.append(page.inner_text('#seedChallengeText'))
                 if want[3] and 'протримайся в хардкорі 1:47 і набери 900' not in page.inner_text('#seedChallengeText'): bad.append(page.inner_text('#seedChallengeText'))
                 page.tap('#btnStartShift'); page.wait_for_timeout(450)
-                if page.is_visible('#modeKinds') != (not newcomer and not hash_): bad.append(f'{hash_ or "без виклику"}, новачок {newcomer}: вкладки')
+                if page.is_visible('#modeKinds') == bool(hash_): bad.append(f'{hash_ or "без виклику"}, новачок {newcomer}: вкладки')
                 if page.inner_text('#modeTitle') != title: bad.append(f'{hash_}: вікно «{page.inner_text("#modeTitle")}»')
                 page.tap('#btnModeGo'); got = page.evaluate('[state.mode, state.seed, state.duel ? state.duel.score : 0, state.duel && state.duel.held || null]')
                 if got != (want if hash_ else ['shift', got[1], 0, None]) or page.errors: bad.append(f'{hash_}: {got} {page.errors}')
                 page.context.close()
         t.check('Виклик друга зберігає режим: хардкор починає хардкор, спринт - спринт', not bad, '; '.join(bad))
+        page = new_page(newcomer=True); page.goto(url, wait_until='load'); page.tap('#btnStartShift'); page.wait_for_timeout(450); shown = page.evaluate(view)[3]; page.tap('#modeKinds [data-kind=hardcore]'); page.tap('#btnModeGo')
+        t.check('Хардкор можна вибрати ще до першої гри, хоча спершу вибрано звичайний спринт', shown == 'Звичайний' and page.evaluate('[state.mode, Boolean(coach.lesson)]') == ['hardcore', True] and not page.errors, str([shown, page.errors]))
         page = new_page(); open_game(page, '#hardcore=ABCD&beat=Олег:900&held=107'); page.click('#btnStartShift'); page.wait_for_timeout(50); go_back()
         stops = [page.is_visible('#pauseOverlay') and page.evaluate("state.paused && state.mode === 'hardcore'")]; go_back(); stops.append(not page.evaluate('state.paused'))
         page.evaluate("() => { Object.defineProperty(document, 'hidden', { value: true, configurable: true }); document.dispatchEvent(new Event('visibilitychange')); }"); stops.append(page.evaluate('state.paused'))

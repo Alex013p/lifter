@@ -6,13 +6,12 @@
 let shownMode = null; // режим, який пояснює відкрите вікно: ключ з MODE_INFO
 let sprintKind = 'shift'; // спринт буває звичайний і хардкор: що гравець вибрав востаннє
 
-// Режим виклику вже вибрав друг, а новачкові досить одного спринту
+// Режим виклику вже вибрав друг, тоді вкладок немає
 function getSprintChallenge() { return incomingChallenge && incomingChallenge.mode !== 'career' ? incomingChallenge.mode : null; }
-function canPickSprintKind() { return !getSprintChallenge() && !isNewcomer(); }
 
 function openModeInfo(mode) {
   if (!takeNickname()) return; // про нікнейм нагадує меню, тому вікно його не закриває
-  shownMode = mode === 'career' ? mode : getSprintChallenge() || (canPickSprintKind() ? sprintKind : 'shift');
+  shownMode = mode === 'career' ? mode : getSprintChallenge() || sprintKind;
   if (mode === 'career') loadCareerLook(); // доки гравець читає, картинки встигнуть завантажитися
   renderModeInfo();
   windowTapAt = performance.now(); // другий дотик подвійного не має одразу почати гру
@@ -32,8 +31,9 @@ function pickSprintKind(kind) {
 }
 
 function renderModeInfo() {
-  const save = shownMode === 'career' ? getCareerStartPlan().save : null, withKinds = shownMode !== 'career' && canPickSprintKind();
+  const save = shownMode === 'career' ? getCareerStartPlan().save : null, withKinds = shownMode !== 'career' && !getSprintChallenge();
   document.getElementById('modeTitle').textContent = MODE_INFO[withKinds ? 'shift' : shownMode].title;
+  document.getElementById('modeModal').classList.toggle('is-bloody', shownMode === 'hardcore');
   document.getElementById('modeKinds').classList.toggle('hidden', !withKinds);
   for (const btn of document.querySelectorAll('#modeKinds button')) {
     btn.classList.toggle('is-on', btn.dataset.kind === shownMode);
