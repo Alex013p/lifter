@@ -35,7 +35,7 @@ canvas.addEventListener('pointerdown', (e) => {
     shaftHintTimer = 0.75;
     if (!shownManualHint) {
       shownManualHint = true;
-      showToast('Тисни на поверх у шахті або тягни кабіну!');
+      showToast('Тисни на поверх у шахті');
     }
     return;
   }
@@ -52,7 +52,7 @@ canvas.addEventListener('pointerdown', (e) => {
   if ((!next || next.locked) && performance.now() - shaftUnlockedAt < NEW_LIFT_TAP_GUARD_MS) return;
   // Лагодити можна й під час блекауту, тому поломка йде першою
   if (shaft.state === 'broken') { lastRepairTapAt = performance.now(); lastRepairShaft = shaftIdx; lastRepairFloor = floor; repairShaftClick(shaftIdx); return; }
-  if (shaft.blackoutPaused) { showToast('Блекаут! Працює лише ліфт на генераторі.'); return; }
+  if (shaft.blackoutPaused) { showToast('Блекаут: їде лише ліфт на генераторі'); return; }
 
   selectedShaftIdx = shaftIdx;
 

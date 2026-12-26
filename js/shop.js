@@ -1,8 +1,9 @@
 function openShop(tab = 'lifts', shaftIdx = 0) {
   if (!state || state.isDemo || state.gameOver || state.cardOffer || !hasShop()) return;
   shopTab = tab;
-  shopSelectedShaft = shaftIdx;
+  shopSelectedShaft = state.shafts[shaftIdx].locked ? 0 : shaftIdx;
   state.paused = true;
+  hideToast();
   renderShop();
   document.getElementById('shopModal').classList.remove('hidden');
 }
@@ -65,11 +66,11 @@ function renderShop() {
       banner.classList.add('hidden');
     }
 
-    const visible = state.shafts.filter(sh => !sh.locked || sh.index === offer.shaftIdx);
+    const visible = state.shafts.filter(sh => !sh.locked);
     shaftTabs.style.gridTemplateColumns = `repeat(${visible.length}, minmax(0, 1fr))`;
     shaftTabs.innerHTML = visible.map((sh, i) => `
       <button data-shop-shaft="${i}" class="key key-tab shaft-key ${i === shopSelectedShaft ? 'is-on' : ''}">
-        <small>Шахта ${i + 1}</small><span>${sh.locked ? 'Закрито' : BRAND_MAP[sh.brandId].short}</span>
+        <small>Шахта ${i + 1}</small><span>${BRAND_MAP[sh.brandId].short}</span>
       </button>
     `).join('');
     shaftTabs.querySelectorAll('button').forEach(btn => {
@@ -77,16 +78,11 @@ function renderShop() {
     });
 
     const curShaft = state.shafts[shopSelectedShaft];
-    if (curShaft.locked) {
-      body.innerHTML = '<div class="lb-note">Щоб поставити сюди ліфт, спершу відкрий шахту кнопкою вище.</div>';
-      return;
-    }
-
     const curBrand = BRAND_MAP[curShaft.brandId];
     const tradeIn = getTradeIn(curBrand, state.mode);
 
     // Показуємо лише те, що стоїть зараз, і те, на що можна замінити: нижчий клас купити не можна
-    const note = tradeIn > 0 && curBrand !== ELEVATOR_BRANDS[ELEVATOR_BRANDS.length - 1] ? `<p class="plate-text text-center">За старий ліфт повертаємо ${tradeIn} ₴, у цінах це вже враховано</p>` : '';
+    const note = tradeIn > 0 && curBrand !== ELEVATOR_BRANDS[ELEVATOR_BRANDS.length - 1] ? `<p class="plate-text text-center">Ціни вже зменшено на ${tradeIn} ₴ за старий ліфт</p>` : '';
     body.innerHTML = ELEVATOR_BRANDS.filter(b => b.tier >= curBrand.tier).map(b => {
       const isInst = b.id === curBrand.id;
       const cost = getLiftPrice(curBrand, b, state.mode);
@@ -121,7 +117,6 @@ function renderShop() {
         if (!installLift(shopSelectedShaft, bid)) return;
         pendingInstallFx.push({ shaftIdx: shopSelectedShaft, color: b.accent, label: `${b.short}!` });
         sfx.fanfare('lift', bid);
-        showToast(`Встановлено ${b.name} у шахту ${shopSelectedShaft + 1}!`);
         updateHUD(); renderShop();
       });
     });
@@ -156,10 +151,8 @@ function renderShop() {
     body.querySelectorAll('[data-buy-upg]').forEach(btn => {
       btn.addEventListener('click', () => {
         const id = btn.dataset.buyUpg;
-        const up = BUILDING_UPGRADES.find(u => u.id === id);
         if (!buyUpgrade(id)) return;
         sfx.fanfare('upgrade');
-        showToast(`«${up.name}»: тепер рівень ${state.upgrades[id]}!`);
         updateHUD(); renderShop();
       });
     });

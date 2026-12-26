@@ -61,14 +61,14 @@ function meetResident(p) {
   if (!isNew) return;
   state.newResidents.push(who.id);
   sfx.fanfare('photo');
-  showToast(`Нове фото в альбомі: ${who.title}`, true);
+  showToast(`Нове фото в альбомі: ${who.title}`);
 }
 
 function announceRareGuest(p) {
   sfx.eventChime('rare');
   sfx.vibrate([20, 40, 20]);
   const { superRare, fromWeek } = ARCHETYPES[p.arch];
-  showToast(`${superRare ? 'Суперрідкість' : fromWeek ? 'Гість' : 'Рідкісний сусід'}, ${p.fromFloor}-й поверх: ${ARCHETYPES[p.arch].label}`, true);
+  showToast(`${superRare ? 'Суперрідкість' : fromWeek ? 'Гість' : 'Рідкісний сусід'}, ${p.fromFloor}-й поверх: ${ARCHETYPES[p.arch].label}`);
 }
 
 // ---------- Вікно альбому ----------
@@ -125,15 +125,11 @@ function renderAlbum(album) {
   document.getElementById('albumCount').textContent = have === total ? "Увесь під'їзд у зборі!" : `${have} із ${total} мешканців`;
   document.getElementById('albumFill').style.width = `${Math.round(100 * have / total)}%`;
   const grid = document.getElementById('albumGrid');
-  // Записка вгорі дошки пояснює, як збирати. Коли зібрано всіх, вона вже не потрібна
-  const help = have === total ? '' : `
-    <div class="paper album-help">
-      <h3 class="paper-title">Як збирати мешканців</h3>
-      ${ALBUM_HELP.map(line => `<p>${line}</p>`).join('')}
-    </div>`;
+  // Один рядок про те, як збирати, решту каже кожна картка. Коли зібрано всіх, він уже не потрібен
+  const help = have === total ? '' : `<p class="album-help">${ALBUM_HELP}</p>`;
   const card = (r, i) => {
     const locked = !album.photos.includes(r.id), { rare, superRare, fromWeek } = ARCHETYPES[r.arch];
-    const badge = superRare ? '★★' : fromWeek ? `з ${fromWeek}-го тижня` : rare ? '★' : `${Math.min(r.need - 1, album.rides[r.id] || 0)} із ${r.need}`;
+    const badge = superRare ? '★★' : fromWeek ? `тиждень ${fromWeek}` : rare ? '★' : `${Math.min(r.need - 1, album.rides[r.id] || 0)} із ${r.need}`;
     return `
     <button class="photo-card album-card${rare ? ' is-rare' : ''}" data-resident="${i}">
       ${residentPhoto(r, i, locked)}
@@ -169,7 +165,7 @@ function askAlbumReset(btn) {
     state.newResidents = [];
     if (state.gameOver) renderEndAlbum(); // альбом відкрито зі звіту
     openAlbum();
-    showToast('Альбом обнулено', true);
+    showToast('Альбом обнулено');
     return;
   }
   btn.classList.add('is-asking');
@@ -184,6 +180,9 @@ function getAlbumHint(album) {
     : next ? `${next.title}: до фото ще ${formatRides(getRidesLeft(next, album))}.`
     : have ? "Нові фото чекають на тебе в кар'єрі." : "Перше фото чекає на тебе в кар'єрі.";
 }
+
+// Хрестик на картці мешканця. Закриває її дотик будь-де (js/main.js), але гравець шукає саме його
+const RESIDENT_CLOSE = '<button class="key key-close" aria-label="Закрити фото">✕</button>';
 
 // Спільне фото всіх мешканців: його отримує той, хто пройшов кар'єру до кінця (js/career.js). До лічби «N із 24» не входить
 const HOUSE_PHOTO_W = 1080, HOUSE_PHOTO_H = 690;
@@ -200,7 +199,7 @@ function paintAlbumHouse(grid) {
   btn.addEventListener('click', () => {
     if (!takeWindowTap()) return;
     document.getElementById('residentCard').innerHTML = `
-      <canvas class="house-photo"></canvas>
+      ${RESIDENT_CLOSE}<canvas class="house-photo"></canvas>
       <span class="resident-name">Весь під'їзд</span>
       <span class="resident-joke">Зібралися всі до одного. Цього разу ліфт чекав на них.</span>`;
     drawHousePhoto(document.querySelector('#residentCard canvas'));
@@ -213,10 +212,10 @@ function openResident(i) {
   const { rare, superRare, fromWeek } = ARCHETYPES[r.arch];
   const how = superRare ? "Суперрідкісний сусід. Приїздить лише в кар'єрі, приблизно раз на два тижні. Довези його, і фото твоє!"
     : fromWeek ? `Уперше приїздить на ${fromWeek}-му тижні кар'єри. Протримайся й довези додому чи з дому, і фото твоє!`
-    : rare ? "Рідкісний сусід. Приїздить лише в кар'єрі, раз на кілька днів. Довези його, і фото твоє!"
+    : rare ? "Рідкісний сусід. Приїздить лише в кар'єрі, раз на кілька днів, і його поверх світиться золотом. Довези його, і фото твоє!"
     : `Живе на ${r.floor}-му поверсі. Вози в кар'єрі додому або з дому: до фото ще ${formatRides(getRidesLeft(r, album))}.`;
   document.getElementById('residentCard').innerHTML = `
-    ${residentPhoto(r, i, !known)}
+    ${RESIDENT_CLOSE}${residentPhoto(r, i, !known)}
     <span class="resident-name">${known ? r.name : r.title}</span>
     <span class="resident-where">${known ? `${/\d/.test(r.title) ? '' : `${r.title}, `}${r.floor}-й поверх` : 'Фото ще немає'}</span>
     <span class="resident-joke">${known ? r.joke : how}</span>
@@ -241,11 +240,10 @@ function renderEndAlbum() {
   const show = state.mode === 'career' && (fresh.length > 0 || Boolean(next));
   document.getElementById('btnEndAlbum').classList.toggle('hidden', !show);
   if (!show) return;
-  document.getElementById('toastContainer').innerHTML = ''; // про нове фото тепер каже сам звіт
   const shown = fresh.length ? RESIDENTS.filter(r => fresh.includes(r.id)).slice(-3) : [next];
   document.getElementById('endAlbumPhotos').innerHTML = shown.map(r => residentPhoto(r, RESIDENTS.indexOf(r), !fresh.length)).join('');
   document.getElementById('endAlbumTitle').textContent = fresh.length > 1 ? `Нових фото в альбомі: ${fresh.length}`
-    : fresh.length ? `Нове фото: ${shown[0].title}` : `До альбому: ${next.title}`;
+    : fresh.length ? `Нове фото: ${shown[0].title}` : next.title;
   document.getElementById('endAlbumText').textContent = fresh.length ? `Уже ${have} із ${total} мешканців`
     : `До фото ще ${formatRides(getRidesLeft(next, album))}`;
 }
