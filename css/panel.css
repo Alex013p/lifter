@@ -186,8 +186,8 @@
   color: var(--cream); text-shadow: 0 2px 14px rgba(4, 7, 18, 0.55);
 }
 .menu-title span { display: block; margin-top: 5px; font-weight: 700; font-size: 0.42em; letter-spacing: 0; color: var(--glow); }
-.menu-wall { flex: 1; display: grid; grid-template-columns: minmax(0, 1fr) auto; align-content: start; align-items: start; column-gap: 14px; min-height: 0; width: 100%; max-width: 73.5rem; margin: 0 auto; padding: 62px 12px 10px; }
-.menu-notice { width: 100%; max-width: min(53vw, 230px); padding: 14px 13px 11px; font-size: 14px; font-weight: 600; line-height: 1.35; overflow-wrap: anywhere; }
+.menu-wall { flex: 1; display: grid; grid-template-columns: minmax(0, 1fr); align-content: start; align-items: start; min-height: 0; width: 100%; max-width: 73.5rem; margin: 0 auto; padding: 62px 12px 10px; }
+.menu-notice { justify-self: center; width: 100%; max-width: 290px; padding: 14px 13px 11px; font-size: 14px; font-weight: 600; line-height: 1.35; overflow-wrap: anywhere; }
 .menu-notice .link { padding: 0; margin-bottom: -10px; }
 #btnResetCareerSave.is-asking { color: var(--bad); }
 .album-reset { grid-column: 1 / -1; justify-self: center; opacity: 0.8; }
@@ -242,7 +242,7 @@
 @keyframes nickShake { 0%, 100% { transform: translateX(0); } 25% { transform: translateX(-5px); } 75% { transform: translateX(5px); } }
 .badge.nick-missing { border-color: var(--bad); animation: nickShake 0.16s ease-in-out 2; }
 /* Перша гра: лише те, з чого вона починається. Поле нікнейма з'явиться, тільки якщо без нього гра не починається */
-.is-first:not(.no-daily) .dial-side, .is-first :is(.menu-album, .league-plate, #btnStartLb, .badge:not(.nick-missing)) { display: none; }
+.is-first:not(.no-daily) .dial-side, .is-first :is(.league-plate, #btnStartLb, .badge:not(.nick-missing)) { display: none; }
 /* Без зміни дня «Їдемо» немає: лише дві рівні кнопки, спринт і кар'єра, новачкові теж */
 .no-daily .dial-main { display: none; }
 @media (max-height: 720px) {
@@ -255,7 +255,7 @@
   #startModal:not(.no-daily) .dial-side .ride { height: 84px; }
   .ride-daily { height: 54px; }
   .menu-wall { padding-top: 34px; }
-  .menu-notice { max-width: min(58vw, 250px); padding: 13px 12px 8px; font-size: 13px; line-height: 1.3; }
+  .menu-notice { padding: 13px 12px 8px; font-size: 13px; line-height: 1.3; }
 }
 /* Низький екран: табло поступається місцем оголошенню */
 @media (max-height: 620px) and (max-width: 559px) {
@@ -308,7 +308,16 @@
 /* Тексти обох вкладок спринту лежать один на одному, тому вікно має висоту довшого, а вкладки не стрибають під пальцем */
 .mode-lines { display: grid; margin: 14px 0 18px; padding-left: 20px; font-weight: 500; font-size: 16px; line-height: 1.4; }
 #modeLines.hidden { display: none; }
-#modeLines.hidden ~ #modeBook, #modeLines.hidden ~ #modeBook.hidden + #btnModeGo { margin-top: 16px; }
+#modeLines.hidden ~ #modeBook, #modeLines.hidden ~ #modeBook.hidden + #btnStartAlbum { margin-top: 16px; }
+/* Альбом у вікні кар'єри: тихий рядок, бо головне тут - «Їдемо» */
+.mode-album { display: flex; align-items: center; gap: 12px; width: 100%; margin-bottom: 14px; padding: 7px 14px 7px 7px; border-radius: var(--r-card); background: var(--raised); color: var(--cream); text-align: left; }
+.mode-album .album-photo { width: 46px; }
+.mode-album-text { flex: 1; min-width: 0; display: flex; flex-direction: column; font-weight: 600; font-size: 14px; line-height: 1.3; }
+.mode-album-text b { font-weight: 800; font-size: 16px; }
+.mode-album-text span { color: var(--soft); }
+.mode-album-new { flex: none; padding: 2px 7px; border-radius: var(--r-tag); font-weight: 800; font-size: 12px; color: var(--glow-ink); background: var(--glow); }
+.mode-album:active { transform: translateY(1px); }
+.mode-album:focus-visible { outline: 3px solid var(--cream); outline-offset: 2px; }
 .mode-lines ul { grid-area: 1 / 1; display: flex; flex-direction: column; gap: 11px; list-style: disc; }
 .mode-lines ul:not(.is-on) { visibility: hidden; }
 #btnResetCareerSave { display: block; margin: 8px auto -8px; }
@@ -475,13 +484,11 @@
   .album-foot { padding-top: 6px; padding-bottom: max(6px, var(--below)); }
     .resident-card { flex-flow: row wrap; column-gap: 12px; width: min(460px, 100%); }
 }
-#startModal { --card: clamp(92px, 27vw, 118px); } /* завширшки з картку альбому */
-.menu-album { flex: none; width: var(--card); margin-left: auto; box-shadow: 0 6px 18px rgba(4, 7, 18, 0.45); }
-.menu-album .album-name { min-height: 0; margin-top: 5px; font-size: 14px; }
-.menu-card-note { font-weight: 700; font-size: 12px; line-height: 1.25; }
-/* Трейлер - така сама картка, як альбом, на вільному боці стіни. Ширина така, щоб обидві були однаково високі */
-.menu-trailer { grid-column: 1; width: calc(var(--card) * 1.743 - 7px); box-shadow: 0 6px 18px rgba(4, 7, 18, 0.45); }
-.menu-trailer .album-name { min-height: 0; margin-top: 5px; font-size: 14px; }
+/* Трейлер - єдина картка на стіні, тому висить посередині */
+.menu-trailer { justify-self: center; width: clamp(150px, 54vw, 230px); box-shadow: 0 6px 18px rgba(4, 7, 18, 0.45); }
+.trailer-name { display: flex; align-items: baseline; justify-content: space-between; padding: 6px 6px 2px; font-weight: 700; font-size: 14px; line-height: 1.25; }
+#trailerTime { color: var(--soft); }
+@media (max-height: 460px) and (min-width: 560px) { .menu-trailer { width: clamp(150px, 27vw, 230px); } }
 .trailer-poster { position: relative; display: flex; align-items: center; justify-content: center; width: 100%; aspect-ratio: 16 / 9; border-radius: var(--r-key); background: var(--night) 50% / cover; }
 .trailer-play { display: flex; align-items: center; justify-content: center; width: 44px; height: 44px; border-radius: 50%; background: var(--cream); box-shadow: 0 3px 12px rgba(4, 7, 18, 0.5); }
 .trailer-play::after { content: ''; margin-left: 4px; border: 9px solid transparent; border-right: 0; border-left: 15px solid var(--ink); }
@@ -491,7 +498,6 @@
 .trailer-box .window-head { margin: 0 0 10px 6px; }
 .trailer-box video { display: block; outline: none; width: 100%; max-height: calc(100dvh - 130px); aspect-ratio: 16 / 9; border-radius: var(--r-card); background: #000; }
 #trailerError { margin: 12px 6px 4px; font-weight: 600; font-size: 14px; line-height: 1.4; color: var(--bad); }
-@media (max-height: 460px) and (min-width: 560px) { .menu-wall { column-gap: 10px; } #startModal { --card: clamp(72px, 12vw, 104px); } }
 
 /* ---------- Ліга під'їзду: латунна табличка на стіні й вікно з таблицею тижня ---------- */
 .league-plate {
@@ -611,7 +617,7 @@ body:has(:is(#coachCard, #leaderboardModal):not(.hidden)) #toastContainer { top:
 .album-house canvas, .house-photo { display: block; width: 100%; border-radius: var(--r-key); }
 .album-house-note { grid-column: 1 / -1; margin: 6px 0 0; text-align: center; font-weight: 500; font-size: 14px; line-height: 1.35; color: var(--soft); }
 @media (max-height: 700px) { #cardsModal { --pad: 8px; } #cardsModal .sheet { padding: 12px 14px; } .day-card { padding: 10px 14px; } #cardsList { gap: 8px; margin-bottom: 8px; } .week-note { margin-bottom: 10px; } .week-note > div { padding: 9px 0 10px; } .week-pic { width: 70px; } .week-pic img { height: 190px; } .week-who { display: none; } .week-note { font-size: 13px; } }
-@media (max-height: 600px) {
+@media (max-height: 640px), (max-width: 340px) and (max-height: 670px) {
   .mode-lines { margin: 10px 0 14px; font-size: 14px; line-height: 1.32; }
   .mode-lines ul { gap: 6px; }
   .book { margin-bottom: 12px; padding: 9px 11px; }
@@ -625,5 +631,10 @@ body:has(:is(#coachCard, #leaderboardModal):not(.hidden)) #toastContainer { top:
   .book-head { display: block; flex: none; font-size: 14px; }
   .book-head > * { display: block; }
   .book-weeks { flex: 1; margin: 0; }
+  .mode-album { min-height: 44px; margin-bottom: 8px; padding-top: 4px; padding-bottom: 4px; }
+  .mode-album .album-photo { width: 36px; }
+  #modeModal .key-main { min-height: 46px; }
+  .mode-album-text { flex-direction: row; align-items: baseline; gap: 10px; }
 }
-@media (max-height: 340px) { .book { display: none; } }
+/* Книжка поступається місцем: правила, альбом і «Їдемо» мають бути на екрані всі */
+@media (max-height: 356px), (max-width: 559px) and (max-height: 500px), (max-width: 340px) and (max-height: 530px) { .book { display: none; } #modeLines.hidden ~ #btnStartAlbum { margin-top: 10px; } }
