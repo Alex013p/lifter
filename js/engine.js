@@ -41,26 +41,25 @@ function buyShaft(shaftIdx) {
   if (!offer || offer.shaftIdx !== shaftIdx || state.coins < offer.cost) return false;
   state.coins -= offer.cost;
   const sh = state.shafts[shaftIdx];
-  sh.locked = false;
-  sh.brandId = 'sovlift';
+  sh.locked = false; // шахта порожня, ліфт у неї купують окремо
   sh.state = 'idle';
   if (state.activeEvent && state.activeEvent.id === 'blackout') sh.blackoutPaused = true;
   startShaftSlide();
   return true;
 }
 
-// Ліфт на клас кращий за той, що стоїть у шахті: { brand, cost } або null, якщо кращого немає
+// Ліфт на клас кращий за той, що стоїть у шахті, а для порожньої - найпростіший: { brand, cost } або null, якщо кращого немає
 function getNextLiftOffer(shaftIdx) {
-  const { locked, brandId } = state.shafts[shaftIdx];
-  const brand = locked ? null : ELEVATOR_BRANDS[BRAND_MAP[brandId].tier + 1];
-  return brand ? { brand, cost: getLiftPrice(BRAND_MAP[brandId], brand, state.mode) } : null;
+  const shaft = state.shafts[shaftIdx];
+  const brand = shaft.locked ? null : ELEVATOR_BRANDS[getLiftTier(shaft) + 1];
+  return brand ? { brand, cost: getLiftPrice(BRAND_MAP[shaft.brandId], brand, state.mode) } : null;
 }
 
 function installLift(shaftIdx, brandId) {
   const shaft = state.shafts[shaftIdx];
   const cur = BRAND_MAP[shaft.brandId];
   const next = BRAND_MAP[brandId];
-  if (!next || next.tier <= cur.tier) return false;
+  if (!next || shaft.locked || next.tier <= getLiftTier(shaft)) return false;
   const cost = getLiftPrice(cur, next, state.mode);
   if (state.coins < cost) return false;
   state.coins -= cost;
@@ -99,6 +98,7 @@ function dispatchShaftToFloor(shaftIdx, floor, immediate = false) {
   const shaft = state.shafts[shaftIdx];
   if (!shaft) return;
   if (shaft.locked) { unlockShaft(shaftIdx); return; }
+  if (!hasLift(shaft)) return;
   // Лагодити можна й під час блекауту, тому поломка йде першою
   if (shaft.state === 'broken') { repairShaftClick(shaftIdx); return; }
   if (shaft.blackoutPaused) { showToast('Блекаут: їде лише ліфт на генераторі'); return; }
@@ -484,7 +484,7 @@ function updateGame(dt) {
   }
 
   for (const shaft of state.shafts) {
-    if (shaft.locked || !shaft.brandId) continue;
+    if (!hasLift(shaft)) continue;
     const brand = BRAND_MAP[shaft.brandId];
 
     const sf = -shaft.springOffset * 145 - shaft.springVel * 14;

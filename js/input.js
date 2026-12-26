@@ -13,7 +13,7 @@ let lastRepairTapAt = -Infinity, lastRepairShaft = -1, lastRepairFloor = 0;
 function isRepairEcho(shaftIdx, floor) {
   return shaftIdx === lastRepairShaft && Math.abs(floor - lastRepairFloor) <= 1 && performance.now() - lastRepairTapAt < REPAIR_TAP_GUARD_MS;
 }
-// Так само зайвий дотик після купівлі шахти не має відправляти щойно встановлений ліфт
+// Так само зайвий дотик по порожній шахті не має відправляти щойно встановлений ліфт
 const NEW_LIFT_TAP_GUARD_MS = 500;
 // Запізнілий дотик після вибору картки дня не має купувати шахту. Ліфтами керувати можна одразу
 const CARD_PICK_TAP_GUARD_MS = 500;
@@ -48,8 +48,11 @@ canvas.addEventListener('pointerdown', (e) => {
     if (performance.now() - cardPickedAt >= CARD_PICK_TAP_GUARD_MS) unlockShaft(shaftIdx);
     return;
   }
-  const next = state.shafts[shaftIdx + 1];
-  if ((!next || next.locked) && performance.now() - shaftUnlockedAt < NEW_LIFT_TAP_GUARD_MS) return;
+  if (!hasLift(shaft)) {
+    if (performance.now() - cardPickedAt >= CARD_PICK_TAP_GUARD_MS) tapEmptyShaft(shaftIdx, floor);
+    return;
+  }
+  if (shaftIdx === lastFilledShaft && performance.now() - shaftFilledAt < NEW_LIFT_TAP_GUARD_MS) return;
   // Лагодити можна й під час блекауту, тому поломка йде першою
   if (shaft.state === 'broken') { lastRepairTapAt = performance.now(); lastRepairShaft = shaftIdx; lastRepairFloor = floor; repairShaftClick(shaftIdx); return; }
   if (shaft.blackoutPaused) { showToast('Блекаут: їде лише ліфт на генераторі'); return; }
@@ -116,7 +119,7 @@ window.addEventListener('keydown', (e) => {
   if (k === '1' || k === '2' || k === '3') {
     const idx = parseInt(k, 10) - 1;
     const sh = state.shafts[idx];
-    if (sh && !sh.locked && !sh.blackoutPaused) {
+    if (sh && hasLift(sh) && !sh.blackoutPaused) {
       selectedShaftIdx = idx;
     }
   } else if (k === ' ') {

@@ -60,7 +60,7 @@ RUN = """({seconds, fps, active, card = 0}) => {
     if (state.cardOffer) { state.coins += 99999; pickDayCard(state.cardOffer[card]); }
     if (active && frame % Math.round(fps * 1.1) === 0) {
       const offer = getNextShaftOffer();
-      if (offer) buyShaft(offer.shaftIdx); // купівлі не мають міняти пасажирів
+      if (offer && buyShaft(offer.shaftIdx)) state.shafts[offer.shaftIdx].brandId = 'sovlift'; // купівлі не мають міняти пасажирів
       for (const s of state.shafts) {
         while (s.state === 'broken') repairShaftClick(s.index);
         if (!s.locked && !s.blackoutPaused) dispatchShaftToFloor(s.index, 1 + ((frame * 7 + s.index * 3) % NUM_FLOORS));
@@ -465,7 +465,8 @@ def main():
                 for i, price in enumerate(prices):
                     page.evaluate('p => { state.coins = p; }', price); tap_shaft(i + 1, 4); tap_shaft(i + 1, 4)
                     if page.evaluate(f'{opened} !== {i + 2} || state.coins !== 0'): bad.append(f'шахта {i + 2} не відкрилася за {price}')
-                    page.evaluate('() => { shaftUnlockedAt = -Infinity; }'); page.evaluate(settle)
+                    if page.evaluate(f'state.shafts[{i + 1}].brandId !== null'): bad.append(f'шахта {i + 2} не порожня')
+                    page.evaluate("s => { shaftUnlockedAt = -Infinity; state.shafts[s].brandId = 'sovlift'; }", i + 1); page.evaluate(settle)
                     if page.evaluate(f'Math.abs(getShaftX(2) + getShaftW(2) + 7 - layout.w) > 0.5 || Math.abs(getShaftW(0) - getShaftW({i + 1})) > 0.5'): bad.append(f'шахти стали нерівно після {i + 2}-ї')
                     for s in range(i + 2):
                         page.evaluate("s => { const sh = state.shafts[s]; sh.y = 1; sh.state = 'idle'; sh.queue = []; sh.blackoutPaused = false; }", s); tap_shaft(s, 6)
@@ -480,6 +481,47 @@ def main():
             seen = page.evaluate('new Set(window.__widths).size')
             t.check(f'Екран зсувається плавно, подвійний дотик купує одну шахту ({vp["width"]}×{vp["height"]})', seen > 6 and page.evaluate('state.coins >= 920 && state.shafts[2].locked && !shaftSlide && state.shafts[1].state === "idle"'), f'різних положень: {seen}')
             page.context.close()
+        # --- Нова шахта порожня: ліфт у неї купують окремо, дотиком до неї, кнопкою під нею або в магазині
+        for mode, price in (('Shift', 40), ('Career', 80)):
+            page = new_page(viewport=SMALL); open_game(page); page.click(f'#btnStart{mode}'); bad = []
+            empty = 'state.shafts[1].brandId === null && !state.shafts[1].locked'
+            page.evaluate("() => { stopCoach(); state.breakdownRngs = state.breakdownRngs.map(() => () => 1); state.coins = getNextShaftOffer().cost + 500; }"); tap_shaft(1, 4); page.evaluate(settle)
+            tap_shaft(1, 4)
+            if not page.evaluate(f'{empty} && state.coins === 500'): bad.append('швидкий дотик слідом купив і ліфт')
+            page.evaluate("() => { shaftUnlockedAt = -Infinity; state.coins = getNextLiftOffer(1).cost - 1; updateHUD(); dispatchShaftToFloor(1, 5); }"); tap_shaft(1, 4)
+            if not page.evaluate(f"{empty} && state.shafts[1].state === 'idle' && !state.shafts[1].queue.length && toastContainer.textContent === 'На СовЛіфт бракує 1 ₴'"): bad.append('без грошей: ' + page.inner_text('#toastContainer'))
+            if page.inner_text('[data-buy-next="1"]').split('\n')[-2:] != ['СовЛіфт', f'{price} ₴']: bad.append('кнопка: ' + page.inner_text('[data-buy-next="1"]'))
+            page.evaluate("() => { state.waitingByFloor[1] = [{ id: 9001, arch: 'manager', fromFloor: 1, toFloor: 5, patience: 27, maxPatience: 27, bobPhase: 0 }]; for (let i = 0; i < 120; i++) { updateGame(1 / 60); render(); } }")
+            if not page.evaluate("state.waitingByFloor[1].some(p => p.id === 9001) && !state.shafts[1].passengers.length"): bad.append('у порожню шахту хтось сів')
+            page.evaluate('p => { state.coins = p; }', price); tap_shaft(1, 6)
+            if not page.evaluate(f"{empty} && state.coins > 0 && toastContainer.textContent.includes('+ Ліфт')"): bad.append('дотик угорі шахти купив ліфт')
+            page.evaluate("() => { triggerBreakdown(state.shafts[0]); }"); tap_shaft(0, 1); tap_shaft(1, 1)
+            if not page.evaluate(empty): bad.append('серія ударів під час ремонту купила ліфт')
+            page.wait_for_timeout(650); tap_shaft(1, 1); tap_shaft(1, 1)
+            if not page.evaluate("state.shafts[1].brandId === 'sovlift' && state.coins === 0 && state.shafts[1].state === 'idle' && !state.shafts[1].queue.length"): bad.append('дотик до порожньої шахти не поставив ліфт або відразу його відправив')
+            page.wait_for_timeout(550); tap_shaft(1, 6); page.evaluate('updateGame(1 / 60)')
+            if not page.evaluate("state.shafts[1].targetFloor === 6"): bad.append('новий ліфт не слухається')
+            t.check(f'Нова шахта порожня, ліфт у неї купують окремо ({mode})', not bad and not page.errors, '; '.join(bad + page.errors))
+            page.context.close()
+        page = new_page(); open_game(page); page.click('#btnStartShift'); page.evaluate('() => { stopCoach(); state.coins = 80; }'); page.evaluate('unlockShaft(1)'); page.evaluate(settle)
+        page.evaluate("() => { shaftUnlockedAt = -Infinity; state.coins = 110; updateHUD(); }"); page.click('#btnShop'); page.click('#shopTabLifts')
+        shown = page.evaluate("[shopSelectedShaft, document.querySelector('[data-shop-shaft=\"1\"] span').textContent, document.querySelectorAll('[data-buy-lift]').length, document.querySelectorAll('#shopBody .is-here').length]")
+        page.click('[data-buy-lift="huinyan"]'); page.click('#btnCloseShop')
+        t.check('У порожню шахту можна одразу купити кращий ліфт, магазин відкриває саме її', shown == [1, 'Порожня', 5, 0] and page.evaluate("state.shafts[1].brandId === 'huinyan' && state.coins === 0") and not page.errors, str(shown + page.errors))
+        dark = page.evaluate("""() => { const out = [], ev = { ...OSBB_EVENTS.find(e => e.id === 'blackout'), startsAt: state.timeElapsed, endsAt: state.timeElapsed + 9 };
+          state.shafts[1].brandId = null; startOsbbEvent(ev); out.push(state.activeEvent.genShaftIdx, state.shafts[0].blackoutPaused); render();
+          state.coins = 40; out.push(installLift(1, 'sovlift'), state.shafts[1].blackoutPaused); clearActiveEvent(); out.push(state.shafts[1].blackoutPaused); return out; }""")
+        t.check('Блекаут: порожня шахта генератора не дістає, а ліфт у ній чекає на світло', dark == [0, False, True, True, False] and not page.errors, str(dark + page.errors))
+        page.context.close()
+        page = new_page(); open_game(page); page.click('#btnStartCareer')
+        page.evaluate('() => { state.coins = 110; unlockShaft(1); state.hearts = 5; state.timeElapsed = CAREER_DAY_DURATION - 0.01; updateGame(0.05); }')
+        page.reload(wait_until='load'); page.click('#btnStartCareer'); page.evaluate('() => { state.cardOffer = null; hideCardPicker(); state.paused = false; for (let i = 0; i < 60; i++) { updateGame(1 / 60); render(); } updateCoach(1); }')
+        kept = page.evaluate('[state.day, state.shafts.map(s => [s.locked, s.brandId])]')
+        page.evaluate("() => { state.shafts[0].totalCarried = 3; endGame(); }")
+        t.check('Порожня шахта переживає перерву в кар’єрі й не заважає звіту', kept == [2, [[False, 'sovlift'], [False, None], [True, None]]] and page.is_visible('#gameOverModal') and not page.errors, str([kept, page.errors]))
+        page.context.close()
+
+        # --- Шахти в збереженні кар'єри
         page = new_page(); open_game(page); page.click('#btnStartCareer')
         page.evaluate('() => { state.coins = 100; }'); page.click('#btnShop'); page.click('#shopTabLifts'); page.click('#btnBannerUnlock'); page.click('#btnCloseShop'); page.evaluate(settle)
         page.reload(wait_until='load'); page.click('#btnStartCareer')
@@ -495,7 +537,7 @@ def main():
 
         crashed = page.evaluate("""() => {
           const bad = [];
-          for (const b of ELEVATOR_BRANDS) for (let w = 0; w < 60; w++) {
+          for (const b of [...ELEVATOR_BRANDS, { id: null }]) for (let w = 0; w < 60; w++) {
             state.shafts[1].brandId = b.id; layout.shaftWidths = [100, w, 36];
             try { render(); } catch (e) { bad.push(`${b.id} ${w}: ${e.message}`); }
           }
@@ -836,7 +878,7 @@ def main():
         opened = page.evaluate('state.shafts.filter(s => !s.locked).length')
         page.click('#btnCoachAction')
         t.check('Кнопка підказки відкриває шахту', page.evaluate('state.shafts.filter(s => !s.locked).length') == opened + 1)
-        page.evaluate('() => { state.shafts.forEach(s => { if (s.locked) { s.locked = false; s.brandId = "sovlift"; } }); placeShafts(); state.waitingByFloor.forEach(q => q.splice(0)); coach.gap = 0; play(0.1); }')
+        page.evaluate('() => { state.shafts.forEach(s => { if (!hasLift(s)) { s.locked = false; s.brandId = "sovlift"; } }); placeShafts(); state.waitingByFloor.forEach(q => q.splice(0)); coach.gap = 0; play(0.1); }')
         t.check('Підказка: вистачає на кращий ліфт', page.inner_text('#coachTitle') == 'Вистачає на кращий ліфт', page.inner_text('#coachTitle'))
         weakest = page.evaluate('coach.hint.shaftIdx'); lit = page.evaluate('[...document.querySelectorAll(".buy.is-hinted")].map(b => +b.dataset.buyNext)')
         t.check('Підказка про ліфт показує на кнопку під цією шахтою, магазину не відкриває', lit == [weakest] and not page.is_visible('#btnCoachAction') and not page.evaluate('state.paused'), str(lit))
@@ -860,6 +902,7 @@ def main():
             state.shafts.forEach((s, i) => { s.locked = !lifts[i]; s.brandId = lifts[i] || 'sovlift'; s.state = 'idle'; s.queue = []; });
             Object.assign(coach, { lesson: null, note: null, hint: null, gap, idleMoney: idle, hints }); coach.shownNow.clear();
             __tick(1); updateLiftBar(); return coach.hint && coach.hint.id; };
+          window.__hintAgain = coins => { state.coins = coins; Object.assign(coach, { hint: null, gap: 0, hints: {} }); coach.shownNow.clear(); __tick(1); updateLiftBar(); return coach.hint && coach.hint.id; };
           window.__lit = () => [...document.querySelectorAll('#liftBar .is-hinted')].map(b => b.id || b.dataset.buyNext).join(); }""")
         order = page.evaluate("""() => { const old = 'sovlift', eco = 'huinyan', done = { lift: 2 };
           return [__hint({ coins: 5000, lifts: [old] }), __hint({ coins: 5000, lifts: [old, old] }), __hint({ coins: 5000, lifts: [old, old], mode: 'shift' }), __hint({ coins: 5000, lifts: [eco, old], hints: done })]; }""")
@@ -870,6 +913,9 @@ def main():
         t.check('Гроші лежать без діла: блимає кнопка ліфта, а в кар’єрі ще й кнопка апгрейдів', money == [None, 'spend', '0', 'upgrade', 'btnShop', None, ''], str(money))
         early = page.evaluate("() => { const seen = [__hint({ coins: 300, lifts: ['sovlift', 'sovlift'], hints: { lift: 2 }, idle: 20 })]; state.shafts[1].blackoutPaused = true; triggerBreakdown(state.shafts[1]); __tick(0.1); seen.push(coach.hint && coach.hint.id); state.shafts[1].blackoutPaused = false; return seen; }")
         t.check('Хто ще не купував кращого ліфта, не чує про «іще кращий», а про поломку гра каже й у блекаут', early == [None, 'broken'], str(early))
+        empty = page.evaluate("""() => { const seen = [__hint({ coins: 5000, lifts: ['sovlift', 'sovlift'] })];
+          state.shafts[1].brandId = null; seen.push(__hintAgain(5000), __lit(), __hintAgain(0)); state.shafts[1].brandId = 'sovlift'; __tick(0.1); seen.push(coach.hint && coach.hint.id, coach.hints.empty); return seen; }""")
+        t.check('Поки шахта порожня, гра радить лише ліфт у неї, вистачає грошей чи ні', empty == ['lift', 'empty', '1', 'empty', None, 2], str(empty))
         again = page.evaluate("""() => { const seen = [__hint({ coins: 100, lifts: ['sovlift'] })]; coach.hint = null; coach.gap = 0; __tick(20); seen.push(coach.hint && coach.hint.id); __tick(12); seen.push(coach.hint && coach.hint.id, coach.hints.shaft1); return seen; }""")
         t.check('Про шахту гра нагадує вдруге тієї самої зміни, але не одразу', again == ['shaft1', None, 'shaft1', 2], str(again))
         broken = page.evaluate("""() => { const seen = [__hint({ coins: 100, lifts: ['sovlift'] })]; triggerBreakdown(state.shafts[0]); __tick(0.1); seen.push(coach.hint.id, coach.hints.shaft1);
@@ -901,7 +947,7 @@ def main():
         page.evaluate("() => { state.shafts[0].state = 'idle'; state.shafts[0].queue = []; state.shafts[0].passengers = []; state.coins = 1000; for (let i = 0; i < 60; i++) window.__frame(window.__ts += 1000 / 60); }")
         held = page.evaluate('lessonHoldsTime()'); tap(1, 4)
         page.evaluate('() => { for (let i = 0; i < 60; i++) window.__frame(window.__ts += 1000 / 60); }')
-        t.check('Шахта, куплена під час уроку, розсувається одразу', held and page.evaluate('lessonHoldsTime() && !shaftSlide && !state.shafts[1].locked && getShaftW(1) === getShaftW(0)'), str(page.evaluate('[lessonHoldsTime(), layout.shaftWidths]')))
+        t.check('Шахта, куплена під час уроку, розсувається одразу разом із кнопками', held and page.evaluate('lessonHoldsTime() && !shaftSlide && !state.shafts[1].locked && getShaftW(1) === getShaftW(0) && !liftBtns[1].classList.contains("hidden")'), str(page.evaluate('[lessonHoldsTime(), layout.shaftWidths]')))
 
         # --- Збереження кар'єри
         page = new_page(); open_game(page)
@@ -1559,12 +1605,12 @@ def main():
         page.click('[data-buy-lift="otis"]')
         page.click('#shopTabUpgrades'); page.click('[data-buy-upg="doors"]')
         t.check('Магазин: дві шахти, ліфт і апгрейд списують правильну суму',
-                page.evaluate('state.coins === 1000 - 80 - 200 - 420 - 90 && state.shafts[0].brandId === "otis" && !state.shafts[2].locked && state.upgrades.doors === 1'),
+                page.evaluate('state.coins === 1000 - 80 - 200 - 420 - 90 && state.shafts[0].brandId === "sovlift" && state.shafts[1].brandId === null && state.shafts[2].brandId === "otis" && state.upgrades.doors === 1'),
                 str(page.evaluate('state.coins')))
         # Швидкий подвійний дотик в одне місце: список перемалювався, і під пальцем уже інша ціна
         twice = """selector => { const b = document.querySelector(selector).getBoundingClientRect(), x = b.left + b.width / 2, y = b.top + b.height / 2;
           for (let i = 0; i < 2; i++) document.elementFromPoint(x, y).closest('button')?.click(); }"""
-        page.evaluate("() => { state.coins = 99999; shopBoughtAt = -Infinity; state.shafts[0].brandId = 'sovlift'; showShopTab('upgrades'); }")
+        page.evaluate("() => { state.coins = 99999; shopBoughtAt = -Infinity; state.shafts[0].brandId = 'sovlift'; shopSelectedShaft = 0; showShopTab('upgrades'); }")
         page.evaluate(twice, '[data-buy-upg="coffee"]'); page.evaluate("() => { shopBoughtAt = -Infinity; showShopTab('lifts'); }")
         page.evaluate(twice, '[data-buy-lift="huinyan"]'); got = page.evaluate('[state.upgrades.coffee, state.shafts[0].brandId]')
         page.wait_for_timeout(1000)
@@ -2060,7 +2106,7 @@ def main():
         t.check('На паузі кнопка під шахтою не купує', page.evaluate('state.shafts[0].brandId === "otis" && state.paused')); page.click('#btnResume')
         page.evaluate('() => { triggerBreakdown(state.shafts[0]); }'); page.wait_for_timeout(650); press(0)
         t.check('Новий ліфт замінює зламаний і їде далі', page.evaluate('state.shafts[0].brandId === "schindler" && state.shafts[0].state === "idle"'), page.evaluate(brands))
-        page.evaluate('() => { state.coins = 9000; unlockShaft(1); shaftUnlockedAt = -Infinity; unlockShaft(2); for (let i = 0; i < 90; i++) updateGame(1 / 60); }'); page.wait_for_timeout(650)
+        page.evaluate('() => { state.coins = 9000; unlockShaft(1); shaftUnlockedAt = -Infinity; unlockShaft(2); installLift(1, "sovlift"); installLift(2, "sovlift"); for (let i = 0; i < 90; i++) updateGame(1 / 60); }'); page.wait_for_timeout(650)
         press(2); press(1)
         t.check('Кнопка міняє ліфт саме у своїй шахті, дві різні можна натиснути поспіль', page.evaluate(brands) == 'schindler,huinyan,huinyan', page.evaluate(brands))
         page.wait_for_timeout(950); page.evaluate("() => { installLift(0, 'kone'); updateHUD(); }")

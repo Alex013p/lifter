@@ -1,6 +1,7 @@
 function openShop(tab = 'lifts', shaftIdx = 0) {
   if (!state || state.isDemo || state.gameOver || state.cardOffer || !hasShop()) return;
-  shopSelectedShaft = state.shafts[shaftIdx].locked ? 0 : shaftIdx;
+  const empty = state.shafts.find(s => !s.locked && !hasLift(s)); // порожній шахті ліфт потрібен найбільше
+  shopSelectedShaft = empty ? empty.index : state.shafts[shaftIdx].locked ? 0 : shaftIdx;
   state.paused = true;
   hideToast();
   document.getElementById('shopModal').classList.remove('hidden');
@@ -38,7 +39,6 @@ function closeShop() {
 let shopBoughtAt = -Infinity, shopWaitTimer = 0;
 function getShopWait() { return Math.max(shaftUnlockedAt, shopBoughtAt) + SHAFT_UNLOCK_PAUSE_MS - performance.now(); }
 
-const START_BRAND = ELEVATOR_BRANDS[0].id; // з ним відкривається кожна нова шахта
 function picHtml(brandId) { return `<div class="plate-pic"><canvas class="shop-preview" data-brand="${brandId}" width="116" height="116"></canvas></div>`; }
 
 function renderShop() {
@@ -64,16 +64,16 @@ function renderShop() {
       banner.classList.remove('hidden');
       banner.innerHTML = `
         <div class="plate flex items-center gap-2.5">
-          ${picHtml(START_BRAND)}
+          ${picHtml('')}
           <div class="min-w-0 flex-1">
             <div class="plate-name">Шахта ${shaftIdx + 1}</div>
-            <div class="plate-text">Одразу з ліфтом</div>
+            <div class="plate-text">Ліфт купують окремо</div>
           </div>
           <button id="btnBannerUnlock" ${can ? '' : 'disabled'} class="key key-main">${formatNum(cost)} ₴</button>
         </div>
       `;
       const bBtn = document.getElementById('btnBannerUnlock');
-      if (bBtn) bBtn.addEventListener('click', () => { unlockShaft(shaftIdx, true); renderShop(); });
+      if (bBtn) bBtn.addEventListener('click', () => { if (unlockShaft(shaftIdx, true)) shopSelectedShaft = shaftIdx; renderShop(); });
     } else {
       banner.classList.add('hidden');
     }
@@ -83,7 +83,7 @@ function renderShop() {
     shaftTabs.style.gridTemplateColumns = `repeat(${visible.length}, minmax(0, 1fr))`;
     shaftTabs.innerHTML = visible.map((sh, i) => `
       <button data-shop-shaft="${i}" class="key key-tab shaft-key ${i === shopSelectedShaft ? 'is-on' : ''}">
-        <small>Шахта ${i + 1}</small><span>${BRAND_MAP[sh.brandId].short}</span>
+        <small>Шахта ${i + 1}</small><span>${hasLift(sh) ? BRAND_MAP[sh.brandId].short : 'Порожня'}</span>
       </button>
     `).join('');
     shaftTabs.querySelectorAll('button').forEach(btn => {
@@ -94,8 +94,8 @@ function renderShop() {
     const curBrand = BRAND_MAP[curShaft.brandId];
 
     // Показуємо лише те, що стоїть зараз, і те, на що можна замінити: нижчий клас купити не можна
-    body.innerHTML = ELEVATOR_BRANDS.filter(b => b.tier >= curBrand.tier).map(b => {
-      const isInst = b.id === curBrand.id;
+    body.innerHTML = ELEVATOR_BRANDS.filter(b => b.tier >= getLiftTier(curShaft)).map(b => {
+      const isInst = b === curBrand;
       const cost = getLiftPrice(curBrand, b, state.mode);
       const action = isInst ? '<div class="plate-state">Стоїть зараз</div>'
         : `<button data-buy-lift="${b.id}" ${state.coins >= cost && !isWaiting ? '' : 'disabled'} class="key key-main">${formatNum(cost)} ₴</button>`;
@@ -179,6 +179,7 @@ function renderShopPreviews(now) {
     c.clearRect(0, 0, 58, 58);
     c.fillStyle = '#060a14';
     c.fillRect(0, 0, 58, 58);
+    if (!item.brandId) { drawEmptyShaftPic(c); continue; }
     drawElevatorCab(c, item.brandId, 29, 33, 48, 43, {
       doorProgress: door, floorNum: 8, passengers: [], isBroken: false,
       arrivalPulse: item.brandId === 'kone' && door > 0.7 ? 0.85 : 0, now

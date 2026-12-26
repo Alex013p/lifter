@@ -1,7 +1,7 @@
 // =========================================================================
 // 0. CLOUD LEADERBOARD CONFIG (Optional Firebase Realtime DB REST URL)
 // =========================================================================
-const GAME_VERSION = '7.35.2';
+const GAME_VERSION = '7.36.0';
 // Відбиток усіх картинок з img/look. Поки вони ті самі, телефон не качає їх заново з кожною версією. Рахує bump.mjs
 const LOOK_VERSION = '8af99955';
 const PUBLIC_URL = 'https://alex013p.github.io/lifter/';
@@ -120,7 +120,7 @@ function generateSeedCode() {
 const ELEVATOR_BRANDS = [
   {
     id: 'sovlift', tier: 0, name: 'СовЛіфт-79', short: 'СовЛіфт', origin: 'СРСР',
-    costShift: 0, costCareer: 0,
+    costShift: 40, costCareer: 80, // лише для порожньої шахти: перший ліфт гравець має зі старту
     speed: 1.18, speedPct: 35, weightCap: 4, capPct: 50,
     doorTime: 0.92, breakdownRate: 0.046, relPct: 25,
     repairClicks: 4, repairFee: 15, tipMult: 1.0, tipPct: 30,
@@ -200,7 +200,8 @@ const SHAFT_COSTS = { shift: [0, 80, 200], career: [0, 100, 450] };
 function getShaftCost(mode, shaftIdx) { return SHAFT_COSTS[mode === 'career' ? 'career' : 'shift'][shaftIdx]; }
 
 const TRADE_IN_RATE = 0.25;
-function getTradeIn(brand, mode) { return Math.floor(getBrandCost(brand, mode) * TRADE_IN_RATE); }
+// За найстаріший ліфт не повертають нічого, а в порожній шахті (curBrand немає) повертати ще нема за що
+function getTradeIn(brand, mode) { return brand && brand.tier > 0 ? Math.floor(getBrandCost(brand, mode) * TRADE_IN_RATE) : 0; }
 function getLiftPrice(curBrand, nextBrand, mode) { return Math.max(0, getBrandCost(nextBrand, mode) - getTradeIn(curBrand, mode)); }
 
 const BUILDING_UPGRADES = [
@@ -499,7 +500,7 @@ const LESSON_TEXTS = {
   deliver:  f => ({ title: `Вези на ${f}-й поверх`, desc: 'Кружечок у шахті - поверх пасажира.' }),
   riding:   shop => ({ title: 'Їдемо', desc: shop ? 'Що швидше, то більші чайові.' : 'Що швидше, то більше очок.' }),
   broken:   () => ({ title: 'Ліфт зламався', desc: 'Натисни на кабіну кілька разів.' }),
-  done:     shop => shop ? { title: 'Перші чайові!', desc: 'Купуй за них нові шахти й кращі ліфти.' }
+  done:     shop => shop ? { title: 'Перші чайові!', desc: 'Купуй за них нові шахти й ліфти.' }
     : { title: 'Перший доїхав!', desc: 'Тепер керуй усіма ліфтами й бережи серця.' }
 };
 
@@ -514,7 +515,8 @@ const HINT_TEXTS = {
   broken: { title: 'Ліфт зламався', desc: 'Тисни на кабіну кілька разів, і він поїде далі.', ttl: 10, wait: 0 },
   red:    { title: 'Комусь уривається терпець', desc: 'Вези його першим. Піде - мінус серце.', ttl: 7, wait: 2,
     shift: { desc: 'Вези його першим. Піде - мінус 50 очок.' } },
-  shaft:  { title: 'Вистачає на нову шахту', desc: 'Ще один ліфт, і черги коротші.', ttl: 14, wait: 2, again: true, btn: 'Відкрити' },
+  shaft:  { title: 'Вистачає на нову шахту', desc: 'Це місце для ще одного ліфта.', ttl: 14, wait: 2, again: true, btn: 'Відкрити' },
+  empty:  { title: 'Шахта ще порожня', desc: 'Постав у неї ліфт кнопкою внизу.', ttl: 12, wait: 0, again: true },
   lift:   { title: 'Вистачає на кращий ліфт', desc: 'Тисни кнопку під шахтою: він швидший.', ttl: 14, wait: 2, again: true },
   spend:  { title: 'Гроші лежать без діла', desc: 'Кнопка під шахтою ставить іще кращий ліфт.', ttl: 10, again: true },
   upgrade: { title: 'Вистачає на апгрейд', desc: 'Тисни на гроші внизу, там апгрейди будинку.', ttl: 12, again: true },
@@ -529,6 +531,6 @@ const HELP_ROWS = [
   { iconKey: 'crown',     text: "VIP і червоні сідають першими. Кур'єр поспішає, але платить більше. Будівельник займає два місця.",
     hardcore: { text: "VIP і червоні сідають першими. Кур'єр поспішає найдужче. Будівельник займає два місця." } },
   { iconKey: 'tutWrench', text: 'Ліфт іскрить - тисни на кабіну, доки не полагодиш. Далі він поїде сам.' },
-  { iconKey: 'tutShop',   text: 'Кнопка під шахтою ставить кращий ліфт за чайові. Апгрейди будинку - за кнопкою з грошима.',
+  { iconKey: 'tutShop',   text: 'Кнопка під шахтою ставить ліфт за чайові: у порожню - перший, далі - кращий. Апгрейди будинку - за кнопкою з грошима.',
     hardcore: { iconKey: 'heartFull', text: 'Хто не дочекався, на поверсі чи в кабіні, забирає серце. Утратиш усі три, і зміну закінчено.' } }
 ];
