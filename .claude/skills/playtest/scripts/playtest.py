@@ -350,7 +350,7 @@ def main():
           out.push([ys.length, ys.every((y, i) => !i || y - ys[i - 1] >= 20), state.popups.every(p => p.y - POPUP_RISE * p.maxLife >= 10)]);
           return out; }""")
         t.check('Угорі лише час і рахунок, а множники спливають біля ліфта й зникають',
-                got == [['Комбо ×1.25', False], ['Комбо ×2', False], ['', False], ['ЧАЙОВІ ×1.5', False], 0, [4, True, True]] and not page.errors, str(got + page.errors))
+                got == [['Комбо ×1.25', False], ['Комбо ×2', False], ['', False], ['Чайові ×1.5', False], 0, [4, True, True]] and not page.errors, str(got + page.errors))
 
         # --- Кнопка звуку: три стани, вибір переживає перезавантаження, старе «без звуку» діє
         page.click('#btnPause'); label = lambda: page.inner_text('#muteLabel').strip(); seen = [label()]
@@ -1098,7 +1098,7 @@ def main():
         page = new_page(); open_game(page); page.click('#btnStartAlbum'); page.wait_for_timeout(450); help_ = page.inner_text('.album-help'); name = page.inner_text('#btnAlbumCareer')
         where = page.evaluate("() => { const a = document.querySelector('.album-help').getBoundingClientRect(), b = albumGrid.getBoundingClientRect(); return a.top >= b.top && a.bottom <= b.bottom; }")
         page.evaluate("openResident(RESIDENTS.findIndex(r => r.id === 'sofa'))"); how = page.inner_text('#residentCard'); page.evaluate('closeResident()')
-        t.check('Альбом: одразу каже, що збирають у кар’єрі і як', where and "Кар'єра" in help_ and 'додому або з дому' in help_ and 'Рідкісні' in help_ and 'У спринті' in help_ and "в кар'єрі" in how and name == "Кар'єра", f'{where} {help_} {how} {name}')
+        t.check('Альбом: одразу каже, що збирають у кар’єрі і як', where and "у кар'єрі" in help_ and 'додому або з дому' in help_ and 'Торкнися картки' in help_ and 'світиться золотом' in how and "в кар'єрі" in how and name == "Кар'єра", f'{where} {help_} {how} {name}')
         t.check('Альбом: порожній обнуляти не пропонує', page.locator('#btnResetAlbum').count() == 0)
         page.evaluate("() => { lsSet(LS_ALBUM, JSON.stringify({ rides: { student: 3 }, photos: ['sofa'], seen: ['sofa'] })); startGame('career'); state.day = 4; commitCareerCheckpoint(); saveCareerProgress(); returnToMenu(); openAlbum(); }")
         keep = "() => JSON.stringify(Object.keys(localStorage).filter(k => k !== LS_ALBUM).sort().map(k => [k, localStorage[k]]))"; before = page.evaluate(keep)
@@ -1245,7 +1245,7 @@ def main():
         t.check('Остання п’ятниця завершує кар’єру перемогою', won == [True, 50, True, 'Головний диспетчер', "Нова кар'єра", 51, True, True, 1, ''], str(won))
         if shots: page.wait_for_timeout(1600); page.screenshot(path=str(shots / '4-win-390.png'))
         page.evaluate('openLeaderboard("career")'); page.wait_for_selector('#leaderboardList .lb-row')
-        t.check('Таблиця лідерів показує, хто пройшов кар’єру', "кар'єру пройдено" in page.inner_text('#leaderboardList'), page.inner_text('#leaderboardList'))
+        t.check('Таблиця лідерів показує, хто пройшов кар’єру', "Кар'єру пройдено" in page.inner_text('#leaderboardList'), page.inner_text('#leaderboardList'))
         page.evaluate('() => { closeLeaderboard(); returnToMenu(); }')
         t.check('Посада головного диспетчера лишається в меню', 'Головний диспетчер' in page.evaluate('getMenuLedLines()'))
         page.evaluate('openAlbum()'); page.wait_for_timeout(450); page.click('#btnAlbumHouse')
@@ -1784,7 +1784,35 @@ def main():
         page.click('#btnPlayNewSeed'); again = page.evaluate("state.mode === 'career' && state.day === 1 && state.careerSlot === 'main'")
         page.evaluate("() => { startGame('career', { seed: 'ABCD', duel: { nick: 'Олег', score: 900 }, careerSlot: 'challenge' }); state.hearts = 0; state.lastLost = { arch: 'courier', fromFloor: 5 }; endGame(); }"); other = page.evaluate(keys)
         page.evaluate("() => { startGame('shift'); endGame(); }"); sprint = page.evaluate(keys)
-        t.check('Звіт власної кар’єри має одну кнопку, щоб почати знову', own == ['Поділитися з друзями', "Почати кар'єру знову", 'Лідери', 'Меню'] and again and other[1:3] == ['↺ Переграти', "Моя кар'єра"] and sprint[1:3] == ['↺ Переграти', 'Нова зміна'], str([own, again, other, sprint]))
+        t.check('Звіт власної кар’єри має одну кнопку, щоб почати знову', own == ['Поділитися з друзями', "Почати кар'єру заново", 'Лідери', 'До меню'] and again and other[1:3] == ['↺ Переграти', "Моя кар'єра"] and sprint[1:3] == ['↺ Переграти', 'Нова зміна'], str([own, again, other, sprint]))
+
+        # --- Зручність: написи не закривають вікон, вкладки не стрибають, підсумок тижня видно разом із картками
+        page = new_page(SMALL); open_game(page); page.click('#btnStartCareer'); bad = []
+        for name, call in (('пауза', 'togglePause()'), ('магазин', "openShop('lifts')"), ('картки дня', 'state.day = 2; offerDayCards()')):
+            page.evaluate(f"() => {{ showToast('Рідкісний сусід'); {call}; }}")
+            if page.inner_text('#toastContainer'): bad.append(name)
+            page.evaluate("() => { if (!pauseOverlay.classList.contains('hidden')) togglePause(); closeShop(); state.cardOffer = null; hideCardPicker(); state.paused = false; }")
+        t.check('Напис про гру зникає, коли відкривається вікно', not bad, ', '.join(bad))
+        page.evaluate("() => { stopCoach(); state.coins = 60; unlockShaft(1); }"); toast = page.evaluate("() => { const r = toastContainer.getBoundingClientRect(), c = canvas.getBoundingClientRect(); return [toastContainer.textContent, r.bottom <= c.top + floorToY(7)]; }")
+        t.check('Напис угорі каже, скільки бракує на шахту, і не закриває нижніх поверхів', toast == ['На 2-гу шахту бракує 40 ₴', True], str(toast))
+        page.evaluate("() => { state.coins = 900; unlockShaft(1); openShop('lifts'); }"); top = "id => Math.round(document.getElementById(id).getBoundingClientRect().top)"
+        tabs = [page.evaluate(top, 'shopTabLifts')]; page.click('#shopTabUpgrades'); tabs.append(page.evaluate(top, 'shopTabLifts')); page.click('#shopTabLifts')
+        t.check('Вкладки магазину не стрибають, а закрита шахта серед них не показується', tabs[0] == tabs[1] and page.locator('[data-shop-shaft]').count() == 2, str(tabs))
+        page.evaluate('closeShop()'); fits = []
+        for vp in (SMALL, {'width': 390, 'height': 664}):
+            page.set_viewport_size(vp)
+            for day, lost in ((5, 2), (15, 2), (30, 2)):
+                page.evaluate("([day, lost]) => { state.cardOffer = null; hideCardPicker(); state.gameOver = false; state.paused = false; state.day = day; state.weekLost = lost; state.coins = 900; state.hearts = 4; state.timeElapsed = day * CAREER_DAY_DURATION - 0.01; updateGame(0.02); }", [day, lost])
+                over = page.evaluate("cardsModal.scrollHeight - cardsModal.clientHeight")
+                if over > 0: fits.append(f"{vp['width']}: тиждень {day // 5} +{over}")
+        t.check('Підсумок тижня разом із картками вміщується без прокручування', not fits, ', '.join(fits))
+        page.evaluate("() => { state.cardOffer = null; hideCardPicker(); returnToMenu(); }"); page.wait_for_timeout(450); page.click('#btnStartLb'); page.wait_for_timeout(100)
+        tabs = [page.evaluate(top, 'lbTabShift')]; page.click('#lbTabCareer'); page.wait_for_timeout(100); tabs.append(page.evaluate(top, 'lbTabShift')); invite = page.is_visible('#btnInviteFriend')
+        page.evaluate("() => { navigator.share = undefined; window.__copied = ''; copyTextToClipboard = text => { window.__copied = text; }; }"); page.click('#btnInviteFriend'); page.wait_for_timeout(50); text = page.evaluate('window.__copied')
+        t.check('Таблиця лідерів: вкладки не стрибають, а «Покликати друга» дає посилання на гру без випадкового коду', tabs[0] == tabs[1] and invite and 'index.html' in text and '#' not in text, f'{tabs} {text}')
+        page.click('#btnCloseLeaderboard'); page.click('#btnStartAlbum'); page.wait_for_timeout(450); page.evaluate('openResident(0)'); page.click('#residentCard .key-close')
+        t.check('Картку мешканця закриває хрестик, а альбом лишається', not page.is_visible('#residentView') and page.is_visible('#albumModal') and not page.errors, str(page.errors))
+        page.context.close()
 
         # --- Кнопки під шахтами: один дотик міняє ліфт, гра йде далі, випадкових купівель немає
         for old in list(browser.contexts): old.close()  # три десятки відкритих меню з анімацією гальмують браузер, а далі важать паузи між дотиками

@@ -35,7 +35,7 @@ document.getElementById('btnResetCareerSave').addEventListener('click', () => {
   refreshMenu();
   closeModeInfo(); // вікно без цієї кнопки нижче, і «Їдемо» опинилася б просто під пальцем
   for (const id of ['startModal', 'gameOverModal']) ignoreTaps(id); // під вікном меню або звіт, якщо кар'єру відкрили з альбому
-  showToast(challenge ? 'Прогрес у виклику скинуто' : "Прогрес кар'єри скинуто", true);
+  showToast(challenge ? 'Прогрес у виклику скинуто' : "Прогрес кар'єри скинуто");
 });
 
 document.getElementById('btnModeClose').addEventListener('click', () => { if (takeWindowTap()) closeModeInfo(); });
@@ -100,11 +100,10 @@ for (const [id, mode] of Object.entries({ lbTabShift: 'shift', lbTabHardcore: 'h
 }
 document.getElementById('lbScopeGlobal').addEventListener('click', () => { sfx.click(); currentLbScope = 'global'; updateLbTabStyles(); renderLeaderboardModal(); });
 document.getElementById('lbScopeSeed').addEventListener('click', () => { sfx.click(); currentLbScope = 'seed'; updateLbTabStyles(); renderLeaderboardModal(); });
-document.getElementById('btnCopyShareLb').addEventListener('click', () => {
+// Запрошення в гру без коду зміни: тих самих пасажирів друг отримує з кнопки «Поділитися з друзями» у звіті
+document.getElementById('btnInviteFriend').addEventListener('click', () => {
   sfx.click();
-  const seed = getLbSeed() || generateSeedCode();
-  const hash = `#${currentLbTab}=${seed}`;
-  copyTextToClipboard(getShareUrl(hash), 'Посилання скопійовано!');
+  shareText(`Година пік: ліфтер. Спробуй обігнати мене в таблиці лідерів!\n${getShareUrl('')}`, 'Запрошення скопійовано! Надішли його другу.');
 });
 
 document.getElementById('btnShareChallenge').addEventListener('click', () => { sfx.click(); shareChallenge(); });

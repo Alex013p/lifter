@@ -58,6 +58,9 @@
 .window-center > * { margin: auto 0; }
 .console { width: 100%; max-width: 640px; padding: 18px 16px max(14px, env(safe-area-inset-bottom)); border-radius: 28px 28px 0 0; }
 .console-tall { display: flex; flex-direction: column; max-height: 94dvh; }
+/* Вкладки не стрибають під пальцем: висота вікна однакова, скільки б рядків не було на вкладці */
+#shopModal .console-tall { height: min(94dvh, 680px); }
+#leaderboardModal .console-tall { height: min(94dvh, 560px); }
 .scroll-area { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; }
 .sheet { width: 100%; max-width: 440px; border-radius: 28px; }
 .window-head { display: flex; align-items: center; gap: 12px; margin-bottom: 14px; flex: none; }
@@ -172,7 +175,6 @@
 .menu-title span { display: block; margin-top: 5px; font-weight: 700; font-size: 0.42em; letter-spacing: 0; color: var(--glow); }
 .menu-wall { flex: 1; display: grid; grid-template-columns: minmax(0, 1fr) auto; align-content: start; align-items: start; column-gap: 14px; min-height: 0; width: 100%; max-width: 73.5rem; margin: 0 auto; padding: 62px 12px 10px; }
 .menu-notice { width: 100%; max-width: min(53vw, 230px); padding: 14px 13px 11px; transform: rotate(-2deg); font-size: 14px; font-weight: 600; line-height: 1.35; overflow-wrap: anywhere; }
-.menu-notice .paper-title { font-size: 14px; margin-bottom: 4px; overflow-wrap: normal; }
 .menu-notice .link { padding: 0; margin-bottom: -10px; }
 #btnResetCareerSave.is-asking { color: var(--bad); }
 .album-reset { grid-column: 1 / -1; justify-self: center; opacity: 0.8; }
@@ -309,14 +311,19 @@
 
 /* ---------- Картки дня ---------- */
 #cardsTitle { font-weight: 800; font-size: 21px; line-height: 1.2; }
-#cardsInfo { margin-top: 5px; font-weight: 500; font-size: 14px; line-height: 1.35; color: var(--soft); }
-.cards-stats { flex: none; font-weight: 800; font-size: 18px; line-height: 1.35; text-align: right; color: var(--glow); font-variant-numeric: tabular-nums; }
+.cards-head { margin-bottom: 10px; }
+.cards-pick { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; margin-bottom: 9px; font-weight: 700; font-size: 15px; }
+#cardsList { display: flex; flex-direction: column; gap: 10px; margin-bottom: 10px; }
+#cardsInfo { margin-top: 3px; font-weight: 500; font-size: 14px; line-height: 1.35; color: var(--soft); }
+.cards-stats { flex: none; display: flex; white-space: nowrap; gap: 10px; font-weight: 800; font-size: 18px; line-height: 1.35; text-align: right; color: var(--glow); font-variant-numeric: tabular-nums; }
 .day-card { display: block; width: 100%; padding: 13px 15px; border-radius: 18px; text-align: left; font-weight: 600; font-size: 15px; line-height: 1.35; background: var(--raised); transition: transform 0.08s ease; }
 .day-card:active:not(:disabled) { transform: scale(0.985); }
 .day-card:focus-visible { outline: 3px solid var(--cream); }
 .day-card.is-picked { outline: 3px solid var(--glow); }
 .day-card:disabled { color: var(--soft); background: rgba(255, 233, 207, 0.06); }
-.day-card .paper-title { margin: 3px 0 5px; font-size: 18px; }
+.day-card-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 3px; }
+.day-card-head > :last-child { flex: none; }
+.day-card .paper-title { font-size: 18px; }
 .day-card-kind { font-weight: 700; font-size: 13px; }
 .kind-risk { color: var(--bad); } .kind-calm { color: var(--calm); } .kind-paid { color: var(--glow); }
 .day-card-price { padding: 2px 10px; border-radius: 9px; color: var(--glow-ink); background: var(--glow); font-weight: 800; }
@@ -370,8 +377,7 @@
   flex: 1; min-height: 0; overflow-y: auto; -webkit-overflow-scrolling: touch;
   display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; align-content: start; padding: 8px 14px 20px;
 }
-.album-help { grid-column: 1 / -1; padding: 12px 15px 13px; border-radius: 17px; font-weight: 500; font-size: 14px; line-height: 1.4; color: var(--cream); background: var(--raised); }
-.album-help p { margin: 5px 0 0; }
+.album-help { grid-column: 1 / -1; margin: 0 4px; font-weight: 500; font-size: 14px; line-height: 1.4; color: var(--soft); }
 .album-section { grid-column: 1 / -1; margin-top: 8px; font-weight: 800; font-size: 17px; color: var(--cream); }
 .album-section small { margin-left: 6px; font-size: 14px; font-weight: 600; color: var(--soft); }
 .album-card.is-rare { box-shadow: inset 0 0 0 2px var(--glow); }
@@ -386,8 +392,10 @@
 .album-foot p { margin: 0; font-weight: 500; font-size: 14px; line-height: 1.3; }
 .album-go { flex: none; width: 76px; font-size: 13px; }
 .resident-view { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; padding: 20px; background: rgba(9, 11, 24, 0.8); }
-.resident-card { display: flex; flex-direction: column; align-items: center; width: min(300px, 100%); padding: 12px 12px 18px; text-align: center; color: var(--cream); background: var(--raised); border-radius: 26px; }
+.resident-card { position: relative; display: flex; flex-direction: column; align-items: center; width: min(300px, 100%); padding: 12px 12px 18px; text-align: center; color: var(--cream); background: var(--raised); border-radius: 26px; }
 .resident-card .album-photo { aspect-ratio: 0.86; max-height: 52vh; }
+/* Світлина світла, тому хрестик на ній темний */
+.resident-card .key-close { position: absolute; top: 20px; right: 20px; z-index: 1; background: var(--panel); }
 .resident-name { margin-top: 12px; font-weight: 800; font-size: 20px; }
 .resident-where { margin-top: 2px; font-weight: 600; font-size: 14px; color: var(--soft); }
 .resident-joke { margin-top: 8px; font-weight: 600; font-size: 15px; line-height: 1.35; }
@@ -524,7 +532,7 @@
 .album-house { grid-column: 1 / -1; }
 .album-house canvas, .house-photo { display: block; width: 100%; border-radius: 13px; }
 .album-house-note { grid-column: 1 / -1; margin: 6px 0 0; text-align: center; font-weight: 500; font-size: 14px; line-height: 1.35; color: var(--soft); }
-@media (max-height: 700px) { .week-pic { width: 70px; } .week-pic img { height: 190px; } .week-who { display: none; } .week-note { font-size: 13px; } }
+@media (max-height: 700px) { #cardsModal { padding: 8px 12px; } .day-card { padding: 10px 14px; } #cardsList { gap: 8px; margin-bottom: 8px; } .week-note { margin-bottom: 10px; } .week-note > div { padding: 9px 0 10px; } .week-pic { width: 70px; } .week-pic img { height: 190px; } .week-who { display: none; } .week-note { font-size: 13px; } }
 @media (max-height: 600px) {
   .mode-lines { margin: 10px 0 14px; font-size: 14px; line-height: 1.32; }
   .mode-lines ul { gap: 6px; }

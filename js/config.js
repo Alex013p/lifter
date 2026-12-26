@@ -1,7 +1,7 @@
 // =========================================================================
 // 0. CLOUD LEADERBOARD CONFIG (Optional Firebase Realtime DB REST URL)
 // =========================================================================
-const GAME_VERSION = '7.30.0';
+const GAME_VERSION = '7.31.0';
 const PUBLIC_URL = 'https://alex013p.github.io/lifter/';
 // Адреса не секретна: базу захищають правила docs/firebase.rules.json.
 // На своєму комп'ютері рейтинг вимкнено, щоб перевірки не засмічували таблицю гравців.
@@ -186,7 +186,7 @@ const BUILDING_UPGRADES = [
   {
     id: 'coffee', name: 'Кавомат у холі', iconKey: 'coffee', maxLvl: 3,
     baseShift: 140, multShift: 1.7, baseCareer: 280, multCareer: 1.8,
-    desc: '+15% терпіння всіх пасажирів за кожен рівень.'
+    desc: 'За рівень: терпіння всіх пасажирів +15%.'
   },
   {
     id: 'toolkit', name: 'Валіза механіка', iconKey: 'toolkit', maxLvl: 3,
@@ -314,13 +314,8 @@ const RESIDENTS = [
   { id: 'liftman', arch: 'liftman', floor: 4, need: 1, title: 'Легендарний ліфтер', name: 'Дід Панас', joke: 'Возив людей, коли кнопок ще не було. Тисне тобі руку.' }
 ];
 
-// Записка вгорі альбому
-const ALBUM_HELP = [
-  "Вози сусідів у режимі «Кар'єра» додому або з дому. Кілька поїздок, і фото твоє назавжди.",
-  'Рідкісні сусіди ★ приїздять раз на кілька днів, їхній поверх світиться золотом. Для фото досить однієї поїздки.',
-  "Суперрідкісні ★★ трапляються раз на два тижні. А дехто з'являється, лише коли далеко пройдеш.",
-  'У спринті поїздки не рахуються.'
-];
+// Рядок угорі альбому. Про рідкісних і пізніх мешканців розповідають їхні картки (openResident у js/album.js)
+const ALBUM_HELP = "Вози сусідів у кар'єрі додому або з дому, і їхні фото з'являться тут. Торкнися картки, щоб дізнатися більше.";
 
 // Складність кар'єри за днями. Між рядками числа щодня міняються на однаковий крок, після останнього - вже не міняються.
 // interval - раз на скільки секунд з'являється пасажир. Частіше ніж раз на 1.15 с не роби: на поверсі лише шість місць,
@@ -341,7 +336,7 @@ const SHIFT_PHASES = [
   { end: 45,  name: 'Ранковий виїзд', interval: 2.35, bias: 'morning', vip: 0.12 },
   { end: 95,  name: 'Денний рух',     interval: 1.95, bias: 'mixed',   vip: 0.18 },
   { end: 140, name: 'Вечірній наплив',interval: 1.70, bias: 'evening', vip: 0.24 },
-  { end: 185, name: 'ФІНАЛЬНИЙ АВРАЛ',interval: 1.35, bias: 'mixed',   vip: 0.32 }
+  { end: 185, name: 'Фінальний аврал',interval: 1.35, bias: 'mixed',   vip: 0.32 }
 ];
 
 // Хардкор: той самий спринт на три хвилини, але вирішують не покупки, а витримка. Три старі ліфти одразу, магазину
@@ -356,14 +351,14 @@ const HARDCORE = {
     { end: 90,  name: 'Черга росте',     interval: 2.40, bias: 'mixed',   vip: 0.20 },
     { end: 120, name: 'Вечірній наплив', interval: 1.90, bias: 'evening', vip: 0.24 },
     { end: 150, name: 'Їдуть усі',       interval: 1.40, bias: 'evening', vip: 0.28 },
-    { end: 185, name: 'ФІНАЛЬНИЙ АВРАЛ', interval: 1.00, bias: 'mixed',   vip: 0.32 }
+    { end: 185, name: 'Фінальний аврал', interval: 1.00, bias: 'mixed',   vip: 0.32 }
   ]
 };
 
 const OSBB_EVENTS = [
-  { id: 'blackout', iconKey: 'bolt',  title: 'МІНІБЛЕКАУТ',    sub: 'Працює 1 ліфт', bonus: 'ЧАЙОВІ ×1.5', color: '#f59e0b', dur: 15 },
-  { id: 'vip_wave', iconKey: 'crown', title: 'VIP-ДЕЛЕГАЦІЯ',   sub: 'Їдуть нагору!', color: '#facc15', dur: 15 },
-  { id: 'delivery', iconKey: 'box',   title: 'ГОДИНА ДОСТАВОК', sub: '', bonus: 'ЧАЙОВІ ×1.5', color: '#fb923c', dur: 15 }
+  { id: 'blackout', iconKey: 'bolt',  title: 'Блекаут',          sub: 'Їде 1 ліфт', bonus: 'Чайові ×1.5', color: '#f59e0b', dur: 15 },
+  { id: 'vip_wave', iconKey: 'crown', title: 'VIP-делегація',    sub: 'Їдуть нагору', color: '#facc15', dur: 15 },
+  { id: 'delivery', iconKey: 'box',   title: 'Година доставок',  sub: '', bonus: 'Чайові ×1.5', color: '#fb923c', dur: 15 }
 ];
 
 // Після дня afterDay кар'єра стає важкою: екран картки дня про це попереджає, а подій ОСББ дві за день замість однієї.

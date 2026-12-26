@@ -72,11 +72,10 @@ function renderCard(id) {
   const { id: kind, label } = card.group;
   return `
     <button data-day-card="${id}" ${short ? 'disabled' : ''} class="day-card">
-      <div class="flex items-center justify-between gap-2">
-        <span class="day-card-kind kind-${kind}">${label}</span>
-        ${price ? `<span class="day-card-price">${short ? `бракує ${short}` : price} ₴</span>` : ''}
+      <div class="day-card-head">
+        <span class="paper-title">${card.name}</span>
+        ${price ? `<span class="day-card-price">${short ? `бракує ${short}` : price} ₴</span>` : `<span class="day-card-kind kind-${kind}">${label}</span>`}
       </div>
-      <div class="paper-title">${card.name}</div>
       <div class="good">▲ ${card.plus}</div>
       ${card.minus ? `<div class="bad">▼ ${card.minus}</div>` : ''}
     </button>
@@ -104,12 +103,15 @@ function showCardPicker(finished) {
   const guest = getCareerGuest(`${state.mode}-${state.seed}`, state.day);
   if (guest) loadRareLook(guest.arch); // доки гравець вибирає картку, картинки встигнуть завантажитися
   cardsShownAt = performance.now();
+  hideToast();
   document.getElementById('cardsTitle').textContent = formatCareerDay(state.day);
-  document.getElementById('cardsInfo').textContent = [
-    finished ? `День пройдено: +250 очок${finished.healed ? ' і +1 серце' : ''}.` : 'Картка діє один день. Час стоїть.',
+  const info = [
+    finished && !finished.week ? `День пройдено: +250 очок${finished.healed ? ', +1 ♥' : ''}.` : '',
     // Про важку частину кар'єри кажемо щоразу, коли гравець повертається в неї після перерви. Перед першим її днем про це пише Лариса Петрівна
     state.day >= LAST_CAREER_DAY ? "Останній день: витримай його, і кар'єру пройдено!" : !finished && getLateDays(state.day) ? 'Мешканці щодня нетерплячіші.' : ''
   ].filter(Boolean).join(' ');
+  document.getElementById('cardsInfo').textContent = info;
+  document.getElementById('cardsInfo').classList.toggle('hidden', !info);
   renderWeekNote(finished && finished.week);
   if (state.day >= LAST_CAREER_DAY) loadHousePics(); // спільне фото для переможця
   document.getElementById('cardsCoins').textContent = state.coins;

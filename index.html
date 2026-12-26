@@ -16,9 +16,9 @@
   <meta name="twitter:card" content="summary_large_image" />
   <link rel="preload" href="fonts/golos-cyrillic.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="preload" href="fonts/golos-latin.woff2" as="font" type="font/woff2" crossorigin>
-  <link rel="stylesheet" href="css/style.css?v=7.30.0">
-  <link rel="stylesheet" href="css/tailwind.css?v=7.30.0">
-  <link rel="stylesheet" href="css/panel.css?v=7.30.0">
+  <link rel="stylesheet" href="css/style.css?v=7.31.0">
+  <link rel="stylesheet" href="css/tailwind.css?v=7.31.0">
+  <link rel="stylesheet" href="css/panel.css?v=7.31.0">
 </head>
 <body class="in-menu flex flex-col h-[100dvh] w-screen overflow-hidden select-none">
 
@@ -97,7 +97,7 @@
               <span id="muteLabel">Звук є</span>
             </button>
           </div>
-          <button id="btnMenuFromPause" class="key">Головне меню</button>
+          <button id="btnMenuFromPause" class="key">До меню</button>
         </div>
         <p id="pauseCareerNote" class="hidden fine-print">Вийдеш із гри - день почнеться з ранку, але втрачені серця не повернуться.</p>
         <p id="pauseSeedInfo" class="fine-print"></p>
@@ -121,20 +121,18 @@
   <!-- Картки дня -->
   <div id="cardsModal" class="hidden window window-center !z-40">
     <div class="metal sheet p-4">
-      <div class="flex items-start justify-between gap-3 mb-3">
-        <div class="min-w-0">
-          <h2 id="cardsTitle"></h2>
-          <p id="cardsInfo"></p>
-        </div>
-        <div class="cards-stats">
-          <div><span id="cardsCoins">0</span> ₴</div>
-          <div class="led-red"><span id="cardsHearts">5</span> ♥</div>
-        </div>
+      <div class="cards-head">
+        <h2 id="cardsTitle"></h2>
+        <p id="cardsInfo"></p>
       </div>
       <!-- Підсумок тижня з запискою від Лариси Петрівни, лише після п'ятниці (js/cards.js) -->
       <div id="cardsWeek" class="hidden week-note"></div>
-      <div id="cardsList" class="flex flex-col gap-3 mb-3"></div>
-      <button id="btnMenuFromCards" class="key w-full">Перерва: до меню</button>
+      <div class="cards-pick">
+        <span>Вибери одну картку</span>
+        <div class="cards-stats"><span><span id="cardsCoins">0</span> ₴</span><span class="led-red"><span id="cardsHearts">5</span> ♥</span></div>
+      </div>
+      <div id="cardsList"></div>
+      <button id="btnMenuFromCards" class="key w-full">До меню</button>
     </div>
   </div>
 
@@ -145,7 +143,6 @@
     </header>
     <div class="menu-wall">
       <section id="menuNotice" class="paper menu-notice hidden">
-        <h2 class="paper-title">Оголошення</h2>
         <div id="dailyNotice">
           <p>Зміна дня, <b id="dailyCardDate"></b></p>
           <p id="dailyCardDesc"></p>
@@ -181,10 +178,10 @@
           <button id="btnStartDaily" class="ride ride-daily is-lit"><span>Їдемо</span><small id="mainStartLabel"></small></button>
         </div>
         <div class="dial-side">
-          <button id="btnStartShift" class="ride ride-shift"><i class="ride-person"><img src="img/look/courier-menu.webp?v=7.30.0" alt="" draggable="false"></i><span>Спринт</span></button>
+          <button id="btnStartShift" class="ride ride-shift"><i class="ride-person"><img src="img/look/courier-menu.webp?v=7.31.0" alt="" draggable="false"></i><span>Спринт</span></button>
         </div>
         <div class="dial-side">
-          <button id="btnStartCareer" class="ride ride-career"><i class="ride-person"><img src="img/look/builder-menu.webp?v=7.30.0" alt="" draggable="false"></i><span>Кар'єра</span></button>
+          <button id="btnStartCareer" class="ride ride-career"><i class="ride-person"><img src="img/look/builder-menu.webp?v=7.31.0" alt="" draggable="false"></i><span>Кар'єра</span></button>
         </div>
       </div>
       <p id="nicknameError" role="alert" class="hidden">Щоб почати гру, потрібен нікнейм</p>
@@ -258,10 +255,7 @@
         <button id="lbScopeSeed" class="key key-tab">Ця зміна</button>
       </div>
       <div id="leaderboardList" class="led scroll-area min-h-[210px]"></div>
-      <div class="mt-3 flex items-center justify-between gap-3 shrink-0">
-        <span id="lbPlayerSummary" class="min-w-0 text-sm font-bold break-words"></span>
-        <button id="btnCopyShareLb" class="key shrink-0">Скопіювати посилання</button>
-      </div>
+      <button id="btnInviteFriend" class="key w-full mt-3 shrink-0">Покликати друга</button>
     </div>
   </div>
 
@@ -337,7 +331,7 @@
         <button id="btnReplaySameSeed" class="key">↺ Переграти</button>
         <button id="btnPlayNewSeed" class="key">Нова зміна</button>
         <button id="btnEndLb" class="key">Лідери</button>
-        <button id="btnEndMenu" class="key">Меню</button>
+        <button id="btnEndMenu" class="key">До меню</button>
       </div>
     </div>
   </div>
@@ -347,7 +341,7 @@
     <div class="metal album-board">
       <div class="album-head">
         <div class="album-head-row">
-          <h2 class="panel-title">Мій під'їзд</h2>
+          <h2 class="panel-title">Альбом</h2>
           <button id="btnCloseAlbum" class="key key-close" aria-label="Закрити альбом">✕</button>
         </div>
         <p id="albumCount"></p>
@@ -365,33 +359,33 @@
   <!-- TOAST -->
   <div id="toastContainer" class="fixed bottom-24 left-1/2 -translate-x-1/2 z-[70] pointer-events-none"></div>
 
-  <script src="js/config.js?v=7.30.0"></script>
-  <script src="js/timeline.js?v=7.30.0"></script>
-  <script src="js/audio.js?v=7.30.0"></script>
-  <script src="js/music.js?v=7.30.0"></script>
-  <script src="js/leaderboard.js?v=7.30.0"></script>
-  <script src="js/save.js?v=7.30.0"></script>
-  <script src="js/daily.js?v=7.30.0"></script>
-  <script src="js/league.js?v=7.30.0"></script>
-  <script src="js/album.js?v=7.30.0"></script>
-  <script src="js/career.js?v=7.30.0"></script>
-  <script src="js/stats.js?v=7.30.0"></script>
-  <script src="js/state.js?v=7.30.0"></script>
-  <script src="js/cards.js?v=7.30.0"></script>
-  <script src="js/engine.js?v=7.30.0"></script>
-  <script src="js/newyear.js?v=7.30.0"></script>
-  <script src="js/scene.js?v=7.30.0"></script>
-  <script src="js/actors.js?v=7.30.0"></script>
-  <script src="js/render.js?v=7.30.0"></script>
-  <script src="js/input.js?v=7.30.0"></script>
-  <script src="js/hud.js?v=7.30.0"></script>
-  <script src="js/liftbar.js?v=7.30.0"></script>
-  <script src="js/shop.js?v=7.30.0"></script>
-  <script src="js/tutorial.js?v=7.30.0"></script>
-  <script src="js/protocol.js?v=7.30.0"></script>
-  <script src="js/flow.js?v=7.30.0"></script>
-  <script src="js/modes.js?v=7.30.0"></script>
-  <script src="js/back.js?v=7.30.0"></script>
-  <script src="js/main.js?v=7.30.0"></script>
+  <script src="js/config.js?v=7.31.0"></script>
+  <script src="js/timeline.js?v=7.31.0"></script>
+  <script src="js/audio.js?v=7.31.0"></script>
+  <script src="js/music.js?v=7.31.0"></script>
+  <script src="js/leaderboard.js?v=7.31.0"></script>
+  <script src="js/save.js?v=7.31.0"></script>
+  <script src="js/daily.js?v=7.31.0"></script>
+  <script src="js/league.js?v=7.31.0"></script>
+  <script src="js/album.js?v=7.31.0"></script>
+  <script src="js/career.js?v=7.31.0"></script>
+  <script src="js/stats.js?v=7.31.0"></script>
+  <script src="js/state.js?v=7.31.0"></script>
+  <script src="js/cards.js?v=7.31.0"></script>
+  <script src="js/engine.js?v=7.31.0"></script>
+  <script src="js/newyear.js?v=7.31.0"></script>
+  <script src="js/scene.js?v=7.31.0"></script>
+  <script src="js/actors.js?v=7.31.0"></script>
+  <script src="js/render.js?v=7.31.0"></script>
+  <script src="js/input.js?v=7.31.0"></script>
+  <script src="js/hud.js?v=7.31.0"></script>
+  <script src="js/liftbar.js?v=7.31.0"></script>
+  <script src="js/shop.js?v=7.31.0"></script>
+  <script src="js/tutorial.js?v=7.31.0"></script>
+  <script src="js/protocol.js?v=7.31.0"></script>
+  <script src="js/flow.js?v=7.31.0"></script>
+  <script src="js/modes.js?v=7.31.0"></script>
+  <script src="js/back.js?v=7.31.0"></script>
+  <script src="js/main.js?v=7.31.0"></script>
 </body>
 </html>

@@ -55,7 +55,7 @@ function applyIncomingHash(isBoot = false) {
   if (gone) {
     clearUrlHash();
     setIncomingChallenge(null);
-    showToast(gone, true); // угорі, щоб не закривати кнопок
+    showToast(gone);
     return;
   }
   const invite = parseLeagueInvite();
@@ -357,7 +357,7 @@ function endGame() {
   // Без сердець власна кар'єра закінчується, тож і «Переграти», і «Нова зміна» були б тим самим першим днем
   const isOwnCareer = state.mode === 'career' && state.careerSlot === 'main';
   document.getElementById('gameOverModal').classList.toggle('is-own-career', isOwnCareer);
-  document.getElementById('btnPlayNewSeed').textContent = isOwnCareer ? (state.won ? "Нова кар'єра" : "Почати кар'єру знову") : state.mode === 'career' ? "Моя кар'єра" : 'Нова зміна';
+  document.getElementById('btnPlayNewSeed').textContent = isOwnCareer ? (state.won ? "Нова кар'єра" : "Почати кар'єру заново") : state.mode === 'career' ? "Моя кар'єра" : 'Нова зміна';
 
   document.getElementById('endGrade').textContent = grade;
   document.getElementById('endDelivered').textContent = state.delivered;
@@ -369,6 +369,7 @@ function endGame() {
   document.getElementById('endComboClean').textContent = state.mode === 'career' && !state.won ? `Зірок ${sumStars(state.stars)}` : `Комбо ×${multStr} • Чисті рейси ${state.cleanTrips}`;
   const isSprint = state.mode === 'shift';
   document.getElementById('gameOverModal').classList.toggle('is-career', state.mode === 'career');
+  document.getElementById('endMvpLabel').parentElement.classList.toggle('hidden', state.won); // переможцеві вистачить зірок
   document.getElementById('endMvpLabel').textContent = isSprint ? 'Найбільше перевіз' : state.hearts ? 'Сердець лишилося:' : 'Останнє серце:';
   document.getElementById('endMvpLift').textContent = isSprint ? mvpLabel : state.hearts || describePassenger(state.lastLost);
 
@@ -472,20 +473,23 @@ function togglePause(withClick = true) {
   state.paused = willPause;
   // Що сьогодні особливого: на екрані гри цього напису немає, щоб не відволікав
   const today = getDayCardLabel();
-  document.getElementById('pauseNote').textContent = today ? `Сьогодні: ${today}` : 'Пасажири чекають';
+  document.getElementById('pauseNote').textContent = today ? `Сьогодні: ${today}` : '';
   overlay.classList.toggle('hidden', !willPause);
+  if (willPause) hideToast();
   if (withClick) sfx.click();
 }
 
-// high - напис на даху будинку: унизу він закрив би чергу на першому поверсі. Якщо там уже підказка, лишаємо внизу
-function showToast(msg, high = false) {
+// Напис лежить на даху будинку: унизу він закрив би перший поверх або кнопки вікна. Якщо там уже підказка, стає вниз
+function showToast(msg) {
   const container = document.getElementById('toastContainer');
   if (!container) return;
-  container.classList.toggle('toast-high', high && document.getElementById('coachCard').classList.contains('hidden'));
+  container.classList.toggle('toast-high', document.getElementById('coachCard').classList.contains('hidden'));
   container.innerHTML = `<div class="led toast">${escapeHtml(msg)}</div>`;
   if (toastTimer) clearTimeout(toastTimer);
-  toastTimer = setTimeout(() => { container.innerHTML = ''; }, 2600);
+  toastTimer = setTimeout(hideToast, 2600);
 }
+// Вікно, відкрите поверх гри, починається з чистого екрана: напис про гру закривав би його заголовок
+function hideToast() { document.getElementById('toastContainer').innerHTML = ''; }
 
 function updateMuteUI() {
   document.getElementById('iconSoundOn').classList.toggle('hidden', sfx.muted);
@@ -498,6 +502,7 @@ function openLeaderboard(tab = null, scope = 'global') {
   if (typedNick) setNickname(typedNick);
   currentLbTab = tab || (state && !state.isDemo ? state.mode : 'shift');
   currentLbScope = scope;
+  document.getElementById('btnInviteFriend').classList.toggle('hidden', !state.isDemo); // у звіті вже є «Поділитися з друзями»
   updateLbTabStyles();
   document.getElementById('leaderboardModal').classList.remove('hidden');
   renderLeaderboardModal();

@@ -16,12 +16,12 @@ function unlockShaft(shaftIdx, fromShop = false) {
   if (!offer || offer.shaftIdx !== shaftIdx || performance.now() - shaftUnlockedAt < SHAFT_UNLOCK_PAUSE_MS) return false;
   const num = shaftIdx + 1;
   if (!buyShaft(shaftIdx)) {
-    showToast(`Потрібно ${offer.cost} ₴ для відкриття ${num}-ї шахти`);
+    showToast(`На ${num}-${num === 2 ? 'гу' : 'тю'} шахту бракує ${offer.cost - state.coins} ₴`);
     return false;
   }
   shaftUnlockedAt = performance.now();
 
-  const label = `ШАХТА ${num} ВІДКРИТА!`;
+  const label = `Шахту ${num} відкрито!`;
   if (fromShop) {
     pendingInstallFx.push({ shaftIdx, color: '#34d399', label });
   } else {
@@ -31,7 +31,6 @@ function unlockShaft(shaftIdx, fromShop = false) {
   }
   sfx.fanfare('shaft');
   sfx.vibrate(25);
-  showToast(`${num === 2 ? '2-гу' : '3-тю'} шахту відкрито! Встановлено СовЛіфт-79.`);
   updateHUD();
   return true;
 }
@@ -88,7 +87,7 @@ function dispatchShaftToFloor(shaftIdx, floor, immediate = false) {
   if (shaft.locked) { unlockShaft(shaftIdx); return; }
   // Лагодити можна й під час блекауту, тому поломка йде першою
   if (shaft.state === 'broken') { repairShaftClick(shaftIdx); return; }
-  if (shaft.blackoutPaused) { showToast('Блекаут! Працює лише ліфт на генераторі.'); return; }
+  if (shaft.blackoutPaused) { showToast('Блекаут: їде лише ліфт на генераторі'); return; }
 
   sfx.click();
   sfx.vibrate(10);
@@ -142,7 +141,7 @@ function repairShaftClick(shaftIdx) {
     shaft.brokenClicks = 0;
     state.score += 20;
     checkDuelBeaten();
-    addPopup(pos.x, pos.y - 20, actualFee > 0 ? `РЕМОНТ -${actualFee} ₴` : 'РЕМОНТ +20!', '#38bdf8');
+    addPopup(pos.x, pos.y - 20, actualFee > 0 ? `Ремонт -${actualFee} ₴` : 'Ремонт +20!', '#38bdf8');
     updateHUD();
   }
 }
@@ -164,7 +163,7 @@ function triggerBreakdown(shaft) {
   sfx.breakdown(shaft.index);
   const pos = getCabCenter(shaft.index, shaft.y);
   spawnSparks(pos.x, pos.y, 20, '#fb7185');
-  addPopup(pos.x, pos.y - 22, 'ПОЛОМКА!', '#fb7185');
+  addPopup(pos.x, pos.y - 22, 'Поломка!', '#fb7185');
 }
 
 const FULL_CAB_KICK = 11; // як сильно повна кабіна осідає під вагою, лише вигляд
@@ -305,7 +304,7 @@ function arriveAtFloor(shaft, floor) {
 
   if (overloaded && !state.isDemo) {
     if (!justFull) sfx.overload(shaft.index); // повна кабіна дзенькне сама
-    addPopup(pos.x, pos.y + 18, 'ПЕРЕВАНТАЖЕННЯ!', '#fbbf24');
+    addPopup(pos.x, pos.y + 18, 'Перевантаження!', '#fbbf24');
   }
   if (unloaded === 0 && !boardedAny) {
     shaft.cleanRunDelivered = 0;
@@ -330,13 +329,13 @@ function handleLostPassenger(x, y, passenger) {
   } else if (state.shield > 0) {
     state.shield--;
     saveCareerLoss();
-    addPopup(x, y, 'СТРАХОВКА', '#fbbf24');
+    addPopup(x, y, 'Страховка', '#fbbf24');
     updateInfoStrip();
   } else {
     const loss = getCardFx('heartLoss');
     state.hearts = Math.max(0, state.hearts - loss);
     saveCareerLoss(); // до кінця гри: збереження без сердець не відкриється, навіть якщо гру тут же закрили
-    addPopup(x, y, loss > 1 ? `-${loss} СЕРЦЯ` : '-1 СЕРЦЕ', '#fb7185');
+    addPopup(x, y, loss > 1 ? `-${loss} серця` : '-1 серце', '#fb7185');
     if (state.hearts <= 0) endGame();
   }
 }
