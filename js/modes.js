@@ -11,7 +11,7 @@ function getSprintChallenge() { return incomingChallenge && incomingChallenge.mo
 function canPickSprintKind() { return !getSprintChallenge() && !isNewcomer(); }
 
 function openModeInfo(mode) {
-  if (!takeNickname(() => openModeInfo(mode))) return; // про нікнейм нагадує меню, тому вікно його не закриває
+  if (!takeNickname()) return; // нікнейм питає меню, тому вікно його не закриває
   shownMode = mode === 'career' ? mode : getSprintChallenge() || (canPickSprintKind() ? sprintKind : 'shift');
   if (mode === 'career') loadCareerLook(); // доки гравець читає, картинки встигнуть завантажитися
   renderModeInfo();

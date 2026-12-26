@@ -232,19 +232,51 @@
 .menu-dial { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 36px 14px; margin: 14px 0 22px; }
 .dial-main { grid-column: 1 / -1; }
 .dial-side { display: flex; flex-direction: column; align-items: center; }
-#nicknameError { margin-bottom: 6px; font-weight: 800; font-size: 14px; color: var(--bad); }
 /* Поле нікнейма - бейдж диспетчера */
 .badge { flex: 1; min-width: 0; display: flex; flex-direction: column; justify-content: center; padding: 5px 12px; border-radius: var(--r-card); border: 2px solid rgba(255, 243, 226, 0.28); background: rgba(0, 0, 0, 0.3); }
 .badge > span { font-weight: 700; font-size: 12px; line-height: 1.1; color: var(--soft); }
 .badge input { width: 100%; padding: 1px 0; background: none; outline: none; font-weight: 800; font-size: 18px; line-height: 1.3; color: var(--cream); } /* менші за 16 літери iPhone збільшує разом з усім екраном */
-.badge:has(:placeholder-shown) { border-color: var(--glow); } /* без нікнейма не почати, тож поле має бути помітним */
-.badge input::placeholder { color: var(--soft); opacity: 1; }
 .badge:focus-within { border-color: var(--glow); }
 .menu-console .fine-print { color: var(--soft); }
+/* Перший екран: гравець у кабіні, двері зачинено, посередині панель ліфта питає нікнейм. Над нею виклик друга, під нею трейлер.
+   Після відповіді двері роз'їжджаються (is-opening), за ними будинок і пульт меню */
+.nick-ask { display: none; }
+#startModal:is(.no-nick, .is-opening)::before, #startModal:is(.no-nick, .is-opening)::after {
+  content: ''; position: absolute; z-index: -1; inset: 0 50% 0 0;
+  background: linear-gradient(90deg, #20233f, #2b3054 55%, #232748 96%, #0e1020); box-shadow: 0 0 40px rgba(4, 7, 18, 0.7);
+}
+#startModal:is(.no-nick, .is-opening)::after { inset: 0 0 0 50%; transform: scaleX(-1); }
+#startModal.is-opening::before { animation: doorLeft 0.65s cubic-bezier(0.6, 0, 0.3, 1) forwards; }
+#startModal.is-opening::after { animation: doorRight 0.65s cubic-bezier(0.6, 0, 0.3, 1) forwards; }
+@keyframes doorLeft { to { transform: translateX(-104%); } }
+@keyframes doorRight { from { transform: scaleX(-1); } to { transform: translateX(104%) scaleX(-1); } }
+.is-opening .menu-console { animation: consoleUp 0.5s ease-out; }
+@keyframes consoleUp { from { transform: translateY(60%); opacity: 0; } }
+#startModal.no-nick .menu-console { display: none; }
+.no-nick .menu-wall { display: grid; grid-template: minmax(min-content, 1fr) auto minmax(min-content, 1.4fr) / minmax(0, 1fr); row-gap: 14px; align-content: stretch; justify-items: center; padding: 0 16px max(14px, var(--below)); }
+.no-nick :is(.menu-album, .league-plate) { display: none; }
+.no-nick .menu-notice { grid-row: 1; align-self: end; max-width: 330px; }
+.no-nick .menu-trailer { grid-area: 3 / 1; align-self: start; justify-self: center; }
+.no-nick .nick-ask { display: block; grid-area: 2 / 1; width: 100%; max-width: 330px; padding: 16px 18px 18px; border-radius: var(--r-window); text-align: center; background: var(--panel); box-shadow: inset 0 0 0 2px var(--line), 0 14px 44px rgba(4, 7, 18, 0.6); }
+.nick-ask label, .nick-ask .paper-title { display: block; }
+.nick-ask .led { margin-top: 12px; height: 58px; padding: 0 16px; box-shadow: inset 0 0 0 2px rgba(255, 183, 94, 0.28); }
+.nick-ask .led:focus-within { box-shadow: inset 0 0 0 2px var(--glow); }
+.nick-ask .led-arrow { animation: arrowUp 1.2s steps(2, jump-none) infinite; }
+@keyframes arrowUp { 50% { opacity: 0.25; } }
+.nick-ask input { flex: 1; min-width: 0; width: 0; height: 100%; padding: 0 16px 0 0; border: 0; outline: none; background: none; font-weight: 800; font-size: 24px; text-align: center; color: var(--glow); caret-color: var(--glow); }
+.nick-ask input::placeholder { color: var(--soft); font-size: 18px; opacity: 1; }
+#nicknameError { display: block; margin-top: 8px; font-weight: 700; font-size: 14px; line-height: 1.3; color: var(--bad); }
+#nicknameError.hidden { display: none; }
+.nick-floors { display: grid; grid-template-columns: repeat(4, 44px); justify-content: center; gap: 10px 18px; margin: 14px 0 16px; }
+.nick-floors i { height: 44px; display: flex; align-items: center; justify-content: center; border-radius: 50%; font-style: normal; font-weight: 700; font-size: 18px; color: var(--soft); background: var(--raised); box-shadow: inset 0 0 0 2px var(--line); transition: background 0.15s, color 0.15s, box-shadow 0.15s; }
+.nick-floors i.is-on { color: var(--glow-ink); background: var(--glow); box-shadow: 0 0 16px rgba(255, 183, 94, 0.55); }
+.doors-icon { width: 22px; height: 12px; background: currentColor; clip-path: polygon(0 50%, 38% 0, 38% 100%, 0 50%, 100% 50%, 62% 0, 62% 100%, 100% 50%); }
 @keyframes nickShake { 0%, 100% { transform: translateX(0); } 25% { transform: translateX(-5px); } 75% { transform: translateX(5px); } }
-.badge.nick-missing { border-color: var(--bad); animation: nickShake 0.16s ease-in-out 2; }
-/* Перша гра: лише те, з чого вона починається, і нікнейм, без якого вона не почнеться */
-.is-first:not(.no-daily) .dial-side, .is-first :is(.menu-album, .league-plate, #btnStartLb) { display: none; }
+.nick-ask .led.nick-missing { box-shadow: inset 0 0 0 2px var(--bad); animation: nickShake 0.16s ease-in-out 2; }
+@media (max-height: 600px) { .no-nick .menu-trailer { display: none; } }
+@media (prefers-reduced-motion: reduce) { #startModal.is-opening::before, #startModal.is-opening::after { display: none; } .is-opening .menu-console, .nick-ask .led-arrow { animation: none; } }
+/* Перша гра: лише те, з чого вона починається */
+.is-first:not(.no-daily) .dial-side, .is-first :is(.menu-album, .league-plate, #btnStartLb, .badge) { display: none; }
 /* Без зміни дня «Їдемо» немає: лише дві рівні кнопки, спринт і кар'єра, новачкові теж */
 .no-daily .dial-main { display: none; }
 @media (max-height: 720px) {
@@ -287,6 +319,18 @@
   .menu-dial { gap: 34px 10px; margin-top: 40px; }
   .menu-console { grid-column: 2; grid-row: 1 / 3; align-self: stretch; overflow-y: auto; border-radius: 0; }
   .is-first .menu-console { display: flex; flex-direction: column; justify-content: center; }
+}
+/* Низький екран чи відкрита клавіатура: лишається саме запитання */
+@media (max-height: 460px) {
+  #startModal.no-nick { display: flex; overflow-y: auto; }
+  .no-nick .menu-title { height: 56px; }
+  .no-nick .menu-wall { grid-template-rows: auto auto; row-gap: 10px; align-content: center; flex: 1 0 auto; }
+  .no-nick .nick-ask { padding: 12px 14px 14px; }
+  .nick-ask .led { height: 48px; margin-top: 8px; }
+  .nick-floors { grid-template-columns: repeat(8, 28px); gap: 8px; margin: 10px 0; }
+  .nick-floors i { height: 28px; font-size: 14px; }
+  .nick-floors i:nth-child(n + 5) { order: -1; }
+  .nick-ask .key-main { min-height: 48px; }
 }
 @media (max-height: 460px) {
   .window:not(.window-center) { align-items: center; }
@@ -545,7 +589,7 @@ body:has(:is(#coachCard, #leaderboardModal):not(.hidden)) #toastContainer { top:
 @media (max-width: 400px) { .toast { padding: 7px 9px; font-size: 12px; } }
 
 @media (prefers-reduced-motion: reduce) {
-  .cash-pop, .badge.nick-missing { animation: none; }
+  .cash-pop, .nick-ask .led.nick-missing { animation: none; }
   #liftBar .is-hinted { animation: none; box-shadow: 0 0 0 4px rgba(255, 183, 94, 0.6); } /* без блимання, але видно, про яку кнопку мова */
 }
 

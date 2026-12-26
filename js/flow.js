@@ -125,6 +125,7 @@ function isNewcomer() {
 
 function refreshMenu() {
   const first = isNewcomer();
+  document.getElementById('startModal').classList.toggle('no-nick', !hasNickname());
   document.getElementById('startModal').classList.toggle('is-first', first);
   document.getElementById('startModal').classList.toggle('no-daily', !DAILY_ON);
   const notice = (!first && DAILY_ON) || Boolean(incomingChallenge || leagueInvite);
@@ -147,9 +148,8 @@ function refreshMenu() {
 // Табло на пульті по черзі показує, чого гравець уже досяг
 let menuLedStep = 0;
 function getMenuLedLines() {
-  const lines = readNickname() ? [] : ['Впиши свій нікнейм'];
-  if (document.getElementById('startModal').classList.contains('is-first')) return lines.length ? lines : ['Ліфти чекають на тебе'];
-  const streak = getDailyStreak(), save = loadCareerSave('main');
+  if (document.getElementById('startModal').classList.contains('is-first')) return ['Ліфти чекають на тебе'];
+  const lines = [], streak = getDailyStreak(), save = loadCareerSave('main');
   const best = getOwnBest('shift', playerNickname), hardBest = getOwnBest('hardcore', playerNickname);
   if (streak > 1) {
     lines.push(`${formatDays(streak)} поспіль`);
@@ -171,8 +171,8 @@ let toastTimer = null;
 
 // Нікнейм обов'язковий, і гравець вписує його сам: без нього не починається жодна гра, зокрема й за посиланням друга.
 // Порожній рядок - нікнейма ще немає
-function readNickname() {
-  const nick = document.getElementById('nicknameInput').value.trim();
+function readNickname(input = document.getElementById('nicknameInput')) {
+  const nick = input.value.trim();
   const visible = nick.replace(/[\u115F\u1160\u2800\u3164\uFFA0]/g, ''); // «порожні» літери з сайтів невидимих ніків
   return /[\p{L}\p{N}\p{P}\p{S}]/u.test(visible) && !isReadyNickname(nick) ? nick : '';
 }
@@ -180,25 +180,47 @@ function readNickname() {
 // До версії 7.40.0 гра сама називала новачка «Диспетчер 4721». Це не власний нікнейм, тож його просимо вписати
 function isReadyNickname(nick) { return /^Диспетчер \d{4}$/.test(nick); }
 
+function hasNickname() { return Boolean(playerNickname) && !isReadyNickname(playerNickname); }
+
 function showNicknameError(show) {
-  const input = document.getElementById('nicknameInput');
+  const input = document.getElementById('nickAskInput');
   document.getElementById('nicknameError').classList.toggle('hidden', !show);
   input.parentElement.classList.toggle('nick-missing', show);
   input.setAttribute('aria-invalid', String(show));
 }
 
-// next - що відкрити, щойно гравець впише нікнейм і натисне «Готово» на клавіатурі
-let afterNickname = null;
-function takeNickname(next = null) {
+// Нікнейм для нової гри. Стерте поле на пульті повертає попередній, а якщо нікнейма ще не було, меню питає його посередині екрана
+function takeNickname() {
   const nick = readNickname();
-  afterNickname = nick ? null : next;
+  if (nick) { setNickname(nick); return true; }
+  if (hasNickname()) { document.getElementById('nicknameInput').value = playerNickname; return true; }
+  refreshMenu();
+  document.getElementById('nickAskInput').focus();
+  return false;
+}
+
+// Кожна літера нікнейма запалює ще один поверх на панелі, знизу вгору
+function lightNickFloors() {
+  const floors = [...document.querySelectorAll('#nickFloors i')], wasLit = floors.filter(el => el.classList.contains('is-on')).length;
+  const letters = Array.from(readNickname(document.getElementById('nickAskInput'))).length;
+  for (const el of floors) el.classList.toggle('is-on', Number(el.textContent) <= letters);
+  if (Math.min(letters, floors.length) > wasLit) sfx.tick();
+}
+
+// «Відчинити двері» під запитанням про нікнейм
+function answerNickname() {
+  const input = document.getElementById('nickAskInput'), nick = readNickname(input);
   showNicknameError(!nick);
-  if (!nick) {
-    document.getElementById('nicknameInput').focus();
-    return false;
-  }
+  if (!nick) { input.focus(); return; }
+  document.getElementById('nicknameInput').value = nick;
   setNickname(nick);
-  return true;
+  input.blur(); // ховає клавіатуру
+  refreshMenu();
+  const menu = document.getElementById('startModal');
+  menu.classList.add('is-opening');
+  setTimeout(() => menu.classList.remove('is-opening'), 650); // стільки ж роз'їжджаються двері в css/panel.css
+  sfx.cabFull(); sfx.doorOpen();
+  ignoreTaps('startModal'); // «Спринт» і «Кар'єра» щойно з'явилися, другий дотик подвійного їх не чіпає
 }
 
 function setNickname(nick) {

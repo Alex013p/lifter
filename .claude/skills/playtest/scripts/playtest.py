@@ -123,7 +123,7 @@ def main():
     with sync_playwright() as p:
         browser = launch(p)
 
-        def new_page(viewport=PHONE, manual=True, ctx=None, newcomer=False, daily=False):
+        def new_page(viewport=PHONE, manual=True, ctx=None, newcomer=False, daily=False, nick='Гравець'):
             ctx = ctx or browser.new_context(viewport=viewport, device_scale_factor=2, is_mobile=True, has_touch=True, locale='uk-UA')
             page = ctx.new_page()
             page.set_default_timeout(8000)  # зламана кнопка має впасти швидко, а не за пів хвилини
@@ -132,7 +132,8 @@ def main():
             if manual: page.add_init_script(MANUAL_CLOCK)
             # Зміну дня й лігу вимкнено (DAILY_ON), але вони мають лишатися справними: їх перевіряємо з daily=True
             if daily: page.route('**/js/config.js*', lambda q: q.fulfill(content_type='text/javascript', body=with_daily((ROOT / 'js/config.js').read_text())))
-            # Перевіркам потрібне повне меню і вписаний нікнейм. Меню новачка перевіряємо окремо, з newcomer=True
+            # Перевіркам потрібне повне меню і вписаний нікнейм. Меню новачка перевіряємо окремо, з newcomer=True,
+            # а перший екран, де гра питає нікнейм, з nick=None
             # «Спринт» і «Кар'єра» спершу пояснюють режим. Тут click погоджується одразу, саме вікно перевіряє page.tap
             tap_button = page.click
             def click(selector, **kw):
@@ -141,14 +142,18 @@ def main():
                     page.evaluate('() => { windowTapAt = -Infinity; }'); tap_button('#btnModeGo')
                     page.wait_for_timeout(50)  # нова адреса сторінки доходить до гри трохи згодом
             page.click = click
-            if not newcomer: page.add_init_script("addEventListener('DOMContentLoaded', () => { if (window.refreshMenu) { hasPlayed = true; nicknameInput.value ||= 'Гравець'; refreshMenu(); } })")
+            known = ('hasPlayed = true; ' if not newcomer else '') + (f"if (!hasNickname()) nicknameInput.value = playerNickname = '{nick}'; " if nick else '')
+            if known: page.add_init_script("addEventListener('DOMContentLoaded', () => { if (window.refreshMenu) { " + known + "refreshMenu(); } })")
             return page
 
         def open_game(page, hash_=''):
             page.goto('about:blank')
             page.goto(url + hash_, wait_until='load')
             page.evaluate("lsSet(LS_TUT, '1')")
-            if not page.evaluate("lsGet(LS_NICK, '')"): page.fill('#nicknameInput', 'Гравець')
+
+        def tell_nick(page, nick='Гравець'):
+            """Вписати нікнейм на панелі ліфта й відчинити двері до меню."""
+            page.fill('#nickAskInput', nick); page.click('#btnNickGo'); page.wait_for_timeout(450)  # до того меню не чує дотиків
 
         def old_nick(page, on=True):
             """До 7.40.0 новачок грав під готовим «Диспетчер 4721», тепер гра такого не пускає. on=True - дозволити, як колись."""
@@ -184,7 +189,7 @@ def main():
         for f in sorted(p.relative_to(ROOT / 'img/look').as_posix() for p in (ROOT / 'img/look').rglob('*.webp')): look.update(f.encode()); look.update((ROOT / 'img/look' / f).read_bytes())
         tags = [page.evaluate('LOOK_VERSION')] + re.findall(r'\.webp\?v=([^"]+)"', (ROOT / 'index.html').read_text())
         t.check('Позначка картинок відповідає самим картинкам (інакше запусти bump.mjs --look)', set(tags) == {look.hexdigest()[:8]}, f'{look.hexdigest()[:8]} / {set(tags)}')
-        page.fill('#nicknameInput', 'Гравець'); page.click('#btnStartShift')
+        page.click('#btnStartShift')
         t.check('Урок починається без вікон, гра не на паузі', page.evaluate('Boolean(coach.lesson) && !tutActive && !state.paused && !state.isDemo'))
         page.click('#btnCoachClose')  # «Пропустити»
 
@@ -610,71 +615,81 @@ def main():
         page.evaluate('() => { state.coins = getNextShaftOffer().cost; }'); tap(2, 4)
         t.check('Третя шахта відкривається дотиком до неї', page.evaluate('!state.shafts[2].locked && state.coins === 0'))
 
-        # --- Нікнейм: без нього не пускає, збережений удруге не питає
-        refused = 'state.isDemo && document.getElementById("nicknameInput") === document.activeElement'
-        let_in = []
-        for hash_, btn in (('', 'Shift'), ('', 'Career'), ('#shift=ABCD&beat=Олег:900', 'Shift'), ('#career=ABCD', 'Career')):
-            page = new_page(); page.goto(url + hash_, wait_until='load')
+        # --- Нікнейм: доки його немає, видно лише панель ліфта із запитанням. Збережений удруге не питає
+        controls = '''() => [...document.querySelectorAll('#startModal button, #startModal input')].filter(el => el.offsetParent).map(el => el.id)'''
+        asks, let_in = ['nickAskInput', 'btnNickGo'], []
+        for hash_ in ('', '#shift=ABCD&beat=Олег:900', '#hardcore=ABCD', '#career=ABCD'):
+            page = new_page(newcomer=True, nick=None); page.goto(url + hash_, wait_until='load')
+            if [x for x in page.evaluate(controls) if x not in ('btnTrailer', 'btnClearSeed')] != asks: let_in.append(f'{hash_}: {page.evaluate(controls)}')
             for nick in ('', '   ', '\u200b\u2060', '\u3164\u2800', 'Диспетчер 4721'):
-                page.fill('#nicknameInput', nick); page.click(f'#btnStart{btn}')
-                if not (page.evaluate(refused) and page.is_visible('#nicknameError')): let_in.append(f'{hash_ or "меню"} {btn} {nick!r}'); break
+                page.fill('#nickAskInput', nick); page.click('#btnNickGo')
+                page.evaluate("() => { for (const go of [() => openModeInfo('shift'), () => openModeInfo('career'), () => startGame('shift')]) go(); }")
+                if not (page.evaluate("state.isDemo && !shownMode && !playerNickname && startModal.classList.contains('no-nick') && document.activeElement === nickAskInput") and page.is_visible('#nicknameError')): let_in.append(f'{hash_ or "меню"} {nick!r}'); break
         t.check('Без нікнейма гра не починається, навіть за посиланням друга', not let_in, ', '.join(let_in))
-        page = new_page(); page.goto(url + '#career=ABCD', wait_until='load'); page.fill('#nicknameInput', ''); page.click('#btnStartCareer')
         t.check('Невдала спроба не губить виклик друга', page.is_visible('#seedChallengeBanner'))
-        page.evaluate("() => { const i = document.getElementById('nicknameInput'); i.value = ' Оля '; i.dispatchEvent(new Event('input')); }")
-        t.check('Підказка про нікнейм зникає, щойно його введено', not page.is_visible('#nicknameError'))
-        page.evaluate("() => { btnStartCareer.click(); windowTapAt = -Infinity; btnModeGo.click(); }")
+        lights = []
+        for text in ('О', 'Ол', 'Оля', 'Соломія Довга', 'Оля'):
+            page.fill('#nickAskInput', text); lights.append(page.evaluate("[...document.querySelectorAll('#nickFloors .is-on')].map(el => el.textContent).sort().join('')"))
+        t.check('Літери нікнейма запалюють поверхи знизу вгору, а підказка зникає', lights == ['1', '12', '123', '12345678', '123'] and not page.is_visible('#nicknameError'), str(lights))
+        page.evaluate("() => { btnNickGo.click(); }"); opening = page.evaluate("[startModal.className, btnStartCareer.offsetParent !== null, getComputedStyle(startModal).pointerEvents]")
+        page.wait_for_timeout(800); shut = page.evaluate("startModal.classList.contains('is-opening') || getComputedStyle(startModal, '::before').content !== 'none'")
+        t.check('Двері відчиняються в меню, а другий дотик подвійного нічого там не чіпає', 'is-opening' in opening[0] and 'no-nick' not in opening[0] and opening[1] and opening[2] == 'none' and not shut, str([opening, shut]))
+        page.click('#btnStartCareer')
         t.check('З нікнеймом гра починається за кодом друга', page.evaluate('!state.isDemo && state.seed === "ABCD" && playerNickname === "Оля"'))
         page.goto('about:blank'); page.goto(url, wait_until='load'); page.click('#btnStartShift')
         t.check('Збережений нікнейм удруге не питають', page.evaluate('!state.isDemo && playerNickname === "Оля"'))
-        # «Готово» на клавіатурі веде туди, куди гравець уже торкнувся, а без такого дотику лише ховає її
-        bad = []
-        for btn, mode in (('', None), ('Shift', 'shift'), ('Career', 'career')):
-            page = new_page(newcomer=True); page.goto(url, wait_until='load')
-            if btn: page.tap(f'#btnStart{btn}')
-            else: page.focus('#nicknameInput')
-            page.keyboard.press('Enter')
-            if page.evaluate('shownMode'): bad.append(f'{mode}: пустило без нікнейма')
-            if not btn: page.focus('#nicknameInput')
-            page.keyboard.type('Оля'); page.keyboard.press('Enter')
-            if page.evaluate('[shownMode, playerNickname, document.activeElement === nicknameInput]') != [mode, 'Оля', False]: bad.append(f'{mode}: {page.evaluate("[shownMode, playerNickname]")}')
-            page.context.close()
-        t.check('Після нікнейма «Готово» відкриває режим, якого торкнулися', not bad, '; '.join(bad))
+        page = new_page(newcomer=True, nick=None); page.goto(url, wait_until='load'); page.tap('#nickFloors'); focused = page.evaluate('document.activeElement === nickAskInput')
+        page.keyboard.type('Оля'); page.keyboard.press('Enter')
+        t.check('Дотик до поверхів ставить курсор на табло, а «Готово» на клавіатурі теж відчиняє двері', focused and page.evaluate("playerNickname === 'Оля' && document.activeElement !== nickAskInput") and page.evaluate(controls) == ['btnTrailer', 'btnStartShift', 'btnStartCareer'], str(page.evaluate(controls)))
+        # Поле на пульті лише міняє нікнейм: стерте повертає попередній
+        page = new_page(nick='Оля'); page.goto(url, wait_until='load'); page.fill('#nicknameInput', ''); page.locator('#nicknameInput').blur(); back = page.input_value('#nicknameInput')
+        page.fill('#nicknameInput', 'Оленка'); page.keyboard.press('Enter')
+        t.check('Стерте поле нікнейма повертає попередній, а «Готово» зберігає новий', back == 'Оля' and page.evaluate("playerNickname === 'Оленка' && lsGet(LS_NICK, '') === 'Оленка' && document.activeElement !== nicknameInput"), back)
         # Хто грав під готовим «Диспетчер 4721», вписує свій нікнейм і нічого не губить
-        page = new_page(newcomer=True); page.goto(url, wait_until='load')
+        page = new_page(newcomer=True, nick=None); page.goto(url, wait_until='load')
         page.evaluate("""() => { lsSet(LS_NICK, 'Диспетчер 4721'); lsSet(LS_PLAYED, '1');
           lsSet(LS_LB, JSON.stringify([{ nickname: 'Диспетчер 4721', mode: 'shift', seed: 'AB23', score: 3000, bestLift: '', delivered: 40, cleanTrips: 1, day: 1, ts: 1 }]));
           lsSet(LS_CAREER_SAVE, JSON.stringify({ seed: 'AAAA', day: 6, hearts: 3, coins: 1, score: 1, shafts: [] })); }""")
-        page.reload(wait_until='load'); asked = [page.input_value('#nicknameInput'), page.evaluate("getMenuLedLines()[0]"), page.evaluate("getMenuLedLines().includes('Рекорд спринту 3000')")]
-        page.click('#btnStartCareer'); stopped = page.evaluate(refused)
-        page.keyboard.type('Оля'); page.keyboard.press('Enter'); page.evaluate('() => { windowTapAt = -Infinity; }'); page.tap('#btnModeGo')
-        t.check('Хто грав як «Диспетчер 4721», вписує свій нікнейм, а рекорд і кар’єра лишаються', asked == ['', 'Впиши свій нікнейм', True] and stopped and page.evaluate("state.mode === 'career' && state.day === 6 && getOwnBest('shift', 'Оля') === 3000"), str([asked, stopped]))
+        page.reload(wait_until='load'); asked = page.evaluate(controls); tell_nick(page, 'Оля'); page.click('#btnStartCareer')
+        t.check('Хто грав як «Диспетчер 4721», вписує свій нікнейм, а рекорд і кар’єра лишаються', asked == [*asks, 'btnTrailer'] and page.evaluate("state.mode === 'career' && state.day === 6 && getOwnBest('shift', 'Оля') === 3000"), str(asked))
+        bad = []
+        for w, h in ((320, 568), (360, 520), (360, 640), (390, 664), (412, 915), (390, 330), (740, 360), (1280, 800)):
+            for hash_ in ('', '#career=WXYZ&beat=' + 'Щ' * 16 + ':12900'):
+                page = new_page(viewport={'width': w, 'height': h}, newcomer=True, nick=None); page.goto(url + hash_, wait_until='load'); page.evaluate('document.fonts.ready')
+                for step in ('', 'підказка'):
+                    if step: page.click('#btnNickGo'); page.evaluate('() => { startModal.scrollTop = 0; }')
+                    wrong = page.evaluate("""([low, step]) => { const out = [], shown = [...document.querySelectorAll('.menu-title h1, #menuNotice, #nickAsk, #btnTrailer')].filter(el => el.offsetParent).map(el => [el.id || 'назва', el.getBoundingClientRect()]).sort((a, b) => a[1].top - b[1].top);
+                      shown.forEach(([id, r], i) => { if (i && r.top < shown[i - 1][1].bottom - 1) out.push(`${id} на ${shown[i - 1][0]}`); if (r.left < 0 || r.right > innerWidth || (!low && r.bottom > innerHeight + 1)) out.push(`${id} за краєм`); });
+                      const go = nickAsk.getBoundingClientRect(); if (!low && !step && Math.abs((go.top + go.bottom) / 2 - innerHeight / 2) > innerHeight * 0.13) out.push(`панель не посередині: ${Math.round((go.top + go.bottom) / 2)}`);
+                      return out; }""", [h < 600 and bool(hash_) or h < 400, step])
+                    if wrong: bad.append(f'{w}×{h} {hash_[:6]} {step}: {wrong}')
+                    if shots: page.screenshot(path=str(shots / f'9-nick-{w}x{h}-{hash_[1:5] or "menu"}{"-error" if step else ""}.png'))
+                page.context.close()
+        t.check('Панель із нікнеймом стоїть посередині й нічого не закриває на всіх екранах', not bad, '; '.join(bad))
 
-        # --- Перша гра: у меню лише «Спринт», «Кар'єра», трейлер і порожнє поле нікнейма, решта з'являється, коли гру дограно
+        # --- Перша гра: у меню лише «Спринт», «Кар'єра» і трейлер, решта з'являється, коли гру дограно
         lit = "[...document.querySelectorAll('.menu-dial .is-lit')].filter(el => el.offsetParent).map(el => el.id)"
-        controls = '''() => [...document.querySelectorAll('#startModal button, #startModal input')].filter(el => el.offsetParent).map(el => el.id)'''
-        two = ['btnStartShift', 'btnStartCareer']; simple = ['btnTrailer', *two, 'nicknameInput']
+        two = ['btnStartShift', 'btnStartCareer']; simple = ['btnTrailer', *two]  # трейлер новачкові показуємо, решту ні
         page = new_page(newcomer=True, daily=True); page.goto(url, wait_until='load')
-        t.check('Зі зміною дня новачок бачив би лише «Їдемо», трейлер і нікнейм', page.evaluate(controls) == ['btnTrailer', 'btnStartDaily', 'nicknameInput'] and page.inner_text('#mainStartLabel') == 'Перша зміна'); page.context.close()
+        t.check('Зі зміною дня новачок бачив би лише «Їдемо» й трейлер', page.evaluate(controls) == ['btnTrailer', 'btnStartDaily'] and page.inner_text('#mainStartLabel') == 'Перша зміна'); page.context.close()
         page = new_page(newcomer=True); page.goto(url, wait_until='load')
-        empty, seen, notice = page.input_value('#nicknameInput') == '', page.evaluate(controls), page.is_visible('#menuNotice')
+        seen, notice = page.evaluate(controls), page.is_visible('#menuNotice')
         if shots: page.wait_for_timeout(400); page.screenshot(path=str(shots / '1-menu-first.png'))
-        t.check('Новачок бачить у меню лише «Спринт», «Кар’єру», трейлер і порожнє поле нікнейма, світиться спринт', seen == simple and empty and not notice and page.evaluate(lit) == ['btnStartShift'], str(seen))
-        asked = page.evaluate('getMenuLedLines().join()'); page.fill('#nicknameInput', 'Оля'); told = page.evaluate('getMenuLedLines().join()'); page.click('#btnStartShift')
-        t.check('Табло просить новачка вписати нікнейм, а з ним гра починається одразу', [asked, told] == ['Впиши свій нікнейм', 'Ліфти чекають на тебе'] and page.evaluate('state.mode === "shift" && !state.dailyDay && Boolean(coach.lesson) && playerNickname') == 'Оля', str([asked, told]))
+        t.check('Новачок бачить у меню лише «Спринт», «Кар’єру» і трейлер, світиться спринт', seen == simple and not notice and page.evaluate(lit) == ['btnStartShift'], str(seen))
+        page.click('#btnStartShift')
+        t.check('Новачок одразу починає спринт з уроком', page.evaluate('state.mode === "shift" && !state.dailyDay && Boolean(coach.lesson)'))
         page.evaluate('returnToMenu()'); left = page.evaluate(controls)
         page.reload(wait_until='load'); left += page.evaluate(controls)
         t.check('Недограна перша гра лишає просте меню', left == simple * 2, str(left))
         page.click('#btnStartShift'); page.evaluate('() => { endGame(); returnToMenu(); }'); full = page.evaluate(controls)
         page.reload(wait_until='load')
         t.check('Після першої дограної гри меню відкривається повністю й лишається таким', len(full) >= 5 and 'btnStartDaily' not in full and 'nicknameInput' in full and page.evaluate(controls) == full and not page.is_visible('#menuNotice'), str(full))
-        t.check('Вписаний нікнейм лишається в полі, меню більше його не просить', page.input_value('#nicknameInput') == 'Оля' and 'Впиши' not in page.evaluate('getMenuLedLines().join()'))
         bad = []
         for hash_, btn, run in (('#shift=ABCD&beat=Олег:900', 'btnStartShift', "state.mode === 'shift' && state.duel.score === 900"),
                                 ('#career=ABCD&beat=Олег:900', 'btnStartCareer', "state.mode === 'career' && state.careerSlot === 'challenge'")):
             page = new_page(newcomer=True); page.goto(url + hash_, wait_until='load'); seen = page.evaluate(controls)
-            if sorted(seen) != sorted(['btnClearSeed', *two, 'nicknameInput']) or page.evaluate(lit) != [btn] or not page.is_visible('#menuNotice'): bad.append(f'{hash_}: {seen}')
-            page.fill('#nicknameInput', 'Гравець'); page.click(f'#{btn}')
+            if sorted(seen) != sorted(['btnClearSeed', *two]) or page.evaluate(lit) != [btn] or not page.is_visible('#menuNotice'): bad.append(f'{hash_}: {seen}')
+            page.click(f'#{btn}')
             if not page.evaluate('!state.isDemo && ' + run): bad.append(f'{hash_}: не та гра')
             page.goto('about:blank'); page = new_page(newcomer=True); page.goto(url + hash_, wait_until='load'); page.click('#btnClearSeed')
             if page.evaluate(controls) != simple or page.is_visible('#menuNotice'): bad.append(f'{hash_}: після відмови {page.evaluate(controls)}')
@@ -689,7 +704,7 @@ def main():
             if len(page.evaluate(controls)) < 5: bad.append(f'{key}: стерто')
         t.check('Хто вже грав до оновлення, бачить повне меню, навіть якщо зітре кар’єру', not bad, ', '.join(bad))
         page = new_page(newcomer=True); page.add_init_script("Object.defineProperty(window, 'localStorage', { get() { throw new Error('заблоковано'); } })")
-        page.goto(url + '#career=ABCD', wait_until='load'); page.fill('#nicknameInput', 'Гравець'); page.click('#btnStartCareer'); locked = page.evaluate(controls)
+        page.goto(url + '#career=ABCD', wait_until='load'); page.click('#btnStartCareer'); locked = page.evaluate(controls)
         page.evaluate('() => { finishLesson(true); state.timeElapsed = CAREER_DAY_DURATION - 0.01; updateGame(0.05); returnToMenu(); }')
         t.check('Меню відкриває й завершений день кар’єри з виклику, навіть без пам’яті браузера', 'btnStartCareer' in page.evaluate(controls) and not page.errors, str([locked, page.errors]))
         bad = []
@@ -702,7 +717,6 @@ def main():
                   const [s, c] = [btnStartShift, btnStartCareer].map(el => { const r = box(el);
                     if (r.width < 96 || r.left < 0 || r.right > innerWidth || r.bottom > innerHeight || !el.contains(document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2))) out.push(el.id);
                     return r; });
-                  const nick = box(nicknameInput); if (!nick.height || nick.bottom > innerHeight || nick.top < s.bottom) out.push('поле нікнейма');
                   if (Math.abs((s.left + c.right) / 2 - b.left - b.width / 2) > 2 || Math.abs(s.width - c.width) > 0.5 || s.top !== c.top) out.push('кнопки не рівні або не посередині');
                   return out; }''')
                 if wrong: bad.append(f'{w}×{h} {hash_[:6]}: {wrong}')
@@ -957,7 +971,6 @@ def main():
 
         # --- Урок і підказки: __frame - один кадр справжнього циклу, час рухає тест
         page = new_page(); page.goto(url + '#shift=ABCD', wait_until='load')
-        page.fill('#nicknameInput', 'Новачок')
         page.click('#btnStartShift')
         page.evaluate("""() => {
           window.play = sec => { for (let i = 0; i < sec * 60; i++) window.__frame((window.__ts = (window.__ts || performance.now()) + 1000 / 60)); };
@@ -1938,7 +1951,7 @@ def main():
         clean = '''() => [isNewcomer(), playerNickname, lsGet(LS_TUT, ''), loadCareerSave('main'), loadCareerSave('challenge'), loadBook().day, loadBook().wins, loadAlbum().photos.length, LeaderboardService.getLocal().length, loadDaily(), location.hash, Boolean(incomingChallenge)]'''
         zero, bad = [True, '', '', None, None, 0, 0, 0, 0, None, '', False], []
         for hash_ in ('', '#shift=AB23', '#career=WXYZ'):
-            page = new_page(newcomer=True); page.goto(url); page.evaluate('localStorage.clear()'); page.evaluate(put_old, {**old_saves, **kept})
+            page = new_page(newcomer=True, nick=None); page.goto(url); page.evaluate('localStorage.clear()'); page.evaluate(put_old, {**old_saves, **kept})
             page.goto('about:blank'); page.goto(url + hash_, wait_until='load'); got = page.evaluate(clean)
             left = page.evaluate('Object.keys(localStorage).sort()'); music = page.evaluate('[sfx.muted, music.off]')
             if got != zero or [k for k in left if k in old_saves] or not all(k in left for k in kept) or music != [True, True] or page.errors: bad.append([hash_, got, left, music, page.errors])
@@ -2053,7 +2066,6 @@ def main():
                 if hash_ and page.evaluate("[btnStartShift, btnStartCareer].map(b => b.classList.contains('is-lit'))") != [True, False]: bad.append(f'{hash_}: світиться не «Спринт»')
                 if 'hardcore' in hash_ and 'хардкор' not in page.inner_text('#seedChallengeText'): bad.append(page.inner_text('#seedChallengeText'))
                 if want[3] and 'протримайся в хардкорі 1:47 і набери 900' not in page.inner_text('#seedChallengeText'): bad.append(page.inner_text('#seedChallengeText'))
-                if newcomer: page.fill('#nicknameInput', 'Гравець')
                 page.tap('#btnStartShift'); page.wait_for_timeout(450)
                 if page.is_visible('#modeKinds') != (not newcomer and not hash_): bad.append(f'{hash_ or "без виклику"}, новачок {newcomer}: вкладки')
                 if page.inner_text('#modeTitle') != title: bad.append(f'{hash_}: вікно «{page.inner_text("#modeTitle")}»')
@@ -2082,7 +2094,7 @@ def main():
         page.tap('#btnStartShift'); page.wait_for_timeout(450); page.tap('#modeKinds [data-kind=hardcore]'); go_back(); stops.append(not page.is_visible('#modeModal') and page.evaluate('state.isDemo'))
         t.check('«Назад» і згорнута гра діють у хардкорі так само, а недограний виклик лишається хардкором', all(stops) and left[:4] == ['hardcore', 'ABCD', 900, 107] and 'протримайся в хардкорі 1:47 і набери 900' in left[4] and not page.errors, str([stops, left, page.errors]))
         for dark in (False, True):
-            page = new_page(newcomer=True); page.goto(url + '#hardcore=ABCD', wait_until='load'); page.fill('#nicknameInput', 'Гравець')
+            page = new_page(newcomer=True); page.goto(url + '#hardcore=ABCD', wait_until='load')
             if dark: page.evaluate("() => { const plan = getMischiefPlan; getMischiefPlan = key => plan(key).sort((a, b) => (b.id === 'dark') - (a.id === 'dark')); }")
             page.click('#btnStartShift')
             page.evaluate("() => { window.play = sec => { for (let i = 0; i < sec * 60; i++) window.__frame((window.__ts = (window.__ts || performance.now()) + 1000 / 60)); }; state.breakdownRngs = state.breakdownRngs.map(() => () => 1); play(1); }"); said = []
@@ -2531,7 +2543,7 @@ def main():
                 if page.errors or not page.is_visible('#gameOverModal'): broken.append(wait + done)
                 page.evaluate('returnToMenu()')
         t.check('Лічильник гравців: пошкоджена пам\'ять телефона не зупиняє гру', not broken, str(broken + page.errors[:1]))
-        stats.clear(); page = stats_page('2026-12-25T10:00:00Z'); page.evaluate(put_old, old_saves); page.reload(wait_until='load'); page.fill('#nicknameInput', 'Гравець'); page.click('#btnStartShift')
+        stats.clear(); page = stats_page('2026-12-25T10:00:00Z'); page.evaluate(put_old, old_saves); page.reload(wait_until='load'); page.click('#btnStartShift')
         t.check('Лічильник гравців: після скидання теж починає з нуля', counted(page) == {'2026-12-25': {'people': 1, 'fresh': 1}}, str(stats))
         # Сторінка для власника
         stats.update({'2026-12-25': {'people': 12, 'fresh': 9, 'finished': 6, 'again': 3}, '2026-12-24': {'people': 1204, 'fresh': 1100, 'finished': 640, 'again': 210}})

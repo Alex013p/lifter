@@ -152,7 +152,7 @@
     </div>
   </div>
 
-  <!-- Меню: угорі справжній будинок, унизу пульт. is-first: новачок бачить лише кнопки, з яких починається гра, і поле нікнейма, no-daily: зміну дня вимкнено. Обидва вирішує refreshMenu -->
+  <!-- Меню: угорі справжній будинок, унизу пульт. no-nick: нікнейма ще немає, тож замість пульта посередині запитання про нього, is-first: новачок бачить лише кнопки, з яких починається гра, no-daily: зміну дня вимкнено. Усе вирішує refreshMenu -->
   <div id="startModal" class="is-first no-daily">
     <header class="menu-title">
       <h1>Година пік<span>Ліфтер</span></h1>
@@ -174,6 +174,17 @@
           <button id="btnLeagueDecline" class="link">Відмовитися</button>
         </div>
       </section>
+      <!-- Нікнейм питаємо один раз, до першої гри. Гравець стоїть у кабіні перед зачиненими дверима: літери світяться на табло
+           й запалюють поверхи, а кнопка відчиняє двері до меню. Змінити нікнейм можна потім у полі на пульті -->
+      <form id="nickAsk" class="metal nick-ask" novalidate>
+        <label for="nickAskInput">
+          <span class="paper-title">Хто сьогодні ліфтер?</span>
+          <span class="led led-line"><i class="led-arrow" aria-hidden="true"></i><input id="nickAskInput" type="text" maxlength="16" autocomplete="nickname" enterkeyhint="go" aria-describedby="nicknameError" placeholder="Твій нікнейм" /></span>
+          <span id="nicknameError" role="alert" class="hidden">Щоб почати гру, впиши свій нікнейм</span>
+          <span id="nickFloors" class="nick-floors" aria-hidden="true"><i>5</i><i>6</i><i>7</i><i>8</i><i>1</i><i>2</i><i>3</i><i>4</i></span>
+        </label>
+        <button id="btnNickGo" type="submit" class="key key-main key-big w-full"><i class="doors-icon" aria-hidden="true"></i>Відчинити двері</button>
+      </form>
       <!-- Трейлер бачить і новачок: відео для нього найпотрібніше. Кадр і тривалість підставляє js/trailer.js -->
       <button id="btnTrailer" class="photo-card menu-trailer" aria-label="Дивитися трейлер">
         <span id="trailerPoster" class="trailer-poster"><i class="trailer-play" aria-hidden="true"></i></span>
@@ -206,11 +217,10 @@
           <button id="btnStartCareer" class="ride ride-career"><i class="ride-person"><img src="img/look/builder-menu.webp?v=8af99955" alt="" draggable="false"></i><span>Кар'єра</span></button>
         </div>
       </div>
-      <p id="nicknameError" role="alert" class="hidden">Щоб почати гру, впиши свій нікнейм</p>
       <div class="flex items-stretch gap-2.5">
         <label class="badge">
           <span>Твій нікнейм</span>
-          <input id="nicknameInput" type="text" maxlength="16" autocomplete="nickname" enterkeyhint="done" aria-describedby="nicknameError" placeholder="Впиши нікнейм" />
+          <input id="nicknameInput" type="text" maxlength="16" autocomplete="nickname" enterkeyhint="done" placeholder="Впиши нікнейм" />
         </label>
         <button id="btnStartLb" class="key">
           <svg class="w-5 h-5 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9H4.5a2.5 2.5 0 0 1 0-5H6"/><path d="M18 9h1.5a2.5 2.5 0 0 0 0-5H18"/><path d="M4 22h16"/><path d="M10 14.66V17c0 .55-.47.98-.97 1.21C7.85 18.75 7 20.24 7 22"/><path d="M14 14.66V17c0 .55.47.98.97 1.21C16.15 18.75 17 20.24 17 22"/><path d="M18 2H6v7a6 6 0 0 0 12 0V2Z"/></svg>

@@ -82,10 +82,11 @@ class Browser:
 
 
 def play(b, check, shot, url):
-    b.open(url); check('Меню відкривається', b.get('state.isDemo')); shot('menu')
+    b.open(url); check('Гра відкривається', b.get('state.isDemo')); shot('nickname')
+    b.click('#btnNickGo'); check('Без нікнейма двері зачинено, курсор на табло', b.get("startModal.classList.contains('no-nick') && document.activeElement === nickAskInput"))
+    b.type('Оля'); shot('nickname-typed'); b.type('\ue007'); check('Нікнейм відчиняє двері до меню', b.get("!startModal.classList.contains('no-nick') && playerNickname === 'Оля'")); shot('menu')
     b.click('#btnTrailer'); check('Трейлер грає', b.wait('trailerVideo.currentTime > 1')); shot('trailer'); b.click('#btnCloseTrailer'); check('Трейлер закрито', b.get('!isTrailerOpen() && trailerVideo.paused'))
-    b.click('#btnStartShift'); check('Без нікнейма гра не починається, курсор стає в поле', b.get("!shownMode && document.activeElement === nicknameInput")); shot('nickname')
-    b.type('Оля\ue007'); check('«Спринт» пояснює режим', b.get("shownMode === 'shift'"))
+    b.click('#btnStartShift'); check('«Спринт» пояснює режим', b.get("shownMode === 'shift'"))
     b.click('#btnModeGo'); check('Гра починається', b.get("state.mode === 'shift' && !state.isDemo"))
     check('Звук увімкнувся від дотику', b.wait("sfx.ctx && sfx.ctx.state === 'running'"))
     for _ in range(60):  # тиснемо туди, куди показує урок
