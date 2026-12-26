@@ -29,6 +29,7 @@ function getBackAction() {
   if (isOpen('trailerModal')) return closeTrailer;
   if (isOpen('modeModal')) return closeModeInfo;
   if (isOpen('tutorialOverlay')) return closeHelp;
+  if (isOpen('firedScene')) return closeFired;
   if (!state || state.isDemo) return null;
   return state.gameOver || state.cardOffer ? returnToMenu : togglePause; // togglePause закриває й магазин
 }
