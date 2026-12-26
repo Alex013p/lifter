@@ -1953,6 +1953,12 @@ def main():
         begun = page.evaluate("[state.mode, state.shafts.map(s => s.brandId + s.locked).join(), location.hash === '#hardcore=' + state.seed, isNewcomer()]")
         t.check('Хардкор вибирають у вікні спринту: вкладки стоять на місці, текст міняється, гру починає «Їдемо»', usual[0] == hard[0] and usual[1] == hard[1] == 'Спринт' and (usual[3], hard[3]) == ('Звичайний', 'Хардкор')
                 and '50 очок' in usual[2] and 'програють усі' in hard[2] and '50 очок' not in hard[2] and waits and begun == ['hardcore', 'konefalse,schindlerfalse,otisfalse', True, False], str([usual, hard, waits, begun]))
+        # «Кров» є лише у вікні хардкору, вікна не розпирає, а в того, хто вимкнув рух, просто стоїть
+        blood = "(box => [getComputedStyle(box).backgroundImage.includes('svg'), box.scrollWidth > box.clientWidth, document.getAnimations().filter(a => String(a.animationName).startsWith('blood')).length])(document.querySelector('#modeModal .console'))"
+        other = new_page(); open_game(other); other.tap('#btnStartShift'); other.wait_for_timeout(450); seen = [other.evaluate(blood)]
+        for kind in ('hardcore', 'shift'): other.tap(f'#modeKinds [data-kind={kind}]'); seen.append(other.evaluate(blood))
+        other.emulate_media(reduced_motion='reduce'); other.tap('#modeKinds [data-kind=hardcore]'); seen.append(other.evaluate(blood)); other.tap('#btnModeClose'); other.tap('#btnStartCareer'); seen.append(other.evaluate(blood))
+        t.check('«Кров» стікає лише у вікні хардкору й не рухається в тих, хто вимкнув рух', seen == [[False, False, 0], [True, False, 5], [False, False, 0], [True, False, 0], [False, False, 0]] and not other.errors, str([seen, other.errors])); other.context.close()
         # Магазину немає: ні кнопок, ні чайових, ні слова про гроші
         page.evaluate("() => { openShop('lifts', 0); window.__popups = []; const add = addPopup; addPopup = (x, y, text, ...more) => { window.__popups.push(text); add(x, y, text, ...more); }; }"); page.keyboard.press('b')
         ride = page.evaluate("""() => { const s = state.shafts[0]; s.passengers = [{ id: 9001, arch: 'vip', isVip: true, fromFloor: 1, toFloor: 1, patience: 20, maxPatience: 20, bobPhase: 0 }]; arriveAtFloor(s, 1);
@@ -1988,7 +1994,7 @@ def main():
             rust: +both('rust', () => getBreakdownRate(BRAND_MAP.kone)).reduce((a, b) => b - a).toFixed(2),
             boxes: both('boxes', () => ELEVATOR_BRANDS.map(b => getLiftSeats({ brandId: b.id })).join()),
             crowd: +((spread(id => id === 'crowd') / crowds) / (spread(id => id !== 'crowd') / (300 - crowds))).toFixed(1),
-            dark: both('dark', () => { const empty = seen7(); spawnPassenger({ arch: 'manager', fromFloor: 3, toFloor: 7, bobPhase: 0 }); const asks = texts().includes('?'), hall = seen7() - empty; park(1, 1, 1); s.passengers = [state.waitingByFloor[3].pop()]; return [asks, hall, seen7() - empty > 0]; }) }; }""")
+            dark: both('dark', () => { render(); const empty = seen7(); /* перший кадр міг щойно перемалювати стіни з номерами поверхів */ spawnPassenger({ arch: 'manager', fromFloor: 3, toFloor: 7, bobPhase: 0 }); const asks = texts().includes('?'), hall = seen7() - empty; park(1, 1, 1); s.passengers = [state.waitingByFloor[3].pop()]; return [asks, hall, seen7() - empty > 0]; }) }; }""")
         caps = page.evaluate('ELEVATOR_BRANDS.map(b => b.weightCap)')
         t.check('Кожна капость робить саме те, що каже', fx == {'doors': 3.5, 'slow': fx['slow'], 'rush': 0.82, 'rust': 0.09, 'boxes': [','.join(map(str, caps)), ','.join(str(min(c, max(3, c - 2))) for c in caps)], 'crowd': 1.2, 'dark': [[False, 1, True], [True, 0, True]]}
                 and 1.8 <= fx['slow'] <= 2.1, str(fx))
@@ -2036,7 +2042,7 @@ def main():
         t.check('Повтор і нова зміна теж у хардкорі, і знову з найкращих ліфтів', again == ['hardcore', 'ABCD', 'kone,schindler,otis', 0] and fresh == ['hardcore', 'kone,schindler,otis'], str([again, fresh]))
         t.check('Гра пам’ятає вибраний спринт, а звичайний після хардкору такий, як був', kept == 'Хардкор' and usual == ['shift', 'false,true,true', 0, False] and page.is_visible('#liftBar') and not page.errors, str([kept, usual, page.errors]))
         page.click('#btnPause'); usual = page.evaluate('pauseMischiefs.childElementCount'); page.click('#btnHelp'); t.check('У спринті шпаргалка, як і раніше, розповідає про чайові, а пауза - без капостей', 'чайові' in page.inner_text('#helpRows') and usual == 0)
-        # Виклик друга зберігає режим, а вибору за викликом і для новачка немає
+        # Виклик друга зберігає режим, а вибору за викликом немає
         bad = []
         for newcomer in (True, False):
             for hash_, want, title in (('#hardcore=abcdef&beat=Олег:900&held=107', ['hardcore', 'ABCDE', 900, 107], 'Хардкор'), ('#hardcore=ABCD&beat=Олег:900', ['hardcore', 'ABCD', 900, None], 'Хардкор'), ('#hardcore=ABCD&beat=Олег:900&held=-5', ['hardcore', 'ABCD', 900, None], 'Хардкор'),
@@ -2046,12 +2052,15 @@ def main():
                 if 'hardcore' in hash_ and 'хардкор' not in page.inner_text('#seedChallengeText'): bad.append(page.inner_text('#seedChallengeText'))
                 if want[3] and 'протримайся в хардкорі 1:47 і набери 900' not in page.inner_text('#seedChallengeText'): bad.append(page.inner_text('#seedChallengeText'))
                 page.tap('#btnStartShift'); page.wait_for_timeout(450)
-                if page.is_visible('#modeKinds') != (not newcomer and not hash_): bad.append(f'{hash_ or "без виклику"}, новачок {newcomer}: вкладки')
+                if page.is_visible('#modeKinds') == bool(hash_): bad.append(f'{hash_ or "без виклику"}, новачок {newcomer}: вкладки')
                 if page.inner_text('#modeTitle') != title: bad.append(f'{hash_}: вікно «{page.inner_text("#modeTitle")}»')
+                if page.evaluate(blood)[0] != (title == 'Хардкор'): bad.append(f'{hash_}: «кров» не там')
                 page.tap('#btnModeGo'); got = page.evaluate('[state.mode, state.seed, state.duel ? state.duel.score : 0, state.duel && state.duel.held || null]')
                 if got != (want if hash_ else ['shift', got[1], 0, None]) or page.errors: bad.append(f'{hash_}: {got} {page.errors}')
                 page.context.close()
         t.check('Виклик друга зберігає режим: хардкор починає хардкор, спринт - спринт', not bad, '; '.join(bad))
+        page = new_page(newcomer=True); page.goto(url, wait_until='load'); page.tap('#btnStartShift'); page.wait_for_timeout(450); shown = page.evaluate(view)[3]; page.tap('#modeKinds [data-kind=hardcore]'); page.tap('#btnModeGo')
+        t.check('Хардкор можна вибрати ще до першої гри, хоча спершу вибрано звичайний спринт', shown == 'Звичайний' and page.evaluate('[state.mode, Boolean(coach.lesson)]') == ['hardcore', True] and not page.errors, str([shown, page.errors]))
         page = new_page(); open_game(page, '#hardcore=ABCD&beat=Олег:900&held=107'); page.click('#btnStartShift'); page.wait_for_timeout(50); go_back()
         stops = [page.is_visible('#pauseOverlay') and page.evaluate("state.paused && state.mode === 'hardcore'")]; go_back(); stops.append(not page.evaluate('state.paused'))
         page.evaluate("() => { Object.defineProperty(document, 'hidden', { value: true, configurable: true }); document.dispatchEvent(new Event('visibilitychange')); }"); stops.append(page.evaluate('state.paused'))
