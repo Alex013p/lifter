@@ -156,7 +156,7 @@ def main():
             page.fill('#nickAskInput', nick); page.click('#btnNickGo'); page.wait_for_timeout(450)  # до того меню не чує дотиків
 
         def old_nick(page, on=True):
-            """До 7.42.0 новачок грав під готовим «Диспетчер 4721», тепер гра такого не пускає. on=True - дозволити, як колись."""
+            """До 7.45.0 новачок грав під готовим «Диспетчер 4721», тепер гра такого не пускає. on=True - дозволити, як колись."""
             page.evaluate('on => { window.realReady ||= isReadyNickname; window.isReadyNickname = on ? () => false : realReady; }', on)
 
         def start(page, mode):
@@ -1091,7 +1091,7 @@ def main():
         page.click('#btnStartCareer')
         t.check('У продовженому виклику лишається суперник', page.evaluate('state.day === 3 && state.duel && state.duel.nick === "Олег"'))
         page.evaluate('() => { state.hearts = 1; handleLostPassenger(0, 0, { arch: "courier", fromFloor: 5 }); }')
-        page.click('#btnPlayNewSeed')
+        page.click('#btnFiredNext'); page.click('#btnPlayNewSeed')
         t.check('«Нова зміна» після виклику повертає до власної кар’єри', page.evaluate('state.day === 6 && state.careerSlot === "main"'))
 
         # --- Лазівка: вихід у меню посеред дня не зберігає заробіток цього дня
@@ -1563,7 +1563,7 @@ def main():
         got = page.evaluate('[endRankText.textContent, endRankFill.style.width, endNewRecord.classList.contains("hidden"), LeaderboardService.getLocal()[0].day]')
         t.check('Програш після 50-го дня: до фіналу забракло дня, у таблиці це не перемога', got == ['До головного диспетчера забракло 1 день', '98%', True, 50], str(got))
         page.evaluate(old, 57); page.click('#btnStartCareer'); page.evaluate('() => { lsSet(LS_BOOK, JSON.stringify({ day: 50, stars: [], wins: 1 })); state.hearts = 1; }'); page.evaluate(lose)
-        t.check('Хто вже пройшов кар’єру, тому звіт рахує до фіналу', page.inner_text('#endRankText') == 'До фіналу забракло 1 день', page.inner_text('#endRankText'))
+        t.check('Хто вже пройшов кар’єру, тому звіт рахує до фіналу', page.evaluate('endRankText.textContent') == 'До фіналу забракло 1 день', page.evaluate('endRankText.textContent'))
         page.evaluate(old, 8); page.click('#btnStartCareer'); page.evaluate("() => { commitCareerCheckpoint(); saveCareerProgress(); returnToMenu(); startGame('career', { seed: 'FRND', duel: { nick: 'Олег', score: 9 }, careerSlot: 'challenge' }); recordCareerDay(20); returnToMenu(); incomingChallenge = null; startCareer(); state.hearts = 1; }"); page.evaluate(lose)
         got = page.evaluate('[state.day, state.careerSlot, endRankText.textContent, endNewRecord.classList.contains("hidden")]')
         t.check('Рекорд з виклику друга власна кар’єра теж враховує', got == [8, 'main', 'До рекорду забракло 12 днів', True], str(got))
@@ -1607,6 +1607,45 @@ def main():
               return bad; }""")
             t.check(f'Тижні, книжку й фінал видно повністю ({vp["width"]}×{vp["height"]})', not bad and not page.errors, ', '.join(bad[:8] + page.errors))
             page.context.close()
+
+        # --- «Звільнено»: наказ і штамп після програної кар'єри
+        lose = "() => { state.hearts = 1; handleLostPassenger(0, 0, { arch: 'courier', fromFloor: 5 }); }"
+        page = new_page(); open_game(page); page.click('#btnStartCareer')
+        page.evaluate("() => { window.hits = 0; sfx.fired = () => hits++; sfx.stamp = () => {}; nicknameInput.value = '<b>Оля</b>'; startGame('career'); state.day = 23; state.score = 1200; }"); page.evaluate(lose)
+        first = [page.is_visible('#firedScene'), page.is_visible('.fired-stamp'), page.is_visible('#btnFiredNext'), page.is_visible('#gameOverModal'), page.evaluate('hits')]
+        page.touchscreen.tap(195, 740); page.touchscreen.tap(195, 780); early = page.is_visible('#firedScene')
+        page.wait_for_selector('#btnFiredNext', state='visible'); text = page.inner_text('#firedSheet')
+        t.check('Програна кар’єра: спершу наказ, потім один удар штампа й кнопка, звіт чекає', first == [True, False, False, False, 0] and early and page.is_visible('.fired-stamp') and page.evaluate('hits') == 1, str([first, early, page.evaluate('hits')]))
+        t.check('Наказ каже, кого, з якої посади й через що звільнено', all(x in text for x in ('Тиждень 5, середа', 'Звільнити з посади диспетчера', '<b>Оля</b>', 'Усі серця втрачено.', "Останнє серце: кур'єр, 5-й поверх", 'Лариса Петрівна')), text)
+        if shots: page.wait_for_timeout(300); page.screenshot(path=str(shots / '5-fired-390.png'))
+        page.click('#btnFiredNext'); rest = page.evaluate("[gameOverModal.style.pointerEvents, firedNext, Boolean(lastEndSummary.ready)]")
+        t.check('Зі сцени кнопка веде до звіту, і другий дотик його не чіпає', page.is_visible('#gameOverModal') and not page.is_visible('#firedScene') and rest == ['none', None, True], str(rest))
+        page.evaluate("startGame('career')"); page.evaluate(lose); page.evaluate('returnToMenu()'); page.wait_for_timeout(1700)
+        t.check('Вихід посеред сцени: штамп не б’є по меню', page.evaluate('hits') == 1 and not page.is_visible('#firedScene'))
+        page.evaluate("startGame('career')"); page.evaluate(lose); page.evaluate('getBackAction()()')
+        t.check('«Назад» зі сцени відкриває звіт', page.is_visible('#gameOverModal') and not page.is_visible('#firedScene'))
+        page.evaluate("startGame('career', { seed: 'ABCD', careerSlot: 'challenge' })"); page.evaluate(lose)
+        t.check('У виклику друга наказ не каже, що закінчено власну кар’єру', 'Виклик закінчено.' in page.inner_text('#firedSheet') and "Кар'єру" not in page.inner_text('#firedSheet'))
+        others = []
+        for run in ("startGame('shift'); endGame()", "startGame('hardcore'); state.lastLost = { arch: 'courier', fromFloor: 5 }; endGame()", "startGame('career'); state.day = 50; state.won = true; endGame()"):
+            page.evaluate(f'() => {{ {run}; }}'); others.append(page.is_visible('#gameOverModal') and not page.is_visible('#firedScene'))
+        t.check('Спринт, хардкор і фінал закінчуються без «Звільнено»', all(others) and not page.errors, str([others, page.errors]))
+        page.context.close(); bad = []
+        for w, h in ((320, 568), (360, 640), (390, 664), (412, 915), (360, 520), (568, 320), (844, 390)):
+            page = new_page({'width': w, 'height': h}); page.emulate_media(reduced_motion='reduce'); open_game(page); page.click('#btnStartCareer')
+            bad += [f'{w}×{h}: {x}' for x in page.evaluate('''() => { const bad = [];
+              nicknameInput.value = 'Щщщщщщщщщщщщщщщ'; startGame('career', { seed: 'ABCD' }); state.day = 38; state.hearts = 0;
+              for (let score = 0, seen = new Set(); seen.size < FIRED_NOTES.length && score < 400; score++) {
+                state.score = score; const note = FIRED_NOTES[hashSeedStr(`ABCD-${score}`) % FIRED_NOTES.length]; if (seen.has(note)) continue; seen.add(note);
+                for (const arch in ARCHETYPES) { state.lastLost = { arch, fromFloor: 8 }; showFired(() => {}); const over = firedSheet.scrollHeight - firedSheet.clientHeight; if (over > 0) bad.push(`${arch} +${over} ${note}`); }
+              }
+              const word = document.querySelector('.fired-stamp text').getBoundingClientRect(), key = btnFiredNext.getBoundingClientRect(), why = document.querySelector('.fired-why b').getBoundingClientRect();
+              if (word.left < 0 || word.right > innerWidth || word.width < 150) bad.push('штамп не вміщується');
+              if (key.height < 44 || key.bottom > innerHeight || why.bottom > key.top) bad.push('кнопка');
+              return bad; }''')]
+            if not page.is_visible('.fired-stamp') or not page.is_visible('#btnFiredNext'): bad.append(f'{w}×{h}: без руху нема штампа')
+            page.context.close()
+        t.check('Наказ зі штампом вміщується на кожен екран, а без анімацій з’являється одразу', not bad, '; '.join(bad[:6]))
 
         # --- Картка дня
         DAY_END = '() => { state.timeElapsed = state.day * CAREER_DAY_DURATION - 0.01; updateGame(0.05); }'
@@ -1787,6 +1826,7 @@ def main():
             page.evaluate('() => { LeaderboardService.isRealistic = () => true; }')
             got = page.evaluate(report, args)
             t.check(f'Звіт: {name}', got == want, got)
+        page.click('#btnFiredNext')  # останній звіт - програна кар'єра, він чекає під «Звільнено»
         shared = page.evaluate("""async () => {
           const out = [];
           copyTextToClipboard = () => out.push('копія');
@@ -1810,7 +1850,7 @@ def main():
           const out = [], copy = copyTextToClipboard; copyTextToClipboard = text => { out.push(text.includes('beat=') ? 'копія' : '?'); return true; };
           const set = (name, value) => Object.defineProperty(navigator, name, { value, configurable: true });
           set('canShare', () => true); set('share', data => { out.push(data.files ? 'дочекалися картинки' : 'без картинки'); return Promise.resolve(); });
-          endGame(); await shareChallenge(); await new Promise(r => setTimeout(r)); out.splice(0, out.length - 1);
+          state.hearts = 1; endGame(); await shareChallenge(); await new Promise(r => setTimeout(r)); out.splice(0, out.length - 1);
           await lastEndSummary.ready;
           const pic = lastEndSummary.picture, img = await createImageBitmap(pic);
           out.push(`${pic.type} ${img.width}x${img.height}`, pic.size < 500000 ? 'легка' : `важка ${pic.size}`);
@@ -1834,6 +1874,7 @@ def main():
         page.evaluate('() => { const s = JSON.parse(lsGet(LS_CAREER_SAVE)); delete s.lost; lsSet(LS_CAREER_SAVE, JSON.stringify(s)); }')
         page.reload(wait_until='load'); page.click('#btnStartCareer')
         page.evaluate('() => { state.hearts = 1; handleLostPassenger(0, 0, { arch: "courier", fromFloor: 5 }); }')
+        page.click('#btnFiredNext')
         t.check('Старе збереження відкривається, а невідоме число втрачених - це риска', page.inner_text('#endLost') == '-', page.inner_text('#endLost'))
         # Картинки для звіту вантажаться на вимогу: ні зависла мережа, ні помилка не мають забрати файл у «Поділитися»
         for how, route in (('зависли', lambda q: None), ('недоступні', lambda q: q.abort())):
@@ -2249,12 +2290,12 @@ def main():
                 page.context.close()
         t.check('Звіт дуелі каже, хто виграв і скільки забракло', not bad, '; '.join(bad))
         page = new_page(viewport=SMALL); open_game(page)
-        page.click('#btnStartCareer'); page.evaluate("() => { state.day = 7; state.score = 8200; state.hearts = 1; handleLostPassenger(0, 0, { arch: 'courier', fromFloor: 5 }); }"); page.wait_for_timeout(450)
+        page.click('#btnStartCareer'); page.evaluate("() => { state.day = 7; state.score = 8200; state.hearts = 1; handleLostPassenger(0, 0, { arch: 'courier', fromFloor: 5 }); }"); page.click('#btnFiredNext'); page.wait_for_timeout(450)
         keys = "() => [...document.querySelectorAll('.report-keys button')].filter(b => b.offsetParent).map(b => b.innerText.trim())"
         own = page.evaluate(keys)
         if shots: page.wait_for_timeout(1500); page.screenshot(path=str(shots / '7-report-career-360.png'))
         page.click('#btnPlayNewSeed'); again = page.evaluate("state.mode === 'career' && state.day === 1 && state.careerSlot === 'main'")
-        page.evaluate("() => { startGame('career', { seed: 'ABCD', duel: { nick: 'Олег', score: 900 }, careerSlot: 'challenge' }); state.hearts = 0; state.lastLost = { arch: 'courier', fromFloor: 5 }; endGame(); }"); other = page.evaluate(keys)
+        page.evaluate("() => { startGame('career', { seed: 'ABCD', duel: { nick: 'Олег', score: 900 }, careerSlot: 'challenge' }); state.hearts = 0; state.lastLost = { arch: 'courier', fromFloor: 5 }; endGame(); closeFired(); }"); other = page.evaluate(keys)
         page.evaluate("() => { startGame('shift'); endGame(); }"); sprint = page.evaluate(keys)
         t.check('Звіт власної кар’єри має одну кнопку, щоб почати знову', own == ['Поділитися з друзями', "Почати кар'єру заново", 'Лідери', 'До меню'] and again and other[1:3] == ['↺ Переграти', "Моя кар'єра"] and sprint[1:3] == ['↺ Переграти', 'Нова зміна'], str([own, again, other, sprint]))
 
