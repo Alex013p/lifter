@@ -1,29 +1,13 @@
 // =========================================================================
-// 10b. КАРТИНКА «ПРОТОКОЛ ЗМІНИ» ДЛЯ ЗВІТУ Й КНОПКИ «ПОДІЛИТИСЯ»
+// 10b. КАРТИНКА РЕЗУЛЬТАТУ ДЛЯ ЗВІТУ Й КНОПКИ «ПОДІЛИТИСЯ»
 // =========================================================================
-// Тло малюється один раз без рахунку, сітки й рангу, а вони з'являються поверх нього, доки гравець дивиться.
+// На ній лише результат, ранг, хто грав і один жарт: її дивляться друзі, які гри не бачили. Решту сюди не додавати.
+// Тло малюється один раз без рахунку й рангу, а вони з'являються поверх нього, доки гравець дивиться.
 // Файл для друзів готуємо одразу після зміни: iPhone відкриває «Поділитися» лише просто під час дотику.
 const PROTOCOL_W = 1080, PROTOCOL_H = 1350;
 const PROTOCOL_SOFT = '#c3bccb', PROTOCOL_BG = '#191d36';
-const PROTOCOL_CELLS = ['#4fb783', AMBER, '#ec4b56']; // спокійно, хтось нервував, хтось пішов
-const PROTOCOL_CELL_EMPTY = 'rgba(255,233,207,0.13)'; // до цього часу зміна не дійшла
 const PROTOCOL_PICS_WAIT_MS = 1500; // довше на картинки не чекаємо: без файлу «Поділитися» надіслало б самий текст
 const PROTOCOL_ANIM_MS = 1100, PROTOCOL_STAMP_MS = 260;
-
-// Рядки сітки: { label, cells }, у клітинці рівень 0-2 або null, якщо зміна до неї не дійшла
-function getTrackGrid() {
-  const { mode, day, mischiefs, track: { fromDay, marks } } = state, isCareer = mode === 'career', isHardcore = mode === 'hardcore';
-  // Номер першого рядка: у кар'єрі показуємо останні дні, у хардкорі - останні капості
-  const first = isCareer ? Math.max(fromDay, day - TRACK_ROWS + 1) - 1 : isHardcore ? Math.max(0, getWaveAt(state.timeElapsed) - TRACK_ROWS + 1) : 0;
-  const last = Math.min(getTrackCell(), isCareer || isHardcore ? Infinity : TRACK_ROWS * TRACK_COLS - 1);
-  return Array.from({ length: TRACK_ROWS }, (_, row) => {
-    const n = first + row, start = n * TRACK_COLS;
-    return {
-      label: isCareer && n < Math.max(day, LAST_CAREER_DAY) ? getWeekDayName(n + 1) : isHardcore && mischiefs[n] ? mischiefs[n].tag : '',
-      cells: Array.from({ length: TRACK_COLS }, (_, col) => (start + col > last ? null : marks[start + col] || 0))
-    };
-  });
-}
 
 // Та сама гра завжди отримує ту саму репліку
 function pickProtocolQuote({ mode, seed, score, delivered, lost, won, mischiefs, lastLost }) {
@@ -38,7 +22,13 @@ function pickProtocolQuote({ mode, seed, score, delivered, lost, won, mischiefs,
 }
 
 function getProtocolMode(s) {
-  return s.dailyDay ? 'Зміна дня' : s.won ? CAREER_POSTS.at(-1).name : s.mode === 'career' ? formatCareerDay(s.day) : s.mode === 'hardcore' ? 'Хардкор' : 'Спринт';
+  return s.dailyDay ? 'Зміна дня' : s.won ? CAREER_POSTS.at(-1).name : s.mode === 'career' ? `Кар'єра, тиждень ${getCareerWeek(s.day)}` : s.mode === 'hardcore' ? 'Хардкор' : 'Спринт';
+}
+// Що означає велике число, зрозуміло й тому, хто не грав
+function getProtocolCaption(s) {
+  return s.won ? `${scoreWord(s.score)}. Кар'єру пройдено!`
+    : s.heldTime ? `${scoreWord(s.score)}, протримано ${s.heldTime}`
+    : `${scoreWord(s.score)} ${s.mode === 'career' ? 'до звільнення' : `за ${SHIFT_DURATION / 60} хвилини`}`;
 }
 
 // Якщо задано maxWidth, задовгий текст зменшується, доки не вміститься
@@ -50,9 +40,9 @@ function setProtocolFont(c, weight, size, maxWidth = 0, text = '') {
 
 // Режим і нікнейм одним рядком. Задовгий нікнейм обрізаємо, щоб рядок лишався читабельним
 function fitProtocolSub(c, mode, nick) {
-  const letters = Array.from(nick), maxWidth = 660;
+  const letters = Array.from(nick), maxWidth = 780;
   let text = `${mode} • ${nick}`;
-  for (let size = 38; size >= 32; size -= 2) {
+  for (let size = 42; size >= 34; size -= 2) {
     setProtocolFont(c, 600, size);
     if (c.measureText(text).width <= maxWidth) return text;
   }
@@ -61,8 +51,8 @@ function fitProtocolSub(c, mode, nick) {
 }
 
 function wrapProtocolText(c, text, maxWidth) {
-  const lines = [''];
-  for (const word of text.split(' ')) {
+  const lines = [''], glue = s => s.replace(/(^|\s)(\S) /g, '$1$2\u00a0'); // «я», «з» чи «і» не лишаємо в кінці рядка
+  for (const word of glue(glue(text)).split(' ')) { // двічі: у «я з цементом» два короткі слова поспіль
     const next = lines[lines.length - 1] ? `${lines[lines.length - 1]} ${word}` : word;
     if (c.measureText(next).width > maxWidth) lines.push(word);
     else lines[lines.length - 1] = next;
@@ -70,11 +60,11 @@ function wrapProtocolText(c, text, maxWidth) {
   return lines;
 }
 
-// Розкладка: угорі рахунок і ранг, посередині сітка зміни, унизу під'їзд із прочиненою кабіною
-const PROTOCOL_PAD = 64, PROTOCOL_TEXT_W = PROTOCOL_W - PROTOCOL_PAD * 2, SCORE_Y = 338, SCORE_W = 720;
-const GRID = { y: 452, h: 38, gap: 9 };
-const LIFT = { y: 660, h: 690, cabX: 254, footY: 1234, personH: 424 }; // cabX - середина кабіни, footY - де стоять ноги
-const QUOTE = { x: 556, midY: 1056 };
+// Розкладка: угорі рахунок і ранг, нижче на всю ширину під'їзд, у прочиненій кабіні мешканець зі своєю реплікою
+const PROTOCOL_PAD = 64, PROTOCOL_TEXT_W = PROTOCOL_W - PROTOCOL_PAD * 2, SCORE_Y = 322, SCORE_W = 740, SCORE_SIZE = 220;
+const LIFT = { x: -50, y: 440, w: 1424, h: 910, cabX: 285, footY: 1197, personH: 560 }; // cabX - середина кабіни, footY - де стоять ноги
+const BUBBLE = { x: 570, y: 760, w: 446, pad: 40, line: 58, tipX: 412, tipY: 744 }; // y - верх хмарки, tip - кінчик, що показує на мешканця
+const RECORD_Y = 640; // низ позначки «Новий рекорд!»
 
 // Під'їзд і світлина мешканця потрібні лише звіту, тож вантажаться не на старті. Без них картинка теж складеться
 const protocolPics = new Map();
@@ -93,7 +83,8 @@ function getProtocolPic(name) {
 
 function paintLift(c, s) {
   const lift = getProtocolPic('report-lift'), person = getProtocolPic(`${s.quote.arch}-photo`);
-  if (lift) c.drawImage(lift, 0, LIFT.y, PROTOCOL_W, LIFT.h);
+  c.imageSmoothingQuality = 'high';
+  if (lift) c.drawImage(lift, LIFT.x, LIFT.y, LIFT.w, LIFT.h);
   c.fillStyle = linGrad(c, 0, LIFT.y, 0, LIFT.y + 190, PROTOCOL_BG, 'rgba(25,29,54,0)'); c.fillRect(0, LIFT.y, PROTOCOL_W, 190);
   c.fillStyle = linGrad(c, 0, PROTOCOL_H - 130, 0, PROTOCOL_H, 'rgba(14,16,32,0)', 'rgba(14,16,32,0.85)'); c.fillRect(0, PROTOCOL_H - 130, PROTOCOL_W, 130);
   if (!lift || !person) return;
@@ -144,7 +135,7 @@ function paintHouse(c, x, y, w, h) {
       c.drawImage(pic, px, footY - personH, personW, personH);
       if (arch === 'osbbhead') drawKeyring(c, px + personW * 0.7, footY - personH * 0.77, personH * 0.14);
     });
-    if (i < 2) { c.fillStyle = 'rgba(14,16,32,0.2)'; c.fillRect(x, y, w, h); } // задні рядки трохи в тіні
+    if (i < 2) { c.fillStyle = linGrad(c, 0, y, 0, y + h * 0.28, 'rgba(14,16,32,0)', 'rgba(14,16,32,0.2)'); c.fillRect(x, y, w, h); } // задні рядки трохи в тіні
   });
   c.fillStyle = linGrad(c, 0, y + h * 0.8, 0, y + h, 'rgba(14,16,32,0)', 'rgba(14,16,32,0.92)'); c.fillRect(x, y + h * 0.8, w, h * 0.2);
   c.restore();
@@ -166,81 +157,46 @@ function drawKeyring(c, x, y, size) {
   c.restore();
 }
 
-// Зірки десяти тижнів замість сітки: два рядки по п'ять
-function paintWeekStars(c, stars, part) {
-  const cols = CAREER_WEEKS / 2, gap = 12, w = (PROTOCOL_TEXT_W + gap) / cols - gap, h = 84, size = 34, star = new Path2D(STAR_PATH);
-  for (let i = 0; i < CAREER_WEEKS; i++) {
-    const x = PROTOCOL_PAD + (i % cols) * (w + gap), y = GRID.y + Math.floor(i / cols) * (h + gap), shown = i / CAREER_WEEKS < part;
-    fillRound(c, x, y, w, h, 16, 'rgba(255,233,207,0.08)');
-    c.fillStyle = PROTOCOL_SOFT; c.textAlign = 'center'; setProtocolFont(c, 700, 32); c.fillText(i + 1, x + 30, y + h / 2 + 11);
-    WEEK_STARS.forEach((_, n) => {
-      c.save(); c.translate(x + 54 + n * (size + 4), y + (h - size) / 2); c.scale(size / 24, size / 24);
-      c.fillStyle = shown && n < (stars[i] || 0) ? AMBER : PROTOCOL_CELL_EMPTY; c.fill(star);
-      c.restore();
-    });
-  }
-}
-
 function paintSheet(c, s) {
-  const left = PROTOCOL_PAD, right = PROTOCOL_W - PROTOCOL_PAD;
+  const left = PROTOCOL_PAD, right = PROTOCOL_W - PROTOCOL_PAD, caption = getProtocolCaption(s);
   c.fillStyle = PROTOCOL_BG; c.fillRect(0, 0, PROTOCOL_W, PROTOCOL_H);
-  if (s.won) paintHouse(c, 0, LIFT.y, PROTOCOL_W, LIFT.h);
+  if (s.won) { paintHouse(c, 0, LIFT.y, PROTOCOL_W, LIFT.h - 84); c.fillStyle = FRAME_DARK; c.fillRect(0, PROTOCOL_H - 84, PROTOCOL_W, 84); } // унизу назва гри, на людях її не прочитати
   else paintLift(c, s);
   c.textBaseline = 'alphabetic';
 
-  const boast = s.won ? "Кар'єру пройдено!" : s.heldTime ? `Протримано ${s.heldTime}` : ''; // те, заради чого цю картинку й надсилають
-  c.textAlign = 'left'; c.fillStyle = AMBER; setProtocolFont(c, boast ? 800 : 700, boast ? 54 : 38); c.fillText(boast || 'Протокол зміни', left, 98);
-  c.fillStyle = PROTOCOL_SOFT; c.fillText(fitProtocolSub(c, getProtocolMode(s), s.nick), left, 152);
-  c.textAlign = 'right'; setProtocolFont(c, 600, 38); c.fillText(s.date, right, 98); c.fillText('Ранг', right, 152);
+  c.textAlign = 'left'; c.fillStyle = PROTOCOL_SOFT; c.fillText(fitProtocolSub(c, getProtocolMode(s), s.nick), left, 104);
+  c.textAlign = 'right'; setProtocolFont(c, 600, 42); c.fillText('Ранг', right, 104);
+  c.textAlign = 'left'; c.fillStyle = AMBER; setProtocolFont(c, 800, 52, PROTOCOL_TEXT_W, caption); c.fillText(caption, left, 412);
 
-  c.textAlign = 'left'; c.fillStyle = CREAM;
-  const people = formatCount(s.delivered, 'пасажир', 'пасажири', 'пасажирів')
-    + (s.heldTime ? `, капостей ${s.mischiefs.length} з ${MISCHIEFS.length}` : s.lost === null ? '' : s.lost ? `, втрачено ${s.lost}` : ', жодного втраченого');
-  setProtocolFont(c, 600, 42, PROTOCOL_TEXT_W, people); c.fillText(people, left, 412);
-
-  if (!s.won) paintLegendAndQuote(c, s, left, right);
-
-  // Адреса внизу: якщо посилання загубиться, гру все одно знайдуть
-  c.textAlign = 'left'; c.fillStyle = CREAM; setProtocolFont(c, 700, 34); c.fillText('Година пік: ліфтер', left, PROTOCOL_H - 34);
-  c.textAlign = 'right'; c.fillStyle = AMBER; c.fillText(PUBLIC_URL.replace(/^https:\/\/|\/$/g, ''), right, PROTOCOL_H - 34);
+  if (s.isRecord) paintRecordTag(c, right);
+  if (!s.won) paintBubble(c, s.quote.text);
+  c.textAlign = 'left'; c.fillStyle = CREAM; setProtocolFont(c, 700, 38); c.fillText('Година пік: ліфтер', left, PROTOCOL_H - 40);
 }
 
-function paintLegendAndQuote(c, s, left, right) {
-  // Під сіткою: що означають кольори
-  const legendY = GRID.y + TRACK_ROWS * (GRID.h + GRID.gap) + 14, legend = ['спокійно', 'хтось нервував', 'хтось пішов'];
-  setProtocolFont(c, 600, 32);
-  let x = left;
-  legend.forEach((text, level) => {
-    drawTrackCell(c, x, legendY, 28, 28, level);
-    c.fillStyle = PROTOCOL_SOFT; c.fillText(text, x + 40, legendY + 25);
-    x += 40 + c.measureText(text).width + 38;
-  });
-
-  // Репліка мешканця на стіні біля ліфта. У хардкорі це той, чия скарга була останньою
-  c.fillStyle = CREAM; setProtocolFont(c, 700, 42);
-  const quoteX = getProtocolPic('report-lift') ? QUOTE.x : left, quoteW = right - quoteX; // без під'їзду репліка займає весь рядок
-  const lines = wrapProtocolText(c, `«${s.quote.text}»`, quoteW), headH = s.heldTime ? 58 : 0, quoteY = QUOTE.midY - (lines.length * 54 + 46 + headH) / 2 + 38 + headH;
-  if (headH) { c.save(); c.fillStyle = AMBER; setProtocolFont(c, 700, 34); c.fillText('Остання скарга', quoteX, quoteY - headH); c.restore(); }
-  lines.forEach((line, i) => c.fillText(line, quoteX, quoteY + i * 54));
-  c.fillStyle = PROTOCOL_SOFT; setProtocolFont(c, 600, 32, quoteW, s.quote.who); c.fillText(s.quote.who, quoteX, quoteY + lines.length * 54);
+function paintRecordTag(c, right) {
+  const text = 'Новий рекорд!', h = 76;
+  setProtocolFont(c, 800, 42);
+  const w = c.measureText(text).width + 56;
+  fillRound(c, right - w, RECORD_Y - h, w, h, 22, AMBER);
+  c.fillStyle = AMBER_INK; c.textAlign = 'left'; c.fillText(text, right - w + 28, RECORD_Y - h / 2 + 15);
 }
 
-// Не лише колір: на жовтій клітинці риска, на червоній хрестик
-function drawTrackCell(c, x, y, w, h, level) {
-  const r = Math.min(w, h) * 0.2, cx = x + w / 2, cy = y + h / 2, k = Math.min(w, h) * 0.18;
-  fillRound(c, x, y, w, h, r, level === null ? PROTOCOL_CELL_EMPTY : PROTOCOL_CELLS[level]);
-  if (!level) return;
-  c.strokeStyle = level === TRACK_LOST ? '#ffffff' : AMBER_INK; c.lineWidth = k * 0.62; c.lineCap = 'round';
-  c.beginPath();
-  c.moveTo(cx - k, level === TRACK_LOST ? cy - k : cy); c.lineTo(cx + k, level === TRACK_LOST ? cy + k : cy);
-  if (level === TRACK_LOST) { c.moveTo(cx + k, cy - k); c.lineTo(cx - k, cy + k); }
-  c.stroke();
+// Репліка мешканця хмаркою. Без під'їзду, коли картинки не дійшли, вона на тому самому місці
+function paintBubble(c, text) {
+  const { x, y, w, pad, line, tipX, tipY } = BUBBLE;
+  setProtocolFont(c, 700, 46);
+  const lines = wrapProtocolText(c, text, w - pad * 2);
+  c.fillStyle = CREAM;
+  c.beginPath(); c.moveTo(x + 10, y + 34); c.lineTo(tipX, tipY); c.lineTo(x + 10, y + 96); c.closePath(); c.fill();
+  fillRound(c, x, y, w, lines.length * line + pad * 2 - 12, 40, CREAM);
+  c.fillStyle = AMBER_INK; c.textAlign = 'left';
+  lines.forEach((words, i) => c.fillText(words, x + pad, y + pad + 40 + i * line));
 }
 
 // Тисячі відділяємо вузьким проміжком: звичайний пробіл завеликий
 function paintScore(c, score) {
   const groups = String(score).replace(/\B(?=(\d{3})+$)/g, ' ').split(' ');
-  let size = 200;
+  let size = SCORE_SIZE;
   const width = () => { c.font = gameFont(size, 800); return groups.reduce((sum, g) => sum + c.measureText(g).width + size * 0.12, -size * 0.12); };
   while (width() > SCORE_W) size -= 6;
   c.fillStyle = CREAM; c.textAlign = 'left'; c.textBaseline = 'alphabetic';
@@ -248,25 +204,15 @@ function paintScore(c, score) {
   for (const g of groups) { c.fillText(g, x, SCORE_Y); x += c.measureText(g).width + size * 0.12; }
 }
 
-// part: 0-1 - яку частину сітки й рахунку вже видно, stamp: 0-1 - наскільки з'явився ранг
+// part: 0-1 - яку частину рахунку вже видно, stamp: 0-1 - наскільки з'явився ранг
 function paintResult(c, s, part, stamp) {
   c.save();
   paintScore(c, Math.round(s.score * (1 - Math.pow(1 - part, 3))));
-  if (s.won) paintWeekStars(c, s.stars, part);
-  const labelW = s.mode === 'shift' ? 0 : 168, cellW = (PROTOCOL_TEXT_W - labelW + GRID.gap) / TRACK_COLS - GRID.gap;
-  if (!s.won) s.grid.forEach(({ label, cells }, row) => {
-    const y = GRID.y + row * (GRID.h + GRID.gap);
-    if (label) { c.fillStyle = PROTOCOL_SOFT; setProtocolFont(c, 600, 32, labelW - 16, label); c.fillText(label, PROTOCOL_PAD, y + GRID.h / 2 + 11); }
-    cells.forEach((level, col) => {
-      const shown = (row * TRACK_COLS + col) / (TRACK_ROWS * TRACK_COLS) < part;
-      drawTrackCell(c, PROTOCOL_PAD + labelW + col * (cellW + GRID.gap), y, cellW, GRID.h, shown ? level : null);
-    });
-  });
   if (stamp > 0) {
-    c.font = gameFont(200, 800); c.textAlign = 'center';
+    c.font = gameFont(SCORE_SIZE, 800); c.textAlign = 'center';
     const half = c.measureText(s.grade).width / 2;
-    c.translate(PROTOCOL_W - PROTOCOL_PAD - half, SCORE_Y - 72); c.scale(1.7 - 0.7 * stamp, 1.7 - 0.7 * stamp);
-    c.globalAlpha = stamp; c.fillStyle = AMBER; c.fillText(s.grade, 0, 72);
+    c.translate(PROTOCOL_W - PROTOCOL_PAD - half, SCORE_Y - 80); c.scale(1.7 - 0.7 * stamp, 1.7 - 0.7 * stamp);
+    c.globalAlpha = stamp; c.fillStyle = AMBER; c.fillText(s.grade, 0, 80);
   }
   c.restore();
 }
@@ -308,6 +254,6 @@ function showProtocol(s) {
       const full = paintOffscreen(PROTOCOL_W, PROTOCOL_H, 1, f => { f.drawImage(sheet, 0, 0); paintResult(f, s, 1, 1); });
       return new Promise(done => full.toBlob(done, 'image/jpeg', 0.92));
     })
-    .then(blob => { if (blob) s.picture = new File([blob], 'protokol-zminy.jpg', { type: 'image/jpeg' }); })
+    .then(blob => { if (blob) s.picture = new File([blob], 'lifter.jpg', { type: 'image/jpeg' }); })
     .catch(() => {}); // без картинки виклик піде самим текстом
 }

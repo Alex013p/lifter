@@ -308,14 +308,13 @@ function getShareUrl(hash) {
 
 // Відкриває системне вікно «Поділитися». Де його немає або воно не відкрилося, копіює текст.
 // Посилання лишається в самому тексті: якщо передати його окремо, частина застосунків губить решту.
-// Картинку додаємо там, де телефон це вміє. Деякі застосунки беруть лише її, а текст гублять,
-// тому виклик із посиланням спершу копіюємо: його можна вставити наступним повідомленням.
-async function shareText(text, copiedMsg, picture = null) {
+// withPicture - що надіслати там, де телефон уміє ділитися картинкою: { files, text }. Деякі застосунки беруть лише її,
+// а текст гублять, тому виклик із посиланням спершу копіюємо: його можна вставити наступним повідомленням.
+async function shareText(text, copiedMsg, withPicture = null) {
   if (navigator.share) {
-    const withPicture = canSharePicture(picture);
-    const copied = withPicture && copyTextToClipboard(text);
+    const copied = withPicture && copyTextToClipboard(withPicture.text);
     try {
-      await navigator.share(withPicture ? { files: [picture], text } : { text });
+      await navigator.share(withPicture || { text });
       if (copied) showToast('Якщо картинка дійшла без посилання, встав його: воно вже скопійоване.');
       return;
     } catch (err) {

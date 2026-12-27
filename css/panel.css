@@ -594,38 +594,25 @@
 #endSubtitle::first-line { font-weight: 800; font-size: 18px; color: var(--glow); }
 /* Картинка займає стільки, скільки лишають рядки й кнопки, щоб звіт не доводилося прокручувати.
    --end-rest - висота всього іншого, --end-extra - дуель, рекорд дня, ліга й альбом: їх рахує endGame */
-#endPicture { --end-rest: 318px; display: block; width: min(100%, calc((100dvh - var(--pad) - max(var(--pad), var(--below)) - var(--end-rest) - var(--end-extra, 0px)) * 0.8)); min-width: 176px; margin: 0 auto; aspect-ratio: 4 / 5; border-radius: var(--r-card); box-shadow: 0 0 0 1px var(--line); }
-.report-bar { height: 6px; margin: 12px 0 6px; border-radius: 3px; overflow: hidden; background: rgba(255, 233, 207, 0.15); }
-#endRankFill { height: 100%; border-radius: 3px; background: var(--glow); transition: width 1s ease-out; }
-#endRankText { font-weight: 700; font-size: 14px; line-height: 1.35; }
-@media (max-width: 380px) { #endRankText { font-size: 14px; } } /* «До головного диспетчера забракло 17 днів» в один рядок */
-#endNewRecord { font-weight: 800; font-size: 14px; color: var(--glow); }
-#endBestText, #endDaily, #endLeague { font-weight: 600; font-size: 13px; line-height: 1.4; }
+#endPicture { --end-rest: 259px; display: block; width: min(100%, calc((100dvh - var(--pad) - max(var(--pad), var(--below)) - var(--end-rest) - var(--end-extra, 0px)) * 0.8)); min-width: 176px; margin: 0 auto; aspect-ratio: 4 / 5; border-radius: var(--r-card); box-shadow: 0 0 0 1px var(--line); }
+.report-bar { height: 6px; margin: 14px 0 8px; border-radius: 3px; overflow: hidden; background: rgba(255, 233, 207, 0.15); }
+#endGoalFill { height: 100%; border-radius: 3px; background: var(--glow); transition: width 1s ease-out; }
+#endGoal { text-align: center; font-weight: 600; font-size: 14px; line-height: 1.35; } /* «До головного диспетчера забракло 17 днів» в один рядок */
+#endDaily, #endLeague { text-align: center; font-weight: 600; font-size: 13px; line-height: 1.4; }
 #endDaily { white-space: pre-line; }
-#endStats { margin-top: 2px; font-weight: 500; font-size: 13px; line-height: 1.4; color: var(--soft); }
-/* У хардкорі все важливе вже на картинці, тому вона й більша */
-.no-shop #endStats { display: none; }
-.no-shop #endPicture { --end-rest: 280px; }
 .report-keys { display: grid; grid-template-columns: 1fr 1fr; gap: 9px; padding: 12px 14px 14px; }
 .report-keys > :first-child, .is-own-career #btnPlayNewSeed { grid-column: 1 / 3; }
 .is-own-career #btnReplaySameSeed { display: none; }
 
-@media (max-width: 370px) { .report, .report-keys { padding-inline: 12px; } } /* у кар'єрі рядок про останнє серце має вміститися */
-
 @media (max-height: 600px) { #endPicture { min-width: 164px; } } /* інакше звіт дуелі на малому iPhone прокручується */
-/* Невисокий телефон: картинка важливіша за дрібну статистику */
+/* Невисокий телефон: усе тісніше, щоб картинка лишалася великою */
 @media (max-height: 700px) {
   #gameOverModal { --pad: 8px; }
   .report { padding: 8px 12px 6px; }
   .report-bar { margin-top: 6px; }
   .report-keys { gap: 7px; padding: 9px 12px; }
   .report-keys .key-big { min-height: 46px; }
-  #endStats { display: none; }
-  #endPicture, .no-shop #endPicture { --end-rest: 248px; }
-  /* У кар'єрі другий рядок каже, хто забрав останнє серце: це не дрібниця */
-  .is-career #endStats { display: block; }
-  .is-career #endStats > :first-child { display: none; }
-  .is-career #endPicture { --end-rest: 269px; }
+  #endPicture { --end-rest: 226px; }
   .end-album { margin-top: 4px; padding-top: 4px; }
   .end-album .album-photo { width: 34px; height: 34px; }
 }

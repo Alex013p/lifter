@@ -31,7 +31,6 @@ function commitCareerCheckpoint() {
     dayLost: state.dayLost,
     stars: [...state.stars],
     bestDay: state.bestDay,
-    track: { fromDay: state.track.fromDay, marks: { ...state.track.marks } },
     upgrades: { ...state.upgrades },
     shafts: state.shafts.map(s => ({ brandId: s.brandId, locked: s.locked, totalCarried: s.totalCarried }))
   };
@@ -42,14 +41,13 @@ function saveCareerProgress() {
   lsSet(CAREER_SLOTS[state.careerSlot], JSON.stringify(state.checkpoint));
 }
 // Втрачене серце записуємо у знімок одразу: день після перерви починається з ранку, але серця не повертаються.
-// Разом із ним лічильник втрат і позначки в сітці протоколу, щоб звіт не розходився із серцями
+// Разом із ним лічильник втрат, щоб звіт не розходився із серцями
 function saveCareerLoss() {
   if (!state.checkpoint) return;
   state.checkpoint.hearts = state.hearts;
   state.checkpoint.lost = state.lost;
   state.checkpoint.weekLost = state.weekLost;
   state.checkpoint.dayLost = state.dayLost;
-  state.checkpoint.track.marks = { ...state.track.marks };
   saveCareerProgress();
 }
 function clearCareerSave(slot = 'main') {

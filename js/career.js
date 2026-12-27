@@ -115,12 +115,11 @@ function renderBook() {
 
 // Звіт кар'єри: порівнюємо з найдальшим днем за всі попередні спроби, а потім кажемо, скільки лишилося до нової посади
 function getCareerGoals({ day: realDay, bestDay, won, stars }) {
-  if (won) return { title: CAREER_POSTS.at(-1).name, text: sumStars(stars) === MAX_CAREER_STARS ? `Усі ${MAX_CAREER_STARS} зірок. Кращого диспетчера немає!` : `Зірок ${sumStars(stars)} із ${MAX_CAREER_STARS}. Решту добереш у новій кар'єрі.`, part: 1, isRecord: false };
+  if (won) return { title: sumStars(stars) === MAX_CAREER_STARS ? `Усі ${MAX_CAREER_STARS} зірок. Кращого диспетчера немає!` : `Зірок ${sumStars(stars)} із ${MAX_CAREER_STARS}`, part: sumStars(stars) / MAX_CAREER_STARS, isRecord: false };
   const day = Math.min(realDay, LAST_CAREER_DAY); // старі збереження бувають і за 50-м днем
   const next = getNextPost(getWeeksDone(Math.max(day, bestDay))), postLeft = next.weeks * WEEK_DAYS.length - day + 1;
   // Головний диспетчер уже дійшов до кінця, рекорд і посаду йому не перевершити: рахуємо лише до фіналу
-  if (loadBook().wins) return { title: `До фіналу забракло ${formatDays(LAST_CAREER_DAY - day + 1)}`, text: '', part: (day - 1) / LAST_CAREER_DAY, isRecord: false };
-  const post = `${next.goal} забракло ${formatDays(postLeft)}`;
-  if (day < bestDay) return { title: `До рекорду забракло ${formatDays(bestDay - day)}`, text: post, part: day / bestDay, isRecord: false };
-  return { title: post, text: day > bestDay || day === 1 ? '' : 'Рекорд повторено', part: (day - 1) / (next.weeks * WEEK_DAYS.length), isRecord: day > Math.max(1, bestDay) };
+  if (loadBook().wins) return { title: `До фіналу забракло ${formatDays(LAST_CAREER_DAY - day + 1)}`, part: (day - 1) / LAST_CAREER_DAY, isRecord: false };
+  if (day < bestDay) return { title: `До рекорду забракло ${formatDays(bestDay - day)}`, part: day / bestDay, isRecord: false };
+  return { title: `${next.goal} забракло ${formatDays(postLeft)}`, part: (day - 1) / (next.weeks * WEEK_DAYS.length), isRecord: day > Math.max(1, bestDay) };
 }
